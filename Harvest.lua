@@ -84,11 +84,11 @@ function Harvest.Read(itemID)
 		bindType = pcall(C_Item.GetItemInfo, itemID)
 	name = ok and String(name)
 	if not name then
-		return nil
+		return nil, "no item info"
 	end
 	local lines = TooltipLines(itemID)
 	if not lines then
-		return nil
+		return nil, "no tooltip"
 	end
 	local spellName, spellID = ItemSpell(itemID)
 	return {
@@ -167,6 +167,8 @@ function Harvest.OnItemInfo(itemID, success)
 		return
 	end
 	if success == false then
+		h.why = h.why or {}
+		h.why["server says no such item"] = (h.why["server says no such item"] or 0) + 1
 		Drop(h, itemID) -- the server does not have it
 		return
 	end
@@ -195,12 +197,14 @@ local function LoadStep(h)
 	local now = Now()
 	-- Unanswered for too long: try once more next pass, or give up.
 	for id, asked in pairs(inflight) do
-		local facts = Harvest.Read(id)
+		local facts, why = Harvest.Read(id)
 		if facts then
 			Save(h, id, facts)
 		elseif now - asked > Harvest.TIMEOUT then
 			inflight[id] = nil
 			if h.pass >= Harvest.PASSES then
+				h.why = h.why or {}
+				h.why[why or "?"] = (h.why[why or "?"] or 0) + 1
 				Drop(h, id)
 			else
 				h.retry[#h.retry + 1] = id
@@ -261,6 +265,9 @@ local function Step()
 		local _, saved = Progress(h)
 		ns.Print(("Harvest done: %d items saved, %d never loaded. Type /reload to write it to disk.")
 			:format(saved, h.missing or 0))
+		for why, n in pairs(h.why or {}) do
+			ns.Print(("  %d: %s"):format(n, why))
+		end
 		return
 	end
 	local now = GetTime and GetTime() or 0
