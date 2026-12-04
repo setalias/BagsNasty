@@ -164,6 +164,9 @@ local function Install(state)
 		return false
 	end
 	_G.time = os.time
+	_G.GetTime = function()
+		return state.now or 100
+	end
 	_G.C_Timer = {
 		After = function(_, fn)
 			timers[#timers + 1] = fn

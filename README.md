@@ -43,8 +43,10 @@ yet; they come in later versions.
   installed.
 
 Quest knowledge comes from [QuestieDB](https://github.com/Questie/QuestieDB), read through its
-public API while you play. Without it, quest items read Your call. Your own quest log always
-counts, so Forever's own quests are covered even where QuestieDB has no entry.
+public API while you play. The CurseForge app installs it with Bags Nasty. Bags Nasty also learns
+from your own quest log: it remembers, per account, which items each quest asked for or handed
+you, so Forever's own quests (and players without QuestieDB) are covered once you have done them.
+Without QuestieDB, quest items you are not questing for read Your call.
 
 It reads nothing while you are in combat. A scan waits until combat ends.
 
@@ -80,8 +82,9 @@ It reads nothing while you are in combat. A scan waits until combat ends.
 
 **Does it delete or sell anything?** No. It only advises.
 
-**Does it need other addons?** QuestieDB is strongly recommended. Without it, quest items are
-marked Your call instead of guessed at.
+**Does it need other addons?** QuestieDB, which the CurseForge app installs for you. Installed by
+hand without it, Bags Nasty still works from your quest log, and quest items it cannot place
+are marked Your call instead of guessed at.
 
 **Why does a quest item say Your call?** Usually because its quest is far below your level. Turn it
 in if you pass by, or let it go. Hover the item to see why.

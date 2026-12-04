@@ -1192,6 +1192,75 @@ test("export lines never end with a doubled period, and unmet factions are not s
 	hasnt(text, "faction 68")
 end)
 
+-- ---------------------------------------------------------------- learning from the quest log
+
+local CUSTOM_TOKEN = { name = "Forever Token", quality = 1, sellPrice = 0, classID = 12 }
+
+test("without QuestieDB: a login notice, and a learned item whose quest is done reads your call", function()
+	local state = Mock.DefaultState()
+	state.quests = { { questID = 90050, title = "A Forever Errand", level = 48, objectives = {
+		{ text = "Forever Token: 0/1", type = "item", finished = false },
+	} } }
+	Mock.Put(state, 0, 1, 90501, 1, CUSTOM_TOKEN)
+	local ns = Mock.Login(state)
+	ok(chatHas("QuestieDB is not installed."), "login notice")
+	eq(Verdict(ns, 90501).action, "KEEP", "in the log: keep")
+	eq(ns.db.learned.items[90501][90050], "objective", "learned")
+	eq(ns.db.learned.quests[90050], "A Forever Errand")
+	-- Turned in.
+	state.quests = {}
+	state.completed = { [90050] = true }
+	ns.ScanNow("test")
+	local v = Verdict(ns, 90501)
+	eq(v.action, "REVIEW")
+	has(ns.Assess.Explain(v).why, "Its quest is done: \"A Forever Errand\". Without QuestieDB")
+	has(ns.Diagnostics.Report(ns.snapshot), "learned from your quest log: 1 items across 1 quests")
+end)
+
+test("with QuestieDB, a learned Forever quest it does not know frees its item after turn-in", function()
+	local state = QuestWorld()
+	state.quests = { { questID = 90050, title = "A Forever Errand", level = 48, objectives = {
+		{ text = "Forever Token: 0/1", type = "item", finished = false },
+	} } }
+	Mock.Put(state, 0, 1, 90501, 1, CUSTOM_TOKEN)
+	local ns = Mock.Login(state)
+	state.quests = {}
+	state.completed = { [90050] = true }
+	ns.ScanNow("test")
+	local v = Verdict(ns, 90501)
+	eq(v.action, "DISCARD")
+	has(ns.Assess.Explain(v).why, "\"A Forever Errand\"")
+end)
+
+test("items handed out right after accepting a quest are learned; ordinary loot is not", function()
+	local state = QuestWorld()
+	local ns = Mock.Login(state)
+	state.now = 200
+	Mock.Fire("QUEST_ACCEPTED", 90060)
+	state.quests = { { questID = 90060, title = "Carry This", level = 48, objectives = {} } }
+	Mock.Put(state, 0, 1, 90601, 1, { name = "Strange Parcel", quality = 1, sellPrice = 0, classID = 15 }, { bound = true })
+	Mock.Put(state, 0, 2, 90602, 1, { name = "Nice Ring", quality = 2, sellPrice = 900, classID = 4 })
+	state.now = 203
+	Mock.RunTimers()
+	eq(ns.db.learned.items[90601][90060], "provided")
+	eq(ns.db.learned.items[90602], nil, "loot is never tied to the quest")
+	-- Too late: nothing more is learned.
+	state.now = 250
+	Mock.Put(state, 0, 3, 90603, 1, { name = "Later Thing", quality = 1, sellPrice = 0, classID = 12 })
+	ns.ScanNow("test")
+	eq(ns.db.learned.items[90603], nil)
+end)
+
+test("what was learned is kept between sessions", function()
+	local state = QuestWorld()
+	state.savedDB = { version = 1, learned = { items = { [90501] = { [90050] = "objective" } },
+		quests = { [90050] = "A Forever Errand" } } }
+	state.completed = { [90050] = true }
+	Mock.Put(state, 0, 1, 90501, 1, CUSTOM_TOKEN)
+	local ns = Mock.Login(state)
+	eq(Verdict(ns, 90501).action, "DISCARD")
+end)
+
 -- ---------------------------------------------------------------- spec slots
 
 test("both spec slots are read from talents and can be named by hand", function()

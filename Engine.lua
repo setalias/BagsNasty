@@ -423,6 +423,7 @@ function Engine.Assess(item, ctx, settings)
 			elseif not ctx.available then
 				Add(result, "QUEST_DATA_UNAVAILABLE")
 				result.missing[#result.missing + 1] = "quest_data"
+				result.doneWithoutData = has.COMPLETED or nil -- done, but later quests cannot be checked
 			elseif not ctx.ready then
 				Add(result, "QUEST_INDEX_PENDING")
 				result.missing[#result.missing + 1] = "quest_index"

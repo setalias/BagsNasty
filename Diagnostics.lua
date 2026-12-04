@@ -218,6 +218,8 @@ function Diagnostics.Report(snapshot)
 		linked,
 		index.reason and (" (" .. ns.EscapeText(index.reason) .. ")") or ""
 	)
+	local learnedItems, learnedQuests = ns.Learn.Count()
+	lines[#lines + 1] = ("  learned from your quest log: %d items across %d quests"):format(learnedItems, learnedQuests)
 	local counts = ns.Assess.CountsText(snapshot)
 	lines[#lines + 1] = "  verdicts: " .. (counts or "none")
 	local off = ns.db and ns.db.tooltips == false

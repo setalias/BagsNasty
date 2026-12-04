@@ -13,6 +13,7 @@ Core.lua
 Compat.lua
 Scanner.lua
 QuestData.lua
+Learn.lua
 Engine.lua
 Assess.lua
 Export.lua

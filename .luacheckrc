@@ -64,6 +64,7 @@ read_globals = {
 	"C_TooltipInfo",
 	"ITEM_SPELL_TRIGGER_ONUSE",
 	"wipe",
+	"GetTime",
 	"Auctionator",
 	"Baganator",
 	"PawnGetItemValue",

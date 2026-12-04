@@ -16,6 +16,10 @@ what to do with your quest items.
 - Items no quest explains: if the item does something, it reads Your call with its "Use:" text
   quoted (summoning items, gongs, devices); other one-off items say "No verdict yet" rather
   than nothing.
+- Learns from your quest log, per account: which items each quest asked for or handed you. After
+  you turn the quest in, those items can go, even for Forever quests QuestieDB does not know.
+- QuestieDB is a required dependency on CurseForge, so it installs with Bags Nasty. A login
+  notice says so if it is missing.
 - `/bn spec`: reads both spec slots and their talent trees, and lets you name each slot.
 
 - `/bn` summary of bag slots, items, quests and verdicts.

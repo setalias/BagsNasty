@@ -41,7 +41,7 @@ https://github.com/Gethe/wow-ui-source (branch `forever`).
 
 ## Data read at runtime, not bundled
 
-- **QuestieDB** (https://github.com/Questie/QuestieDB) is read through its public API (LibQuestieDB, QuestDB, ItemDB, NpcDB) when
-  it is installed. Bags Nasty does not include any of its data.
+- **QuestieDB** (https://github.com/Questie/QuestieDB) is read through its public API (LibQuestieDB, QuestDB, ItemDB, NpcDB). It is
+  a separate addon, installed alongside as a dependency; Bags Nasty does not include any of its data.
 - **Auctionator**, **Pawn** and **Baganator** are optional and are only reported by `/bn diag`
   in this release.

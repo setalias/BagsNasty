@@ -149,6 +149,8 @@ function QuestData.Start()
 	local lib, reason = QuestData.Provider()
 	if not lib then
 		index.state, index.reason = "unavailable", reason
+		ns.Print(reason .. " Quest items you are not questing for read Your call until it is installed."
+			.. " Bags Nasty still learns from your quest log.")
 		return
 	end
 	local ok, ids = pcall(QuestDB.GetAllIds)
@@ -192,6 +194,12 @@ function QuestData.LinksFor(itemID, clientStartsQuest)
 		end
 	end
 	Add(clientStartsQuest, "starts")
+	-- What the player's own quest log taught us (works without QuestieDB).
+	if ns.Learn then
+		for _, link in ipairs(ns.Learn.LinksFor(itemID)) do
+			Add(link[1], link[2])
+		end
+	end
 	return out
 end
 
@@ -269,6 +277,9 @@ function QuestData.Quest(questID)
 	if not q.name and type(C_QuestLog) == "table" and type(C_QuestLog.GetTitleForQuestID) == "function" then
 		local ok, title = pcall(C_QuestLog.GetTitleForQuestID, questID)
 		q.name = ok and String(title) or nil
+	end
+	if not q.name and ns.Learn then
+		q.name = ns.Learn.QuestName(questID)
 	end
 	return q
 end

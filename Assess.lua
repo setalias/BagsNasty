@@ -269,7 +269,11 @@ local SENTENCES = {
 	CRAFTING_REAGENT = function()
 		return "Its quest is done, but crafters still use it."
 	end,
-	QUEST_DATA_UNAVAILABLE = function()
+	QUEST_DATA_UNAVAILABLE = function(result)
+		if result and result.doneWithoutData then
+			return ("Its quest is done: %s. Without QuestieDB, Bags Nasty cannot check whether a later quest "
+				.. "needs it."):format(QuestNamed(QuestIn(result, "COMPLETED")))
+		end
 		local reason = ns.QuestData.index.reason
 		return "A quest item, but quest data is not available" .. (reason and (": " .. reason) or ".")
 	end,
