@@ -14,12 +14,13 @@ local _, ns = ...
 local Assess = {}
 ns.Assess = Assess
 
+-- What the player reads. The engine's codes stay KEEP, USE, REVIEW, VENDOR, DISCARD.
 Assess.LABELS = {
 	KEEP = "Keep",
 	USE = "Use",
-	REVIEW = "Review",
-	VENDOR = "Vendor",
-	DISCARD = "Discard",
+	REVIEW = "Your call",
+	VENDOR = "Sell",
+	DISCARD = "Trash",
 }
 
 -- Tooltip colors per verdict (r, g, b).
@@ -66,6 +67,7 @@ function Assess.ItemFromGroup(group, location)
 		isBound = FirstBound(group.stacks),
 		sellPrice = facts and facts.sellPrice,
 		isCraftingReagent = facts and facts.isCraftingReagent,
+		equipLoc = facts and facts.equipLoc,
 		startsQuest = quest and quest.questID or nil,
 		location = location or first.location,
 		count = group.count,
@@ -156,6 +158,7 @@ function Assess.ForItem(itemID)
 		isBound = nil, -- not in the bags: binding not known
 		sellPrice = facts.sellPrice,
 		isCraftingReagent = facts.isCraftingReagent,
+		equipLoc = facts.equipLoc,
 	}
 	local result = ns.Engine.Assess(item, current.ctx, Assess.Settings())
 	if not result.action then
@@ -201,11 +204,10 @@ local WHY = {
 
 -- What to do once an item's quests are over, by why the engine chose its action.
 local AFTER = {
-	DISCARD = "It is a quest item with no other use: safe to destroy.",
-	VENDOR = "Nothing else needs it: sell it to a vendor.",
-	tradable = "It is not a quest item and can be traded, so it may sell on the auction house. Your call.",
-	unknown = "It is not a quest item. Check whether it is worth anything before you toss it.",
-	novalue = "Nothing else needs it and vendors will not buy it. Your call.",
+	DISCARD = "It has no other use: throw it away.",
+	VENDOR = "It has no other use: sell it to a vendor.",
+	tradable = "It has no other use: sell it to a vendor, or on the auction house if it is worth more there.",
+	gear = "It is gear, so you may still want to wear it. Your call.",
 }
 
 local SENTENCES = {
@@ -381,10 +383,10 @@ function Assess.ExportLines(snapshot)
 	end
 	local q = a.quest
 	if q.state == "building" then
-		lines[#lines + 1] = ("Quest data still loading (%d of %d quests); quest items read Review until it is done."):format(
+		lines[#lines + 1] = ("Quest data still loading (%d of %d quests); quest items read Your call until done."):format(
 			q.position or 0, q.total or 0)
 	elseif q.state == "unavailable" then
-		lines[#lines + 1] = "Quest data not available: " .. (q.reason or "unknown") .. " Quest items read Review."
+		lines[#lines + 1] = "Quest data not available: " .. (q.reason or "unknown") .. " Quest items read Your call."
 	end
 	local rank = {}
 	for i, action in ipairs(ns.Engine.ORDER) do

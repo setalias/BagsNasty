@@ -14,15 +14,17 @@ Bags Nasty only advises. It never sells, deletes, equips, uses or mails anything
 Version 1.0.0 judges quest items and grey junk. Gear, consumables and materials get no verdict
 yet; they come in later versions.
 
-- **Verdicts.** Each quest item in your bags, keyring and bank gets Keep, Use, Review, Vendor or
-  Discard, with the reason and how sure Bags Nasty is:
+- **Verdicts.** Each quest item in your bags, keyring and bank gets Keep, Use, Your call, Sell or
+  Trash, with the reason and how sure Bags Nasty is:
   - **Keep**: a quest in your log needs it, a quest you have not done yet needs it, it belongs to
     a repeatable or holiday quest, or it still opens something (keys, attunements).
   - **Use**: it starts a quest you can still take.
-  - **Review**: for a quest far below your level (10 levels by default), for a quest your race or
+  - **Your call**: Bags Nasty will not decide for you. For a quest far below your level (10 levels by default), for a quest your race or
     class cannot take, or Bags Nasty cannot be sure. Unknown is never treated as safe to toss.
-  - **Vendor**: grey junk, or a soulbound item whose quests are all done and that sells.
-  - **Discard**: only quest items whose quests are done or out of reach for good.
+  - **Sell**: grey junk, or a soulbound item whose quests are all done and that a vendor buys.
+  - **Trash**: quest items, and items that only existed for a quest (a pendant that started it,
+    a letter you were handed), once their quests are done or out of reach for good. Never gear
+    or crafting materials.
 - **Tooltips.** Hover an item to see the verdict, why, whether it is in your bank, who takes it in
   (for example "Deliver to Owen Thadd (Librarian), Undercity 73.2, 33.6") and the reputation it
   gives, when known.
@@ -37,7 +39,7 @@ yet; they come in later versions.
   installed.
 
 Quest knowledge comes from [QuestieDB](https://github.com/Questie/QuestieDB), read through its
-public API while you play. Without it, quest items read Review. Your own quest log always
+public API while you play. Without it, quest items read Your call. Your own quest log always
 counts, so Forever's own quests are covered even where QuestieDB has no entry.
 
 It reads nothing while you are in combat. A scan waits until combat ends.
@@ -75,9 +77,9 @@ It reads nothing while you are in combat. A scan waits until combat ends.
 **Does it delete or sell anything?** No. It only advises.
 
 **Does it need other addons?** QuestieDB is strongly recommended. Without it, quest items are
-marked for review instead of guessed at.
+marked Your call instead of guessed at.
 
-**Why does a quest item say Review?** Usually because its quest is far below your level. Turn it
+**Why does a quest item say Your call?** Usually because its quest is far below your level. Turn it
 in if you pass by, or let it go. Hover the item to see why.
 
 **Does the export include my character's name?** No. It includes your level, race, class and

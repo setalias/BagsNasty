@@ -673,6 +673,9 @@ local function QuestWorld()
 			[1004] = { name = "Alliance Only", questLevel = 45, requiredRaces = 1, objectives = { nil, nil, { { 5004 } } } },
 			[1005] = { name = "Path A", questLevel = 45, exclusiveTo = { 1006 }, objectives = { nil, nil, { { 5005 } } } },
 			[1006] = { name = "Path B", questLevel = 45, exclusiveTo = { 1005 } },
+			[635] = { name = "Crystal in the Mountains", questLevel = 35, startedBy = { nil, nil, { 4614 } },
+				sourceItemId = 4614 },
+			[1008] = { name = "A Gift of Gear", questLevel = 30, startedBy = { nil, nil, { 5008 } } },
 			[1007] = { name = "A Sealed Letter", questLevel = 48, startedBy = { nil, nil, { 5007 } },
 				finishedBy = { { 3000 } } },
 		},
@@ -768,7 +771,7 @@ test("outleveled can be turned off", function()
 	eq(Verdict(ns, 209847).action, "KEEP")
 end)
 
-test("only quest-class items are told to discard once their quest is done", function()
+test("quest items are trash once their quest is done; other items are not", function()
 	local state = QuestWorld()
 	state.completed = { [1001] = true, [1002] = true }
 	Mock.Put(state, 0, 1, 5001, 1, TOKEN)
@@ -777,19 +780,35 @@ test("only quest-class items are told to discard once their quest is done", func
 	local ns = Mock.Login(state)
 	eq(Verdict(ns, 5001).action, "DISCARD")
 	eq(Verdict(ns, 5001).confidence, "High")
-	has(ns.Assess.Explain(Verdict(ns, 5001)).why, "safe to destroy")
+	has(ns.Assess.Explain(Verdict(ns, 5001)).why, "throw it away")
 	has(ns.Assess.Explain(Verdict(ns, 5002)).why, "sell it to a vendor")
 	eq(Verdict(ns, 5002).action, "VENDOR", "bound, sells: vendor, not discard")
 	eq(Verdict(ns, 5002).confidence, "Medium")
 end)
 
-test("a tradable non-quest item whose quest is done reads review", function()
+test("an item that only started a finished quest is trash, even when not filed as a quest item", function()
+	local state = QuestWorld()
+	state.completed = { [635] = true, [1008] = true }
+	Mock.Put(state, 0, 1, 4614, 1, { name = "Pendant of Myzrael", quality = 1, sellPrice = 0, classID = 15 },
+		{ bound = true })
+	Mock.Put(state, 0, 2, 5008, 1, { name = "Gifted Ring", quality = 2, sellPrice = 0, classID = 4 },
+		{ bound = true })
+	state.items[5008].equipLoc = "INVTYPE_FINGER"
+	local ns = Mock.Login(state)
+	local v = Verdict(ns, 4614)
+	eq(v.action, "DISCARD")
+	has(ns.Assess.Explain(v).why, "Its quest is done: \"Crystal in the Mountains\". It has no other use: throw it away.")
+	eq(Verdict(ns, 5008).action, "REVIEW", "gear that started a quest is never trash")
+	has(ns.Assess.Explain(Verdict(ns, 5008)).why, "It is gear")
+end)
+
+test("a tradable non-quest item whose quest is done reads sell, with the auction house mentioned", function()
 	local state = QuestWorld()
 	state.completed = { [1002] = true }
 	Mock.Put(state, 0, 1, 5002, 1, TROPHY, { bound = false })
 	local ns = Mock.Login(state)
-	eq(Verdict(ns, 5002).action, "REVIEW")
-	has(ns.Assess.Explain(Verdict(ns, 5002)).why, "can be traded, so it may sell on the auction house")
+	eq(Verdict(ns, 5002).action, "VENDOR")
+	has(ns.Assess.Explain(Verdict(ns, 5002)).why, "or on the auction house if it is worth more there")
 end)
 
 test("repeatable quests keep their items", function()
@@ -894,14 +913,14 @@ test("export lists verdicts first, most protective first", function()
 	local ns = Mock.Login(state)
 	local text = ns.Export.Full(ns.snapshot)
 	has(text, "== Assessment ==")
-	local review = text:find("Review | Arcanic Systems Manual | x1 | bags | Low", 1, true)
-	local vendor = text:find("Vendor | Broken Fang", 1, true)
-	local discard = text:find("Discard | Dented Token", 1, true)
+	local review = text:find("Your call | Arcanic Systems Manual | x1 | bags | Low", 1, true)
+	local vendor = text:find("Sell | Broken Fang", 1, true)
+	local discard = text:find("Trash | Dented Token", 1, true)
 	ok(review and vendor and discard, "all three listed")
 	ok(review < vendor and vendor < discard, "ordered keep to discard")
 	has(text, "Deliver to Owen Thadd")
 	SlashCmdList.BAGSNASTY("")
-	ok(chatHas("Verdicts: 1 review, 1 vendor, 1 discard"), "summary counts")
+	ok(chatHas("Verdicts: 1 your call, 1 sell, 1 trash"), "summary counts")
 	local report = ns.Diagnostics.Report(ns.snapshot)
 	has(report, "quest index: ready")
 	has(report, "tooltips: TooltipDataProcessor")
@@ -933,7 +952,7 @@ test("item tooltips show the verdict, why and where to deliver", function()
 	local tip = FakeTooltip()
 	Mock.tooltipCalls[1].fn(tip, { id = 209847 })
 	local text = tip:Text()
-	has(text, "Bags Nasty: Review")
+	has(text, "Bags Nasty: Your call")
 	has(text, "Deliver to Owen Thadd (Librarian), Undercity")
 	-- Not carried, but QuestieDB knows it: worked out on hover, out of combat.
 	state.items[5001] = TOKEN
@@ -941,7 +960,7 @@ test("item tooltips show the verdict, why and where to deliver", function()
 	ns.ScanNow("test")
 	tip = FakeTooltip()
 	Mock.tooltipCalls[1].fn(tip, { id = 5001 })
-	has(tip:Text(), "Bags Nasty: Discard")
+	has(tip:Text(), "Bags Nasty: Trash")
 	-- Plain items add nothing; turned off adds nothing.
 	tip = FakeTooltip()
 	Mock.tooltipCalls[1].fn(tip, { id = 2589 })

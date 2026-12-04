@@ -302,7 +302,7 @@ local function Install(state)
 				return nil
 			end
 			return i.name, "link", i.quality, i.itemLevel or 1, i.reqLevel or 0, i.typeName or "Miscellaneous",
-				i.subtypeName or "Junk", i.maxStack or 20, "", 134400, i.sellPrice or 0, i.classID or 15,
+				i.subtypeName or "Junk", i.maxStack or 20, i.equipLoc or "", 134400, i.sellPrice or 0, i.classID or 15,
 				i.subclassID or 0, i.bindType or 0, 0, nil, i.reagent or false
 		end),
 		RequestLoadItemDataByID = function(id)

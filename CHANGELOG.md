@@ -5,13 +5,14 @@
 First release, planned as v1.0.0. Bags Nasty reads your bags, bank and quest log and tells you
 what to do with your quest items.
 
-- Verdicts for quest items and grey junk: Keep, Use, Review, Vendor or Discard, each with its
-  reason and confidence. Only quest items whose quests are done or out of reach are ever told
-  Discard. Quests 10 or more levels below you read Review (change with `outleveledThreshold`).
+- Verdicts for quest items and grey junk: Keep, Use, Your call, Sell or Trash, each with its
+  reason and confidence. Only quest items, and items that only existed for a quest, are ever
+  Trash, once their quests are done or out of reach. Quests 10 or more levels below you read
+  Your call (change with `outleveledThreshold`).
 - Item tooltips show the verdict, why, whether it is in your bank, who takes it in and where,
   and the reputation it gives when known. `/bn tooltip off` hides them.
 - Quest knowledge comes from QuestieDB, read at runtime through its public API (contract 4 or
-  newer). Without it, or while it is still loading after login, quest items read Review.
+  newer). Without it, or while it is still loading after login, quest items read Your call.
 - `/bn spec`: reads both spec slots and their talent trees, and lets you name each slot.
 
 - `/bn` summary of bag slots, items, quests and verdicts.
