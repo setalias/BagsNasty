@@ -451,6 +451,32 @@ function Compat.UseText(itemID)
 	return found or nil
 end
 
+-- Auctionator's last seen auction price (copper) and its age in days, or nil. Read through its
+-- public API v1 only; nothing when Auctionator is not installed or has never seen the item.
+local AUCTIONATOR_CALLER = "BagsNasty"
+
+function Compat.AuctionPrice(itemID)
+	local lib = type(Auctionator) == "table" and type(Auctionator.API) == "table" and Auctionator.API.v1
+	if type(lib) ~= "table" or type(itemID) ~= "number" then
+		return nil
+	end
+	local priceFn, ageFn, key = lib.GetAuctionPriceByItemID, lib.GetAuctionAgeByItemID, itemID
+	if type(priceFn) ~= "function" then
+		priceFn, ageFn, key = lib.GetAuctionPriceByItemLink, lib.GetAuctionAgeByItemLink, "item:" .. itemID
+	end
+	if type(priceFn) ~= "function" then
+		Note("AuctionPrice", "missing")
+		return nil
+	end
+	local price = Number(Try("AuctionPrice", priceFn, AUCTIONATOR_CALLER, key))
+	if not price or price <= 0 then
+		return nil
+	end
+	Note("AuctionPrice", "modern")
+	local age = type(ageFn) == "function" and Number(Try("AuctionPrice", ageFn, AUCTIONATOR_CALLER, key)) or nil
+	return price, age
+end
+
 -- Dual spec. Forever keeps two spec slots (talent groups); the client's GetSpecialization
 -- answers the active slot (1 or 2), not which talent tree it is. So this reads the active slot,
 -- then the points spent in each talent tree of that slot, best effort. The player can name each

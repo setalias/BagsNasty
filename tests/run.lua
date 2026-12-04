@@ -909,6 +909,42 @@ test("grey junk reads vendor and plain items get no verdict", function()
 	eq(ns.snapshot.assessment.counts.none, 1)
 end)
 
+local function AuctionatorWith(prices)
+	local function Price(_, id)
+		return prices[id] and prices[id][1]
+	end
+	local function Age(_, id)
+		return prices[id] and prices[id][2]
+	end
+	return { API = { v1 = { GetAuctionPriceByItemID = Price, GetAuctionAgeByItemID = Age } } }
+end
+
+test("sell says auction house only when Auctionator's recent price clearly beats the vendor", function()
+	local state = QuestWorld()
+	Mock.Put(state, 0, 1, 3300, 3, FANG) -- vendor 5c
+	Mock.Put(state, 0, 2, 3301, 1, { name = "Head Rag", quality = 0, sellPrice = 228 })
+	Mock.Put(state, 0, 3, 3302, 1, { name = "Old Rag", quality = 0, sellPrice = 100 })
+	Mock.Put(state, 0, 4, 3303, 1, { name = "Thin Rag", quality = 0, sellPrice = 100 })
+	state.auctionator = AuctionatorWith({
+		[3300] = { 50, 10 }, -- worth more, but the price is 10 days old
+		[3301] = { 467, 0 }, -- worth about twice the vendor price, seen today
+		[3302] = { 140, 1 }, -- worth a little more, not enough after the cut
+	})
+	local ns = Mock.Login(state)
+	has(ns.Assess.Explain(Verdict(ns, 3301)).why, "Sell it on the auction house")
+	eq(ns.Assess.Explain(Verdict(ns, 3301)).label, "Sell")
+	has(ns.Assess.Explain(Verdict(ns, 3300)).why, "Sell it to any vendor")
+	has(ns.Assess.Explain(Verdict(ns, 3302)).why, "Sell it to any vendor")
+	has(ns.Assess.Explain(Verdict(ns, 3303)).why, "Sell it to any vendor")
+end)
+
+test("sell says vendor without Auctionator", function()
+	local state = QuestWorld()
+	Mock.Put(state, 0, 1, 3301, 1, { name = "Head Rag", quality = 0, sellPrice = 228 })
+	local ns = Mock.Login(state)
+	has(ns.Assess.Explain(Verdict(ns, 3301)).why, "Sell it to any vendor")
+end)
+
 test("protected items are kept whatever their quests say", function()
 	local state = QuestWorld()
 	Mock.Put(state, 0, 1, 6948, 1, { name = "Hearthstone", quality = 1, sellPrice = 0, classID = 15 })

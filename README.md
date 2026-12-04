@@ -24,6 +24,7 @@ yet; they come in later versions.
     quest explains but that does something (its "Use:" text is quoted), or when Bags Nasty
     cannot be sure. Unknown is never treated as safe to toss.
   - **Sell**: grey junk, or a soulbound item whose quests are all done and that a vendor buys.
+    With Auctionator's recent prices, it says when the auction house pays clearly more.
   - **Trash**: quest items, and items that only existed for a quest (a pendant that started it,
     a letter you were handed), once their quests are done or out of reach for good. Quest gear
     counts once it is soulbound and 10 or more levels below you. Crafting materials never do.

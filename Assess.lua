@@ -90,6 +90,24 @@ local function ContextFor(snapshot)
 	return current.ctx
 end
 
+-- Say "auction house" instead of "vendor" only when it clearly pays: Auctionator saw the item in
+-- the last few days, and after the house's cut it fetches well over the vendor price. Bound items
+-- cannot be listed. No price is shown here; Auctionator already prints its own above.
+Assess.AUCTION_MAX_AGE = 3 -- days
+Assess.AUCTION_MARGIN = 1.5 -- times the vendor price, after the cut
+Assess.AUCTION_CUT = 0.05
+
+function Assess.MarkAuction(result, item)
+	if not result or result.action ~= "VENDOR" or item.isBound == true or (item.sellPrice or 0) <= 0 then
+		return
+	end
+	local price, age = ns.Compat.AuctionPrice(item.itemID)
+	if price and age and age <= Assess.AUCTION_MAX_AGE
+		and price * (1 - Assess.AUCTION_CUT) >= item.sellPrice * Assess.AUCTION_MARGIN then
+		result.auction = true
+	end
+end
+
 function Assess.Run(snapshot)
 	local ctx = ContextFor(snapshot)
 	local settings = Assess.Settings()
@@ -109,6 +127,7 @@ function Assess.Run(snapshot)
 		for _, group in ipairs(groups or {}) do
 			local item = Assess.ItemFromGroup(group, location)
 			local result = ns.Engine.Assess(item, ctx, settings)
+			Assess.MarkAuction(result, item)
 			if result.unplaced then
 				out.unplaced[#out.unplaced + 1] = { group = group, location = item.location, result = result }
 				out.byItem[group.itemID] = out.byItem[group.itemID] or result
@@ -174,6 +193,7 @@ function Assess.ForItem(itemID)
 		useText = ns.Compat.UseText(itemID),
 	}
 	local result = ns.Engine.Assess(item, current.ctx, Assess.Settings())
+	Assess.MarkAuction(result, item)
 	if not result.action and not result.unplaced then
 		result = false
 	end
@@ -221,6 +241,7 @@ local AFTER = {
 	VENDOR = "It has no other use: sell it to a vendor.",
 	tradable = "It has no other use: sell it to a vendor, or on the auction house if it is worth more there.",
 	gear = "It is gear, so you may still want to wear it. Your call.",
+	auction = "It has no other use: sell it on the auction house, it is worth more there.",
 }
 
 local SENTENCES = {
@@ -309,9 +330,13 @@ local SENTENCES = {
 			local verb = result.action == "VENDOR" and "sell it to a vendor" or "throw it away"
 			return ("%s Level %d gear you have outgrown: %s."):format(first, result.gearLevel or 0, verb)
 		end
-		return first .. " " .. (AFTER[result.afterWhy or result.action] or "")
+		local after = result.auction and "auction" or result.afterWhy or result.action
+		return first .. " " .. (AFTER[after] or "")
 	end,
-	VENDOR_JUNK = function()
+	VENDOR_JUNK = function(result)
+		if result.auction then
+			return "Grey item. Sell it on the auction house, it is worth more there."
+		end
 		return "Grey item. Sell it to any vendor."
 	end,
 	CLASS_QUEST_ITEM = function(result)

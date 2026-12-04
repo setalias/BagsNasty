@@ -20,6 +20,9 @@ what to do with your quest items.
   you turn the quest in, those items can go, even for Forever quests QuestieDB does not know.
 - QuestieDB is a required dependency on CurseForge, so it installs with Bags Nasty. A login
   notice says so if it is missing.
+- Sell says "auction house" instead of "vendor" when Auctionator has seen the item in the last
+  3 days and it fetches well over the vendor price after the house's cut. No price is repeated,
+  since Auctionator already shows its own.
 - `/bn spec`: reads both spec slots and their talent trees, and lets you name each slot.
 
 - `/bn` summary of bag slots, items, quests and verdicts.
