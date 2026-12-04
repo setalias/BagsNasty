@@ -4,6 +4,7 @@
 --   For "Arcanic Systems Manual", a level 20 quest. You are 49: turn it in if you pass by, ...
 --   Deliver to Owen Thadd (Librarian), Undercity 73.2, 33.6
 --
+-- The lines go at the bottom, under a blank line, after anything other addons add.
 -- Only reads what the last scan worked out, plus a lookup for items you do not carry (out of
 -- combat). Turned off with /bn tooltip off.
 
@@ -40,21 +41,59 @@ local function IsCompare(tooltip)
 	return tooltip == _G.ShoppingTooltip1 or tooltip == _G.ShoppingTooltip2
 end
 
+-- Lines go at the very bottom: they are added one frame after the tooltip is built, after the
+-- lines other addons add when it shows, with a blank line above them. A token per tooltip makes
+-- sure a tooltip that was cleared or rebuilt in between is left alone.
+local tokens = setmetatable({}, { __mode = "k" })
+local hooked = setmetatable({}, { __mode = "k" })
+
+local function Bump(tooltip)
+	tokens[tooltip] = (tokens[tooltip] or 0) + 1
+	return tokens[tooltip]
+end
+
+local function Append(tooltip, token, lines)
+	if tokens[tooltip] ~= token then
+		return -- cleared or showing something else now
+	end
+	if type(tooltip.IsShown) == "function" and not tooltip:IsShown() then
+		return
+	end
+	Bump(tooltip) -- once per build
+	tooltip:AddLine(" ")
+	for _, line in ipairs(lines) do
+		tooltip:AddLine(line[1], line[2], line[3], line[4], true)
+	end
+	tooltip:Show() -- resize to fit the new lines
+end
+
 local function Add(tooltip, itemID)
-	itemID = ns.Number(itemID)
-	if not itemID or not tooltip or IsCompare(tooltip) then
+	if not tooltip or IsCompare(tooltip) then
 		return
 	end
 	if type(tooltip.IsForbidden) == "function" and tooltip:IsForbidden() then
+		return
+	end
+	if not hooked[tooltip] and type(tooltip.HookScript) == "function" then
+		hooked[tooltip] = true
+		pcall(tooltip.HookScript, tooltip, "OnTooltipCleared", Bump)
+		pcall(tooltip.HookScript, tooltip, "OnHide", Bump)
+	end
+	local token = Bump(tooltip)
+	itemID = ns.Number(itemID)
+	if not itemID then
 		return
 	end
 	local lines = Tooltip.LinesFor(itemID)
 	if not lines then
 		return
 	end
-	for _, line in ipairs(lines) do
-		tooltip:AddLine(line[1], line[2], line[3], line[4], true)
-	end
+	C_Timer.After(0, function()
+		local ok, err = pcall(Append, tooltip, token, lines)
+		if not ok then
+			ns.lastError = "tooltip: " .. tostring(err)
+		end
+	end)
 end
 
 local function ItemIDFromLink(link)

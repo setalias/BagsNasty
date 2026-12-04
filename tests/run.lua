@@ -928,7 +928,23 @@ test("export lists verdicts first, most protective first", function()
 end)
 
 local function FakeTooltip()
-	local t = { lines = {} }
+	local t = { lines = {}, shown = true, hooks = {} }
+	function t:IsShown()
+		return self.shown
+	end
+	function t:Show()
+		self.shown = true
+		self.resized = (self.resized or 0) + 1
+	end
+	function t:HookScript(script, fn)
+		self.hooks[script] = fn
+	end
+	function t:Clear()
+		self.lines = {}
+		if self.hooks.OnTooltipCleared then
+			self.hooks.OnTooltipCleared(self)
+		end
+	end
 	function t:AddLine(text, r, g, b, wrap)
 		self.lines[#self.lines + 1] = { text = text, r = r, g = g, b = b, wrap = wrap }
 	end
@@ -938,7 +954,9 @@ local function FakeTooltip()
 	function t:Text()
 		local out = {}
 		for _, l in ipairs(self.lines) do
-			out[#out + 1] = l.text
+			if l.text ~= " " then
+				out[#out + 1] = l.text
+			end
 		end
 		return table.concat(out, "\n")
 	end
@@ -952,6 +970,10 @@ test("item tooltips show the verdict, why and where to deliver", function()
 	eq(#Mock.tooltipCalls, 1)
 	local tip = FakeTooltip()
 	Mock.tooltipCalls[1].fn(tip, { id = 209847 })
+	eq(#tip.lines, 0, "nothing until the next frame")
+	Mock.RunTimers()
+	eq(tip.lines[1].text, " ", "blank line first")
+	eq(tip.resized, 1, "tooltip resized once")
 	local text = tip:Text()
 	has(text, "Bags Nasty: Your call")
 	has(text, "Deliver to Owen Thadd (Librarian), Undercity")
@@ -961,14 +983,29 @@ test("item tooltips show the verdict, why and where to deliver", function()
 	ns.ScanNow("test")
 	tip = FakeTooltip()
 	Mock.tooltipCalls[1].fn(tip, { id = 5001 })
+	Mock.RunTimers()
 	has(tip:Text(), "Bags Nasty: Trash")
+	-- Cleared before the next frame (moved to another item or a spell): nothing is added.
+	tip = FakeTooltip()
+	Mock.tooltipCalls[1].fn(tip, { id = 5001 })
+	tip:Clear()
+	Mock.RunTimers()
+	eq(#tip.lines, 0, "cleared tooltip left alone")
+	-- Hidden before the next frame: nothing is added.
+	tip = FakeTooltip()
+	Mock.tooltipCalls[1].fn(tip, { id = 5001 })
+	tip.shown = false
+	Mock.RunTimers()
+	eq(#tip.lines, 0, "hidden tooltip left alone")
 	-- Plain items add nothing; turned off adds nothing.
 	tip = FakeTooltip()
 	Mock.tooltipCalls[1].fn(tip, { id = 2589 })
+	Mock.RunTimers()
 	eq(#tip.lines, 0)
 	SlashCmdList.BAGSNASTY("tooltip off")
 	tip = FakeTooltip()
 	Mock.tooltipCalls[1].fn(tip, { id = 209847 })
+	Mock.RunTimers()
 	eq(#tip.lines, 0)
 end)
 
@@ -979,6 +1016,7 @@ test("tooltips read no new items in combat", function()
 	state.combat = true
 	local tip = FakeTooltip()
 	Mock.tooltipCalls[1].fn(tip, { id = 5001 })
+	Mock.RunTimers()
 	eq(#tip.lines, 0)
 	ok(ns, "loaded")
 end)
@@ -987,6 +1025,7 @@ test("a secret item id on a tooltip is ignored", function()
 	Mock.Login(QuestWorld())
 	local tip = FakeTooltip()
 	Mock.tooltipCalls[1].fn(tip, { id = Mock.SECRET })
+	Mock.RunTimers()
 	eq(#tip.lines, 0)
 end)
 
