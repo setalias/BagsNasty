@@ -72,10 +72,14 @@ function Export.StackLine(stack)
 	local item = stack.item or {}
 	local quest = stack.quest or {}
 	local questText = "-"
+	-- The client's own flag marks items a quest in the log wants; the item class says what the
+	-- item is. Both are shown, since a quest-class item no current quest wants has only the class.
 	if quest.questID then
 		questText = "starts " .. quest.questID .. (quest.isActive and " (active)" or "")
 	elseif quest.isQuestItem then
-		questText = "quest item"
+		questText = "for a quest"
+	elseif item.classID == 12 then
+		questText = "quest class"
 	end
 	local bound = stack.isBound
 	local where = stack.location == "keyring" and "key" or tostring(stack.bag)

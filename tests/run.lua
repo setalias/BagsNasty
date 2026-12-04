@@ -364,6 +364,16 @@ test("export lists items and quests with client details, without name or realm",
 	hasnt(text, "GetRealmName")
 end)
 
+test("export tells quest-class items apart from items a current quest wants", function()
+	local state = Mock.DefaultState()
+	Mock.Put(state, 0, 1, 17191, 1, { name = "Scepter of Celebras", quality = 3, classID = 12 }, { bound = true })
+	Mock.Put(state, 0, 2, 3917, 1, { name = "Singing Blue Crystal", quality = 1, classID = 12 }, { questItem = true })
+	local ns = Mock.Login(state)
+	local text = ns.Export.Full(ns.snapshot)
+	has(text, "| quest class | 0c | Scepter of Celebras")
+	has(text, "| for a quest | 0c | Singing Blue Crystal")
+end)
+
 test("export escapes the | character", function()
 	local state = Mock.DefaultState()
 	Mock.Put(state, 0, 1, 7000, 1, { name = "Odd|Name", quality = 1, sellPrice = 1 })
