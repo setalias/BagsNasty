@@ -192,6 +192,7 @@ Engine.REASONS = {
 	QUEST_COMPLETED = { nil, false, "High" }, -- its action depends on the item, see below
 	VENDOR_JUNK = { "VENDOR", false, "High" },
 	UNKNOWN_USE = { "REVIEW", true, "Low" },
+	CLASS_QUEST_ITEM = { "REVIEW", true, "Medium" },
 }
 
 local CONFIDENCE_RANK = { High = 1, Medium = 2, Low = 3, Unknown = 4 }
@@ -366,6 +367,7 @@ function Engine.Assess(item, ctx, settings)
 				questLevel = Nonzero(q.questLevel) and q.questLevel or nil,
 				requiredLevel = Nonzero(q.requiredLevel) and q.requiredLevel or nil,
 				reputationReward = q.reputationReward,
+				classQuest = Nonzero(q.requiredClasses),
 			}
 			has[state] = true
 			if state == "OPEN" and role == "starts" then
@@ -400,6 +402,15 @@ function Engine.Assess(item, ctx, settings)
 				Add(result, "QUEST_INDEX_PENDING")
 				result.missing[#result.missing + 1] = "quest_index"
 			elseif has.COMPLETED or has.CLOSED then
+				-- Items from class quests are often irreplaceable and needed again later in ways the
+				-- data does not record, so they are never trash.
+				for _, q in ipairs(result.quests) do
+					if q.classQuest then
+						Add(result, "CLASS_QUEST_ITEM")
+						result.classQuestName = q.name
+						break
+					end
+				end
 				if item.classID == CLASS_KEY then
 					Add(result, "QUEST_KEY") -- a key may still open a door or a chest
 				elseif item.isCraftingReagent then

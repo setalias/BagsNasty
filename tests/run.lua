@@ -676,6 +676,11 @@ local function QuestWorld()
 			[635] = { name = "Crystal in the Mountains", questLevel = 35, startedBy = { nil, nil, { 4614 } },
 				sourceItemId = 4614 },
 			[1008] = { name = "A Gift of Gear", questLevel = 30, startedBy = { nil, nil, { 5008 } } },
+			[3517] = { name = "Stealing Knowledge", questLevel = 52, objectives = { nil, nil, { { 10538 } } } },
+			[3518] = { name = "Delivery to Magatha", questLevel = 52, sourceItemId = 10538, preQuestSingle = { 3517 },
+				finishedBy = { { 4046 } } },
+			[1011] = { name = "Gahz'ridian", questLevel = 46, sourceItemId = 5011, objectives = { nil, nil, { { 8072 } } } },
+			[1010] = { name = "Shaman Calling", questLevel = 30, requiredClasses = 64, objectives = { nil, nil, { { 5010 } } } },
 			[1007] = { name = "A Sealed Letter", questLevel = 48, startedBy = { nil, nil, { 5007 } },
 				finishedBy = { { 3000 } } },
 		},
@@ -686,6 +691,8 @@ local function QuestWorld()
 				spawns = { [1497] = { { 73.2, 33.6 } } }, friendlyToFaction = "H" },
 			[211033] = { name = "Garion Wendell", subName = "Librarian", zoneID = 1519,
 				spawns = { [1519] = { { 52.6, 72.4 } } }, friendlyToFaction = "A" },
+			[4046] = { name = "Magatha Grimtotem", subName = "Elder Crone", zoneID = 1638,
+				spawns = { [1638] = { { 70.2, 31.4 } } }, friendlyToFaction = "H" },
 			[3000] = { name = "Gruff Courier", zoneID = 17, spawns = { [17] = { { 51.0, 30.2 } } }, friendlyToFaction = "AH" },
 		},
 	}
@@ -973,7 +980,9 @@ test("item tooltips show the verdict, why and where to deliver", function()
 	eq(tip.lines[1].text, " ", "blank line first")
 	eq(tip.resized, nil, "no re-layout: that made tooltips flicker")
 	local text = tip:Text()
-	has(text, "Bags Nasty: Your call")
+	has(text, "Your call:|r For \"Arcanic Systems Manual\"")
+	hasnt(text, "Bags Nasty:")
+	has(text, "INV_Misc_Bag_08")
 	has(text, "Deliver to Owen Thadd (Librarian), Undercity")
 	-- Not carried, but QuestieDB knows it: worked out on hover, out of combat.
 	state.items[5001] = TOKEN
@@ -982,7 +991,7 @@ test("item tooltips show the verdict, why and where to deliver", function()
 	tip = FakeTooltip()
 	Mock.tooltipCalls[1].fn(tip, { id = 5001 })
 	Mock.RunTimers()
-	has(tip:Text(), "Bags Nasty: Trash")
+	has(tip:Text(), "Trash:|r")
 	-- Plain items add nothing; turned off adds nothing.
 	tip = FakeTooltip()
 	Mock.tooltipCalls[1].fn(tip, { id = 2589 })
@@ -1025,6 +1034,45 @@ test("a secret item id on a tooltip is ignored", function()
 	eq(#tip.lines, 0)
 end)
 
+test("a tablet kept for a later delivery quest is not trash after the quest that found it", function()
+	local state = QuestWorld()
+	state.areas[1638] = "Thunder Bluff"
+	state.completed = { [3517] = true }
+	Mock.Put(state, 0, 1, 10538, 1, { name = "Tablet of Beth'Amara", quality = 1, sellPrice = 0, classID = 12 })
+	local ns = Mock.Login(state)
+	local v = Verdict(ns, 10538)
+	eq(v.action, "KEEP")
+	eq(v.decidedBy, "FUTURE_QUEST_REQUIRED")
+	has(ns.Assess.TurninLine(v), "Magatha Grimtotem (Elder Crone), Thunder Bluff")
+end)
+
+test("an item the quest handed you is kept while the quest is in your log", function()
+	local state = QuestWorld()
+	state.quests = { { questID = 1011, title = "Gahz'ridian", level = 46, objectives = {
+		{ text = "Gahz'ridian Ornament: 3/30", type = "item", finished = false },
+	} } }
+	Mock.Put(state, 0, 1, 5011, 1, { name = "Gahz'ridian Detector", quality = 1, sellPrice = 0, classID = 15 })
+	local ns = Mock.Login(state)
+	eq(Verdict(ns, 5011).action, "KEEP")
+	eq(Verdict(ns, 5011).decidedBy, "ACTIVE_QUEST_REQUIRED")
+	state.quests = {}
+	state.completed = { [1011] = true }
+	ns.ScanNow("test")
+	eq(Verdict(ns, 5011).action, "DISCARD", "done with it once the quest is turned in")
+end)
+
+test("an item from a finished class quest is never trash", function()
+	local state = QuestWorld()
+	state.completed = { [1010] = true }
+	Mock.Put(state, 0, 1, 5010, 1, { name = "Totem of the Calling", quality = 1, sellPrice = 0, classID = 12 },
+		{ bound = true })
+	local ns = Mock.Login(state)
+	local v = Verdict(ns, 5010)
+	eq(v.action, "REVIEW")
+	eq(v.decidedBy, "CLASS_QUEST_ITEM")
+	has(ns.Assess.Explain(v).why, "Class quest items often cannot be replaced")
+end)
+
 -- ---------------------------------------------------------------- items no quest explains
 
 local MALLET = { name = "Witherbark Mallet", quality = 1, sellPrice = 0, classID = 0, subclassID = 8,
@@ -1054,7 +1102,7 @@ test("an odd item nothing explains says no verdict yet, in the tooltip and the e
 	eq(Verdict(ns, 118), nil, "everyday consumables are not flagged")
 	local tip = FakeTooltip()
 	Mock.tooltipCalls[1].fn(tip, { id = 7777 })
-	has(tip:Text(), "Bags Nasty: No verdict yet")
+	has(tip:Text(), "No verdict yet: Not tied to any quest Bags Nasty knows.")
 	has(tip:Text(), "Not tied to any quest Bags Nasty knows")
 	tip = FakeTooltip()
 	Mock.tooltipCalls[1].fn(tip, { id = 118 })

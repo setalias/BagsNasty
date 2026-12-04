@@ -305,6 +305,11 @@ local SENTENCES = {
 	VENDOR_JUNK = function()
 		return "Grey item. Sell it to any vendor."
 	end,
+	CLASS_QUEST_ITEM = function(result)
+		local name = result.classQuestName and ("\"" .. Esc(result.classQuestName) .. "\"") or "done"
+		return ("From a class quest (%s). Class quest items often cannot be replaced, so keep it unless you are sure.")
+			:format(name)
+	end,
 	UNKNOWN_USE = function(result)
 		return ("Not tied to any quest Bags Nasty knows, but it does something: \"%s\" Check before you toss it."):format(
 			Esc(result.useText or "?"))
@@ -370,7 +375,7 @@ function Assess.RewardLine(result)
 end
 
 -- Everything worth saying about a verdict: { label, why = sentence, lines = { ... } }.
-Assess.UNPLACED_TEXT = "Not tied to any quest Bags Nasty knows. Bags Nasty cannot place this item yet."
+Assess.UNPLACED_TEXT = "Not tied to any quest Bags Nasty knows."
 
 function Assess.Explain(result, snapshot)
 	snapshot = snapshot or ns.snapshot

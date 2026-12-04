@@ -17,6 +17,15 @@ local WHITE = { 0.9, 0.9, 0.9 }
 local GREY = { 0.7, 0.7, 0.7 }
 
 -- Lines to add for an item id: { { text, r, g, b }, ... }, or nil.
+-- A small bag icon marks the lines as Bags Nasty's, instead of the addon's name.
+Tooltip.ICON = "|TInterface\\Icons\\INV_Misc_Bag_08:0|t "
+
+local function Hex(c)
+	return ("|cff%02x%02x%02x"):format(c[1] * 255, c[2] * 255, c[3] * 255)
+end
+
+-- Lines to add for an item id: { { text, r, g, b }, ... }, or nil. The first line is the verdict in
+-- its color followed by the reason; details follow in grey.
 function Tooltip.LinesFor(itemID)
 	if not ns.db or ns.db.tooltips == false then
 		return nil
@@ -27,18 +36,14 @@ function Tooltip.LinesFor(itemID)
 	end
 	local info = ns.Assess.Explain(result)
 	if result.unplaced then
-		return {
-			{ ns.TITLE .. ": " .. info.label, GREY[1], GREY[2], GREY[3] },
-			{ info.why, GREY[1], GREY[2], GREY[3] },
-		}
+		return { { Tooltip.ICON .. info.label .. ": " .. info.why, GREY[1], GREY[2], GREY[3] } }
 	end
 	if not result.action then
 		return nil
 	end
 	local color = ns.Assess.COLORS[info.action] or WHITE
 	local lines = {
-		{ ns.TITLE .. ": " .. info.label, color[1], color[2], color[3] },
-		{ info.why, WHITE[1], WHITE[2], WHITE[3] },
+		{ Tooltip.ICON .. Hex(color) .. info.label .. ":|r " .. info.why, WHITE[1], WHITE[2], WHITE[3] },
 	}
 	for _, text in ipairs(info.lines) do
 		lines[#lines + 1] = { text, GREY[1], GREY[2], GREY[3] }
