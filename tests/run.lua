@@ -931,7 +931,7 @@ test("sell says auction house only when Auctionator's recent price clearly beats
 		[3302] = { 140, 1 }, -- worth a little more, not enough after the cut
 	})
 	local ns = Mock.Login(state)
-	has(ns.Assess.Explain(Verdict(ns, 3301)).why, "Sell it on the auction house")
+	has(ns.Assess.Explain(Verdict(ns, 3301)).why, "Grey item. Sell on auction.")
 	eq(ns.Assess.Explain(Verdict(ns, 3301)).label, "Sell")
 	has(ns.Assess.Explain(Verdict(ns, 3300)).why, "Sell it to any vendor")
 	has(ns.Assess.Explain(Verdict(ns, 3302)).why, "Sell it to any vendor")

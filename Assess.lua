@@ -241,7 +241,7 @@ local AFTER = {
 	VENDOR = "It has no other use: sell it to a vendor.",
 	tradable = "It has no other use: sell it to a vendor, or on the auction house if it is worth more there.",
 	gear = "It is gear, so you may still want to wear it. Your call.",
-	auction = "It has no other use: sell it on the auction house, it is worth more there.",
+	auction = "It has no other use: sell on auction.",
 }
 
 local SENTENCES = {
@@ -335,7 +335,7 @@ local SENTENCES = {
 	end,
 	VENDOR_JUNK = function(result)
 		if result.auction then
-			return "Grey item. Sell it on the auction house, it is worth more there."
+			return "Grey item. Sell on auction."
 		end
 		return "Grey item. Sell it to any vendor."
 	end,
