@@ -133,6 +133,19 @@ function Commands.Help()
 	ns.Print("/bn debug on|off - extra chat messages for troubleshooting")
 end
 
+-- /bn harvest [stop|clear|status]: the one-time item list builder, see Harvest.lua.
+function Commands.Harvest(arg)
+	if arg == "stop" then
+		ns.Harvest.Stop()
+	elseif arg == "clear" then
+		ns.Harvest.Clear()
+	elseif arg == "status" then
+		ns.Print(ns.Harvest.Status())
+	else
+		ns.Harvest.Start()
+	end
+end
+
 local ROUTES = {
 	[""] = Commands.Summary,
 	export = Commands.Export,
@@ -142,6 +155,7 @@ local ROUTES = {
 	tooltip = Commands.Tooltip,
 	spec = Commands.Spec,
 	tooltips = Commands.Tooltip,
+	harvest = Commands.Harvest,
 	help = Commands.Help,
 }
 

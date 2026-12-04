@@ -311,6 +311,22 @@ local function Install(state)
 		RequestLoadItemDataByID = function(id)
 			Mock.requested[id] = (Mock.requested[id] or 0) + 1
 		end,
+		-- Instant facts come from the client's own files, so they answer even before loading.
+		GetItemInfoInstant = function(id)
+			local i = state.items[id]
+			if not i then
+				return nil
+			end
+			return id, i.typeName or "Miscellaneous", i.subtypeName or "Junk", i.equipLoc or "", 134400,
+				i.classID or 15, i.subclassID or 0
+		end,
+		GetItemSpell = function(id)
+			local i = state.items[id]
+			if i and i.spellID then
+				return i.spellName, i.spellID
+			end
+			return nil
+		end,
 	}
 
 	_G.C_QuestLog = {

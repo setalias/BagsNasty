@@ -5,6 +5,7 @@ exclude_files = { "tools/**", ".luacheckrc" }
 -- Globals the addon defines.
 globals = {
 	"BagsNastyDB",
+	"BagsNastyHarvest",
 	"SLASH_BAGSNASTY1",
 	"SLASH_BAGSNASTY2",
 	"SlashCmdList",

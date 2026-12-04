@@ -6,7 +6,7 @@
 ## Category: Inventory
 ## IconTexture: Interface\Icons\INV_Misc_Bag_08
 ## OptionalDeps: QuestieDB, Auctionator, Pawn, Baganator
-## SavedVariables: BagsNastyDB
+## SavedVariables: BagsNastyDB, BagsNastyHarvest
 ## AddonCompartmentFunc: BagsNasty_OnCompartmentClick
 
 Core.lua
@@ -18,6 +18,7 @@ Engine.lua
 Assess.lua
 Export.lua
 Diagnostics.lua
+Harvest.lua
 Window.lua
 Tooltip.lua
 Commands.lua

@@ -961,6 +961,29 @@ test("a quest item QuestieDB does not know keeps when it does something", functi
 	has(ns.Assess.Explain(Verdict(ns, 9999)).why, "QuestieDB does not know yet")
 end)
 
+test("harvest collects the kinds of items quests hand out, and finishes", function()
+	local state = QuestWorld()
+	state.items[40] = { name = "Lower Map Fragment", quality = 1, sellPrice = 62, classID = 12, bindType = 0,
+		use = "Join together the Lower, Middle and Upper Map Fragments.", spellName = "Create Map", spellID = 11487 }
+	state.items[41] = { name = "Linen Cloth", quality = 1, sellPrice = 13, classID = 7 }
+	state.items[42] = { name = "Lost Key", quality = 1, classID = 13, loaded = false }
+	local ns = Mock.Login(state)
+	ns.Harvest.MAX_ID = 50
+	ns.Commands.Run("harvest")
+	Mock.RunTimers()
+	local h = BagsNastyHarvest
+	ok(h.done, "finished")
+	eq(h.items[40].name, "Lower Map Fragment")
+	eq(h.items[40].spellID, 11487)
+	eq(h.items[40].lines[1], "Use: Join together the Lower, Middle and Upper Map Fragments.")
+	eq(h.items[41], nil, "trade goods are skipped")
+	eq(h.items[42], nil, "never loaded")
+	eq(h.missing, 1)
+	eq(h.build, "71139")
+	ns.Commands.Run("harvest clear")
+	eq(BagsNastyHarvest, nil)
+end)
+
 test("protected items are kept whatever their quests say", function()
 	local state = QuestWorld()
 	Mock.Put(state, 0, 1, 6948, 1, { name = "Hearthstone", quality = 1, sellPrice = 0, classID = 15 })
