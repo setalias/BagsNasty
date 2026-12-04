@@ -261,6 +261,17 @@ local function Decide(result)
 	return result
 end
 
+local CLASS_TRADE_GOODS = 7
+local EVERYDAY_CONSUMABLES = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true, [6] = true, [7] = true }
+
+local function Material(item)
+	if item.classID == CLASS_QUEST then
+		return false
+	end
+	return item.classID == CLASS_TRADE_GOODS or item.isCraftingReagent == true
+		or (item.classID == 0 and EVERYDAY_CONSUMABLES[item.subclassID or -1] == true)
+end
+
 local function Equippable(item)
 	local loc = item.equipLoc
 	return type(loc) == "string" and loc ~= "" and loc ~= "INVTYPE_NON_EQUIP" and loc ~= "INVTYPE_NON_EQUIP_IGNORE"
@@ -342,6 +353,18 @@ function Engine.Assess(item, ctx, settings)
 	end
 
 	local links = ctx.Links and ctx.Links(item.itemID, item.startsQuest) or {}
+	-- Materials and everyday consumables are used by countless quests (cloth turn-ins, cooking
+	-- quests), so a quest only speaks for them while it is in the log. Otherwise they wait for
+	-- the version that judges materials.
+	if Material(item) and not logged then
+		local kept = {}
+		for _, link in ipairs(links) do
+			if ctx.Quest(link[1]).active then
+				kept[#kept + 1] = link
+			end
+		end
+		links = kept
+	end
 	if #links == 0 then
 		if item.classID == CLASS_QUEST and not logged then
 			if not ctx.available then

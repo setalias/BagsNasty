@@ -682,6 +682,8 @@ local function QuestWorld()
 			[1011] = { name = "Gahz'ridian", questLevel = 46, sourceItemId = 5011, objectives = { nil, nil, { { 8072 } } } },
 			[7067] = { name = "The Pariah's Instructions", questLevel = 48, objectives = { nil, nil, { { 17758 } } },
 				sourceItemId = 17781, requiredSourceItems = { 17757, 17761, 17762, 17763, 17764, 17765 } },
+			[1020] = { name = "Cloth Turn-in", questLevel = 30, questFlags = 4096, objectives = { nil, nil, { { 4338 } } } },
+			[1021] = { name = "Shredder Parts", questLevel = 40, objectives = { nil, nil, { { 3575 } } } },
 			[1010] = { name = "Shaman Calling", questLevel = 30, requiredClasses = 64, objectives = { nil, nil, { { 5010 } } } },
 			[1007] = { name = "A Sealed Letter", questLevel = 48, startedBy = { nil, nil, { 5007 } },
 				finishedBy = { { 3000 } } },
@@ -1083,6 +1085,20 @@ test("every piece of The Pariah's Instructions is kept while the quest is open, 
 	for _, id in ipairs(pieces) do
 		eq(Verdict(ns, id).action, "DISCARD", "piece " .. id .. " after turn-in")
 	end
+end)
+
+test("materials get a quest note only while that quest is in your log", function()
+	local state = QuestWorld()
+	Mock.Put(state, 0, 1, 4338, 20, { name = "Mageweave Cloth", quality = 1, sellPrice = 250, classID = 7 })
+	Mock.Put(state, 0, 2, 3575, 1, { name = "Iron Bar", quality = 1, sellPrice = 200, classID = 7, reagent = true })
+	local ns = Mock.Login(state)
+	eq(Verdict(ns, 4338), nil, "repeatable cloth turn-in: quiet")
+	eq(Verdict(ns, 3575), nil, "future quest: quiet")
+	state.quests = { { questID = 1021, title = "Shredder Parts", level = 40, objectives = {
+		{ text = "Iron Bar: 1/4", type = "item", finished = false },
+	} } }
+	ns.ScanNow("test")
+	eq(Verdict(ns, 3575).action, "KEEP", "quest in the log: keep")
 end)
 
 test("an item from a finished class quest is never trash", function()
