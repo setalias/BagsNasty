@@ -27,7 +27,12 @@ Diagnostics.APIS = {
 	"C_QuestLog.GetAllCompletedQuestIDs",
 	"C_SkillInfo.GetSkillLineInfoByID",
 	"C_Bank.FetchPurchasedBankTabIDs",
-	"C_SpecializationInfo.GetSpecialization",
+	"C_SpecializationInfo.GetActiveSpecGroup",
+	"C_Map.GetAreaInfo",
+	"C_Reputation.GetFactionDataByID",
+	"C_QuestLog.GetLogIndexForQuestID",
+	"C_QuestLog.IsRepeatableQuest",
+	"C_QuestLog.GetTitleForQuestID",
 	"C_AddOns.IsAddOnLoaded",
 	"C_AddOns.GetAddOnMetadata",
 	"C_Timer.After",
@@ -185,7 +190,37 @@ function Diagnostics.Report(snapshot)
 	end
 	table.sort(skillNames)
 	lines[#lines + 1] = "  skills: " .. (#skillNames > 0 and table.concat(skillNames, ", ") or "none read")
-	lines[#lines + 1] = "  specialization: " .. tostring(char.specialization or "unknown")
+	local spec = type(char.specialization) == "table" and char.specialization or {}
+	lines[#lines + 1] = "  active spec slot: " .. tostring(spec.group or "unknown")
+	for group = 1, 2 do
+		local name, source = ns.SpecName(group, snapshot)
+		local trees = {}
+		for _, tree in ipairs(spec.trees and spec.trees[group] or {}) do
+			trees[#trees + 1] = ("%s %s"):format(ns.EscapeText(tree.name), tostring(tree.points or "?"))
+		end
+		lines[#lines + 1] = ("  spec slot %d: %s%s; talent trees read: %s"):format(
+			group,
+			name and ns.EscapeText(name) or "unknown",
+			source == "set" and " (set with /bn spec)" or "",
+			#trees > 0 and table.concat(trees, ", ") or "none"
+		)
+	end
+	local index = ns.QuestData.index
+	local linked = 0
+	for _ in pairs(index.byItem) do
+		linked = linked + 1
+	end
+	lines[#lines + 1] = ("  quest index: %s, %d of %d quests read, %d items linked%s"):format(
+		index.state,
+		index.position or 0,
+		index.total or 0,
+		linked,
+		index.reason and (" (" .. ns.EscapeText(index.reason) .. ")") or ""
+	)
+	local counts = ns.Assess.CountsText(snapshot)
+	lines[#lines + 1] = "  verdicts: " .. (counts or "none")
+	local off = ns.db and ns.db.tooltips == false
+	lines[#lines + 1] = "  tooltips: " .. tostring(ns.Tooltip.path or "not set up") .. (off and ", turned off" or "")
 	lines[#lines + 1] = ""
 
 	lines[#lines + 1] = "Optional addons:"

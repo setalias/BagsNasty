@@ -643,6 +643,360 @@ test("diagnostics list keyring and bank details", function()
 	has(report, "bank bag ids the client offers: 6, 7, 8, 9, 10, 11")
 end)
 
+-- ---------------------------------------------------------------- quest assessment
+
+local SEED = { name = "Seed of Life", quality = 1, sellPrice = 0, classID = 12, typeName = "Quest", subtypeName = "Quest" }
+local BOOK = { name = "Arcanic Systems Manual", quality = 1, sellPrice = 0, classID = 5, typeName = "Reagent",
+	subtypeName = "Reagent" }
+local TOKEN = { name = "Dented Token", quality = 1, sellPrice = 0, classID = 12, typeName = "Quest", subtypeName = "Quest" }
+local TROPHY = { name = "Tusk Trophy", quality = 1, sellPrice = 40, classID = 15, typeName = "Miscellaneous",
+	subtypeName = "Other" }
+local LETTER = { name = "Sealed Letter", quality = 1, sellPrice = 0, classID = 12, typeName = "Quest", subtypeName = "Quest" }
+
+-- QuestieDB data for the quest tests. Field shapes follow QuestieDB's quest, item and NPC keys.
+local function QuestWorld()
+	local state = Mock.DefaultState()
+	state.level = 49
+	state.areas = { [1497] = "Undercity", [1519] = "Stormwind City", [17] = "The Barrens" }
+	state.factions = { [68] = "Undercity" }
+	state.questieData = {
+		quests = {
+			[7066] = { name = "Seed of Life", questLevel = 52, requiredLevel = 45, objectives = { nil, nil, { { 17760 } } },
+				finishedBy = { { 3516 } } },
+			[78145] = { name = "Arcanic Systems Manual", questLevel = 20, requiredLevel = 1,
+				objectives = { nil, nil, { { 209847 } } }, finishedBy = { { 211022, 211033 } },
+				reputationReward = { { 68, 250 } } },
+			[1001] = { name = "Tokens of the Past", questLevel = 30, objectives = { nil, nil, { { 5001 } } } },
+			[1002] = { name = "Old Trophies", questLevel = 30, objectives = { nil, nil, { { 5002 } } } },
+			[1003] = { name = "Daily Tokens", questLevel = 45, objectives = { nil, nil, { { 5003 } } },
+				questFlags = 4096 },
+			[1004] = { name = "Alliance Only", questLevel = 45, requiredRaces = 1, objectives = { nil, nil, { { 5004 } } } },
+			[1005] = { name = "Path A", questLevel = 45, exclusiveTo = { 1006 }, objectives = { nil, nil, { { 5005 } } } },
+			[1006] = { name = "Path B", questLevel = 45, exclusiveTo = { 1005 } },
+			[1007] = { name = "A Sealed Letter", questLevel = 48, startedBy = { nil, nil, { 5007 } },
+				finishedBy = { { 3000 } } },
+		},
+		items = {},
+		npcs = {
+			[3516] = { name = "Arch Druid Fandral Staghelm", zoneID = 1657, spawns = {}, friendlyToFaction = "A" },
+			[211022] = { name = "Owen Thadd", subName = "Librarian", zoneID = 1497,
+				spawns = { [1497] = { { 73.2, 33.6 } } }, friendlyToFaction = "H" },
+			[211033] = { name = "Garion Wendell", subName = "Librarian", zoneID = 1519,
+				spawns = { [1519] = { { 52.6, 72.4 } } }, friendlyToFaction = "A" },
+			[3000] = { name = "Gruff Courier", zoneID = 17, spawns = { [17] = { { 51.0, 30.2 } } }, friendlyToFaction = "AH" },
+		},
+	}
+	return state
+end
+
+local function Verdict(ns, itemID)
+	local a = ns.snapshot.assessment
+	return a and a.byItem[itemID]
+end
+
+test("quest index builds in slices after login and triggers a fresh assessment", function()
+	local state = QuestWorld()
+	for id = 20000, 20600 do
+		state.questieData.quests[id] = { name = "Filler " .. id, questLevel = 10 }
+	end
+	local ns = Mock.Login(state)
+	eq(ns.QuestData.index.state, "ready")
+	eq(ns.QuestData.index.position, ns.QuestData.index.total)
+	ok(ns.QuestData.index.byItem[209847], "book linked to its quest")
+	eq(ns.snapshot.assessment.quest.state, "ready", "assessment ran after the index was ready")
+end)
+
+test("an item in the bank for an active quest: keep it and take it out", function()
+	local state = QuestWorld()
+	state.bags[6] = { size = 28, family = 0, slots = {} }
+	state.purchasedTabs = { 6 }
+	Mock.Put(state, 6, 1, 17760, 1, SEED)
+	state.quests = { { questID = 7066, title = "Seed of Life", level = 52, objectives = {
+		{ text = "Seed of Life: 0/1", type = "item", finished = false },
+	} } }
+	local ns = Mock.Login(state)
+	Mock.Fire("BANKFRAME_OPENED")
+	Mock.RunTimers()
+	local v = Verdict(ns, 17760)
+	eq(v.action, "KEEP")
+	eq(v.location, "bank")
+	ok(v.takeFromBank, "take it from the bank")
+	local info = ns.Assess.Explain(v)
+	has(info.why, "Seed of Life")
+	has(table.concat(info.lines, "\n"), "It is in your bank: take it out.")
+	-- Seen later from the saved copy: still keep, still in the bank.
+	Mock.Fire("BANKFRAME_CLOSED")
+	ns.ScanNow("test")
+	eq(ns.snapshot.bank.status, "saved")
+	eq(Verdict(ns, 17760).action, "KEEP")
+	ok(Verdict(ns, 17760).takeFromBank)
+end)
+
+test("an outleveled library book reads review and says who takes it, with the reward", function()
+	local state = QuestWorld()
+	Mock.Put(state, 0, 1, 209847, 1, BOOK, { bound = true })
+	local ns = Mock.Login(state)
+	local v = Verdict(ns, 209847)
+	eq(v.action, "REVIEW")
+	eq(v.decidedBy, "QUEST_OUTLEVELED")
+	local info = ns.Assess.Explain(v)
+	has(info.why, "a level 20 quest. You are 49")
+	local extra = table.concat(info.lines, "\n")
+	has(extra, "Deliver to Owen Thadd (Librarian), Undercity 73.2, 33.6")
+	has(extra, "Rewards: 250 Undercity reputation")
+	hasnt(extra, "Garion Wendell", "Horde gets the Horde librarian")
+end)
+
+test("the same book is kept while its quest is still at your level, and Alliance gets Stormwind", function()
+	local state = QuestWorld()
+	state.level = 22
+	state.faction = "Alliance"
+	state.race = { "Human", "Human", 1 }
+	Mock.Put(state, 0, 1, 209847, 1, BOOK, { bound = true })
+	local ns = Mock.Login(state)
+	local v = Verdict(ns, 209847)
+	eq(v.action, "KEEP")
+	eq(v.decidedBy, "FUTURE_QUEST_REQUIRED")
+	has(ns.Assess.TurninLine(v), "Garion Wendell (Librarian), Stormwind City")
+end)
+
+test("outleveled can be turned off", function()
+	local state = QuestWorld()
+	state.savedDB = { version = 1, outleveledThreshold = 0 }
+	Mock.Put(state, 0, 1, 209847, 1, BOOK, { bound = true })
+	local ns = Mock.Login(state)
+	eq(Verdict(ns, 209847).action, "KEEP")
+end)
+
+test("only quest-class items are told to discard once their quest is done", function()
+	local state = QuestWorld()
+	state.completed = { [1001] = true, [1002] = true }
+	Mock.Put(state, 0, 1, 5001, 1, TOKEN)
+	Mock.Put(state, 0, 2, 5002, 1, TROPHY, { bound = true })
+	state.items[5003] = nil
+	local ns = Mock.Login(state)
+	eq(Verdict(ns, 5001).action, "DISCARD")
+	eq(Verdict(ns, 5001).confidence, "High")
+	eq(Verdict(ns, 5002).action, "VENDOR", "bound, sells: vendor, not discard")
+	eq(Verdict(ns, 5002).confidence, "Medium")
+end)
+
+test("a tradable non-quest item whose quest is done reads review", function()
+	local state = QuestWorld()
+	state.completed = { [1002] = true }
+	Mock.Put(state, 0, 1, 5002, 1, TROPHY, { bound = false })
+	local ns = Mock.Login(state)
+	eq(Verdict(ns, 5002).action, "REVIEW")
+end)
+
+test("repeatable quests keep their items", function()
+	local state = QuestWorld()
+	state.completed = { [1003] = true }
+	Mock.Put(state, 0, 1, 5003, 5, TOKEN)
+	local ns = Mock.Login(state)
+	eq(Verdict(ns, 5003).action, "KEEP")
+	eq(Verdict(ns, 5003).decidedBy, "REPEATABLE_QUEST")
+end)
+
+test("a quest for another race reads review, never discard", function()
+	local state = QuestWorld()
+	Mock.Put(state, 0, 1, 5004, 1, TOKEN)
+	local ns = Mock.Login(state)
+	eq(Verdict(ns, 5004).action, "REVIEW")
+	eq(Verdict(ns, 5004).decidedBy, "QUEST_NOT_FOR_YOU")
+end)
+
+test("a quest closed by the other path you took frees its item", function()
+	local state = QuestWorld()
+	state.completed = { [1006] = true }
+	Mock.Put(state, 0, 1, 5005, 1, TOKEN)
+	local ns = Mock.Login(state)
+	local v = Verdict(ns, 5005)
+	eq(v.action, "DISCARD")
+	has(ns.Assess.Explain(v).why, "out of reach")
+end)
+
+test("an item that starts a quest says use it, and who to bring it to", function()
+	local state = QuestWorld()
+	Mock.Put(state, 0, 1, 5007, 1, LETTER, { startsQuest = 1007 })
+	local ns = Mock.Login(state)
+	local v = Verdict(ns, 5007)
+	eq(v.action, "USE")
+	has(ns.Assess.Explain(v).why, "Starts \"A Sealed Letter\"")
+	has(ns.Assess.TurninLine(v), "Bring to Gruff Courier, The Barrens 51.0, 30.2")
+end)
+
+test("without QuestieDB quest items read review and nothing is discarded", function()
+	local state = Mock.DefaultState()
+	state.completed = { [1001] = true }
+	Mock.Put(state, 0, 1, 5001, 1, TOKEN)
+	local ns = Mock.Login(state)
+	eq(ns.QuestData.index.state, "unavailable")
+	local v = Verdict(ns, 5001)
+	eq(v.action, "REVIEW")
+	eq(v.decidedBy, "QUEST_DATA_UNAVAILABLE")
+	has(ns.Assess.Explain(v).why, "QuestieDB is not installed")
+end)
+
+test("while the quest index is loading nothing is discarded", function()
+	local state = QuestWorld()
+	state.completed = { [1001] = true }
+	Mock.Put(state, 0, 1, 5001, 1, TOKEN)
+	local ns = Mock.Boot(state)
+	Mock.Fire("PLAYER_LOGIN")
+	eq(ns.QuestData.index.state, "building")
+	ns.ScanNow("test")
+	eq(Verdict(ns, 5001).action, "REVIEW")
+	eq(Verdict(ns, 5001).decidedBy, "QUEST_INDEX_PENDING")
+	Mock.RunTimers()
+	eq(Verdict(ns, 5001).action, "DISCARD", "decided once the index is ready")
+end)
+
+test("the quest log keeps a Forever quest item QuestieDB does not know", function()
+	local state = QuestWorld()
+	Mock.Put(state, 0, 1, 7001, 4, { name = "Riverglade Reed", quality = 1, sellPrice = 0, classID = 12 })
+	state.quests = { { questID = 90012, title = "A Forever Quest", level = 48, objectives = {
+		{ text = "4/4 Riverglade Reed", type = "item", finished = true },
+	} } }
+	local ns = Mock.Login(state)
+	local v = Verdict(ns, 7001)
+	eq(v.action, "KEEP")
+	eq(v.decidedBy, "QUEST_LOG_OBJECTIVE")
+	has(ns.Assess.Explain(v).why, "\"A Forever Quest\" (4/4)")
+end)
+
+test("grey junk reads vendor and plain items get no verdict", function()
+	local state = QuestWorld()
+	Mock.Put(state, 0, 1, 3300, 3, FANG)
+	Mock.Put(state, 0, 2, 2589, 20, LINEN)
+	local ns = Mock.Login(state)
+	eq(Verdict(ns, 3300).action, "VENDOR")
+	eq(Verdict(ns, 2589), nil)
+	eq(ns.snapshot.assessment.counts.none, 1)
+end)
+
+test("protected items are kept whatever their quests say", function()
+	local state = QuestWorld()
+	Mock.Put(state, 0, 1, 6948, 1, { name = "Hearthstone", quality = 1, sellPrice = 0, classID = 15 })
+	local ns = Mock.Login(state)
+	eq(Verdict(ns, 6948).action, "KEEP")
+end)
+
+test("export lists verdicts first, most protective first", function()
+	local state = QuestWorld()
+	state.completed = { [1001] = true }
+	Mock.Put(state, 0, 1, 5001, 1, TOKEN)
+	Mock.Put(state, 0, 2, 209847, 1, BOOK, { bound = true })
+	Mock.Put(state, 0, 3, 3300, 3, FANG)
+	local ns = Mock.Login(state)
+	local text = ns.Export.Full(ns.snapshot)
+	has(text, "== Assessment ==")
+	local review = text:find("Review | Arcanic Systems Manual | x1 | bags | Low", 1, true)
+	local vendor = text:find("Vendor | Broken Fang", 1, true)
+	local discard = text:find("Discard | Dented Token", 1, true)
+	ok(review and vendor and discard, "all three listed")
+	ok(review < vendor and vendor < discard, "ordered keep to discard")
+	has(text, "Deliver to Owen Thadd")
+	SlashCmdList.BAGSNASTY("")
+	ok(chatHas("Verdicts: 1 review, 1 vendor, 1 discard"), "summary counts")
+	local report = ns.Diagnostics.Report(ns.snapshot)
+	has(report, "quest index: ready")
+	has(report, "tooltips: TooltipDataProcessor")
+end)
+
+local function FakeTooltip()
+	local t = { lines = {} }
+	function t:AddLine(text, r, g, b, wrap)
+		self.lines[#self.lines + 1] = { text = text, r = r, g = g, b = b, wrap = wrap }
+	end
+	function t:IsForbidden()
+		return false
+	end
+	function t:Text()
+		local out = {}
+		for _, l in ipairs(self.lines) do
+			out[#out + 1] = l.text
+		end
+		return table.concat(out, "\n")
+	end
+	return t
+end
+
+test("item tooltips show the verdict, why and where to deliver", function()
+	local state = QuestWorld()
+	Mock.Put(state, 0, 1, 209847, 1, BOOK, { bound = true })
+	local ns = Mock.Login(state)
+	eq(#Mock.tooltipCalls, 1)
+	local tip = FakeTooltip()
+	Mock.tooltipCalls[1].fn(tip, { id = 209847 })
+	local text = tip:Text()
+	has(text, "Bags Nasty: Review")
+	has(text, "Deliver to Owen Thadd (Librarian), Undercity")
+	-- Not carried, but QuestieDB knows it: worked out on hover, out of combat.
+	state.items[5001] = TOKEN
+	state.completed = { [1001] = true }
+	ns.ScanNow("test")
+	tip = FakeTooltip()
+	Mock.tooltipCalls[1].fn(tip, { id = 5001 })
+	has(tip:Text(), "Bags Nasty: Discard")
+	-- Plain items add nothing; turned off adds nothing.
+	tip = FakeTooltip()
+	Mock.tooltipCalls[1].fn(tip, { id = 2589 })
+	eq(#tip.lines, 0)
+	SlashCmdList.BAGSNASTY("tooltip off")
+	tip = FakeTooltip()
+	Mock.tooltipCalls[1].fn(tip, { id = 209847 })
+	eq(#tip.lines, 0)
+end)
+
+test("tooltips read no new items in combat", function()
+	local state = QuestWorld()
+	state.items[5001] = TOKEN
+	local ns = Mock.Login(state)
+	state.combat = true
+	local tip = FakeTooltip()
+	Mock.tooltipCalls[1].fn(tip, { id = 5001 })
+	eq(#tip.lines, 0)
+	ok(ns, "loaded")
+end)
+
+test("a secret item id on a tooltip is ignored", function()
+	Mock.Login(QuestWorld())
+	local tip = FakeTooltip()
+	Mock.tooltipCalls[1].fn(tip, { id = Mock.SECRET })
+	eq(#tip.lines, 0)
+end)
+
+-- ---------------------------------------------------------------- spec slots
+
+test("both spec slots are read from talents and can be named by hand", function()
+	local state = QuestWorld()
+	state.specGroup = 1
+	state.talents = {
+		{ { "Elemental", 0 }, { "Enhancement", 11 }, { "Restoration", 31 } },
+		{ { "Elemental", 5 }, { "Enhancement", 37 }, { "Restoration", 0 } },
+	}
+	local ns = Mock.Login(state)
+	local report = ns.Diagnostics.Report(ns.snapshot)
+	has(report, "active spec slot: 1")
+	has(report, "spec slot 1: Restoration; talent trees read: Elemental 0, Enhancement 11, Restoration 31")
+	has(report, "spec slot 2: Enhancement")
+	SlashCmdList.BAGSNASTY("spec 2 elemental")
+	eq(ns.SpecName(2), "Elemental")
+	has(ns.Diagnostics.Report(ns.snapshot), "spec slot 2: Elemental (set with /bn spec)")
+	SlashCmdList.BAGSNASTY("spec 2 clear")
+	eq(ns.SpecName(2), "Enhancement")
+	SlashCmdList.BAGSNASTY("spec")
+	ok(chatHas("Spec 1 (active): Restoration (from your talents)"), "listed")
+end)
+
+test("no talent API: spec slots read unknown until named", function()
+	local ns = Mock.Login(QuestWorld())
+	has(ns.Diagnostics.Report(ns.snapshot), "spec slot 1: unknown; talent trees read: none")
+	SlashCmdList.BAGSNASTY("spec 1 resto")
+	eq(ns.SpecName(1), "Resto")
+end)
+
 -- ---------------------------------------------------------------- robustness
 
 test("one failing event handler does not stop the others", function()

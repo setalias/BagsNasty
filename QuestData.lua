@@ -1,0 +1,390 @@
+-- QuestData: everything Bags Nasty asks of QuestieDB, through its public API only
+-- (LibQuestieDB / QuestDB / ItemDB / NpcDB, documented contract 4). No QuestieDB data is
+-- bundled; when QuestieDB is missing or too old, quest conclusions are switched off and quest
+-- items read REVIEW.
+--
+-- After login the item-to-quest index is built in slices (a few hundred quests per frame,
+-- paused in combat). Until it is complete, no verdict that allows getting rid of an item is
+-- given.
+--
+-- Link roles (how an item relates to a quest):
+--   objective  QuestDB.objectives[3]          an item the quest asks you to collect
+--   use        QuestDB.objectives[6][i][3]    an item used for a spell objective
+--   required   QuestDB.requiredSourceItems    carried but not an objective
+--   provided   QuestDB.sourceItemId           handed out when the quest is accepted
+--   starts     QuestDB.startedBy[3], ItemDB.startQuest, and the client's own slot flag
+--   related    ItemDB.relatedQuests
+--
+-- Quest-chain rules are adapted from KW Quest Trash by Krool (MIT); see THIRD_PARTY_NOTICES.md.
+
+local _, ns = ...
+
+local QuestData = {}
+ns.QuestData = QuestData
+
+local CONTRACT = 4
+local SLICE = 250 -- quests indexed per frame
+local PREREQ_DEPTH = 6
+
+local index = {
+	state = "idle", -- idle | building | ready | unavailable
+	reason = nil,
+	byItem = {}, -- [itemID] = { {questID, role}, ... }
+	position = 0,
+	total = 0,
+}
+QuestData.index = index
+
+local questCache = {} -- [questID] = static facts from QuestieDB (or false when unknown)
+local npcCache = {}
+
+local Number, String = ns.Number, ns.String
+
+-- -------------------------------------------------------------------- provider
+
+function QuestData.Provider()
+	local lib = LibQuestieDB
+	if type(lib) ~= "table" then
+		return nil, "QuestieDB is not installed."
+	end
+	if type(lib.RequireContract) ~= "function" then
+		return nil, "QuestieDB is too old."
+	end
+	local ok, passed, message = pcall(lib.RequireContract, CONTRACT)
+	if not ok or passed ~= true then
+		return nil, "QuestieDB is too old" .. (ok and message and (": " .. tostring(message)) or ".")
+	end
+	if type(QuestDB) ~= "table" or type(ItemDB) ~= "table" then
+		return nil, "QuestieDB did not load its data."
+	end
+	return lib
+end
+
+-- -------------------------------------------------------------------- index
+
+local function AddLink(itemID, questID, role)
+	itemID, questID = Number(itemID), Number(questID)
+	if not itemID or itemID == 0 or not questID or questID == 0 then
+		return
+	end
+	local list = index.byItem[itemID]
+	if not list then
+		list = {}
+		index.byItem[itemID] = list
+	end
+	for _, link in ipairs(list) do
+		if link[1] == questID then
+			return -- one link per quest; the first role found wins
+		end
+	end
+	list[#list + 1] = { questID, role }
+end
+
+local INDEX_FIELDS = { "objectives", "requiredSourceItems", "sourceItemId", "startedBy" }
+
+local function IndexQuest(questID)
+	local ok, v = pcall(QuestDB.GetAll, questID, INDEX_FIELDS)
+	if not ok or type(v) ~= "table" then
+		return
+	end
+	local objectives, required, provided, startedBy = v[1], v[2], v[3], v[4]
+	if type(objectives) == "table" then
+		for _, o in ipairs(objectives[3] or {}) do
+			if type(o) == "table" then
+				AddLink(o[1], questID, "objective")
+			end
+		end
+		for _, o in ipairs(objectives[6] or {}) do
+			if type(o) == "table" and Number(o[3]) and o[3] ~= 0 then
+				AddLink(o[3], questID, "use")
+			end
+		end
+	end
+	for _, itemID in ipairs(type(required) == "table" and required or {}) do
+		AddLink(itemID, questID, "required")
+	end
+	if Number(provided) and provided ~= 0 then
+		AddLink(provided, questID, "provided")
+	end
+	if type(startedBy) == "table" then
+		for _, itemID in ipairs(startedBy[3] or {}) do
+			AddLink(itemID, questID, "starts")
+		end
+	end
+end
+
+local function InCombat()
+	return type(InCombatLockdown) == "function" and InCombatLockdown() == true
+end
+
+local function Step()
+	if index.state ~= "building" then
+		return
+	end
+	if InCombat() then
+		C_Timer.After(1, Step) -- combat first: wait
+		return
+	end
+	local ids = index.ids
+	local last = math.min(index.position + SLICE, index.total)
+	for i = index.position + 1, last do
+		IndexQuest(ids[i])
+	end
+	index.position = last
+	if last >= index.total then
+		index.state = "ready"
+		index.ids = nil
+		wipe(questCache)
+		ns.Notify("QUEST_INDEX_READY")
+		return
+	end
+	C_Timer.After(0, Step)
+end
+
+-- Starts the background index build. Safe to call more than once.
+function QuestData.Start()
+	if index.state == "building" or index.state == "ready" then
+		return
+	end
+	local lib, reason = QuestData.Provider()
+	if not lib then
+		index.state, index.reason = "unavailable", reason
+		return
+	end
+	local ok, ids = pcall(QuestDB.GetAllIds)
+	if not ok or type(ids) ~= "table" then
+		index.state, index.reason = "unavailable", "QuestieDB did not list its quests."
+		return
+	end
+	index.ids, index.total, index.position = ids, #ids, 0
+	index.state, index.reason = "building", nil
+	C_Timer.After(0, Step)
+end
+
+function QuestData.IsReady()
+	return index.state == "ready"
+end
+
+-- -------------------------------------------------------------------- lookups
+
+-- Every quest linked to an item: { {questID, role}, ... }. Adds the quest the client says the
+-- item starts, when given.
+function QuestData.LinksFor(itemID, clientStartsQuest)
+	local out = {}
+	local seen = {}
+	local function Add(questID, role)
+		questID = Number(questID)
+		if questID and questID ~= 0 and not seen[questID] then
+			seen[questID] = true
+			out[#out + 1] = { questID, role }
+		end
+	end
+	for _, link in ipairs(index.byItem[itemID] or {}) do
+		Add(link[1], link[2])
+	end
+	if QuestData.Provider() then
+		local ok, v = pcall(ItemDB.GetAll, itemID, { "startQuest", "relatedQuests" })
+		if ok and type(v) == "table" then
+			Add(v[1], "starts")
+			for _, questID in ipairs(type(v[2]) == "table" and v[2] or {}) do
+				Add(questID, "related")
+			end
+		end
+	end
+	Add(clientStartsQuest, "starts")
+	return out
+end
+
+local QUEST_FIELDS = {
+	"name", "questLevel", "requiredLevel", "requiredRaces", "requiredClasses", "exclusiveTo",
+	"breadcrumbForQuestId", "requiredMaxLevel", "availableUntilCompleted", "preQuestGroup",
+	"preQuestSingle", "specialFlags", "questFlags", "zoneOrSort", "requiredSkill",
+	"requiredMinRep", "reputationReward", "finishedBy",
+}
+
+-- Static facts QuestieDB has for a quest, or nil when it does not know the quest.
+function QuestData.StaticQuest(questID)
+	local hit = questCache[questID]
+	if hit ~= nil then
+		return hit or nil
+	end
+	local facts = false
+	if QuestData.Provider() then
+		local ok, v = pcall(QuestDB.GetAll, questID, QUEST_FIELDS)
+		if ok and type(v) == "table" then
+			facts = {}
+			for i, field in ipairs(QUEST_FIELDS) do
+				facts[field] = v[i]
+			end
+		end
+	end
+	questCache[questID] = facts
+	return facts or nil
+end
+
+local function IsCompleted(questID)
+	local Q = C_QuestLog
+	if type(Q) == "table" and type(Q.IsQuestFlaggedCompleted) == "function" then
+		local ok, done = pcall(Q.IsQuestFlaggedCompleted, questID)
+		return ok and ns.Known(done) == true
+	end
+	return false
+end
+
+local function IsActive(questID)
+	local Q = C_QuestLog
+	if type(Q) == "table" and type(Q.GetLogIndexForQuestID) == "function" then
+		local ok, i = pcall(Q.GetLogIndexForQuestID, questID)
+		return ok and Number(i) ~= nil
+	end
+	return false
+end
+
+local function ClientRepeatable(questID)
+	local Q = C_QuestLog
+	if type(Q) == "table" and type(Q.IsRepeatableQuest) == "function" then
+		local ok, r = pcall(Q.IsRepeatableQuest, questID)
+		return ok and ns.Known(r) == true
+	end
+	return false
+end
+
+-- Everything the engine needs about one quest, static and live, or nil when QuestieDB does not
+-- know it (the engine then reads it as NO_DATA, but active and completed still come from the
+-- client).
+function QuestData.Quest(questID)
+	local static = QuestData.StaticQuest(questID)
+	local q = {
+		questID = questID,
+		inDB = static ~= nil,
+		completed = IsCompleted(questID),
+		active = IsActive(questID),
+		clientRepeatable = ClientRepeatable(questID),
+	}
+	if static then
+		for k, v in pairs(static) do
+			q[k] = v
+		end
+	end
+	if not q.name and type(C_QuestLog) == "table" and type(C_QuestLog.GetTitleForQuestID) == "function" then
+		local ok, title = pcall(C_QuestLog.GetTitleForQuestID, questID)
+		q.name = ok and String(title) or nil
+	end
+	return q
+end
+
+-- Who takes the quest in: { name, subName, zone, x, y } for the first NPC friendly to the
+-- player's faction (or the first one listed), or nil.
+function QuestData.Turnin(questID, faction)
+	local q = QuestData.StaticQuest(questID)
+	local npcs = q and type(q.finishedBy) == "table" and q.finishedBy[1]
+	if type(npcs) ~= "table" or #npcs == 0 or type(NpcDB) ~= "table" then
+		return nil
+	end
+	local side = faction == "Horde" and "H" or (faction == "Alliance" and "A" or nil)
+	local best
+	for _, npcID in ipairs(npcs) do
+		local npc = npcCache[npcID]
+		if npc == nil then
+			local ok, v = pcall(NpcDB.GetAll, npcID, { "name", "subName", "zoneID", "spawns", "friendlyToFaction" })
+			npc = false
+			if ok and type(v) == "table" and String(v[1]) then
+				npc = { name = v[1], subName = String(v[2]), zoneID = Number(v[3]), spawns = v[4], side = String(v[5]) }
+			end
+			npcCache[npcID] = npc
+		end
+		if npc then
+			local friendly = not side or not npc.side or npc.side == "AH" or npc.side == side
+			if friendly then
+				best = npc
+				break
+			end
+			best = best or npc
+		end
+	end
+	if not best then
+		return nil
+	end
+	local zone, x, y
+	if best.zoneID and best.zoneID ~= 0 and type(C_Map) == "table" and type(C_Map.GetAreaInfo) == "function" then
+		local ok, name = pcall(C_Map.GetAreaInfo, best.zoneID)
+		zone = ok and String(name) or nil
+	end
+	if type(best.spawns) == "table" then
+		local points = best.spawns[best.zoneID]
+		if type(points) ~= "table" then
+			local _, list = next(best.spawns)
+			points = list
+		end
+		if type(points) == "table" and type(points[1]) == "table" then
+			x, y = Number(points[1][1]), Number(points[1][2])
+		end
+	end
+	return { name = best.name, subName = best.subName, zone = zone, x = x, y = y }
+end
+
+-- A faction's name, or nil.
+function QuestData.FactionName(factionID)
+	local R = C_Reputation
+	if type(R) == "table" and type(R.GetFactionDataByID) == "function" then
+		local ok, data = pcall(R.GetFactionDataByID, factionID)
+		if ok and type(data) == "table" then
+			return String(data.name)
+		end
+	end
+	return nil
+end
+
+-- The context the engine reads: quest facts on demand, cached for one assessment pass.
+function QuestData.Context(snapshot)
+	local cache = {}
+	local ctx = {
+		available = QuestData.Provider() ~= nil,
+		ready = QuestData.IsReady(),
+		reason = index.reason,
+		character = snapshot.character,
+		questLog = snapshot.questLog,
+	}
+	function ctx.Quest(questID)
+		local q = cache[questID]
+		if not q then
+			q = QuestData.Quest(questID)
+			cache[questID] = q
+		end
+		return q
+	end
+	function ctx.Links(itemID, clientStartsQuest)
+		return QuestData.LinksFor(itemID, clientStartsQuest)
+	end
+	function ctx.Turnin(questID)
+		return QuestData.Turnin(questID, snapshot.character and snapshot.character.faction)
+	end
+	-- QuestieDB's own enums (LibQuestieDB.Enum, not the game's Enum table).
+	local function LibEnum(name)
+		local lib = LibQuestieDB
+		local enums = type(lib) == "table" and lib["Enum"]
+		return type(enums) == "table" and type(enums[name]) == "table" and enums[name] or nil
+	end
+	function ctx.RaceMask()
+		local raceID = snapshot.character and snapshot.character.raceID
+		local masks = LibEnum("raceMaskById")
+		return raceID and masks and Number(masks[raceID]) or nil
+	end
+	function ctx.ClassMask()
+		local classFile = snapshot.character and snapshot.character.classFile
+		local keys = LibEnum("classKeys")
+		local key = classFile == "DEATHKNIGHT" and "DEATH_KNIGHT" or classFile
+		return key and keys and Number(keys[key]) or nil
+	end
+	return ctx
+end
+
+QuestData.PREREQ_DEPTH = PREREQ_DEPTH
+
+ns.Listen("LOGIN", function()
+	QuestData.Start()
+end)
+
+ns.Listen("QUEST_INDEX_READY", function()
+	ns.RequestScan("quest index ready")
+end)

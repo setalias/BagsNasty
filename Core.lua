@@ -77,6 +77,8 @@ end
 
 local DEFAULTS = {
 	debug = false,
+	tooltips = true, -- verdict lines on item tooltips
+	outleveledThreshold = 10, -- a quest this many levels below you reads REVIEW; 0 turns it off
 }
 
 -- Fills in missing settings. A database from a newer or unknown format is set aside (kept under
@@ -98,6 +100,36 @@ function ns.InitDB()
 	BagsNastyDB = db
 	ns.db = db
 	return db
+end
+
+-- -------------------------------------------------------------------- per character
+
+-- This character's saved record (bank copy, spec names), or nil before the first scan.
+function ns.CharRecord(key)
+	key = key or (ns.snapshot and ns.snapshot.characterKey)
+	if not key or not ns.db then
+		return nil
+	end
+	ns.db.chars = ns.db.chars or {}
+	ns.db.chars[key] = ns.db.chars[key] or {}
+	return ns.db.chars[key]
+end
+
+-- What a spec slot (1 or 2) is: the name the player gave it with /bn spec, else the talent
+-- tree with the most points. Returns name, source ("set" | "talents") or nil.
+function ns.SpecName(group, snapshot)
+	snapshot = snapshot or ns.snapshot
+	local record = ns.CharRecord(snapshot and snapshot.characterKey)
+	local set = record and record.specNames and record.specNames[group]
+	if set then
+		return set, "set"
+	end
+	local spec = snapshot and snapshot.character and snapshot.character.specialization
+	local main = type(spec) == "table" and spec.main and spec.main[group]
+	if main then
+		return main, "talents"
+	end
+	return nil
 end
 
 -- -------------------------------------------------------------------- events
@@ -166,6 +198,13 @@ function ns.ScanNow(reason)
 	end
 	scanState.queued = false
 	local snapshot = ns.Scanner.Build()
+	if ns.Assess then
+		local ok, err = pcall(ns.Assess.Run, snapshot)
+		if not ok then
+			ns.lastError = "assessment: " .. tostring(err)
+			ns.Debug(ns.lastError)
+		end
+	end
 	ns.snapshot = snapshot
 	ns.Debug(("scanned (%s): %d stacks, %d waiting for item data"):format(
 		reason or "?",

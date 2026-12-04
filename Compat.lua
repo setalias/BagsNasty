@@ -417,19 +417,67 @@ function Compat.Skills()
 	return skills
 end
 
--- The active specialization, as far as the client says. Unverified on Forever, so it is only
--- recorded for diagnostics; nothing decides on it yet.
-function Compat.Specialization()
-	local fn = Fn("C_SpecializationInfo", "GetSpecialization")
+-- Dual spec. Forever keeps two spec slots (talent groups); the client's GetSpecialization
+-- answers the active slot (1 or 2), not which talent tree it is. So this reads the active slot,
+-- then the points spent in each talent tree of that slot, best effort. The player can name each
+-- slot with /bn spec, which wins over what is read here.
+function Compat.SpecGroup()
+	local fn = Fn("C_SpecializationInfo", "GetActiveSpecGroup") or Global("GetActiveTalentGroup")
 	if not fn then
-		fn = Global("GetSpecialization")
-	end
-	if not fn then
-		Note("Specialization", "missing")
+		Note("SpecGroup", "missing")
 		return nil
 	end
-	Note("Specialization", "modern")
-	return Number(Try("Specialization", fn))
+	Note("SpecGroup", "modern")
+	return Number(Try("SpecGroup", fn))
+end
+
+-- Talent trees of one slot: { { name, points }, ... }, or nil when the client has no tree API.
+-- GetTalentTabInfo's returns differ between client versions, so the name is the first string
+-- and the points are the first whole number after it.
+function Compat.TalentTrees(group)
+	local count, info = Global("GetNumTalentTabs"), Global("GetTalentTabInfo")
+	if not count or not info then
+		Note("TalentTrees", "missing")
+		return nil
+	end
+	local n = Number(Try("TalentTrees", count)) or 0
+	local trees = {}
+	for tab = 1, math.min(n, 4) do
+		local results = { Try("TalentTrees", info, tab, false, false, group) }
+		local name, points
+		for i = 1, table.maxn(results) do
+			local v = ns.Known(results[i])
+			if not name and type(v) == "string" and v ~= "" and not v:find("[\\/]") then
+				name = v
+			elseif name and not points and type(v) == "number" and v >= 0 and v <= 100 and v % 1 == 0 then
+				points = v
+			end
+		end
+		if name then
+			trees[#trees + 1] = { name = name, points = points }
+		end
+	end
+	Note("TalentTrees", #trees > 0 and "legacy" or "empty")
+	return #trees > 0 and trees or nil
+end
+
+-- { group, trees = { [group] = trees }, main = { [group] = tree name with the most points } }.
+function Compat.Specialization()
+	local spec = { group = Compat.SpecGroup(), trees = {}, main = {} }
+	for group = 1, 2 do
+		local trees = Compat.TalentTrees(group)
+		if trees then
+			spec.trees[group] = trees
+			local best
+			for _, tree in ipairs(trees) do
+				if (tree.points or 0) > 0 and (not best or tree.points > best.points) then
+					best = tree
+				end
+			end
+			spec.main[group] = best and best.name or nil
+		end
+	end
+	return spec
 end
 
 -- "Name-Realm", used only to keep each character's saved bank apart. Never exported.

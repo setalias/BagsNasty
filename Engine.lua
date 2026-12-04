@@ -1,0 +1,422 @@
+-- Engine: decides what to do with an item. Pure: it reads only the item facts and the context it
+-- is handed (quest facts, the quest log, the character, settings) and never calls the game, so
+-- every rule is testable without a client.
+--
+--   Engine.Assess(item, ctx, settings) -> assessment
+--
+-- Rules add reason codes. A reason can propose an action and can veto getting rid of the item.
+-- After all rules ran, vetoes remove VENDOR and DISCARD, and the most protective action left
+-- wins: KEEP > USE > REVIEW > VENDOR > DISCARD. A new rule can only add a proposal or a veto, so
+-- it cannot weaken an existing protection. Items no rule speaks to get no verdict (action nil):
+-- this version judges quest items and plain junk, not gear, consumables or materials.
+--
+-- Quest states, first match wins (adapted from KW Quest Trash by Krool, MIT):
+--   ACTIVE      in the quest log
+--   REPEATABLE  repeatable, daily, weekly or monthly
+--   SEASONAL    filed under a holiday or the Darkmoon Faire
+--   COMPLETED   the client says it is done
+--   NOT_FOR_YOU race or class can never take it
+--   CLOSED      out of reach for good, proven by the character's own progress (why: exclusive,
+--               breadcrumb, expired, maxlevel, prereq)
+--   NO_DATA     QuestieDB does not know it
+--   OUTLEVELED  open, but at least `outleveledThreshold` levels below the character
+--   OPEN        anything else: a quest still ahead
+
+local _, ns = ...
+
+local Engine = {}
+ns.Engine = Engine
+
+Engine.ORDER = { "KEEP", "USE", "REVIEW", "VENDOR", "DISCARD" }
+local RANK = {}
+for i, action in ipairs(Engine.ORDER) do
+	RANK[action] = i
+end
+
+Engine.DEFAULTS = {
+	outleveledThreshold = 10, -- levels below the character; 0 turns the rule off
+}
+
+local CLASS_QUEST = 12
+local CLASS_KEY = 13
+local QUALITY_POOR = 0
+
+-- Items worth keeping whatever the quest data says: attunements, keys and portals whose quests
+-- are long done but which still open doors.
+Engine.PROTECTED = {
+	[17333] = "Aqual Quintessence",
+	[22754] = "Eternal Quintessence",
+	[17191] = "Scepter of Celebras",
+	[12344] = "Seal of Ascension",
+	[16309] = "Drakefire Amulet",
+	[9240] = "Mallet of Zul'Farrak",
+	[13704] = "Skeleton Key",
+	[11000] = "Shadowforge Key",
+	[6893] = "Workshop Key",
+	[5396] = "Key to Searing Gorge",
+	[18249] = "Crescent Key",
+	[12846] = "Argent Dawn Commission",
+	[11511] = "Cenarion Beacon",
+	[6948] = "Hearthstone",
+}
+
+-- QuestSort ids (negative zoneOrSort) of holidays and recurring events.
+local EVENT_SORTS = {
+	[-404] = true, [-402] = true, [-378] = true, [-376] = true, [-375] = true, [-374] = true,
+	[-370] = true, [-369] = true, [-366] = true, [-364] = true, [-41] = true, [-22] = true,
+	[-21] = true,
+}
+
+local SPECIAL_REPEATABLE = 1
+local FLAG_DAILY, FLAG_WEEKLY, FLAG_MONTHLY = 4096, 32768, 65536
+
+-- Races whose quest masks are not validated yet (Skyborne); the race test is skipped for them so
+-- a wrong mask can never close a quest.
+local UNVERIFIED_RACES = { [95] = true, [96] = true }
+
+-- Masks can pass 32 bits, so no bit library: arithmetic is exact up to 2^53.
+local function HasBit(mask, bit)
+	return type(mask) == "number" and mask ~= 0 and math.floor(mask / bit) % 2 == 1
+end
+Engine.HasBit = HasBit
+
+local function Nonzero(v)
+	return type(v) == "number" and v ~= 0
+end
+
+-- -------------------------------------------------------------------- quest state
+
+function Engine.QuestState(questID, ctx, settings, depth, seen)
+	depth, seen = depth or 0, seen or {}
+	local q = ctx.Quest(questID)
+	if q.active then
+		return "ACTIVE"
+	end
+	if not q.inDB then
+		if q.completed then
+			return "COMPLETED"
+		end
+		return "NO_DATA"
+	end
+	if q.clientRepeatable or HasBit(q.specialFlags, SPECIAL_REPEATABLE) or HasBit(q.questFlags, FLAG_DAILY)
+		or HasBit(q.questFlags, FLAG_WEEKLY) or HasBit(q.questFlags, FLAG_MONTHLY) then
+		return "REPEATABLE"
+	end
+	if EVENT_SORTS[q.zoneOrSort] then
+		return "SEASONAL"
+	end
+	if q.completed then
+		return "COMPLETED"
+	end
+	local char = ctx.character or {}
+	local raceMask = not UNVERIFIED_RACES[char.raceID or 0] and ctx.RaceMask and ctx.RaceMask() or nil
+	if raceMask and Nonzero(q.requiredRaces) and not HasBit(q.requiredRaces, raceMask) then
+		return "NOT_FOR_YOU"
+	end
+	local classMask = ctx.ClassMask and ctx.ClassMask() or nil
+	if classMask and Nonzero(q.requiredClasses) and not HasBit(q.requiredClasses, classMask) then
+		return "NOT_FOR_YOU"
+	end
+	for _, other in ipairs(type(q.exclusiveTo) == "table" and q.exclusiveTo or {}) do
+		if other ~= questID and ctx.Quest(other).completed then
+			return "CLOSED", "exclusive"
+		end
+	end
+	if Nonzero(q.breadcrumbForQuestId) then
+		local target = ctx.Quest(q.breadcrumbForQuestId)
+		if target.completed or target.active then
+			return "CLOSED", "breadcrumb"
+		end
+	end
+	if Nonzero(q.availableUntilCompleted) and ctx.Quest(q.availableUntilCompleted).completed then
+		return "CLOSED", "expired"
+	end
+	local level = char.level
+	if Nonzero(q.requiredMaxLevel) and level and level > q.requiredMaxLevel then
+		return "CLOSED", "maxlevel"
+	end
+	-- A prerequisite that is closed closes this quest too. One that is only race/class-locked
+	-- does not: that would rest on the masks alone.
+	if depth < 6 then
+		seen[questID] = true
+		for _, p in ipairs(type(q.preQuestGroup) == "table" and q.preQuestGroup or {}) do
+			if not seen[p] and Engine.QuestState(p, ctx, settings, depth + 1, seen) == "CLOSED" then
+				seen[questID] = nil
+				return "CLOSED", "prereq"
+			end
+		end
+		local single = type(q.preQuestSingle) == "table" and q.preQuestSingle or {}
+		if #single > 0 then
+			local allClosed = true
+			for _, p in ipairs(single) do
+				if seen[p] or Engine.QuestState(p, ctx, settings, depth + 1, seen) ~= "CLOSED" then
+					allClosed = false
+					break
+				end
+			end
+			if allClosed then
+				seen[questID] = nil
+				return "CLOSED", "prereq"
+			end
+		end
+		seen[questID] = nil
+	end
+	local threshold = (settings or Engine.DEFAULTS).outleveledThreshold or 0
+	if threshold > 0 and level and Nonzero(q.questLevel) and q.questLevel <= level - threshold then
+		return "OUTLEVELED"
+	end
+	return "OPEN"
+end
+
+-- -------------------------------------------------------------------- reasons
+
+-- code = { action proposed (or nil), veto (true: blocks VENDOR and DISCARD), confidence }
+Engine.REASONS = {
+	ITEM_DATA_PENDING = { "REVIEW", true, "Unknown" },
+	USER_PROTECTED = { "KEEP", true, "High" },
+	USER_REVIEW = { "REVIEW", true, "High" },
+	PROTECTED_ITEM = { "KEEP", true, "High" },
+	QUEST_LOG_OBJECTIVE = { "KEEP", true, "High" },
+	ACTIVE_QUEST_REQUIRED = { "KEEP", true, "High" },
+	REPEATABLE_QUEST = { "KEEP", true, "Medium" },
+	SEASONAL_QUEST = { "KEEP", true, "Medium" },
+	QUEST_STARTER = { "USE", true, "Medium" },
+	FUTURE_QUEST_REQUIRED = { "KEEP", true, "Medium" },
+	QUEST_KEY = { "KEEP", true, "Medium" },
+	CRAFTING_REAGENT = { "KEEP", true, "Medium" },
+	QUEST_DATA_UNAVAILABLE = { "REVIEW", true, "Unknown" },
+	QUEST_INDEX_PENDING = { "REVIEW", true, "Unknown" },
+	QUEST_NOT_IN_DB = { "REVIEW", true, "Low" },
+	QUEST_OUTLEVELED = { "REVIEW", true, "Low" },
+	QUEST_NOT_FOR_YOU = { "REVIEW", false, "Low" },
+	QUEST_COMPLETED = { nil, false, "High" }, -- its action depends on the item, see below
+	VENDOR_JUNK = { "VENDOR", false, "High" },
+}
+
+local CONFIDENCE_RANK = { High = 1, Medium = 2, Low = 3, Unknown = 4 }
+
+-- -------------------------------------------------------------------- assessment
+
+local function NewResult(item)
+	return {
+		itemID = item.itemID,
+		reasons = {}, -- codes in the order they fired
+		proposals = {}, -- [action] = code that proposed it first
+		vetoed = false,
+		quests = {}, -- { questID, name, role, state, why, questLevel }
+		missing = {},
+	}
+end
+
+local function Add(result, code, action)
+	local spec = Engine.REASONS[code]
+	result.reasons[#result.reasons + 1] = code
+	action = action or (spec and spec[1])
+	if action and not result.proposals[action] then
+		result.proposals[action] = code
+	end
+	if spec and spec[2] then
+		result.vetoed = true
+	end
+end
+
+local function Decide(result)
+	local best
+	for action in pairs(result.proposals) do
+		local disposal = action == "VENDOR" or action == "DISCARD"
+		if not (disposal and result.vetoed) then
+			if not best or RANK[action] < RANK[best] then
+				best = action
+			end
+		end
+	end
+	if not best and result.vetoed then
+		best = "REVIEW" -- a veto with nothing left to propose: never silently dispose
+		result.proposals.REVIEW = result.proposals.REVIEW or result.reasons[1]
+	end
+	result.action = best
+	local deciding = best and result.proposals[best]
+	result.decidedBy = deciding
+	-- Deciding reason first, then the rest in firing order.
+	if deciding then
+		local ordered = { deciding }
+		for _, code in ipairs(result.reasons) do
+			if code ~= deciding then
+				ordered[#ordered + 1] = code
+			end
+		end
+		result.reasons = ordered
+	end
+	local spec = deciding and Engine.REASONS[deciding]
+	result.confidence = spec and spec[3] or nil
+	-- QUEST_COMPLETED on a non-quest item is less certain than on a quest item.
+	if deciding == "QUEST_COMPLETED" and not result.questClass then
+		result.confidence = "Medium"
+	end
+	result.proposals = nil
+	return result
+end
+
+-- What happens to an item whose quests are all over: only quest-class items are told DISCARD.
+local function AfterQuests(result, item)
+	if item.classID == CLASS_QUEST then
+		result.questClass = true
+		return "DISCARD"
+	end
+	if item.isBound ~= true then
+		return "REVIEW" -- tradable or not known: its auction value is not known in this version
+	end
+	if (item.sellPrice or 0) > 0 then
+		return "VENDOR"
+	end
+	return "REVIEW"
+end
+
+local function NameMatch(ctx, item)
+	local log = ctx.questLog and ctx.questLog.objectiveItems
+	if type(log) ~= "table" or type(item.name) ~= "string" then
+		return nil
+	end
+	return log[item.name:lower()]
+end
+
+-- item = { itemID, name, loaded, classID, quality, isBound, sellPrice, isCraftingReagent,
+--          startsQuest (client flag), location ("bags" | "keyring" | "bank"), count }
+function Engine.Assess(item, ctx, settings)
+	settings = settings or Engine.DEFAULTS
+	local result = NewResult(item)
+	result.location = item.location
+
+	if not item.loaded then
+		Add(result, "ITEM_DATA_PENDING")
+		result.missing[#result.missing + 1] = "item_data"
+		return Decide(result)
+	end
+
+	local rule = ctx.UserRule and ctx.UserRule(item.itemID)
+	if rule == "keep" then
+		Add(result, "USER_PROTECTED")
+	elseif rule == "review" then
+		Add(result, "USER_REVIEW")
+	end
+	if Engine.PROTECTED[item.itemID] then
+		Add(result, "PROTECTED_ITEM")
+	end
+
+	-- The quest log itself: an objective naming this item keeps it, even for a quest QuestieDB
+	-- does not know (Forever's own quests).
+	local logged = NameMatch(ctx, item)
+	if logged then
+		Add(result, "QUEST_LOG_OBJECTIVE")
+		result.logQuest = logged
+		if item.location == "bank" then
+			result.takeFromBank = true
+		end
+	end
+
+	local links = ctx.Links and ctx.Links(item.itemID, item.startsQuest) or {}
+	if #links == 0 then
+		if item.classID == CLASS_QUEST and not logged then
+			if not ctx.available then
+				Add(result, "QUEST_DATA_UNAVAILABLE")
+				result.missing[#result.missing + 1] = "quest_data"
+			elseif not ctx.ready then
+				Add(result, "QUEST_INDEX_PENDING")
+				result.missing[#result.missing + 1] = "quest_index"
+			else
+				Add(result, "QUEST_NOT_IN_DB")
+			end
+		end
+	else
+		local has, starts = {}, false
+		for _, link in ipairs(links) do
+			local questID, role = link[1], link[2]
+			local state, why = Engine.QuestState(questID, ctx, settings)
+			local q = ctx.Quest(questID)
+			result.quests[#result.quests + 1] = {
+				questID = questID,
+				name = q.name,
+				role = role,
+				state = state,
+				why = why,
+				questLevel = Nonzero(q.questLevel) and q.questLevel or nil,
+				requiredLevel = Nonzero(q.requiredLevel) and q.requiredLevel or nil,
+				reputationReward = q.reputationReward,
+			}
+			has[state] = true
+			if state == "OPEN" and role == "starts" then
+				starts = true
+			end
+		end
+		if has.ACTIVE then
+			Add(result, "ACTIVE_QUEST_REQUIRED")
+			if item.location == "bank" then
+				result.takeFromBank = true
+			end
+		end
+		if has.REPEATABLE then
+			Add(result, "REPEATABLE_QUEST")
+		end
+		if has.SEASONAL then
+			Add(result, "SEASONAL_QUEST")
+		end
+		if has.OPEN then
+			Add(result, starts and "QUEST_STARTER" or "FUTURE_QUEST_REQUIRED")
+		end
+		local protective = has.ACTIVE or has.REPEATABLE or has.SEASONAL or has.OPEN
+		if not protective then
+			if has.OUTLEVELED then
+				Add(result, "QUEST_OUTLEVELED")
+			elseif has.NO_DATA then
+				Add(result, "QUEST_NOT_IN_DB")
+			elseif not ctx.available then
+				Add(result, "QUEST_DATA_UNAVAILABLE")
+				result.missing[#result.missing + 1] = "quest_data"
+			elseif not ctx.ready then
+				Add(result, "QUEST_INDEX_PENDING")
+				result.missing[#result.missing + 1] = "quest_index"
+			elseif has.COMPLETED or has.CLOSED then
+				if item.classID == CLASS_KEY then
+					Add(result, "QUEST_KEY") -- a key may still open a door or a chest
+				elseif item.isCraftingReagent then
+					Add(result, "CRAFTING_REAGENT")
+				end
+				Add(result, "QUEST_COMPLETED", AfterQuests(result, item))
+			elseif has.NOT_FOR_YOU then
+				Add(result, "QUEST_NOT_FOR_YOU")
+			end
+		end
+		result.turnin = Engine.TurninFor(result, ctx)
+	end
+
+	if not result.reasons[1] and item.quality == QUALITY_POOR and (item.sellPrice or 0) > 0 then
+		Add(result, "VENDOR_JUNK")
+	end
+	return Decide(result)
+end
+
+-- Who to bring the item to: the quest giver of the first quest still ahead or in the log that
+-- the item is for.
+function Engine.TurninFor(result, ctx)
+	if not ctx.Turnin then
+		return nil
+	end
+	for _, wanted in ipairs({ "ACTIVE", "OPEN", "OUTLEVELED", "REPEATABLE", "SEASONAL" }) do
+		for _, q in ipairs(result.quests) do
+			if q.state == wanted then
+				local t = ctx.Turnin(q.questID)
+				if t then
+					t.questID = q.questID
+					t.questName = q.name
+					return t
+				end
+			end
+		end
+	end
+	return nil
+end
+
+-- Lower is more sure. For sorting.
+function Engine.ConfidenceRank(confidence)
+	return CONFIDENCE_RANK[confidence or "Unknown"] or 5
+end

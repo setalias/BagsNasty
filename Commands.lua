@@ -1,6 +1,6 @@
 -- Slash commands. Each command has one job.
 --   /bn            short summary of your bags and quest log
---   /bn export     inventory and quest log as copyable text
+--   /bn export     verdicts, inventory, bank and quest log as copyable text
 --   /bn diag       what the client and optional addons answered
 --   /bn debug on|off
 --   /bn help
@@ -42,7 +42,12 @@ function Commands.Summary()
 	if snap.pendingItems > 0 then
 		ns.Print(("Still loading details for %d items."):format(snap.pendingItems))
 	end
-	ns.Print("Recommendations are coming in a later version. Type /bn help for commands.")
+	local counts = ns.Assess.CountsText(snap)
+	if counts then
+		ns.Print(("Verdicts: %s. Hover an item for why, or /bn export for the list."):format(counts))
+	else
+		ns.Print("No verdicts yet. This version judges quest items and grey junk.")
+	end
 end
 
 function Commands.Export()
@@ -71,10 +76,59 @@ function Commands.Debug(arg)
 	ns.Print("Debug messages " .. (ns.db.debug and "on." or "off."))
 end
 
+function Commands.Tooltip(arg)
+	if arg == "on" then
+		ns.db.tooltips = true
+	elseif arg == "off" then
+		ns.db.tooltips = false
+	else
+		ns.db.tooltips = not ns.db.tooltips
+	end
+	ns.Print("Tooltip verdicts " .. (ns.db.tooltips and "on." or "off."))
+end
+
+-- /bn spec              show both spec slots
+-- /bn spec 1 resto      name a slot
+-- /bn spec 2 clear      forget a slot's name and go back to the talents read
+function Commands.Spec(arg)
+	local snap = ns.snapshot
+	local record = ns.CharRecord(snap and snap.characterKey)
+	local group, name = (arg or ""):match("^([12])%s+(.+)$")
+	if group then
+		if not record then
+			ns.Print("Your character is not read yet. Try again in a moment.")
+			return
+		end
+		group = tonumber(group)
+		record.specNames = record.specNames or {}
+		if name == "clear" then
+			record.specNames[group] = nil
+		else
+			record.specNames[group] = name:sub(1, 1):upper() .. name:sub(2)
+		end
+	elseif arg and arg ~= "" then
+		ns.Print("Usage: /bn spec 1 resto, /bn spec 2 enhancement, or /bn spec 2 clear")
+		return
+	end
+	local spec = snap and snap.character and snap.character.specialization
+	local active = type(spec) == "table" and spec.group or nil
+	for g = 1, 2 do
+		local specName, source = ns.SpecName(g, snap)
+		ns.Print(("Spec %d%s: %s%s"):format(
+			g,
+			g == active and " (active)" or "",
+			specName and ns.EscapeText(specName) or "unknown",
+			source == "talents" and " (from your talents)" or ""
+		))
+	end
+end
+
 function Commands.Help()
 	ns.Print(("version %s. Commands:"):format(ns.Version()))
 	ns.Print("/bn - summary of your bags and quest log")
-	ns.Print("/bn export - copyable list of your bags, bank and quests")
+	ns.Print("/bn export - verdicts plus a copyable list of your bags, bank and quests")
+	ns.Print("/bn tooltip on|off - verdict lines on item tooltips")
+	ns.Print("/bn spec 1 resto - name your spec slots (spec 1 and spec 2)")
 	ns.Print("/bn diag - what the game and your other addons report, for bug reports")
 	ns.Print("/bn debug on|off - extra chat messages for troubleshooting")
 end
@@ -85,6 +139,9 @@ local ROUTES = {
 	diag = Commands.Diag,
 	diagnostics = Commands.Diag,
 	debug = Commands.Debug,
+	tooltip = Commands.Tooltip,
+	spec = Commands.Spec,
+	tooltips = Commands.Tooltip,
 	help = Commands.Help,
 }
 

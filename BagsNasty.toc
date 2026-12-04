@@ -12,7 +12,11 @@
 Core.lua
 Compat.lua
 Scanner.lua
+QuestData.lua
+Engine.lua
+Assess.lua
 Export.lua
 Diagnostics.lua
 Window.lua
+Tooltip.lua
 Commands.lua

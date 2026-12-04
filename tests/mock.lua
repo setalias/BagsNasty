@@ -204,6 +204,7 @@ local function Install(state)
 			AccountBankTab_1 = 12, Bankbag = -4,
 		},
 		BankType = { Character = 0, Account = 2 },
+		TooltipDataType = { Item = 0, Spell = 1 },
 	}
 	_G.BANK_CONTAINER = state.bankContainer
 	_G.NUM_BANKBAGSLOTS = state.numBankBagSlots
@@ -339,6 +340,25 @@ local function Install(state)
 		IsQuestFlaggedCompleted = function(questID)
 			return state.completed[questID] == true
 		end,
+		GetLogIndexForQuestID = function(questID)
+			for i, q in ipairs(state.quests) do
+				if q.questID == questID then
+					return i
+				end
+			end
+			return nil
+		end,
+		IsRepeatableQuest = function(questID)
+			return state.repeatable and state.repeatable[questID] == true or false
+		end,
+		GetTitleForQuestID = function(questID)
+			for _, q in ipairs(state.quests) do
+				if q.questID == questID then
+					return q.title
+				end
+			end
+			return nil
+		end,
 	}
 	_G.C_SkillInfo = {
 		GetSkillLineInfoByID = function(id)
@@ -353,11 +373,103 @@ local function Install(state)
 		GetSpecialization = function()
 			return state.spec
 		end,
+		GetActiveSpecGroup = function()
+			return state.specGroup or 1
+		end,
 	}
+	_G.wipe = function(t)
+		for k in pairs(t) do
+			t[k] = nil
+		end
+		return t
+	end
+	_G.C_Map = {
+		GetAreaInfo = function(areaID)
+			return state.areas and state.areas[areaID]
+		end,
+	}
+	_G.C_Reputation = {
+		GetFactionDataByID = function(id)
+			local name = state.factions and state.factions[id]
+			return name and { factionID = id, name = name } or nil
+		end,
+	}
+	_G.GetActiveTalentGroup = nil
+	_G.GetNumTalentTabs = state.talents and function()
+		return #state.talents[1]
+	end or nil
+	_G.GetTalentTabInfo = state.talents and function(tab, _, _, group)
+		local t = state.talents[group or 1][tab]
+		-- Wrath-style returns: id, name, description, icon, pointsSpent, background
+		return 260 + tab, t[1], "A tree.", 136048, t[2], "Shaman" .. t[1]
+	end or nil
+	-- Tooltips: post calls are kept so tests can run them on a fake tooltip.
+	Mock.tooltipCalls = {}
+	_G.TooltipDataProcessor = {
+		AddTooltipPostCall = function(kind, fn)
+			Mock.tooltipCalls[#Mock.tooltipCalls + 1] = { kind = kind, fn = fn }
+		end,
+	}
+	_G.GameTooltip = NewFrame("GameTooltip", "GameTooltip")
+	if state.questieData then
+		Mock.InstallQuestie(state, state.questieData)
+	else
+		_G.QuestDB, _G.ItemDB, _G.NpcDB = nil, nil, nil
+	end
 	_G.LibQuestieDB = state.questie
 	_G.Auctionator = state.auctionator
 	_G.Baganator = state.baganator
 	_G.BagsNastyDB = state.savedDB
+end
+
+-- -------------------------------------------------------------------- QuestieDB
+
+-- A QuestieDB stand-in with its public API: LibQuestieDB, QuestDB, ItemDB, NpcDB.
+-- data = { quests = { [id] = { field = value } }, items = {...}, npcs = {...},
+--          raceMaskById = {...}, classKeys = {...}, contract = 5 }
+local function Entity(rows)
+	return {
+		GetAll = function(id, keys)
+			local row = rows[id]
+			if not row then
+				return nil
+			end
+			local out = {}
+			for i, key in ipairs(keys) do
+				out[i] = row[key]
+			end
+			return out
+		end,
+		GetAllIds = function()
+			local ids = {}
+			for id in pairs(rows) do
+				ids[#ids + 1] = id
+			end
+			table.sort(ids)
+			return ids
+		end,
+	}
+end
+
+function Mock.InstallQuestie(state, data)
+	local contract = data.contract or 5
+	state.questie = {
+		contractVersion = contract,
+		readMode = "baked",
+		RequireContract = function(need)
+			if need <= contract then
+				return true
+			end
+			return false, "contract " .. contract
+		end,
+		Enum = {
+			raceMaskById = data.raceMaskById or { [2] = 2, [5] = 16, [1] = 1 },
+			classKeys = data.classKeys or { SHAMAN = 64, WARRIOR = 1, MAGE = 128 },
+		},
+	}
+	_G.QuestDB = Entity(data.quests or {})
+	_G.ItemDB = Entity(data.items or {})
+	_G.NpcDB = Entity(data.npcs or {})
 end
 
 -- -------------------------------------------------------------------- boot

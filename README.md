@@ -11,19 +11,34 @@ Bags Nasty only advises. It never sells, deletes, equips, uses or mails anything
 
 ## What this version does
 
-Version 1.0.0 is the foundation release. It reads your bags, keyring, bank and quest log and checks what the
-game client and your other addons report, so the recommendations that come next are built on
-tested ground. It does not make recommendations yet.
+Version 1.0.0 judges quest items and grey junk. Gear, consumables and materials get no verdict
+yet; they come in later versions.
 
-- `/bn` gives a short summary: slots used and free, different items, quests in your log.
-- `/bn export` opens a window with every stack in your bags, keyring and bank (item, count,
-  quality, type, bound or not, quest it starts, vendor price) and your quest log with each
-  objective. The text is selected, so Ctrl+C copies it.
+- **Verdicts.** Each quest item in your bags, keyring and bank gets Keep, Use, Review, Vendor or
+  Discard, with the reason and how sure Bags Nasty is:
+  - **Keep**: a quest in your log needs it, a quest you have not done yet needs it, it belongs to
+    a repeatable or holiday quest, or it still opens something (keys, attunements).
+  - **Use**: it starts a quest you can still take.
+  - **Review**: for a quest far below your level (10 levels by default), for a quest your race or
+    class cannot take, or Bags Nasty cannot be sure. Unknown is never treated as safe to toss.
+  - **Vendor**: grey junk, or a soulbound item whose quests are all done and that sells.
+  - **Discard**: only quest items whose quests are done or out of reach for good.
+- **Tooltips.** Hover an item to see the verdict, why, whether it is in your bank, who takes it in
+  (for example "Deliver to Owen Thadd (Librarian), Undercity 73.2, 33.6") and the reputation it
+  gives, when known.
+- `/bn` gives a short summary with the verdict counts.
+- `/bn export` opens a window with every verdict, then every stack in your bags, keyring and bank
+  and your quest log. The text is selected, so Ctrl+C copies it.
 - The game only shows an addon your bank while the bank window is open. Bags Nasty remembers
-  what it saw each time you open it, per character, and shows that copy with the time it was
-  seen. Until you open your bank once, it says so rather than treating the bank as empty.
-- `/bn diag` lists which game functions exist on your client, how the last scan went, your
-  profession ranks, and whether QuestieDB, Auctionator, Pawn and Baganator are installed.
+  what it saw each time you open it, per character, and says when it was seen. Until you open
+  your bank once, it says so rather than treating the bank as empty.
+- `/bn diag` lists which game functions exist on your client, how the last scan went, the quest
+  data state, your spec slots, and whether QuestieDB, Auctionator, Pawn and Baganator are
+  installed.
+
+Quest knowledge comes from [QuestieDB](https://github.com/Questie/QuestieDB), read through its
+public API while you play. Without it, quest items read Review. Your own quest log always
+counts, so Forever's own quests are covered even where QuestieDB has no entry.
 
 It reads nothing while you are in combat. A scan waits until combat ends.
 
@@ -40,7 +55,9 @@ It reads nothing while you are in combat. A scan waits until combat ends.
 | Command | What it does |
 | --- | --- |
 | `/bn` | Summary of your bags and quest log |
-| `/bn export` | Copyable list of your bags and quests |
+| `/bn export` | Verdicts, then a copyable list of your bags, bank and quests |
+| `/bn tooltip on` / `off` | Verdict lines on item tooltips |
+| `/bn spec 1 resto` | Name a spec slot (`/bn spec 2 clear` forgets it) |
 | `/bn diag` | What the game and your other addons report, for bug reports |
 | `/bn debug on` / `off` | Extra chat messages for troubleshooting |
 | `/bn help` | List of commands |
@@ -49,20 +66,19 @@ It reads nothing while you are in combat. A scan waits until combat ends.
 
 ## Coming next
 
-- Quest item assessment: which quest items you still need, which belong to quests you have
-  finished or can no longer take, and which belong to quests far below your level (flagged for
-  review, never for deletion). Uses QuestieDB when it is installed.
-- Keep, Review, Vendor and Discard verdicts with a reason and a confidence for each item.
+- Verdicts for gear, consumables and profession materials, using your spec slots.
 - Item protection and your own rules.
-- Tooltips that say what to do with a quest item, such as which NPC to deliver a book or letter
-  to, and what it gives (experience, reputation, or just the story).
+- A window that lists everything by verdict.
 
 ## FAQ
 
-**Does it delete or sell anything?** No. This version only reads.
+**Does it delete or sell anything?** No. It only advises.
 
-**Does it need other addons?** No. QuestieDB will be needed for quest assessment in a later
-version; without it, quest items will be marked for review instead of guessed at.
+**Does it need other addons?** QuestieDB is strongly recommended. Without it, quest items are
+marked for review instead of guessed at.
+
+**Why does a quest item say Review?** Usually because its quest is far below your level. Turn it
+in if you pass by, or let it go. Hover the item to see why.
 
 **Does the export include my character's name?** No. It includes your level, race, class and
 faction, plus the client version, so a bug report has what it needs.

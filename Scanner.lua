@@ -11,7 +11,7 @@
 --   stacks    = { stack, ... },  carried bags and keyring; stack.location = "bags" | "keyring"
 --   groups    = { { key, itemID, link, count, stacks, item, quest }, ... }, carried, by link
 --   bank      = { status = "live" | "saved" | "unseen", seenAt, bags, capacity, stacks, groups },
---   questLog  = { quests = {...}, objectiveItems = { [lowercase name] = { questID, have, need } } },
+--   questLog  = { quests = {...}, objectiveItems = { [lowercase name] = { questID, title, have, need } } },
 --   waiting   = { [itemID] = true }, items the client has not loaded yet
 --   pendingItems = number of stacks still waiting,
 -- }
@@ -120,13 +120,7 @@ end
 local SAVED_FIELDS = { "bag", "slot", "itemID", "link", "count", "quality", "isBound" }
 
 local function CharRecord(snapshot)
-	local key = snapshot.characterKey
-	if not key or not ns.db then
-		return nil
-	end
-	ns.db.chars = ns.db.chars or {}
-	ns.db.chars[key] = ns.db.chars[key] or {}
-	return ns.db.chars[key]
+	return ns.CharRecord(snapshot.characterKey)
 end
 
 local function SaveBank(snapshot, bank)
@@ -204,6 +198,7 @@ local function ScanQuestLog(snapshot)
 			if objective.itemName then
 				objectiveItems[objective.itemName:lower()] = {
 					questID = quest.questID,
+					title = quest.title,
 					have = objective.have,
 					need = objective.need,
 				}

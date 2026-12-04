@@ -170,6 +170,11 @@ end
 function Export.Full(snapshot)
 	local lines = Export.Header(snapshot, "bags, bank and quest log")
 	lines[#lines + 1] = ""
+	lines[#lines + 1] = "== Assessment =="
+	for _, line in ipairs(ns.Assess.ExportLines(snapshot)) do
+		lines[#lines + 1] = line
+	end
+	lines[#lines + 1] = ""
 	lines[#lines + 1] = "== Inventory =="
 	lines[#lines + 1] = "bag:slot | itemID | count | quality | type/subtype | bound | quest | sell each | name"
 	for _, stack in ipairs(snapshot.stacks or {}) do
