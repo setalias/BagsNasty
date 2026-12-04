@@ -969,6 +969,7 @@ test("harvest collects the kinds of items quests hand out, and finishes", functi
 	state.items[42] = { name = "Lost Key", quality = 1, classID = 13, loaded = false }
 	local ns = Mock.Login(state)
 	ns.Harvest.MAX_ID = 50
+	ns.Harvest.TIMEOUT = -1 -- the mock clock stands still
 	ns.Commands.Run("harvest")
 	Mock.RunTimers()
 	local h = BagsNastyHarvest

@@ -13,10 +13,11 @@ local String, Number, Known = ns.String, ns.Number, ns.Known
 
 Harvest.MAX_ID = 260000
 Harvest.SCAN_PER_TICK = 4000 -- instant lookups, read from the client's own files
-Harvest.LOAD_PER_TICK = 20 -- full lookups, which may ask the server
+Harvest.LOAD_PER_TICK = 20 -- full lookups per tick, which may ask the server
+Harvest.MAX_INFLIGHT = 40 -- items waiting on the server at once
+Harvest.TIMEOUT = 10 -- seconds before an unanswered item waits for the next pass
 Harvest.TICK = 0.1
-Harvest.PASSES = 4
-Harvest.PASS_WAIT = 3 -- seconds between passes, for the server to answer
+Harvest.PASSES = 3
 
 -- Item classes worth collecting: consumable, reagent, quest, key, miscellaneous.
 Harvest.CLASSES = { [0] = true, [5] = true, [12] = true, [13] = true, [15] = true }
@@ -138,9 +139,51 @@ local function ScanStep(h)
 	end
 end
 
--- Phase 2: read each queued item in full, in passes. An item that is not loaded yet is asked
--- for and tried again in the next pass; after a few passes it is dropped and counted, so the
--- harvest always ends.
+-- Phase 2: read each queued item in full. Items already cached are read at once. The rest are
+-- asked for a few at a time, and read when the server answers (GET_ITEM_INFO_RECEIVED). An item
+-- the server says does not exist, or that never answers, is dropped and counted, so the harvest
+-- always ends. Unanswered items get another pass before they are dropped.
+local inflight = {} -- [itemID] = time asked; not saved, rebuilt after a reload
+
+local function Now()
+	return GetTime and GetTime() or 0
+end
+
+local function Save(h, id, facts)
+	h.items[id] = facts
+	h.queue[id] = nil
+	inflight[id] = nil
+end
+
+local function Drop(h, id)
+	h.queue[id] = nil
+	inflight[id] = nil
+	h.missing = (h.missing or 0) + 1
+end
+
+function Harvest.OnItemInfo(itemID, success)
+	local h = BagsNastyHarvest
+	if type(h) ~= "table" or not inflight[itemID] then
+		return
+	end
+	if success == false then
+		Drop(h, itemID) -- the server does not have it
+		return
+	end
+	local facts = Harvest.Read(itemID)
+	if facts then
+		Save(h, itemID, facts)
+	end
+end
+
+local function InFlight()
+	local n = 0
+	for _ in pairs(inflight) do
+		n = n + 1
+	end
+	return n
+end
+
 local function LoadStep(h)
 	if not h.list then
 		h.list, h.pos, h.pass, h.retry = {}, 1, 1, {}
@@ -149,32 +192,49 @@ local function LoadStep(h)
 		end
 		table.sort(h.list)
 	end
-	local last = math.min(h.pos + Harvest.LOAD_PER_TICK - 1, #h.list)
-	for i = h.pos, last do
-		local id = h.list[i]
+	local now = Now()
+	-- Unanswered for too long: try once more next pass, or give up.
+	for id, asked in pairs(inflight) do
 		local facts = Harvest.Read(id)
 		if facts then
-			h.items[id] = facts
-			h.queue[id] = nil
-		elseif h.pass >= Harvest.PASSES then
-			h.queue[id] = nil
-			h.missing = (h.missing or 0) + 1
-		else
-			h.retry[#h.retry + 1] = id
-			if C_Item.RequestLoadItemDataByID then
-				pcall(C_Item.RequestLoadItemDataByID, id)
+			Save(h, id, facts)
+		elseif now - asked > Harvest.TIMEOUT then
+			inflight[id] = nil
+			if h.pass >= Harvest.PASSES then
+				Drop(h, id)
+			else
+				h.retry[#h.retry + 1] = id
 			end
 		end
 	end
-	h.pos = last + 1
-	if h.pos <= #h.list then
+	-- Ask for more, keeping a limited number waiting on the server.
+	local budget = Harvest.LOAD_PER_TICK
+	local waiting = InFlight()
+	while budget > 0 and waiting < Harvest.MAX_INFLIGHT and h.pos <= #h.list do
+		local id = h.list[h.pos]
+		h.pos = h.pos + 1
+		if h.queue[id] then
+			local facts = Harvest.Read(id)
+			if facts then
+				Save(h, id, facts)
+			else
+				inflight[id] = now
+				waiting = waiting + 1
+				if C_Item.RequestLoadItemDataByID then
+					pcall(C_Item.RequestLoadItemDataByID, id)
+				end
+			end
+			budget = budget - 1
+		end
+	end
+	if h.pos <= #h.list or waiting > 0 then
 		return false
 	end
 	if #h.retry == 0 then
 		return true
 	end
 	h.list, h.pos, h.pass, h.retry = h.retry, 1, h.pass + 1, {}
-	return false, Harvest.PASS_WAIT
+	return false
 end
 
 local lastReport = 0
@@ -188,11 +248,11 @@ local function Step()
 		return
 	end
 	local h = Store()
-	local finished, wait
+	local finished
 	if not h.scanned then
 		ScanStep(h)
 	else
-		finished, wait = LoadStep(h)
+		finished = LoadStep(h)
 	end
 	if finished then
 		running = false
@@ -208,12 +268,13 @@ local function Step()
 		lastReport = now
 		local queued, saved = Progress(h)
 		if h.scanned then
-			ns.Print(("Harvest: %d items saved, %d to go."):format(saved, queued))
+			ns.Print(("Harvest: %d items saved, %d to go (pass %d, %d waiting on the server, %d the server does not have).")
+				:format(saved, queued, h.pass or 1, InFlight(), h.missing or 0))
 		else
 			ns.Print(("Harvest: looking through item IDs, %d of %d."):format(h.nextID - 1, Harvest.MAX_ID))
 		end
 	end
-	C_Timer.After(wait or Harvest.TICK, Step)
+	C_Timer.After(Harvest.TICK, Step)
 end
 
 function Harvest.Start()
@@ -235,6 +296,10 @@ function Harvest.Start()
 	h.version = info.version or h.version
 	h.addonVersion = ns.Version()
 	h.started = h.started or (time and time() or nil)
+	if h.list then
+		-- Resuming after a reload: what was waiting on the server is asked for again.
+		h.pos = 1
+	end
 	running = true
 	lastReport = 0
 	ns.Print("Harvest started. It pauses in combat and survives a /reload; run /bn harvest again to resume.")
@@ -248,6 +313,7 @@ end
 
 function Harvest.Clear()
 	running = false
+	wipe(inflight)
 	BagsNastyHarvest = nil
 	ns.Print("Harvest data cleared.")
 end
@@ -259,3 +325,9 @@ function Harvest.Status()
 	return ("Harvest %s: %d items saved, %d to go, item IDs looked at %d of %d."):format(
 		state, saved, queued, math.min(h.nextID - 1, Harvest.MAX_ID), Harvest.MAX_ID)
 end
+
+ns.On("GET_ITEM_INFO_RECEIVED", function(_, itemID, success)
+	if running then
+		Harvest.OnItemInfo(itemID, success)
+	end
+end)
