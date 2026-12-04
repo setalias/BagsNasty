@@ -4,7 +4,7 @@
 --   For "Arcanic Systems Manual", a level 20 quest. You are 49: turn it in if you pass by, ...
 --   Deliver to Owen Thadd (Librarian), Undercity 73.2, 33.6
 --
--- The lines sit under a blank line.
+-- The lines sit at the bottom, under a blank line.
 -- Only reads what the last scan worked out, plus a lookup for items you do not carry (out of
 -- combat). Turned off with /bn tooltip off.
 
@@ -42,7 +42,7 @@ local function IsCompare(tooltip)
 end
 
 -- Lines are added while the game builds the tooltip, under a blank line. (Adding them after it
--- shows, to land below other addons, needed a re-layout that made tooltips flicker in game.)
+-- showed needed a re-layout that made tooltips flicker in game; see SETUP_DELAY below instead.)
 local function Add(tooltip, itemID)
 	itemID = ns.Number(itemID)
 	if not itemID or not tooltip or IsCompare(tooltip) then
@@ -101,4 +101,11 @@ function Tooltip.Setup()
 	Tooltip.path = "missing"
 end
 
-ns.Listen("LOGIN", Tooltip.Setup)
+-- Tooltip additions run in the order they were registered. Registering a few seconds after login,
+-- after other addons have registered theirs (at load or at login), puts these lines last, at the
+-- bottom of the tooltip, without redrawing it.
+Tooltip.SETUP_DELAY = 3
+
+ns.Listen("LOGIN", function()
+	C_Timer.After(Tooltip.SETUP_DELAY, Tooltip.Setup)
+end)
