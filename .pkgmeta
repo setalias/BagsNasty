@@ -1,0 +1,13 @@
+package-as: BagsNasty
+
+ignore:
+  - tests
+  - tools
+  - docs
+  - media
+  - CONTRIBUTING.md
+  - .github
+  - .luacheckrc
+  - .editorconfig
+  - .gitattributes
+  - .gitignore

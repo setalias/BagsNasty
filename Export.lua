@@ -1,0 +1,150 @@
+-- Export: plain-text reports built from a snapshot, for copying out of the game into a bug
+-- report or for checking a recommendation elsewhere. Pure: reads only the snapshot.
+-- Character name and realm are left out on purpose.
+
+local _, ns = ...
+
+local Export = {}
+ns.Export = Export
+
+local QUALITY = { [0] = "poor", "common", "uncommon", "rare", "epic", "legendary", "artifact", "heirloom" }
+
+-- Copper as "1g 2s 3c"; "?" when unknown.
+function Export.Money(copper)
+	if type(copper) ~= "number" then
+		return "?"
+	end
+	local g = math.floor(copper / 10000)
+	local s = math.floor(copper / 100) % 100
+	local c = copper % 100
+	if g > 0 then
+		return ("%dg %ds %dc"):format(g, s, c)
+	elseif s > 0 then
+		return ("%ds %dc"):format(s, c)
+	end
+	return ("%dc"):format(c)
+end
+
+local function Text(value)
+	if value == nil then
+		return "?"
+	end
+	return ns.EscapeText(value)
+end
+
+function Export.Header(snapshot, title)
+	local client, char = snapshot.client or {}, snapshot.character or {}
+	local lines = {
+		("%s %s: %s"):format(ns.TITLE, ns.Version(), title),
+		("Client %s (build %s), interface %s%s"):format(
+			Text(client.version),
+			Text(client.build),
+			Text(client.interface),
+			client.isForever and ", Forever" or ""
+		),
+		("Character: level %s %s %s (%s)"):format(
+			Text(char.level),
+			Text(char.raceName),
+			Text(char.className),
+			Text(char.faction)
+		),
+	}
+	local cap = snapshot.capacity
+	if cap then
+		lines[#lines + 1] = ("Bags: %d slots, %d used, %d free (%d in specialty bags)"):format(
+			cap.total,
+			cap.used,
+			cap.free,
+			cap.specialty
+		)
+	end
+	if (snapshot.pendingItems or 0) > 0 then
+		lines[#lines + 1] = ("Still loading item data for %d stacks; export again in a moment."):format(
+			snapshot.pendingItems
+		)
+	end
+	return lines
+end
+
+-- One line per stack:
+-- bag:slot | itemID | xCount | quality | type/subtype | bound | quest | sell each | name
+function Export.StackLine(stack)
+	local item = stack.item or {}
+	local quest = stack.quest or {}
+	local questText = "-"
+	if quest.questID then
+		questText = "starts " .. quest.questID .. (quest.isActive and " (active)" or "")
+	elseif quest.isQuestItem then
+		questText = "quest item"
+	end
+	local bound = stack.isBound
+	return ("%d:%d | %d | x%s | %s | %s/%s | %s | %s | %s | %s"):format(
+		stack.bag,
+		stack.slot,
+		stack.itemID,
+		stack.count and tostring(stack.count) or "?",
+		QUALITY[stack.quality or item.quality or -1] or "?",
+		Text(item.typeName),
+		Text(item.subtypeName),
+		bound == true and "bound" or (bound == false and "unbound" or "?"),
+		questText,
+		Export.Money(item.sellPrice),
+		stack.loaded and Text(item.name) or "(loading)"
+	)
+end
+
+function Export.Inventory(snapshot)
+	local lines = Export.Header(snapshot, "inventory")
+	lines[#lines + 1] = ""
+	lines[#lines + 1] = "bag:slot | itemID | count | quality | type/subtype | bound | quest | sell each | name"
+	for _, stack in ipairs(snapshot.stacks or {}) do
+		lines[#lines + 1] = Export.StackLine(stack)
+	end
+	return table.concat(lines, "\n")
+end
+
+function Export.QuestLines(snapshot)
+	local lines = {}
+	local quests = snapshot.questLog and snapshot.questLog.quests or {}
+	for _, quest in ipairs(quests) do
+		lines[#lines + 1] = ("[%s] %d %s%s"):format(
+			quest.level and tostring(quest.level) or "?",
+			quest.questID,
+			Text(quest.title),
+			quest.isComplete and " (complete)" or ""
+		)
+		for _, o in ipairs(quest.objectives or {}) do
+			lines[#lines + 1] = ("    %s %s"):format(o.finished and "[x]" or "[ ]", Text(o.text))
+		end
+	end
+	if #lines == 0 then
+		lines[1] = "(quest log is empty)"
+	end
+	return lines
+end
+
+function Export.Quests(snapshot)
+	local lines = Export.Header(snapshot, "quest log")
+	lines[#lines + 1] = ""
+	for _, line in ipairs(Export.QuestLines(snapshot)) do
+		lines[#lines + 1] = line
+	end
+	return table.concat(lines, "\n")
+end
+
+-- Inventory and quest log together, the default for /bn export.
+function Export.Full(snapshot)
+	local lines = Export.Header(snapshot, "inventory and quest log")
+	lines[#lines + 1] = ""
+	lines[#lines + 1] = "== Inventory =="
+	lines[#lines + 1] = "bag:slot | itemID | count | quality | type/subtype | bound | quest | sell each | name"
+	for _, stack in ipairs(snapshot.stacks or {}) do
+		lines[#lines + 1] = Export.StackLine(stack)
+	end
+	lines[#lines + 1] = ""
+	lines[#lines + 1] = "== Quest log =="
+	for _, line in ipairs(Export.QuestLines(snapshot)) do
+		lines[#lines + 1] = line
+	end
+	return table.concat(lines, "\n")
+end

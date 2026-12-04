@@ -1,0 +1,228 @@
+-- Bags Nasty: shared namespace, saved settings, events and the scan scheduler.
+-- Nothing reads the game at file scope: setup waits for PLAYER_LOGIN.
+
+local ADDON, ns = ...
+
+ns.ADDON = ADDON
+ns.TITLE = "Bags Nasty"
+ns.DB_VERSION = 1
+
+-- -------------------------------------------------------------------- helpers
+
+-- Midnight-era clients can hand addons "secret" values that may not be compared or used in
+-- arithmetic. Bags Nasty treats every secret value as unknown.
+function ns.IsSecret(value)
+	return type(issecretvalue) == "function" and issecretvalue(value) == true
+end
+
+-- The value, or nil when it is secret.
+function ns.Known(value)
+	if ns.IsSecret(value) then
+		return nil
+	end
+	return value
+end
+
+-- A known number, or nil.
+function ns.Number(value)
+	value = ns.Known(value)
+	if type(value) == "number" then
+		return value
+	end
+	return nil
+end
+
+-- A known, non-empty string, or nil.
+function ns.String(value)
+	value = ns.Known(value)
+	if type(value) == "string" and value ~= "" then
+		return value
+	end
+	return nil
+end
+
+-- Escape "|" so text typed by a player or read from the game is shown as typed.
+function ns.EscapeText(text)
+	return (tostring(text):gsub("|", "||"))
+end
+
+function ns.Version()
+	local version
+	local A = C_AddOns
+	if type(A) == "table" and type(A.GetAddOnMetadata) == "function" then
+		local ok, v = pcall(A.GetAddOnMetadata, ADDON, "Version")
+		version = ok and ns.String(v) or nil
+	end
+	if not version or version:sub(1, 1) == "@" then
+		return "dev"
+	end
+	return version
+end
+
+-- -------------------------------------------------------------------- chat
+
+local PREFIX = "|cff9acd32Bags Nasty:|r "
+
+function ns.Print(message)
+	DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. message)
+end
+
+function ns.Debug(message)
+	if ns.db and ns.db.debug then
+		DEFAULT_CHAT_FRAME:AddMessage("|cff808080Bags Nasty debug:|r " .. message)
+	end
+end
+
+-- -------------------------------------------------------------------- saved settings
+
+local DEFAULTS = {
+	debug = false,
+}
+
+-- Fills in missing settings. A database from a newer or unknown format is set aside (kept under
+-- `previous`) rather than read, so a bad file can never break loading.
+function ns.InitDB()
+	local db = BagsNastyDB
+	if type(db) ~= "table" then
+		db = {}
+	end
+	if db.version ~= nil and db.version ~= ns.DB_VERSION then
+		db = { previous = db }
+	end
+	db.version = ns.DB_VERSION
+	for key, value in pairs(DEFAULTS) do
+		if db[key] == nil then
+			db[key] = value
+		end
+	end
+	BagsNastyDB = db
+	ns.db = db
+	return db
+end
+
+-- -------------------------------------------------------------------- events
+
+local frame = CreateFrame("Frame")
+local handlers = {}
+
+-- Several modules may listen to one event; each handler runs under pcall so one failure
+-- cannot stop the others.
+function ns.On(event, handler)
+	if not handlers[event] then
+		handlers[event] = {}
+		frame:RegisterEvent(event)
+	end
+	table.insert(handlers[event], handler)
+end
+
+frame:SetScript("OnEvent", function(_, event, ...)
+	local list = handlers[event]
+	if not list then
+		return
+	end
+	for _, handler in ipairs(list) do
+		local ok, err = pcall(handler, event, ...)
+		if not ok then
+			ns.lastError = event .. ": " .. tostring(err)
+			ns.Debug(ns.lastError)
+		end
+	end
+end)
+
+-- Internal notifications between modules (not game events).
+local listeners = {}
+
+function ns.Listen(message, fn)
+	listeners[message] = listeners[message] or {}
+	table.insert(listeners[message], fn)
+end
+
+function ns.Notify(message, ...)
+	for _, fn in ipairs(listeners[message] or {}) do
+		local ok, err = pcall(fn, ...)
+		if not ok then
+			ns.lastError = message .. ": " .. tostring(err)
+			ns.Debug(ns.lastError)
+		end
+	end
+end
+
+-- -------------------------------------------------------------------- scan scheduling
+
+local SCAN_DELAY = 0.5 -- seconds; bag and quest events come in bursts
+
+local scanState = { queued = false, waitingForCombat = false, token = 0 }
+ns.scanState = scanState
+
+local function InCombat()
+	return type(InCombatLockdown) == "function" and InCombatLockdown() == true
+end
+
+-- Runs a scan now, unless the player is in combat: then it waits for combat to end.
+function ns.ScanNow(reason)
+	if InCombat() then
+		scanState.waitingForCombat = true
+		return nil
+	end
+	scanState.queued = false
+	local snapshot = ns.Scanner.Build()
+	ns.snapshot = snapshot
+	ns.Debug(("scanned (%s): %d stacks, %d waiting for item data"):format(
+		reason or "?",
+		#snapshot.stacks,
+		snapshot.pendingItems
+	))
+	ns.Notify("SNAPSHOT_UPDATED", snapshot)
+	return snapshot
+end
+
+-- Asks for a scan soon. Many requests in a short burst become one scan.
+function ns.RequestScan(reason)
+	if InCombat() then
+		scanState.waitingForCombat = true
+		return
+	end
+	scanState.token = scanState.token + 1
+	local token = scanState.token
+	scanState.queued = true
+	C_Timer.After(SCAN_DELAY, function()
+		if token == scanState.token then
+			ns.ScanNow(reason)
+		end
+	end)
+end
+
+-- Events that change what the player carries or what the quest log asks for.
+local RESCAN_EVENTS = {
+	"BAG_UPDATE_DELAYED",
+	"QUEST_LOG_UPDATE",
+	"QUEST_TURNED_IN",
+	"QUEST_REMOVED",
+	"PLAYER_LEVEL_UP",
+	"SKILL_LINES_CHANGED",
+}
+
+ns.On("PLAYER_LOGIN", function()
+	ns.InitDB()
+	for _, event in ipairs(RESCAN_EVENTS) do
+		ns.On(event, function(e)
+			ns.RequestScan(e)
+		end)
+	end
+	-- An item the client had not loaded yet has arrived. Rescan only for items the last scan
+	-- was waiting on.
+	ns.On("GET_ITEM_INFO_RECEIVED", function(_, itemID)
+		local snap = ns.snapshot
+		if snap and snap.waiting and itemID and snap.waiting[itemID] then
+			ns.RequestScan("item data")
+		end
+	end)
+	ns.On("PLAYER_REGEN_ENABLED", function()
+		if scanState.waitingForCombat then
+			scanState.waitingForCombat = false
+			ns.RequestScan("after combat")
+		end
+	end)
+	ns.Notify("LOGIN")
+	ns.RequestScan("login")
+end)

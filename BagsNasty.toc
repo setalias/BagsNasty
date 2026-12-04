@@ -1,0 +1,18 @@
+## Interface: 16001
+## Title: Bags Nasty
+## Notes: Know what to keep. Dump the rest. Looks at what your character carries and explains what each item is still good for. /bn
+## Author: setalias
+## Version: @project-version@
+## Category: Inventory
+## IconTexture: Interface\Icons\INV_Misc_Bag_08
+## OptionalDeps: QuestieDB, Auctionator, Pawn, Baganator
+## SavedVariables: BagsNastyDB
+## AddonCompartmentFunc: BagsNasty_OnCompartmentClick
+
+Core.lua
+Compat.lua
+Scanner.lua
+Export.lua
+Diagnostics.lua
+Window.lua
+Commands.lua

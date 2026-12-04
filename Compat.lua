@@ -1,0 +1,399 @@
+-- API compatibility layer. Every read of bags, items, quests and the character goes through
+-- here, so the rest of the addon never depends on which API generation the client offers.
+-- Each wrapper returns normalized tables with secret values removed, and records which path it
+-- took so /bn diag can report it.
+
+local _, ns = ...
+
+local Compat = {}
+ns.Compat = Compat
+
+local Known, Number, String = ns.Known, ns.Number, ns.String
+
+-- [name] = "modern" | "legacy" | "missing" | "error", the last path each wrapper took.
+Compat.paths = {}
+
+local function Note(name, path)
+	Compat.paths[name] = path
+end
+
+local function Fn(namespace, name)
+	local t = _G[namespace]
+	if type(t) == "table" and type(t[name]) == "function" then
+		return t[name]
+	end
+	return nil
+end
+
+local function Global(name)
+	local f = _G[name]
+	if type(f) == "function" then
+		return f
+	end
+	return nil
+end
+
+-- pcall that drops pcall's own flag: the function's results, or nothing on error.
+local function Try(name, fn, ...)
+	local results = { pcall(fn, ...) }
+	if not results[1] then
+		Note(name, "error")
+		ns.lastError = name .. ": " .. tostring(results[2])
+		return
+	end
+	return unpack(results, 2, table.maxn(results))
+end
+
+-- -------------------------------------------------------------------- bags
+
+-- Bag ids the character carries: the backpack (0), the equipped bags and, where the client has
+-- one, the reagent bag.
+function Compat.CarriedBags()
+	local last = Number(NUM_TOTAL_EQUIPPED_BAG_SLOTS) or Number(NUM_BAG_SLOTS) or 4
+	local bags = {}
+	for bag = 0, last do
+		bags[#bags + 1] = bag
+	end
+	return bags
+end
+
+function Compat.NumSlots(bag)
+	local fn = Fn("C_Container", "GetContainerNumSlots")
+	local path = "modern"
+	if not fn then
+		fn, path = Global("GetContainerNumSlots"), "legacy"
+	end
+	if not fn then
+		Note("NumSlots", "missing")
+		return 0
+	end
+	Note("NumSlots", path)
+	return Number(Try("NumSlots", fn, bag)) or 0
+end
+
+-- Free slots and the bag family (0 = holds anything; other values are specialty bags).
+function Compat.FreeSlots(bag)
+	local fn = Fn("C_Container", "GetContainerNumFreeSlots")
+	local path = "modern"
+	if not fn then
+		fn, path = Global("GetContainerNumFreeSlots"), "legacy"
+	end
+	if not fn then
+		Note("FreeSlots", "missing")
+		return nil, nil
+	end
+	Note("FreeSlots", path)
+	local free, family = Try("FreeSlots", fn, bag)
+	return Number(free), Number(family)
+end
+
+-- What sits in one bag slot, or nil when the slot is empty or the client will not say.
+-- { itemID, count, link, quality, icon, isLocked, isBound, hasNoValue }
+function Compat.SlotItem(bag, slot)
+	local fn = Fn("C_Container", "GetContainerItemInfo")
+	if fn then
+		Note("SlotItem", "modern")
+		local info = Try("SlotItem", fn, bag, slot)
+		if type(info) ~= "table" or ns.IsSecret(info) then
+			return nil
+		end
+		local itemID = Number(info.itemID)
+		if not itemID then
+			return nil
+		end
+		return {
+			itemID = itemID,
+			count = Number(info.stackCount),
+			link = String(info.hyperlink),
+			quality = Number(info.quality),
+			icon = Known(info.iconFileID),
+			isLocked = Known(info.isLocked) == true,
+			isBound = Known(info.isBound),
+			hasNoValue = Known(info.hasNoValue),
+		}
+	end
+	fn = Global("GetContainerItemInfo")
+	if fn then
+		Note("SlotItem", "legacy")
+		local icon, count, locked, quality, _, _, link, _, noValue, itemID, bound = Try("SlotItem", fn, bag, slot)
+		itemID = Number(itemID)
+		if not itemID then
+			return nil
+		end
+		return {
+			itemID = itemID,
+			count = Number(count),
+			link = String(link),
+			quality = Number(quality),
+			icon = Known(icon),
+			isLocked = Known(locked) == true,
+			isBound = Known(bound),
+			hasNoValue = Known(noValue),
+		}
+	end
+	Note("SlotItem", "missing")
+	return nil
+end
+
+-- The client's own quest flags for a bag slot: { isQuestItem, questID, isActive } or nil.
+function Compat.SlotQuestInfo(bag, slot)
+	local fn = Fn("C_Container", "GetContainerItemQuestInfo")
+	if fn then
+		Note("SlotQuestInfo", "modern")
+		local info = Try("SlotQuestInfo", fn, bag, slot)
+		if type(info) ~= "table" or ns.IsSecret(info) then
+			return nil
+		end
+		local questID = Number(info.questID)
+		return {
+			isQuestItem = Known(info.isQuestItem) == true,
+			questID = (questID and questID > 0) and questID or nil,
+			isActive = Known(info.isActive) == true,
+		}
+	end
+	fn = Global("GetContainerItemQuestInfo")
+	if fn then
+		Note("SlotQuestInfo", "legacy")
+		local isQuestItem, questID, isActive = Try("SlotQuestInfo", fn, bag, slot)
+		questID = Number(questID)
+		return {
+			isQuestItem = Known(isQuestItem) == true,
+			questID = (questID and questID > 0) and questID or nil,
+			isActive = Known(isActive) == true,
+		}
+	end
+	Note("SlotQuestInfo", "missing")
+	return nil
+end
+
+-- -------------------------------------------------------------------- items
+
+-- Static facts about an item, or nil when the client has not loaded it yet. A nil answer also
+-- asks the client to load it; GET_ITEM_INFO_RECEIVED follows.
+-- { name, quality, itemLevel, reqLevel, typeName, subtypeName, maxStack, equipLoc,
+--   sellPrice, classID, subclassID, bindType, isCraftingReagent }
+function Compat.ItemFacts(item)
+	local fn = Fn("C_Item", "GetItemInfo")
+	local path = "modern"
+	if not fn then
+		fn, path = Global("GetItemInfo"), "legacy"
+	end
+	if not fn then
+		Note("ItemFacts", "missing")
+		return nil
+	end
+	Note("ItemFacts", path)
+	local name, _, quality, itemLevel, reqLevel, typeName, subtypeName, maxStack, equipLoc, _, sellPrice,
+		classID, subclassID, bindType, _, _, isCraftingReagent = Try("ItemFacts", fn, item)
+	name = String(name)
+	if not name then
+		Compat.RequestItem(item)
+		return nil
+	end
+	return {
+		name = name,
+		quality = Number(quality),
+		itemLevel = Number(itemLevel),
+		reqLevel = Number(reqLevel),
+		typeName = String(typeName),
+		subtypeName = String(subtypeName),
+		maxStack = Number(maxStack),
+		equipLoc = String(equipLoc),
+		sellPrice = Number(sellPrice),
+		classID = Number(classID),
+		subclassID = Number(subclassID),
+		bindType = Number(bindType),
+		isCraftingReagent = Known(isCraftingReagent),
+	}
+end
+
+-- Asks the client to load an item's data. Accepts an item id or a link.
+function Compat.RequestItem(item)
+	local itemID = type(item) == "number" and item or nil
+	if not itemID and type(item) == "string" then
+		itemID = tonumber(item:match("item:(%d+)"))
+	end
+	local fn = Fn("C_Item", "RequestLoadItemDataByID")
+	if fn and itemID then
+		Try("RequestItem", fn, itemID)
+	end
+end
+
+-- -------------------------------------------------------------------- quests
+
+-- "Name: 3/8" (classic wording) or "3/8 Name" (modern wording). Returns name, have, need, or nil
+-- for objectives that are not counted (kill or event text without a count still returns nil).
+function Compat.ParseObjective(text)
+	if type(text) ~= "string" then
+		return nil
+	end
+	local name, have, need = text:match("^(.-)%s*:%s*(%d+)%s*/%s*(%d+)%s*$")
+	if not name then
+		have, need, name = text:match("^(%d+)%s*/%s*(%d+)%s+(.-)%s*$")
+	end
+	if not name or name == "" then
+		return nil
+	end
+	return name, tonumber(have), tonumber(need)
+end
+
+local function Objectives(questID)
+	local fn = Fn("C_QuestLog", "GetQuestObjectives")
+	if not fn then
+		Note("QuestObjectives", "missing")
+		return {}
+	end
+	Note("QuestObjectives", "modern")
+	local list = Try("QuestObjectives", fn, questID)
+	local out = {}
+	if type(list) ~= "table" or ns.IsSecret(list) then
+		return out
+	end
+	for _, o in ipairs(list) do
+		if type(o) == "table" then
+			local text = String(o.text)
+			local name, have, need = Compat.ParseObjective(text)
+			out[#out + 1] = {
+				text = text,
+				type = String(o.type),
+				finished = Known(o.finished) == true,
+				have = Number(o.numFulfilled) or have,
+				need = Number(o.numRequired) or need,
+				itemName = (String(o.type) == "item" or String(o.type) == nil) and name or nil,
+			}
+		end
+	end
+	return out
+end
+
+local function IsComplete(questID)
+	local fn = Fn("C_QuestLog", "IsComplete")
+	if fn then
+		return Known(Try("IsComplete", fn, questID)) == true
+	end
+	return false
+end
+
+-- The quests in the log: { questID, title, level, frequency, isComplete, objectives = {...} }.
+function Compat.QuestLog()
+	local count = Fn("C_QuestLog", "GetNumQuestLogEntries")
+	local info = Fn("C_QuestLog", "GetInfo")
+	if not count or not info then
+		Note("QuestLog", "missing")
+		return {}
+	end
+	Note("QuestLog", "modern")
+	local entries = Number(Try("QuestLog", count)) or 0
+	local quests = {}
+	for index = 1, entries do
+		local q = Try("QuestLog", info, index)
+		if type(q) == "table" and not ns.IsSecret(q) and Known(q.isHeader) ~= true then
+			local questID = Number(q.questID)
+			if questID and questID > 0 then
+				quests[#quests + 1] = {
+					questID = questID,
+					title = String(q.title),
+					level = Number(q.level),
+					frequency = Number(q.frequency),
+					isComplete = IsComplete(questID),
+					objectives = Objectives(questID),
+				}
+			end
+		end
+	end
+	return quests
+end
+
+-- -------------------------------------------------------------------- character
+
+-- Profession skill lines worth reading. Forever adds a second line for each gathering
+-- profession; both are read and reported, since which one carries the rank is not known yet.
+Compat.PROFESSION_LINES = {
+	[129] = "First Aid",
+	[164] = "Blacksmithing",
+	[165] = "Leatherworking",
+	[171] = "Alchemy",
+	[182] = "Herbalism",
+	[185] = "Cooking",
+	[186] = "Mining",
+	[197] = "Tailoring",
+	[202] = "Engineering",
+	[333] = "Enchanting",
+	[356] = "Fishing",
+	[393] = "Skinning",
+	[2944] = "Herbalism (Forever)",
+	[2946] = "Mining (Forever)",
+	[2947] = "Skinning (Forever)",
+}
+
+function Compat.Skills()
+	local fn = Fn("C_SkillInfo", "GetSkillLineInfoByID")
+	local skills = {}
+	if not fn then
+		Note("Skills", "missing")
+		return skills
+	end
+	Note("Skills", "modern")
+	for id in pairs(Compat.PROFESSION_LINES) do
+		local info = Try("Skills", fn, id)
+		if type(info) == "table" and not ns.IsSecret(info) then
+			local rank = Number(info.rank)
+			if rank and rank > 0 then
+				skills[id] = { rank = rank, maxRank = Number(info.maxRank) }
+			end
+		end
+	end
+	return skills
+end
+
+-- The active specialization, as far as the client says. Unverified on Forever, so it is only
+-- recorded for diagnostics; nothing decides on it yet.
+function Compat.Specialization()
+	local fn = Fn("C_SpecializationInfo", "GetSpecialization")
+	if not fn then
+		fn = Global("GetSpecialization")
+	end
+	if not fn then
+		Note("Specialization", "missing")
+		return nil
+	end
+	Note("Specialization", "modern")
+	return Number(Try("Specialization", fn))
+end
+
+function Compat.Character()
+	local _, classFile = UnitClass("player")
+	local raceName, _, raceID = UnitRace("player")
+	local faction = UnitFactionGroup("player")
+	return {
+		level = Number(UnitLevel("player")),
+		classFile = String(classFile),
+		className = String((UnitClass("player"))),
+		raceID = Number(raceID),
+		raceName = String(raceName),
+		faction = String(faction),
+		skills = Compat.Skills(),
+		specialization = Compat.Specialization(),
+	}
+end
+
+-- -------------------------------------------------------------------- client
+
+function Compat.ClientInfo()
+	local version, build, _, interface = GetBuildInfo()
+	return {
+		version = String(version),
+		build = String(build),
+		interface = Number(interface),
+		projectID = Number(WOW_PROJECT_ID),
+		isForever = WOW_PROJECT_CAMELOT ~= nil and WOW_PROJECT_ID == WOW_PROJECT_CAMELOT,
+	}
+end
+
+function Compat.IsAddOnLoaded(name)
+	local fn = Fn("C_AddOns", "IsAddOnLoaded") or Global("IsAddOnLoaded")
+	if not fn then
+		return false
+	end
+	return Known(Try("IsAddOnLoaded", fn, name)) == true
+end

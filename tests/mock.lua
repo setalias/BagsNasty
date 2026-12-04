@@ -1,0 +1,379 @@
+-- A small stand-in for the WoW: Forever client, enough to load Bags Nasty and drive its events.
+-- Tests describe the game in `Mock.state`, call Mock.Boot(), then fire events and run timers.
+-- Update this file whenever the addon starts using a new API.
+
+local Mock = {}
+
+Mock.SECRET = setmetatable({}, { __tostring = function()
+	return "<secret>"
+end })
+
+local ADDON_FILES -- read from the TOC
+
+local function ReadToc(root)
+	local files = {}
+	for line in io.lines(root .. "BagsNasty.toc") do
+		line = line:gsub("\r", "")
+		if line ~= "" and not line:match("^##") and not line:match("^#") then
+			files[#files + 1] = line
+		end
+	end
+	return files
+end
+
+-- -------------------------------------------------------------------- default world
+
+function Mock.DefaultState()
+	return {
+		combat = false,
+		level = 50,
+		class = { "Shaman", "SHAMAN" },
+		race = { "Orc", "Orc", 2 },
+		faction = "Horde",
+		bags = {
+			[0] = { size = 16, family = 0, slots = {} },
+			[1] = { size = 10, family = 0, slots = {} },
+		},
+		items = {}, -- [itemID] = { name, quality, ..., loaded = true }
+		quests = {}, -- { { questID, title, level, isHeader, objectives = { {text, type, ...} } } }
+		completed = {},
+		skills = {}, -- [skillLineID] = rank
+		apis = {}, -- [ "C_Container.GetContainerItemInfo" ] = false removes it
+		metadataVersion = "@project-version@",
+	}
+end
+
+-- -------------------------------------------------------------------- frames
+
+local frames = {}
+
+local function NewFrame(kind, name)
+	local f = { kind = kind, name = name, scripts = {}, events = {}, shown = false, text = "" }
+	function f:RegisterEvent(event)
+		self.events[event] = true
+	end
+	function f:UnregisterEvent(event)
+		self.events[event] = nil
+	end
+	function f:SetScript(script, fn)
+		self.scripts[script] = fn
+	end
+	function f:GetScript(script)
+		return self.scripts[script]
+	end
+	function f:Show()
+		self.shown = true
+	end
+	function f:Hide()
+		self.shown = false
+		if self.scripts.OnHide then
+			self.scripts.OnHide(self)
+		end
+	end
+	function f:IsShown()
+		return self.shown
+	end
+	function f:SetText(text)
+		self.text = text
+	end
+	function f:GetText()
+		return self.text
+	end
+	function f:SetTitle(title)
+		self.title = title
+	end
+	function f:HighlightText()
+		self.highlighted = true
+	end
+	function f:CreateFontString()
+		return NewFrame("FontString")
+	end
+	setmetatable(f, {
+		__index = function()
+			return function() end
+		end,
+	})
+	frames[#frames + 1] = f
+	if name then
+		_G[name] = f
+	end
+	return f
+end
+
+function Mock.Fire(event, ...)
+	for _, f in ipairs(frames) do
+		if f.events[event] and f.scripts.OnEvent then
+			f.scripts.OnEvent(f, event, ...)
+		end
+	end
+end
+
+-- -------------------------------------------------------------------- timers
+
+local timers = {}
+
+function Mock.RunTimers()
+	local guard = 0
+	while #timers > 0 do
+		guard = guard + 1
+		assert(guard < 100, "timers keep scheduling timers")
+		local batch = timers
+		timers = {}
+		for _, fn in ipairs(batch) do
+			fn()
+		end
+	end
+end
+
+function Mock.PendingTimers()
+	return #timers
+end
+
+-- -------------------------------------------------------------------- client API
+
+local function Maybe(state, path, fn)
+	if state.apis[path] == false then
+		return nil
+	end
+	return fn
+end
+
+local function Install(state)
+	Mock.chat = {}
+	Mock.requested = {}
+	frames, timers = {}, {}
+
+	_G.issecretvalue = function(v)
+		return v == Mock.SECRET
+	end
+	_G.DEFAULT_CHAT_FRAME = {
+		AddMessage = function(_, msg)
+			Mock.chat[#Mock.chat + 1] = msg
+		end,
+	}
+	_G.CreateFrame = function(kind, name)
+		return NewFrame(kind, name)
+	end
+	_G.UIParent = NewFrame("Frame", "UIParent")
+	_G.UISpecialFrames = {}
+	_G.SlashCmdList = {}
+	_G.InCombatLockdown = function()
+		return state.combat
+	end
+	_G.IsControlKeyDown = function()
+		return false
+	end
+	_G.time = os.time
+	_G.C_Timer = {
+		After = function(_, fn)
+			timers[#timers + 1] = fn
+		end,
+	}
+	_G.NUM_BAG_SLOTS = 4
+	_G.NUM_TOTAL_EQUIPPED_BAG_SLOTS = 5
+	_G.WOW_PROJECT_ID = 18
+	_G.WOW_PROJECT_CAMELOT = 18
+	_G.GetBuildInfo = function()
+		return "1.60.1", "71139", "Nov 25 2026", 16001
+	end
+	_G.UnitLevel = function()
+		return state.level
+	end
+	_G.UnitClass = function()
+		return state.class[1], state.class[2]
+	end
+	_G.UnitRace = function()
+		return state.race[1], state.race[2], state.race[3]
+	end
+	_G.UnitFactionGroup = function()
+		return state.faction
+	end
+	_G.C_AddOns = {
+		GetAddOnMetadata = function(_, field)
+			if field == "Version" then
+				return state.metadataVersion
+			end
+		end,
+		IsAddOnLoaded = function(name)
+			return state.loadedAddons and state.loadedAddons[name] == true
+		end,
+	}
+
+	local function Bag(bag)
+		return state.bags[bag]
+	end
+	local function Slot(bag, slot)
+		local b = Bag(bag)
+		return b and b.slots[slot]
+	end
+
+	_G.C_Container = {
+		GetContainerNumSlots = Maybe(state, "C_Container.GetContainerNumSlots", function(bag)
+			local b = Bag(bag)
+			return b and b.size or 0
+		end),
+		GetContainerNumFreeSlots = Maybe(state, "C_Container.GetContainerNumFreeSlots", function(bag)
+			local b = Bag(bag)
+			if not b then
+				return 0, 0
+			end
+			local used = 0
+			for _ in pairs(b.slots) do
+				used = used + 1
+			end
+			return b.size - used, b.family
+		end),
+		GetContainerItemInfo = Maybe(state, "C_Container.GetContainerItemInfo", function(bag, slot)
+			local s = Slot(bag, slot)
+			if not s then
+				return nil
+			end
+			local item = state.items[s.itemID] or {}
+			return {
+				itemID = s.itemID,
+				stackCount = s.count,
+				hyperlink = s.link or ("|cffffffff|Hitem:" .. s.itemID .. "::::::::|h[" .. tostring(item.name) .. "]|h|r"),
+				quality = item.quality,
+				iconFileID = 134400,
+				isLocked = false,
+				isBound = s.bound or false,
+				hasNoValue = (item.sellPrice or 0) == 0,
+			}
+		end),
+		GetContainerItemQuestInfo = Maybe(state, "C_Container.GetContainerItemQuestInfo", function(bag, slot)
+			local s = Slot(bag, slot)
+			return {
+				isQuestItem = s and s.questItem or false,
+				questID = s and s.startsQuest or nil,
+				isActive = false,
+			}
+		end),
+	}
+	-- Legacy globals exist only when a test asks for them.
+	_G.GetContainerNumSlots = nil
+	_G.GetContainerItemInfo = nil
+	if state.legacyContainer then
+		_G.GetContainerNumSlots = function(bag)
+			local b = Bag(bag)
+			return b and b.size or 0
+		end
+		_G.GetContainerItemInfo = function(bag, slot)
+			local s = Slot(bag, slot)
+			if not s then
+				return nil
+			end
+			return 134400, s.count, false, 1, false, false, "legacylink:" .. s.itemID, false, false, s.itemID, s.bound
+		end
+	end
+
+	_G.C_Item = {
+		GetItemInfo = Maybe(state, "C_Item.GetItemInfo", function(item)
+			local id = type(item) == "number" and item or tonumber(tostring(item):match("item:(%d+)"))
+			local i = id and state.items[id]
+			if not i or i.loaded == false then
+				return nil
+			end
+			return i.name, "link", i.quality, i.itemLevel or 1, i.reqLevel or 0, i.typeName or "Miscellaneous",
+				i.subtypeName or "Junk", i.maxStack or 20, "", 134400, i.sellPrice or 0, i.classID or 15,
+				i.subclassID or 0, i.bindType or 0, 0, nil, i.reagent or false
+		end),
+		RequestLoadItemDataByID = function(id)
+			Mock.requested[id] = (Mock.requested[id] or 0) + 1
+		end,
+	}
+
+	_G.C_QuestLog = {
+		GetNumQuestLogEntries = Maybe(state, "C_QuestLog.GetNumQuestLogEntries", function()
+			return #state.quests, #state.quests
+		end),
+		GetInfo = function(index)
+			local q = state.quests[index]
+			if not q then
+				return nil
+			end
+			return { title = q.title, questID = q.questID, level = q.level, isHeader = q.isHeader or false }
+		end,
+		GetQuestObjectives = function(questID)
+			for _, q in ipairs(state.quests) do
+				if q.questID == questID then
+					return q.objectives or {}
+				end
+			end
+			return {}
+		end,
+		IsComplete = function(questID)
+			for _, q in ipairs(state.quests) do
+				if q.questID == questID then
+					return q.complete == true
+				end
+			end
+			return false
+		end,
+		IsQuestFlaggedCompleted = function(questID)
+			return state.completed[questID] == true
+		end,
+	}
+	_G.C_SkillInfo = {
+		GetSkillLineInfoByID = function(id)
+			local rank = state.skills[id]
+			if not rank then
+				return nil
+			end
+			return { rank = rank, maxRank = 300 }
+		end,
+	}
+	_G.C_SpecializationInfo = {
+		GetSpecialization = function()
+			return state.spec
+		end,
+	}
+	_G.LibQuestieDB = state.questie
+	_G.Auctionator = state.auctionator
+	_G.Baganator = state.baganator
+	_G.BagsNastyDB = state.savedDB
+end
+
+-- -------------------------------------------------------------------- boot
+
+-- Loads every file the TOC lists into a fresh namespace. Returns the namespace.
+function Mock.Boot(state, root)
+	root = root or Mock.root or "./"
+	Mock.state = state or Mock.DefaultState()
+	Install(Mock.state)
+	ADDON_FILES = ADDON_FILES or ReadToc(root)
+	local ns = {}
+	for _, file in ipairs(ADDON_FILES) do
+		local chunk, err = loadfile(root .. file:gsub("\\", "/"))
+		assert(chunk, err)
+		chunk("BagsNasty", ns)
+	end
+	Mock.ns = ns
+	return ns
+end
+
+-- Boot, log in, and let the first scan run.
+function Mock.Login(state, root)
+	local ns = Mock.Boot(state, root)
+	Mock.Fire("PLAYER_LOGIN")
+	Mock.RunTimers()
+	return ns
+end
+
+function Mock.TocFiles(root)
+	return ReadToc(root or Mock.root or "./")
+end
+
+-- Puts an item in a slot (and defines it, if it is new).
+function Mock.Put(state, bag, slot, itemID, count, item, extra)
+	if item then
+		state.items[itemID] = item
+	end
+	local s = { itemID = itemID, count = count }
+	for k, v in pairs(extra or {}) do
+		s[k] = v
+	end
+	state.bags[bag].slots[slot] = s
+	return s
+end
+
+return Mock
