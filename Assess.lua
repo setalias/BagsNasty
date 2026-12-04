@@ -70,6 +70,7 @@ function Assess.ItemFromGroup(group, location)
 		isCraftingReagent = facts and facts.isCraftingReagent,
 		equipLoc = facts and facts.equipLoc,
 		reqLevel = facts and facts.reqLevel,
+		maxStack = facts and facts.maxStack,
 		useText = facts and ns.Compat.UseText(group.itemID) or nil,
 		startsQuest = quest and quest.questID or nil,
 		location = location or first.location,
@@ -169,6 +170,7 @@ function Assess.ForItem(itemID)
 		isCraftingReagent = facts.isCraftingReagent,
 		equipLoc = facts.equipLoc,
 		reqLevel = facts.reqLevel,
+		maxStack = facts.maxStack,
 		useText = ns.Compat.UseText(itemID),
 	}
 	local result = ns.Engine.Assess(item, current.ctx, Assess.Settings())
@@ -232,7 +234,10 @@ local SENTENCES = {
 		return "You marked this item to look at yourself."
 	end,
 	PROTECTED_ITEM = function()
-		return "Still useful long after its quest: it opens a door, attunes or teleports."
+		return "A key, attunement or travel item that stays useful. Never toss it."
+	end,
+	CLASS_TOOL = function()
+		return "A class tool or spell reagent, soulbound to you. Keep it."
 	end,
 	QUEST_LOG_OBJECTIVE = function(result)
 		local logged = result.logQuest
@@ -364,8 +369,12 @@ function Assess.RewardLine(result)
 	local parts = {}
 	for _, r in ipairs(rep) do
 		if type(r) == "table" and type(r[1]) == "number" and type(r[2]) == "number" and r[2] > 0 then
-			local name = ns.QuestData.FactionName(r[1]) or ("faction " .. r[1])
-			parts[#parts + 1] = ("%d %s reputation"):format(r[2], Esc(name))
+			local name = ns.QuestData.FactionName(r[1])
+			if name then
+				parts[#parts + 1] = ("%d %s reputation"):format(r[2], Esc(name))
+			else
+				parts[#parts + 1] = ("%d reputation with a faction you have not met yet"):format(r[2])
+			end
 		end
 	end
 	if #parts == 0 then
@@ -439,8 +448,8 @@ function Assess.ExportLines(snapshot)
 	for _, e in ipairs(entries) do
 		local info = Assess.Explain(e.result, snapshot)
 		local why = info.why
-		if #info.lines > 0 then
-			why = why .. " " .. table.concat(info.lines, ". ") .. "."
+		for _, extra in ipairs(info.lines) do
+			why = why .. " " .. extra .. (extra:find("[%.!?]$") and "" or ".")
 		end
 		lines[#lines + 1] = ("%s | %s | x%s | %s | %s | %s"):format(
 			info.label,

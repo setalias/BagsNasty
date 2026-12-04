@@ -39,6 +39,7 @@ Engine.DEFAULTS = {
 
 local CLASS_QUEST = 12
 local CLASS_KEY = 13
+local CLASS_MISC, SUBCLASS_REAGENT = 15, 1
 local QUALITY_POOR = 0
 
 -- Items worth keeping whatever the quest data says: attunements, keys and portals whose quests
@@ -193,6 +194,7 @@ Engine.REASONS = {
 	VENDOR_JUNK = { "VENDOR", false, "High" },
 	UNKNOWN_USE = { "REVIEW", true, "Low" },
 	CLASS_QUEST_ITEM = { "REVIEW", true, "Medium" },
+	CLASS_TOOL = { "KEEP", true, "Medium" },
 }
 
 local CONFIDENCE_RANK = { High = 1, Medium = 2, Low = 3, Unknown = 4 }
@@ -305,7 +307,7 @@ local function NameMatch(ctx, item)
 end
 
 -- item = { itemID, name, loaded, classID, subclassID, quality, isBound, sellPrice, isCraftingReagent,
---          equipLoc, reqLevel, useText (the tooltip's "Use:" line),
+--          equipLoc, reqLevel, maxStack, useText (the tooltip's "Use:" line),
 --          startsQuest (client flag), location ("bags" | "keyring" | "bank"), count }
 function Engine.Assess(item, ctx, settings)
 	settings = settings or Engine.DEFAULTS
@@ -427,6 +429,11 @@ function Engine.Assess(item, ctx, settings)
 	if not result.reasons[1] and item.quality == QUALITY_POOR and (item.sellPrice or 0) > 0 then
 		Add(result, "VENDOR_JUNK")
 	end
+	-- A soulbound spell reagent with no vendor price is a class tool (a shaman's totems, say).
+	if not result.reasons[1] and item.classID == CLASS_MISC and item.subclassID == SUBCLASS_REAGENT
+		and item.isBound == true and (item.sellPrice or 0) == 0 then
+		Add(result, "CLASS_TOOL")
+	end
 	-- Nothing placed it, but it looks like a one-off item (not gear, a material or an everyday
 	-- consumable). With a "Use:" line it does something, so the player decides; without one it is
 	-- marked unplaced, which shows as "no verdict yet".
@@ -451,6 +458,16 @@ local ODD_CONSUMABLES = { [0] = true, [8] = true } -- devices and "Other"
 function Engine.Unplaced(item)
 	if not item.loaded or Equippable(item) or item.isCraftingReagent then
 		return false
+	end
+	-- One-offs only: unique items, or soulbound ones vendors will not buy. Stackable, tradable
+	-- things (lures, campfire kits, fish oil) are everyday items, judged in a later version.
+	local unique = item.maxStack == 1
+	local boundWorthless = item.isBound == true and (item.sellPrice or 0) == 0
+	if not unique and not boundWorthless then
+		return false
+	end
+	if item.classID == CLASS_MISC and item.subclassID == SUBCLASS_REAGENT then
+		return false -- spell reagents: kept above when bound, ordinary otherwise
 	end
 	if item.classID == CLASS_CONSUMABLE then
 		return ODD_CONSUMABLES[item.subclassID or 8] == true

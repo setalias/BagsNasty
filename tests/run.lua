@@ -1099,9 +1099,14 @@ end)
 
 -- ---------------------------------------------------------------- items no quest explains
 
-local MALLET = { name = "Witherbark Mallet", quality = 1, sellPrice = 0, classID = 0, subclassID = 8,
+local MALLET = { name = "Witherbark Mallet", quality = 1, sellPrice = 0, classID = 0, subclassID = 8, maxStack = 1,
 	use = "Strike the gong inside the Witherbark's den." }
-local TRINKETISH = { name = "Odd Little Figurine", quality = 1, sellPrice = 0, classID = 15, subclassID = 0 }
+local TRINKETISH = { name = "Odd Little Figurine", quality = 1, sellPrice = 0, classID = 15, subclassID = 0,
+	maxStack = 1 }
+local CAMPFIRE = { name = "Basic Campfire Kit", quality = 1, sellPrice = 0, classID = 0, subclassID = 8, maxStack = 20,
+	use = "Builds a basic campfire." }
+local TORCH = { name = "Night Watchman's Torch", quality = 2, sellPrice = 0, classID = 15, subclassID = 0, maxStack = 20,
+	use = "Light the Night Watchman's Torch. (30 |4Sec:Sec; Cooldown)" }
 local POTION = { name = "Healing Potion", quality = 1, sellPrice = 100, classID = 0, subclassID = 1,
 	use = "Restores 455 to 585 health." }
 
@@ -1136,6 +1141,39 @@ test("an odd item nothing explains says no verdict yet, in the tooltip and the e
 	has(text, "1 other items have no verdict yet")
 	SlashCmdList.BAGSNASTY("")
 	ok(chatHas("1 no verdict yet"), "summary counts it")
+end)
+
+test("shaman totems are kept as class tools; fish oil and campfire kits stay quiet", function()
+	local state = QuestWorld()
+	Mock.Put(state, 0, 1, 5175, 1, { name = "Earth Totem", quality = 1, sellPrice = 0, classID = 15, subclassID = 1 },
+		{ bound = true })
+	Mock.Put(state, 0, 2, 17058, 18, { name = "Fish Oil", quality = 1, sellPrice = 7, classID = 15, subclassID = 1 })
+	Mock.Put(state, 0, 3, 279981, 20, CAMPFIRE)
+	Mock.Put(state, 0, 4, 280612, 1, TORCH, { bound = true })
+	local ns = Mock.Login(state)
+	eq(Verdict(ns, 5175).action, "KEEP")
+	eq(Verdict(ns, 5175).decidedBy, "CLASS_TOOL")
+	eq(Verdict(ns, 17058), nil, "fish oil: ordinary")
+	eq(Verdict(ns, 279981), nil, "campfire kit: everyday consumable")
+	local torch = Verdict(ns, 280612)
+	eq(torch.decidedBy, "UNKNOWN_USE", "soulbound and worthless: worth a look")
+	has(ns.Assess.Explain(torch).why, "(30 Sec Cooldown)")
+end)
+
+test("export lines never end with a doubled period, and unmet factions are not shown by id", function()
+	local state = QuestWorld()
+	state.factions = {}
+	state.bags[6] = { size = 28, family = 0, slots = {} }
+	state.purchasedTabs = { 6 }
+	state.level = 22
+	Mock.Put(state, 6, 1, 209847, 1, BOOK, { bound = true })
+	local ns = Mock.Login(state)
+	Mock.Fire("BANKFRAME_OPENED")
+	Mock.RunTimers()
+	local text = ns.Export.Full(ns.snapshot)
+	hasnt(text, "..")
+	has(text, "250 reputation with a faction you have not met yet")
+	hasnt(text, "faction 68")
 end)
 
 -- ---------------------------------------------------------------- spec slots
