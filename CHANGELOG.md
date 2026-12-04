@@ -21,6 +21,10 @@ what to do with your quest items.
 - Bags Nasty's own item list, used only when QuestieDB has no answer: pieces used to make another
   item (map fragments, card sets, doll pieces) follow the quest of what they make, and the
   tooltip says "Use it to make Cuergo's Treasure Map." Built from the Forever client's own data.
+- Summoning items in the list follow the quest of what they summon: the Witherbark Mallet says it
+  summons the Witherbark Goliath (level 35 elite) in Arathi Highlands, which drops Goliath's
+  Wristguards for The Giant in the Den. Once that quest is done it reads Your call, since the
+  Goliath still drops loot.
 - Learns from your quest log, per account: which items each quest asked for or handed you. After
   you turn the quest in, those items can go, even for Forever quests QuestieDB does not know.
 - QuestieDB is a required dependency on CurseForge, so it installs with Bags Nasty. A login

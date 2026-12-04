@@ -242,6 +242,7 @@ local AFTER = {
 	tradable = "It has no other use: sell to vendor.",
 	gear = "It is gear, so you may still want to wear it. Your call.",
 	auction = "It has no other use: sell on auction.",
+	summon = "What it summons still drops loot, so keep it only if you want another go.",
 }
 
 local SENTENCES = {
@@ -376,8 +377,8 @@ function Assess.TurninLine(result)
 	local where = t.zone and (", " .. Esc(t.zone) .. Coords(t)) or ""
 	local verb = "Deliver to"
 	for _, q in ipairs(result.quests or {}) do
-		if q.questID == t.questID and q.role == "makes" then
-			return nil -- the piece is not delivered; what it makes is
+		if q.questID == t.questID and (q.role == "makes" or q.role == "summons") then
+			return nil -- the item itself is not delivered; what it leads to is
 		end
 		if q.questID == t.questID and q.role == "starts" and q.state == "OPEN" then
 			verb = "Bring to" -- starting the quest is the first step; the giver takes it in
@@ -395,6 +396,27 @@ function Assess.MakesLine(result)
 		end
 	end
 	return nil
+end
+
+-- "Summons Witherbark Goliath (level 35 elite), Arathi Highlands 68.3, 80.7. It drops Goliath's
+-- Wristguards." for a summoning item from Bags Nasty's own list.
+function Assess.SummonLine(result)
+	local summon = ns.QuestData.Summon(result.itemID)
+	if not summon then
+		return nil
+	end
+	local who = summon.npc and ns.QuestData.Creature(summon.npc)
+	if not who then
+		return nil
+	end
+	local level = who.level and ((" (level %d%s)"):format(who.level, who.elite and " elite" or "")) or ""
+	local where = who.zone and (", " .. Esc(who.zone) .. Coords(who)) or ""
+	local text = "Summons " .. Esc(who.name) .. level .. where .. "."
+	local drops = summon.drops and ns.QuestData.ProductName(summon.drops)
+	if drops then
+		text = text .. " It drops " .. Esc(drops) .. "."
+	end
+	return text
 end
 
 -- "Rewards: 250 Undercity reputation", or nil.
@@ -449,6 +471,7 @@ function Assess.Explain(result, snapshot)
 		Line("It is in your bank: take it out.")
 	end
 	Line(Assess.MakesLine(result))
+	Line(Assess.SummonLine(result))
 	Line(Assess.TurninLine(result))
 	Line(Assess.RewardLine(result))
 	return {

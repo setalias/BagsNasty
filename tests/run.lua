@@ -1006,6 +1006,46 @@ test("a piece QuestieDB does not know follows the quest of what it makes (our ow
 	eq(Verdict(ns, 9252).action, "DISCARD", "map quest done: the fragments can go")
 end)
 
+local function MalletWorld(race)
+	local state = QuestWorld()
+	state.level = 32
+	if race then
+		state.race = race
+	end
+	state.areas[45] = "Arathi Highlands"
+	state.questieData.quests[92707] = { name = "The Giant in the Den", questLevel = 33, requiredLevel = 30,
+		requiredRaces = 2, startedBy = { nil, nil, { 253711 } }, objectives = { nil, nil, { { 253711 } } },
+		finishedBy = { { 3000 } } }
+	state.questieData.npcs[218032] = { name = "Witherbark Goliath", minLevel = 35, rank = 1, zoneID = 45,
+		spawns = { [45] = { { 68.3, 80.7 } } } }
+	Mock.Put(state, 0, 1, 216483, 1, { name = "Witherbark Mallet", quality = 1, sellPrice = 0, classID = 0,
+		subclassID = 8, maxStack = 1, use = "Strike the gong inside the Witherbark's den." })
+	return state
+end
+
+test("a summoning item follows the quest of what the summoned creature drops", function()
+	local state = MalletWorld()
+	local ns = Mock.Login(state)
+	local v = Verdict(ns, 216483)
+	eq(v.action, "KEEP")
+	local info = ns.Assess.Explain(v)
+	has(info.why, "The Giant in the Den")
+	eq(info.lines[1], "Summons Witherbark Goliath (level 35 elite), Arathi Highlands 68.3, 80.7. "
+		.. "It drops Goliath's Wristguards.")
+	eq(info.lines[2], nil, "no delivery line for the mallet itself")
+
+	state.completed = { [92707] = true }
+	ns = Mock.Login(state)
+	v = Verdict(ns, 216483)
+	eq(v.action, "REVIEW", "quest done, but the Goliath still drops loot")
+	has(ns.Assess.Explain(v).why, "still drops loot")
+
+	ns = Mock.Login(MalletWorld({ "Human", "Human", 1 }))
+	v = Verdict(ns, 216483)
+	eq(v.action, "REVIEW", "Alliance: the quest is Horde only")
+	has(ns.Assess.Explain(v).why, "your race or class cannot take")
+end)
+
 test("our own list is only a fallback: QuestieDB links win", function()
 	local state = QuestWorld()
 	state.questieData.quests[1030] = { name = "Fragment Hunt", questLevel = 40, objectives = { nil, nil, { { 9252 } } } }

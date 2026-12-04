@@ -284,6 +284,13 @@ end
 -- far below the character's level is outgrown and goes the same way; other gear is the player's
 -- call. Materials were kept by an earlier rule.
 local function AfterQuests(result, item, ctx, settings)
+	-- A summoning item whose quest is done: the summoned creature still drops loot.
+	for _, q in ipairs(result.quests or {}) do
+		if q.role == "summons" then
+			result.afterWhy = "summon"
+			return "REVIEW"
+		end
+	end
 	if item.classID == CLASS_QUEST then
 		result.questClass = true
 		return "DISCARD"

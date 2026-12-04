@@ -208,7 +208,45 @@ function QuestData.LinksFor(itemID, clientStartsQuest, depth)
 			Add(link[1], "makes")
 		end
 	end
+	-- A summoning item follows the quests of what the summoned creature drops.
+	local summon = #out == 0 and QuestData.Summon(itemID)
+	if summon and summon.drops and (depth or 0) < 3 then
+		for _, link in ipairs(QuestData.LinksFor(summon.drops, nil, (depth or 0) + 1)) do
+			Add(link[1], "summons")
+		end
+	end
 	return out
+end
+
+-- What a summoning item calls up, from Bags Nasty's own list: { npc, drops } or nil.
+function QuestData.Summon(itemID)
+	local data = ns.ItemData
+	return data and data.summons and data.summons[itemID] or nil
+end
+
+-- A creature's name, level, rank and first spawn, from QuestieDB, with the list's name as a
+-- fallback. { name, level, elite, zone, x, y } or nil.
+function QuestData.Creature(npcID)
+	local data = ns.ItemData
+	local out = { name = data and data.npcNames and data.npcNames[npcID] }
+	if type(NpcDB) == "table" and QuestData.Provider() then
+		local ok, v = pcall(NpcDB.GetAll, npcID, { "name", "minLevel", "rank", "zoneID", "spawns" })
+		if ok and type(v) == "table" then
+			out.name = String(v[1]) or out.name
+			out.level = Number(v[2])
+			out.elite = (Number(v[3]) or 0) > 0
+			local zoneID = Number(v[4])
+			if zoneID and zoneID ~= 0 and type(C_Map) == "table" and type(C_Map.GetAreaInfo) == "function" then
+				local okZone, name = pcall(C_Map.GetAreaInfo, zoneID)
+				out.zone = okZone and String(name) or nil
+			end
+			local points = type(v[5]) == "table" and (v[5][zoneID] or select(2, next(v[5])))
+			if type(points) == "table" and type(points[1]) == "table" then
+				out.x, out.y = Number(points[1][1]), Number(points[1][2])
+			end
+		end
+	end
+	return out.name and out or nil
 end
 
 -- The item a piece is used to make, from Bags Nasty's own list (ItemData.lua), or nil.
