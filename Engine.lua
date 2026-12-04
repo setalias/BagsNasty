@@ -264,14 +264,24 @@ end
 
 -- What happens to an item whose quests are all over. This is the case Bags Nasty exists for:
 -- items the game does not file as quest items but that only mattered for a quest. Anything that
--- is not gear and not a crafting material is trash, or sold when a vendor buys it. Gear is the
--- player's call (it may still be worn or transmogged); materials were kept by an earlier rule.
-local function AfterQuests(result, item)
+-- is not gear and not a crafting material is trash, or sold when a vendor buys it. Soulbound gear
+-- far below the character's level is outgrown and goes the same way; other gear is the player's
+-- call. Materials were kept by an earlier rule.
+local function AfterQuests(result, item, ctx, settings)
 	if item.classID == CLASS_QUEST then
 		result.questClass = true
 		return "DISCARD"
 	end
 	if Equippable(item) then
+		-- Soulbound quest gear far below the character's level has been outgrown.
+		local level = ctx.character and ctx.character.level
+		local threshold = settings.outleveledThreshold or 0
+		local req = item.reqLevel
+		if item.isBound == true and threshold > 0 and level and Nonzero(req) and req <= level - threshold then
+			result.afterWhy = "oldgear"
+			result.gearLevel = req
+			return (item.sellPrice or 0) > 0 and "VENDOR" or "DISCARD"
+		end
 		result.afterWhy = "gear"
 		return "REVIEW"
 	end
@@ -292,7 +302,7 @@ local function NameMatch(ctx, item)
 	return log[item.name:lower()]
 end
 
--- item = { itemID, name, loaded, classID, quality, isBound, sellPrice, isCraftingReagent, equipLoc,
+-- item = { itemID, name, loaded, classID, quality, isBound, sellPrice, isCraftingReagent, equipLoc, reqLevel,
 --          startsQuest (client flag), location ("bags" | "keyring" | "bank"), count }
 function Engine.Assess(item, ctx, settings)
 	settings = settings or Engine.DEFAULTS
@@ -393,7 +403,7 @@ function Engine.Assess(item, ctx, settings)
 				elseif item.isCraftingReagent then
 					Add(result, "CRAFTING_REAGENT")
 				end
-				Add(result, "QUEST_COMPLETED", AfterQuests(result, item))
+				Add(result, "QUEST_COMPLETED", AfterQuests(result, item, ctx, settings))
 			elseif has.NOT_FOR_YOU then
 				Add(result, "QUEST_NOT_FOR_YOU")
 			end

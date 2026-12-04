@@ -68,6 +68,7 @@ function Assess.ItemFromGroup(group, location)
 		sellPrice = facts and facts.sellPrice,
 		isCraftingReagent = facts and facts.isCraftingReagent,
 		equipLoc = facts and facts.equipLoc,
+		reqLevel = facts and facts.reqLevel,
 		startsQuest = quest and quest.questID or nil,
 		location = location or first.location,
 		count = group.count,
@@ -159,6 +160,7 @@ function Assess.ForItem(itemID)
 		sellPrice = facts.sellPrice,
 		isCraftingReagent = facts.isCraftingReagent,
 		equipLoc = facts.equipLoc,
+		reqLevel = facts.reqLevel,
 	}
 	local result = ns.Engine.Assess(item, current.ctx, Assess.Settings())
 	if not result.action then
@@ -284,6 +286,10 @@ local SENTENCES = {
 		else
 			q = QuestIn(result, "CLOSED")
 			first = ("Its quest is out of reach: %s, %s."):format(QuestNamed(q), WHY[q and q.why] or "closed")
+		end
+		if result.afterWhy == "oldgear" then
+			local verb = result.action == "VENDOR" and "sell it to a vendor" or "throw it away"
+			return ("%s Level %d gear you have outgrown: %s."):format(first, result.gearLevel or 0, verb)
 		end
 		return first .. " " .. (AFTER[result.afterWhy or result.action] or "")
 	end,

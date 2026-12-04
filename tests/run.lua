@@ -786,19 +786,20 @@ test("quest items are trash once their quest is done; other items are not", func
 	eq(Verdict(ns, 5002).confidence, "Medium")
 end)
 
-test("an item that only started a finished quest is trash, even when not filed as a quest item", function()
+test("a finished quest's soulbound item is trash even when not filed as a quest item", function()
 	local state = QuestWorld()
 	state.completed = { [635] = true, [1008] = true }
-	Mock.Put(state, 0, 1, 4614, 1, { name = "Pendant of Myzrael", quality = 1, sellPrice = 0, classID = 15 },
-		{ bound = true })
+	Mock.Put(state, 0, 1, 4614, 1, { name = "Pendant of Myzrael", quality = 2, sellPrice = 0, classID = 4,
+		equipLoc = "INVTYPE_NECK", reqLevel = 30 }, { bound = true })
 	Mock.Put(state, 0, 2, 5008, 1, { name = "Gifted Ring", quality = 2, sellPrice = 0, classID = 4 },
 		{ bound = true })
 	state.items[5008].equipLoc = "INVTYPE_FINGER"
+	state.items[5008].reqLevel = 44
 	local ns = Mock.Login(state)
 	local v = Verdict(ns, 4614)
 	eq(v.action, "DISCARD")
-	has(ns.Assess.Explain(v).why, "Its quest is done: \"Crystal in the Mountains\". It has no other use: throw it away.")
-	eq(Verdict(ns, 5008).action, "REVIEW", "gear that started a quest is never trash")
+	has(ns.Assess.Explain(v).why, "Its quest is done: \"Crystal in the Mountains\". Level 30 gear you have outgrown: throw it away.")
+	eq(Verdict(ns, 5008).action, "REVIEW", "gear near your level is your call")
 	has(ns.Assess.Explain(Verdict(ns, 5008)).why, "It is gear")
 end)
 
