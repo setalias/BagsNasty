@@ -304,6 +304,10 @@ local SENTENCES = {
 	QUEST_NOT_IN_DB = function()
 		return "A quest item that QuestieDB does not know yet."
 	end,
+	QUEST_ITEM_USE = function(result)
+		return ("A quest item that does something: \"%s\" Likely part of a quest chain."):format(
+			Esc(result.useText or "?"))
+	end,
 	QUEST_OUTLEVELED = function(result, item)
 		local q = QuestIn(result, "OUTLEVELED")
 		local level = q and q.questLevel

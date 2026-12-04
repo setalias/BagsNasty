@@ -188,6 +188,7 @@ Engine.REASONS = {
 	QUEST_DATA_UNAVAILABLE = { "REVIEW", true, "Unknown" },
 	QUEST_INDEX_PENDING = { "REVIEW", true, "Unknown" },
 	QUEST_NOT_IN_DB = { "REVIEW", true, "Low" },
+	QUEST_ITEM_USE = { "KEEP", true, "Low" }, -- unknown quest item that does something: a piece of a chain
 	QUEST_OUTLEVELED = { "REVIEW", true, "Low" },
 	QUEST_NOT_FOR_YOU = { "REVIEW", false, "Low" },
 	QUEST_COMPLETED = { nil, false, "High" }, -- its action depends on the item, see below
@@ -374,7 +375,7 @@ function Engine.Assess(item, ctx, settings)
 				Add(result, "QUEST_INDEX_PENDING")
 				result.missing[#result.missing + 1] = "quest_index"
 			else
-				Add(result, "QUEST_NOT_IN_DB")
+				Engine.NotInDB(result, item)
 			end
 		end
 	else
@@ -419,7 +420,7 @@ function Engine.Assess(item, ctx, settings)
 			if has.OUTLEVELED then
 				Add(result, "QUEST_OUTLEVELED")
 			elseif has.NO_DATA then
-				Add(result, "QUEST_NOT_IN_DB")
+				Engine.NotInDB(result, item)
 			elseif not ctx.available then
 				Add(result, "QUEST_DATA_UNAVAILABLE")
 				result.missing[#result.missing + 1] = "quest_data"
@@ -478,6 +479,17 @@ local ORDINARY_CLASSES = { [1] = true, [2] = true, [3] = true, [4] = true, [5] =
 	[9] = true, [11] = true, [16] = true, [19] = true }
 local CLASS_CONSUMABLE = 0
 local ODD_CONSUMABLES = { [0] = true, [8] = true } -- devices and "Other"
+
+-- A quest item QuestieDB does not know. If it does something ("Use: Join together the map
+-- fragments"), it is most likely a piece of a quest chain: keep it and quote what it does.
+function Engine.NotInDB(result, item)
+	if item.useText then
+		Add(result, "QUEST_ITEM_USE")
+		result.useText = item.useText
+	else
+		Add(result, "QUEST_NOT_IN_DB")
+	end
+end
 
 function Engine.Unplaced(item)
 	if not item.loaded or Equippable(item) or item.isCraftingReagent then
