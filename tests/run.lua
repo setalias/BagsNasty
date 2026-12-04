@@ -814,13 +814,26 @@ test("a finished quest's soulbound item is trash even when not filed as a quest 
 	has(ns.Assess.Explain(Verdict(ns, 5008)).why, "It is gear")
 end)
 
-test("a tradable non-quest item whose quest is done reads sell, with the auction house mentioned", function()
+local function AuctionatorWith(prices)
+	local function Price(_, id)
+		return prices[id] and prices[id][1]
+	end
+	local function Age(_, id)
+		return prices[id] and prices[id][2]
+	end
+	return { API = { v1 = { GetAuctionPriceByItemID = Price, GetAuctionAgeByItemID = Age } } }
+end
+
+test("a tradable non-quest item whose quest is done reads sell, on auction when it pays", function()
 	local state = QuestWorld()
 	state.completed = { [1002] = true }
 	Mock.Put(state, 0, 1, 5002, 1, TROPHY, { bound = false })
 	local ns = Mock.Login(state)
 	eq(Verdict(ns, 5002).action, "VENDOR")
-	has(ns.Assess.Explain(Verdict(ns, 5002)).why, "or on the auction house if it is worth more there")
+	has(ns.Assess.Explain(Verdict(ns, 5002)).why, "It has no other use: sell to vendor.")
+	state.auctionator = AuctionatorWith({ [5002] = { 100000, 0 } })
+	ns = Mock.Login(state)
+	has(ns.Assess.Explain(Verdict(ns, 5002)).why, "It has no other use: sell on auction.")
 end)
 
 test("repeatable quests keep their items", function()
@@ -908,16 +921,6 @@ test("grey junk reads vendor and plain items get no verdict", function()
 	eq(Verdict(ns, 2589), nil)
 	eq(ns.snapshot.assessment.counts.none, 1)
 end)
-
-local function AuctionatorWith(prices)
-	local function Price(_, id)
-		return prices[id] and prices[id][1]
-	end
-	local function Age(_, id)
-		return prices[id] and prices[id][2]
-	end
-	return { API = { v1 = { GetAuctionPriceByItemID = Price, GetAuctionAgeByItemID = Age } } }
-end
 
 test("sell says auction house only when Auctionator's recent price clearly beats the vendor", function()
 	local state = QuestWorld()
