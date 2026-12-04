@@ -63,12 +63,14 @@ function Assess.ItemFromGroup(group, location)
 		name = facts and facts.name,
 		loaded = facts ~= nil,
 		classID = facts and facts.classID,
+		subclassID = facts and facts.subclassID,
 		quality = (facts and facts.quality) or first.quality,
 		isBound = FirstBound(group.stacks),
 		sellPrice = facts and facts.sellPrice,
 		isCraftingReagent = facts and facts.isCraftingReagent,
 		equipLoc = facts and facts.equipLoc,
 		reqLevel = facts and facts.reqLevel,
+		useText = facts and ns.Compat.UseText(group.itemID) or nil,
 		startsQuest = quest and quest.questID or nil,
 		location = location or first.location,
 		count = group.count,
@@ -92,7 +94,8 @@ function Assess.Run(snapshot)
 	local settings = Assess.Settings()
 	local out = {
 		entries = {},
-		counts = { none = 0 },
+		unplaced = {}, -- no verdict, and not an ordinary item: worth a look
+		counts = { none = 0, unplaced = 0 },
 		byItem = {},
 		quest = {
 			state = ns.QuestData.index.state,
@@ -105,7 +108,11 @@ function Assess.Run(snapshot)
 		for _, group in ipairs(groups or {}) do
 			local item = Assess.ItemFromGroup(group, location)
 			local result = ns.Engine.Assess(item, ctx, settings)
-			if result.action then
+			if result.unplaced then
+				out.unplaced[#out.unplaced + 1] = { group = group, location = item.location, result = result }
+				out.byItem[group.itemID] = out.byItem[group.itemID] or result
+				out.counts.unplaced = (out.counts.unplaced or 0) + 1
+			elseif result.action then
 				out.entries[#out.entries + 1] = { group = group, location = item.location, result = result }
 				out.counts[result.action] = (out.counts[result.action] or 0) + 1
 				if not out.byItem[group.itemID] or out.byItem[group.itemID].location == "bank" then
@@ -155,15 +162,17 @@ function Assess.ForItem(itemID)
 		name = facts.name,
 		loaded = true,
 		classID = facts.classID,
+		subclassID = facts.subclassID,
 		quality = facts.quality,
 		isBound = nil, -- not in the bags: binding not known
 		sellPrice = facts.sellPrice,
 		isCraftingReagent = facts.isCraftingReagent,
 		equipLoc = facts.equipLoc,
 		reqLevel = facts.reqLevel,
+		useText = ns.Compat.UseText(itemID),
 	}
 	local result = ns.Engine.Assess(item, current.ctx, Assess.Settings())
-	if not result.action then
+	if not result.action and not result.unplaced then
 		result = false
 	end
 	current.extra[itemID] = result
@@ -296,6 +305,10 @@ local SENTENCES = {
 	VENDOR_JUNK = function()
 		return "Grey item. Sell it to any vendor."
 	end,
+	UNKNOWN_USE = function(result)
+		return ("Not tied to any quest Bags Nasty knows, but it does something: \"%s\" Check before you toss it."):format(
+			Esc(result.useText or "?"))
+	end,
 }
 
 function Assess.Sentence(code, result, item)
@@ -357,8 +370,13 @@ function Assess.RewardLine(result)
 end
 
 -- Everything worth saying about a verdict: { label, why = sentence, lines = { ... } }.
+Assess.UNPLACED_TEXT = "Not tied to any quest Bags Nasty knows. Bags Nasty cannot place this item yet."
+
 function Assess.Explain(result, snapshot)
 	snapshot = snapshot or ns.snapshot
+	if result.unplaced then
+		return { action = nil, label = "No verdict yet", why = Assess.UNPLACED_TEXT, lines = {} }
+	end
 	local item = { characterLevel = snapshot and snapshot.character and snapshot.character.level }
 	local lines = {}
 	local function Line(text)
@@ -428,6 +446,14 @@ function Assess.ExportLines(snapshot)
 			why
 		)
 	end
+	for _, e in ipairs(a.unplaced or {}) do
+		lines[#lines + 1] = ("No verdict yet | %s | x%s | %s | - | %s"):format(
+			Esc(Name(e)),
+			e.group.countUnknown and "?" or tostring(e.group.count),
+			e.location or "bags",
+			Assess.UNPLACED_TEXT
+		)
+	end
 	lines[#lines + 1] = ("%d other items have no verdict yet: gear, consumables and materials come later."):format(
 		a.counts.none or 0
 	)
@@ -446,6 +472,9 @@ function Assess.CountsText(snapshot)
 		if n and n > 0 then
 			parts[#parts + 1] = ("%d %s"):format(n, Assess.LABELS[action]:lower())
 		end
+	end
+	if (a.counts.unplaced or 0) > 0 then
+		parts[#parts + 1] = ("%d no verdict yet"):format(a.counts.unplaced)
 	end
 	return #parts > 0 and table.concat(parts, ", ") or nil
 end

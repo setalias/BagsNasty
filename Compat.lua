@@ -417,6 +417,39 @@ function Compat.Skills()
 	return skills
 end
 
+-- The item's "Use:" line from its tooltip, or nil. Cached per item for the session; an item whose
+-- tooltip is not ready yet is asked again next time.
+local useCache = {}
+
+function Compat.UseText(itemID)
+	local hit = useCache[itemID]
+	if hit ~= nil then
+		return hit or nil
+	end
+	local fn = Fn("C_TooltipInfo", "GetItemByID")
+	if not fn then
+		Note("UseText", "missing")
+		return nil
+	end
+	local data = Try("UseText", fn, itemID)
+	if type(data) ~= "table" or type(data.lines) ~= "table" or #data.lines == 0 then
+		return nil
+	end
+	Note("UseText", "modern")
+	local prefix = String(ITEM_SPELL_TRIGGER_ONUSE) or "Use:"
+	local found = false
+	for _, line in ipairs(data.lines) do
+		local text = type(line) == "table" and String(line.leftText)
+		text = text and text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+		if text and text:sub(1, #prefix) == prefix then
+			found = text
+			break
+		end
+	end
+	useCache[itemID] = found
+	return found or nil
+end
+
 -- Dual spec. Forever keeps two spec slots (talent groups); the client's GetSpecialization
 -- answers the active slot (1 or 2), not which talent tree it is. So this reads the active slot,
 -- then the points spent in each talent tree of that slot, best effort. The player can name each

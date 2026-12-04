@@ -13,6 +13,9 @@ what to do with your quest items.
   and the reputation it gives when known. `/bn tooltip off` hides them.
 - Quest knowledge comes from QuestieDB, read at runtime through its public API (contract 4 or
   newer). Without it, or while it is still loading after login, quest items read Your call.
+- Items no quest explains: if the item does something, it reads Your call with its "Use:" text
+  quoted (summoning items, gongs, devices); other one-off items say "No verdict yet" rather
+  than nothing.
 - `/bn spec`: reads both spec slots and their talent trees, and lets you name each slot.
 
 - `/bn` summary of bag slots, items, quests and verdicts.

@@ -29,6 +29,7 @@ Diagnostics.APIS = {
 	"C_Bank.FetchPurchasedBankTabIDs",
 	"C_SpecializationInfo.GetActiveSpecGroup",
 	"C_Map.GetAreaInfo",
+	"C_TooltipInfo.GetItemByID",
 	"C_Reputation.GetFactionDataByID",
 	"C_QuestLog.GetLogIndexForQuestID",
 	"C_QuestLog.IsRepeatableQuest",

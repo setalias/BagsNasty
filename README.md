@@ -19,12 +19,15 @@ yet; they come in later versions.
   - **Keep**: a quest in your log needs it, a quest you have not done yet needs it, it belongs to
     a repeatable or holiday quest, or it still opens something (keys, attunements).
   - **Use**: it starts a quest you can still take.
-  - **Your call**: Bags Nasty will not decide for you. For gear near your level, a quest far below your level (10 levels by default), for a quest your race or
+  - **Your call**: Bags Nasty will not decide for you. For an item no quest explains but that
+    does something (its "Use:" text is quoted), For gear near your level, a quest far below your level (10 levels by default), for a quest your race or
     class cannot take, or Bags Nasty cannot be sure. Unknown is never treated as safe to toss.
   - **Sell**: grey junk, or a soulbound item whose quests are all done and that a vendor buys.
   - **Trash**: quest items, and items that only existed for a quest (a pendant that started it,
     a letter you were handed), once their quests are done or out of reach for good. Quest gear
     counts once it is soulbound and 10 or more levels below you. Crafting materials never do.
+- **No verdict yet.** One-off items that no quest explains and that do nothing obvious say so
+  on the tooltip and in the export, instead of staying silent.
 - **Tooltips.** Hover an item to see the verdict, why, whether it is in your bank, who takes it in
   (for example "Deliver to Owen Thadd (Librarian), Undercity 73.2, 33.6") and the reputation it
   gives, when known.

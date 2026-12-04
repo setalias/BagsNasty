@@ -61,6 +61,8 @@ read_globals = {
 	"C_Map",
 	"C_Reputation",
 	"GameTooltip",
+	"C_TooltipInfo",
+	"ITEM_SPELL_TRIGGER_ONUSE",
 	"wipe",
 	"Auctionator",
 	"Baganator",

@@ -191,6 +191,7 @@ Engine.REASONS = {
 	QUEST_NOT_FOR_YOU = { "REVIEW", false, "Low" },
 	QUEST_COMPLETED = { nil, false, "High" }, -- its action depends on the item, see below
 	VENDOR_JUNK = { "VENDOR", false, "High" },
+	UNKNOWN_USE = { "REVIEW", true, "Low" },
 }
 
 local CONFIDENCE_RANK = { High = 1, Medium = 2, Low = 3, Unknown = 4 }
@@ -302,7 +303,8 @@ local function NameMatch(ctx, item)
 	return log[item.name:lower()]
 end
 
--- item = { itemID, name, loaded, classID, quality, isBound, sellPrice, isCraftingReagent, equipLoc, reqLevel,
+-- item = { itemID, name, loaded, classID, subclassID, quality, isBound, sellPrice, isCraftingReagent,
+--          equipLoc, reqLevel, useText (the tooltip's "Use:" line),
 --          startsQuest (client flag), location ("bags" | "keyring" | "bank"), count }
 function Engine.Assess(item, ctx, settings)
 	settings = settings or Engine.DEFAULTS
@@ -414,7 +416,35 @@ function Engine.Assess(item, ctx, settings)
 	if not result.reasons[1] and item.quality == QUALITY_POOR and (item.sellPrice or 0) > 0 then
 		Add(result, "VENDOR_JUNK")
 	end
+	-- Nothing placed it, but it looks like a one-off item (not gear, a material or an everyday
+	-- consumable). With a "Use:" line it does something, so the player decides; without one it is
+	-- marked unplaced, which shows as "no verdict yet".
+	if not result.reasons[1] and Engine.Unplaced(item) then
+		if item.useText then
+			Add(result, "UNKNOWN_USE")
+			result.useText = item.useText
+		else
+			result.unplaced = true
+		end
+	end
 	return Decide(result)
+end
+
+-- Item classes and consumable subclasses that are ordinary (judged in later versions), so an
+-- unplaced one is not worth flagging.
+local ORDINARY_CLASSES = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true, [6] = true, [7] = true,
+	[9] = true, [11] = true, [16] = true, [19] = true }
+local CLASS_CONSUMABLE = 0
+local ODD_CONSUMABLES = { [0] = true, [8] = true } -- devices and "Other"
+
+function Engine.Unplaced(item)
+	if not item.loaded or Equippable(item) or item.isCraftingReagent then
+		return false
+	end
+	if item.classID == CLASS_CONSUMABLE then
+		return ODD_CONSUMABLES[item.subclassID or 8] == true
+	end
+	return not ORDINARY_CLASSES[item.classID or -1]
 end
 
 -- Who to bring the item to: the quest giver of the first quest still ahead or in the log that

@@ -388,6 +388,20 @@ local function Install(state)
 			return state.areas and state.areas[areaID]
 		end,
 	}
+	_G.ITEM_SPELL_TRIGGER_ONUSE = "Use:"
+	_G.C_TooltipInfo = {
+		GetItemByID = function(id)
+			local i = state.items[id]
+			if not i or i.loaded == false then
+				return nil
+			end
+			local lines = { { leftText = i.name } }
+			if i.use then
+				lines[#lines + 1] = { leftText = "|cff00ff00Use: " .. i.use .. "|r" }
+			end
+			return { type = 0, id = id, lines = lines }
+		end,
+	}
 	_G.C_Reputation = {
 		GetFactionDataByID = function(id)
 			local name = state.factions and state.factions[id]

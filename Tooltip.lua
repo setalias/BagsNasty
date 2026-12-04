@@ -22,10 +22,19 @@ function Tooltip.LinesFor(itemID)
 		return nil
 	end
 	local result = ns.Assess.ForItem(itemID)
-	if not result or not result.action then
+	if not result then
 		return nil
 	end
 	local info = ns.Assess.Explain(result)
+	if result.unplaced then
+		return {
+			{ ns.TITLE .. ": " .. info.label, GREY[1], GREY[2], GREY[3] },
+			{ info.why, GREY[1], GREY[2], GREY[3] },
+		}
+	end
+	if not result.action then
+		return nil
+	end
 	local color = ns.Assess.COLORS[info.action] or WHITE
 	local lines = {
 		{ ns.TITLE .. ": " .. info.label, color[1], color[2], color[3] },

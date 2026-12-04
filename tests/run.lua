@@ -1025,6 +1025,47 @@ test("a secret item id on a tooltip is ignored", function()
 	eq(#tip.lines, 0)
 end)
 
+-- ---------------------------------------------------------------- items no quest explains
+
+local MALLET = { name = "Witherbark Mallet", quality = 1, sellPrice = 0, classID = 0, subclassID = 8,
+	use = "Strike the gong inside the Witherbark's den." }
+local TRINKETISH = { name = "Odd Little Figurine", quality = 1, sellPrice = 0, classID = 15, subclassID = 0 }
+local POTION = { name = "Healing Potion", quality = 1, sellPrice = 100, classID = 0, subclassID = 1,
+	use = "Restores 455 to 585 health." }
+
+test("an item no quest explains but that does something reads your call, quoting its use", function()
+	local state = QuestWorld()
+	Mock.Put(state, 0, 1, 216483, 1, MALLET)
+	local ns = Mock.Login(state)
+	local v = Verdict(ns, 216483)
+	eq(v.action, "REVIEW")
+	eq(v.decidedBy, "UNKNOWN_USE")
+	has(ns.Assess.Explain(v).why, "\"Use: Strike the gong inside the Witherbark's den.\" Check before you toss it.")
+end)
+
+test("an odd item nothing explains says no verdict yet, in the tooltip and the export", function()
+	local state = QuestWorld()
+	Mock.Put(state, 0, 1, 7777, 1, TRINKETISH)
+	Mock.Put(state, 0, 2, 118, 2, POTION)
+	local ns = Mock.Login(state)
+	local v = Verdict(ns, 7777)
+	ok(v and v.unplaced, "marked unplaced")
+	eq(v.action, nil, "no verdict")
+	eq(Verdict(ns, 118), nil, "everyday consumables are not flagged")
+	local tip = FakeTooltip()
+	Mock.tooltipCalls[1].fn(tip, { id = 7777 })
+	has(tip:Text(), "Bags Nasty: No verdict yet")
+	has(tip:Text(), "Not tied to any quest Bags Nasty knows")
+	tip = FakeTooltip()
+	Mock.tooltipCalls[1].fn(tip, { id = 118 })
+	eq(#tip.lines, 0)
+	local text = ns.Export.Full(ns.snapshot)
+	has(text, "No verdict yet | Odd Little Figurine | x1 | bags")
+	has(text, "1 other items have no verdict yet")
+	SlashCmdList.BAGSNASTY("")
+	ok(chatHas("1 no verdict yet"), "summary counts it")
+end)
+
 -- ---------------------------------------------------------------- spec slots
 
 test("both spec slots are read from talents and can be named by hand", function()
