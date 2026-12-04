@@ -90,7 +90,7 @@ local function ContextFor(snapshot)
 	return current.ctx
 end
 
--- Say "auction house" instead of "vendor" only when it clearly pays: Auctionator saw the item in
+-- Say "sell on auction" instead of "sell to vendor" only when it clearly pays: Auctionator saw the item in
 -- the last few days, and after the house's cut it fetches well over the vendor price. Bound items
 -- cannot be listed. No price is shown here; Auctionator already prints its own above.
 Assess.AUCTION_MAX_AGE = 3 -- days
@@ -238,8 +238,8 @@ local WHY = {
 -- What to do once an item's quests are over, by why the engine chose its action.
 local AFTER = {
 	DISCARD = "It has no other use: throw it away.",
-	VENDOR = "It has no other use: sell it to a vendor.",
-	tradable = "It has no other use: sell it to a vendor, or on the auction house if it is worth more there.",
+	VENDOR = "It has no other use: sell to vendor.",
+	tradable = "It has no other use: sell to vendor.",
 	gear = "It is gear, so you may still want to wear it. Your call.",
 	auction = "It has no other use: sell on auction.",
 }
@@ -327,7 +327,7 @@ local SENTENCES = {
 			first = ("Its quest is out of reach: %s, %s."):format(QuestNamed(q), WHY[q and q.why] or "closed")
 		end
 		if result.afterWhy == "oldgear" then
-			local verb = result.action == "VENDOR" and "sell it to a vendor" or "throw it away"
+			local verb = result.action == "VENDOR" and "sell to vendor" or "throw it away"
 			return ("%s Level %d gear you have outgrown: %s."):format(first, result.gearLevel or 0, verb)
 		end
 		local after = result.auction and "auction" or result.afterWhy or result.action
@@ -337,7 +337,7 @@ local SENTENCES = {
 		if result.auction then
 			return "Grey item. Sell on auction."
 		end
-		return "Grey item. Sell it to any vendor."
+		return "Grey item. Sell to vendor."
 	end,
 	CLASS_QUEST_ITEM = function(result)
 		local name = result.classQuestName and ("\"" .. Esc(result.classQuestName) .. "\"") or "done"
