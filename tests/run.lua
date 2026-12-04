@@ -680,6 +680,8 @@ local function QuestWorld()
 			[3518] = { name = "Delivery to Magatha", questLevel = 52, sourceItemId = 10538, preQuestSingle = { 3517 },
 				finishedBy = { { 4046 } } },
 			[1011] = { name = "Gahz'ridian", questLevel = 46, sourceItemId = 5011, objectives = { nil, nil, { { 8072 } } } },
+			[7067] = { name = "The Pariah's Instructions", questLevel = 48, objectives = { nil, nil, { { 17758 } } },
+				sourceItemId = 17781, requiredSourceItems = { 17757, 17761, 17762, 17763, 17764, 17765 } },
 			[1010] = { name = "Shaman Calling", questLevel = 30, requiredClasses = 64, objectives = { nil, nil, { { 5010 } } } },
 			[1007] = { name = "A Sealed Letter", questLevel = 48, startedBy = { nil, nil, { 5007 } },
 				finishedBy = { { 3000 } } },
@@ -1059,6 +1061,28 @@ test("an item the quest handed you is kept while the quest is in your log", func
 	state.completed = { [1011] = true }
 	ns.ScanNow("test")
 	eq(Verdict(ns, 5011).action, "DISCARD", "done with it once the quest is turned in")
+end)
+
+test("every piece of The Pariah's Instructions is kept while the quest is open, and trash after", function()
+	local state = QuestWorld()
+	state.level = 46
+	state.quests = { { questID = 7067, title = "The Pariah's Instructions", level = 48, objectives = {
+		{ text = "Amulet of Union: 0/1", type = "item", finished = false },
+	} } }
+	local pieces = { 17757, 17761, 17762, 17763, 17764, 17765, 17781 }
+	for slot, id in ipairs(pieces) do
+		Mock.Put(state, 0, slot, id, 1, { name = "Piece " .. id, quality = 1, sellPrice = 0, classID = 12 })
+	end
+	local ns = Mock.Login(state)
+	for _, id in ipairs(pieces) do
+		eq(Verdict(ns, id).action, "KEEP", "piece " .. id)
+	end
+	state.quests = {}
+	state.completed = { [7067] = true }
+	ns.ScanNow("test")
+	for _, id in ipairs(pieces) do
+		eq(Verdict(ns, id).action, "DISCARD", "piece " .. id .. " after turn-in")
+	end
 end)
 
 test("an item from a finished class quest is never trash", function()
