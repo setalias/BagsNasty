@@ -47,13 +47,84 @@ end
 -- -------------------------------------------------------------------- bags
 
 -- Bag ids the character carries: the backpack (0), the equipped bags and, where the client has
--- one, the reagent bag.
+-- one, the reagent bag. The keyring is listed apart (Compat.KeyringBag).
 function Compat.CarriedBags()
 	local last = Number(NUM_TOTAL_EQUIPPED_BAG_SLOTS) or Number(NUM_BAG_SLOTS) or 4
 	local bags = {}
 	for bag = 0, last do
 		bags[#bags + 1] = bag
 	end
+	return bags
+end
+
+-- Forever has a keyring (Enum.BagIndex.Keyring, -1). nil on a client without one.
+function Compat.KeyringBag()
+	local index = type(Enum) == "table" and Enum.BagIndex
+	if type(index) == "table" then
+		return Number(index.Keyring)
+	end
+	return nil
+end
+
+-- The character's own bank containers (never the warband/account bank), whether or not the
+-- bank is open. Their contents can only be read while the bank window is open.
+-- Two client generations exist: bank tabs (Enum.BagIndex.CharacterBankTab_N, plus the tabs the
+-- client says were bought) and the older bank slot container plus bank bags. Both are asked.
+function Compat.BankBags()
+	local seen, bags = {}, {}
+	local carried = {}
+	for _, bag in ipairs(Compat.CarriedBags()) do
+		carried[bag] = true
+	end
+	local function Add(bag)
+		bag = Number(bag)
+		if bag and not seen[bag] and not carried[bag] and bag ~= Compat.KeyringBag() then
+			seen[bag] = true
+			bags[#bags + 1] = bag
+		end
+	end
+	local index = type(Enum) == "table" and Enum.BagIndex
+	local hasTabs = false
+	if type(index) == "table" then
+		for name, bag in pairs(index) do
+			name = tostring(name)
+			-- "Bankbag" is the row of bag slots on the bank window (it holds the bags themselves).
+			if name:find("Bank") and not name:find("Account") and not name:find("Warband")
+				and name ~= "Bankbag" then
+				Add(bag)
+				if name:find("CharacterBankTab") then
+					hasTabs = true
+				end
+			end
+		end
+	end
+	local fetch = Fn("C_Bank", "FetchPurchasedBankTabIDs")
+	local bankType = type(Enum) == "table" and type(Enum.BankType) == "table" and Enum.BankType.Character
+	if fetch and bankType then
+		local ids = Try("BankBags", fetch, bankType)
+		if type(ids) == "table" and not ns.IsSecret(ids) then
+			for _, bag in ipairs(ids) do
+				Add(bag)
+				hasTabs = true
+			end
+		end
+	end
+	if hasTabs then
+		Note("BankBags", "tabs")
+	else
+		-- Older layout: the bank's own slots (BANK_CONTAINER, -1 there) and bank bags after the
+		-- carried bags. Only used when the client has no bank tabs, since -1 is the keyring on Forever.
+		local legacy = Number(BANK_CONTAINER)
+		if legacy and legacy ~= Compat.KeyringBag() then
+			Add(legacy)
+		end
+		local first = (Number(NUM_BAG_SLOTS) or 4) + 1
+		for bag = first, first + (Number(NUM_BANKBAGSLOTS) or 0) - 1 do
+			Add(bag)
+		end
+		Note("BankBags", #bags > 0 and "legacy" or "missing")
+	end
+	table.sort(bags)
 	return bags
 end
 
@@ -359,6 +430,16 @@ function Compat.Specialization()
 	end
 	Note("Specialization", "modern")
 	return Number(Try("Specialization", fn))
+end
+
+-- "Name-Realm", used only to keep each character's saved bank apart. Never exported.
+function Compat.CharacterKey()
+	local name = String(UnitName("player"))
+	local realm = String(type(GetRealmName) == "function" and GetRealmName() or nil)
+	if not name or name == "Unknown" then
+		return nil
+	end
+	return name .. "-" .. (realm or "?")
 end
 
 function Compat.Character()

@@ -11,14 +11,17 @@ Bags Nasty only advises. It never sells, deletes, equips, uses or mails anything
 
 ## What this version does
 
-Version 1.0.0 is the foundation release. It reads your bags and quest log and checks what the
+Version 1.0.0 is the foundation release. It reads your bags, keyring, bank and quest log and checks what the
 game client and your other addons report, so the recommendations that come next are built on
 tested ground. It does not make recommendations yet.
 
 - `/bn` gives a short summary: slots used and free, different items, quests in your log.
-- `/bn export` opens a window with every stack in your bags (item, count, quality, type, bound or
-  not, quest it starts, vendor price) and your quest log with each objective. The text is selected,
-  so Ctrl+C copies it.
+- `/bn export` opens a window with every stack in your bags, keyring and bank (item, count,
+  quality, type, bound or not, quest it starts, vendor price) and your quest log with each
+  objective. The text is selected, so Ctrl+C copies it.
+- The game only shows an addon your bank while the bank window is open. Bags Nasty remembers
+  what it saw each time you open it, per character, and shows that copy with the time it was
+  seen. Until you open your bank once, it says so rather than treating the bank as empty.
 - `/bn diag` lists which game functions exist on your client, how the last scan went, your
   profession ranks, and whether QuestieDB, Auctionator, Pawn and Baganator are installed.
 
@@ -51,6 +54,8 @@ It reads nothing while you are in combat. A scan waits until combat ends.
   review, never for deletion). Uses QuestieDB when it is installed.
 - Keep, Review, Vendor and Discard verdicts with a reason and a confidence for each item.
 - Item protection and your own rules.
+- Tooltips that say what to do with a quest item, such as which NPC to deliver a book or letter
+  to, and what it gives (experience, reputation, or just the story).
 
 ## FAQ
 

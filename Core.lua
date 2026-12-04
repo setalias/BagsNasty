@@ -200,6 +200,7 @@ local RESCAN_EVENTS = {
 	"QUEST_REMOVED",
 	"PLAYER_LEVEL_UP",
 	"SKILL_LINES_CHANGED",
+	"PLAYERBANKSLOTS_CHANGED",
 }
 
 ns.On("PLAYER_LOGIN", function()
@@ -216,6 +217,14 @@ ns.On("PLAYER_LOGIN", function()
 		if snap and snap.waiting and itemID and snap.waiting[itemID] then
 			ns.RequestScan("item data")
 		end
+	end)
+	-- The bank can only be read while its window is open.
+	ns.On("BANKFRAME_OPENED", function()
+		ns.bankOpen = true
+		ns.RequestScan("bank opened")
+	end)
+	ns.On("BANKFRAME_CLOSED", function()
+		ns.bankOpen = false
 	end)
 	ns.On("PLAYER_REGEN_ENABLED", function()
 		if scanState.waitingForCombat then

@@ -33,6 +33,12 @@ function Commands.Summary()
 		#snap.groups,
 		quests
 	))
+	local bank = snap.bank
+	if bank and bank.status ~= "unseen" then
+		ns.Print(("Bank: %d stacks%s."):format(#bank.stacks, bank.status == "live" and "" or " as last seen"))
+	else
+		ns.Print("Bank: not seen yet. Open your bank once and Bags Nasty will remember it.")
+	end
 	if snap.pendingItems > 0 then
 		ns.Print(("Still loading details for %d items."):format(snap.pendingItems))
 	end
@@ -68,7 +74,7 @@ end
 function Commands.Help()
 	ns.Print(("version %s. Commands:"):format(ns.Version()))
 	ns.Print("/bn - summary of your bags and quest log")
-	ns.Print("/bn export - copyable list of your bags and quests")
+	ns.Print("/bn export - copyable list of your bags, bank and quests")
 	ns.Print("/bn diag - what the game and your other addons report, for bug reports")
 	ns.Print("/bn debug on|off - extra chat messages for troubleshooting")
 end

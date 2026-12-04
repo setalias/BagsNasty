@@ -78,8 +78,9 @@ function Export.StackLine(stack)
 		questText = "quest item"
 	end
 	local bound = stack.isBound
-	return ("%d:%d | %d | x%s | %s | %s/%s | %s | %s | %s | %s"):format(
-		stack.bag,
+	local where = stack.location == "keyring" and "key" or tostring(stack.bag)
+	return ("%s:%d | %d | x%s | %s | %s/%s | %s | %s | %s | %s"):format(
+		where,
 		stack.slot,
 		stack.itemID,
 		stack.count and tostring(stack.count) or "?",
@@ -91,6 +92,35 @@ function Export.StackLine(stack)
 		Export.Money(item.sellPrice),
 		stack.loaded and Text(item.name) or "(loading)"
 	)
+end
+
+-- When the bank was seen, as words.
+function Export.BankStatus(bank)
+	if not bank or bank.status == "unseen" then
+		return "Bank: not seen yet. Open your bank once and Bags Nasty will remember it."
+	end
+	local cap = bank.capacity
+	local size = cap and (" %d slots, %d used, %d free."):format(cap.total, cap.used, cap.free) or ""
+	if bank.status == "live" then
+		return "Bank: open now." .. size
+	end
+	local when = "at an unknown time"
+	if type(bank.seenAt) == "number" and type(date) == "function" then
+		when = date("%Y-%m-%d %H:%M", bank.seenAt)
+	end
+	return ("Bank: as last seen %s.%s Open your bank to refresh it."):format(when, size)
+end
+
+function Export.BankLines(snapshot)
+	local bank = snapshot.bank
+	local lines = { Export.BankStatus(bank) }
+	if bank and bank.status ~= "unseen" then
+		lines[#lines + 1] = "bag:slot | itemID | count | quality | type/subtype | bound | quest | sell each | name"
+		for _, stack in ipairs(bank.stacks or {}) do
+			lines[#lines + 1] = Export.StackLine(stack)
+		end
+	end
+	return lines
 end
 
 function Export.Inventory(snapshot)
@@ -132,14 +162,19 @@ function Export.Quests(snapshot)
 	return table.concat(lines, "\n")
 end
 
--- Inventory and quest log together, the default for /bn export.
+-- Bags, bank and quest log together, the default for /bn export.
 function Export.Full(snapshot)
-	local lines = Export.Header(snapshot, "inventory and quest log")
+	local lines = Export.Header(snapshot, "bags, bank and quest log")
 	lines[#lines + 1] = ""
 	lines[#lines + 1] = "== Inventory =="
 	lines[#lines + 1] = "bag:slot | itemID | count | quality | type/subtype | bound | quest | sell each | name"
 	for _, stack in ipairs(snapshot.stacks or {}) do
 		lines[#lines + 1] = Export.StackLine(stack)
+	end
+	lines[#lines + 1] = ""
+	lines[#lines + 1] = "== Bank =="
+	for _, line in ipairs(Export.BankLines(snapshot)) do
+		lines[#lines + 1] = line
 	end
 	lines[#lines + 1] = ""
 	lines[#lines + 1] = "== Quest log =="

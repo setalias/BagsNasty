@@ -26,6 +26,7 @@ Diagnostics.APIS = {
 	"C_QuestLog.IsRepeatableQuest",
 	"C_QuestLog.GetAllCompletedQuestIDs",
 	"C_SkillInfo.GetSkillLineInfoByID",
+	"C_Bank.FetchPurchasedBankTabIDs",
 	"C_SpecializationInfo.GetSpecialization",
 	"C_AddOns.IsAddOnLoaded",
 	"C_AddOns.GetAddOnMetadata",
@@ -153,6 +154,24 @@ function Diagnostics.Report(snapshot)
 			tostring(bag.family or "?")
 		)
 	end
+	if snapshot.keyring then
+		lines[#lines + 1] = ("  keyring (bag %d): %d slots"):format(snapshot.keyring.bag, snapshot.keyring.size)
+	else
+		lines[#lines + 1] = "  keyring: none found"
+	end
+	local bank = snapshot.bank or {}
+	lines[#lines + 1] = ("  bank: %s, %d stacks"):format(bank.status or "?", #(bank.stacks or {}))
+	local bankBags = {}
+	for _, b in ipairs(bank.bags or {}) do
+		bankBags[#bankBags + 1] = ("%d (%d slots)"):format(b.bag, b.size)
+	end
+	lines[#lines + 1] = "  bank bags read: " .. (#bankBags > 0 and table.concat(bankBags, ", ") or "none")
+	local ids = ns.Compat.BankBags()
+	local idText = {}
+	for _, id in ipairs(ids) do
+		idText[#idText + 1] = tostring(id)
+	end
+	lines[#lines + 1] = "  bank bag ids the client offers: " .. (#idText > 0 and table.concat(idText, ", ") or "none")
 	local quests = snapshot.questLog and snapshot.questLog.quests or {}
 	local objectiveItems = 0
 	for _ in pairs(snapshot.questLog and snapshot.questLog.objectiveItems or {}) do

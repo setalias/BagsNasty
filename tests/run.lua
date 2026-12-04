@@ -486,6 +486,153 @@ test("unknown command shows help", function()
 	ok(chatHas("/bn export"), "help")
 end)
 
+
+-- ---------------------------------------------------------------- keyring and bank
+
+local function BankState()
+	local state = Mock.DefaultState()
+	state.bags[6] = { size = 28, family = 0, slots = {} }
+	state.bags[12] = { size = 98, family = 0, slots = {} } -- warband tab: never read
+	state.bags[-4] = { size = 7, family = 0, slots = {} } -- bank bag slots: never read
+	state.purchasedTabs = { 6 }
+	Mock.Put(state, 6, 3, 2589, 20, LINEN)
+	Mock.Put(state, 12, 1, 3300, 1, FANG)
+	Mock.Put(state, -4, 1, 3300, 1, FANG)
+	return state
+end
+
+test("keyring is scanned and kept out of bag capacity", function()
+	local state = Mock.DefaultState()
+	state.bags[-1] = { size = 8, family = 0, slots = {} }
+	Mock.Put(state, -1, 2, 5396, 1, { name = "Key to Searing Gorge", quality = 1, sellPrice = 0 })
+	local ns = Mock.Login(state)
+	local snap = ns.snapshot
+	eq(#snap.stacks, 1)
+	eq(snap.stacks[1].location, "keyring")
+	eq(snap.capacity.total, 26, "keyring not counted as bag space")
+	has(ns.Export.Full(snap), "key:2 | 5396")
+end)
+
+test("a bank never opened reads as not seen, never as empty", function()
+	local ns = Mock.Login(BankState())
+	eq(ns.snapshot.bank.status, "unseen")
+	eq(#ns.snapshot.bank.stacks, 0)
+	has(ns.Export.Full(ns.snapshot), "Bank: not seen yet")
+	SlashCmdList.BAGSNASTY("")
+	ok(chatHas("Bank: not seen yet"), "summary says so")
+end)
+
+test("opening the bank reads the character's bank tabs only", function()
+	local ns = Mock.Login(BankState())
+	Mock.Fire("BANKFRAME_OPENED")
+	Mock.RunTimers()
+	local bank = ns.snapshot.bank
+	eq(bank.status, "live")
+	eq(#bank.stacks, 1, "warband tab and bank bag slots are skipped")
+	eq(bank.stacks[1].bag, 6)
+	eq(bank.stacks[1].location, "bank")
+	eq(bank.stacks[1].item.name, "Linen Cloth")
+	eq(bank.capacity.total, 28)
+	eq(ns.snapshot.capacity.total, 26, "bank not counted as bag space")
+	eq(ns.Compat.paths.BankBags, "tabs")
+	has(ns.Export.Full(ns.snapshot), "Bank: open now. 28 slots, 1 used, 27 free.")
+end)
+
+test("after the bank closes, the saved copy is shown with when it was seen", function()
+	local ns = Mock.Login(BankState())
+	Mock.Fire("BANKFRAME_OPENED")
+	Mock.RunTimers()
+	Mock.Fire("BANKFRAME_CLOSED")
+	Mock.Fire("BAG_UPDATE_DELAYED")
+	Mock.RunTimers()
+	local bank = ns.snapshot.bank
+	eq(bank.status, "saved")
+	eq(#bank.stacks, 1)
+	eq(bank.stacks[1].count, 20)
+	eq(bank.stacks[1].item.name, "Linen Cloth", "facts filled in again")
+	ok(type(bank.seenAt) == "number", "seen time kept")
+	has(ns.Export.Full(ns.snapshot), "Bank: as last seen ")
+	has(ns.Export.Full(ns.snapshot), "6:3 | 2589 | x20")
+end)
+
+test("the saved bank survives a reload and is kept per character", function()
+	local state = BankState()
+	Mock.Login(state)
+	Mock.Fire("BANKFRAME_OPENED")
+	Mock.RunTimers()
+	local saved = BagsNastyDB
+	ok(saved.chars["Thrallson-Testrealm"].bank, "saved under Name-Realm")
+	local state2 = Mock.DefaultState()
+	state2.savedDB = saved
+	local ns = Mock.Login(state2)
+	eq(ns.snapshot.bank.status, "saved")
+	eq(#ns.snapshot.bank.stacks, 1)
+	state2 = Mock.DefaultState()
+	state2.savedDB = saved
+	state2.name = "Altchar"
+	ns = Mock.Login(state2)
+	eq(ns.snapshot.bank.status, "unseen", "another character's bank is not shown")
+end)
+
+test("saved bank items the client has not loaded wait for their data", function()
+	local state = BankState()
+	Mock.Login(state)
+	Mock.Fire("BANKFRAME_OPENED")
+	Mock.RunTimers()
+	local state2 = Mock.DefaultState()
+	state2.savedDB = BagsNastyDB
+	state2.items[2589] = { name = "Linen Cloth", quality = 1, sellPrice = 13, loaded = false }
+	local ns = Mock.Login(state2)
+	eq(ns.snapshot.bank.stacks[1].loaded, false)
+	ok(ns.snapshot.waiting[2589], "waiting")
+	state2.items[2589].loaded = true
+	Mock.Fire("GET_ITEM_INFO_RECEIVED", 2589, true)
+	Mock.RunTimers()
+	eq(ns.snapshot.bank.stacks[1].item.name, "Linen Cloth")
+end)
+
+test("older bank layout (bank slots plus bank bags) is read when there are no tabs", function()
+	local state = Mock.DefaultState()
+	state.enum = { BagIndex = { Backpack = 0 } }
+	state.bankContainer = -1
+	state.numBankBagSlots = 2
+	state.bags[-1] = { size = 24, family = 0, slots = {} }
+	state.bags[6] = { size = 10, family = 0, slots = {} }
+	Mock.Put(state, -1, 1, 2589, 3, LINEN)
+	Mock.Put(state, 6, 1, 3300, 2, FANG)
+	local ns = Mock.Login(state)
+	Mock.Fire("BANKFRAME_OPENED")
+	Mock.RunTimers()
+	eq(ns.Compat.paths.BankBags, "legacy")
+	eq(#ns.snapshot.bank.stacks, 2)
+end)
+
+test("no bank is saved when the character's name is not known yet", function()
+	local state = BankState()
+	state.name = "Unknown"
+	local ns = Mock.Login(state)
+	Mock.Fire("BANKFRAME_OPENED")
+	Mock.RunTimers()
+	eq(ns.snapshot.bank.status, "live")
+	eq(BagsNastyDB.chars, nil, "nothing saved")
+end)
+
+test("bank slot changes rescan", function()
+	local ns = Mock.Login(BankState())
+	local gen = ns.snapshot.generation
+	Mock.Fire("PLAYERBANKSLOTS_CHANGED")
+	Mock.RunTimers()
+	eq(ns.snapshot.generation, gen + 1)
+end)
+
+test("diagnostics list keyring and bank details", function()
+	local ns = Mock.Login(BankState())
+	local report = ns.Diagnostics.Report(ns.snapshot)
+	has(report, "keyring: none found")
+	has(report, "bank: unseen, 0 stacks")
+	has(report, "bank bag ids the client offers: 6, 7, 8, 9, 10, 11")
+end)
+
 -- ---------------------------------------------------------------- robustness
 
 test("one failing event handler does not stop the others", function()

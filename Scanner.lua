@@ -1,19 +1,26 @@
--- Scanner: the one module that reads inventory, quest log and character state. It turns the
--- game's answers into a snapshot, a plain table that the rest of the addon (and later the
+-- Scanner: the one module that reads inventory, bank, quest log and character state. It turns
+-- the game's answers into a snapshot, a plain table that the rest of the addon (and later the
 -- decision engine) reads without touching the game.
 --
 -- snapshot = {
 --   generation, time,
 --   client    = Compat.ClientInfo(),
 --   character = Compat.Character(),
---   bags      = { { bag, size, free, family }, ... },
---   capacity  = { total, used, free, specialty },
---   stacks    = { { bag, slot, itemID, link, count, loaded, quest = {...}, item = {...} }, ... },
---   groups    = { { key, itemID, link, count, stacks, item, quest }, ... }, by link
+--   bags      = { { bag, size, free, family }, ... },   carried bags only
+--   capacity  = { total, used, free, specialty },        carried bags only
+--   stacks    = { stack, ... },  carried bags and keyring; stack.location = "bags" | "keyring"
+--   groups    = { { key, itemID, link, count, stacks, item, quest }, ... }, carried, by link
+--   bank      = { status = "live" | "saved" | "unseen", seenAt, bags, capacity, stacks, groups },
 --   questLog  = { quests = {...}, objectiveItems = { [lowercase name] = { questID, have, need } } },
 --   waiting   = { [itemID] = true }, items the client has not loaded yet
 --   pendingItems = number of stacks still waiting,
 -- }
+-- stack = { bag, slot, location, itemID, link, count, quality, isLocked, isBound, hasNoValue,
+--           icon, loaded, item = Compat.ItemFacts(...), quest = Compat.SlotQuestInfo(...) }
+--
+-- The bank can only be read while its window is open. Each time it is, its contents are saved
+-- for the character, and later scans show that saved copy with the time it was seen. A bank
+-- never opened is "unseen", never "empty".
 
 local _, ns = ...
 
@@ -22,15 +29,26 @@ ns.Scanner = Scanner
 
 local generation = 0
 
-local function ScanBags(snapshot)
+local function AttachFacts(snapshot, stack)
+	local facts = ns.Compat.ItemFacts(stack.link or stack.itemID)
+	stack.item = facts
+	stack.loaded = facts ~= nil
+	if not facts then
+		snapshot.waiting[stack.itemID] = true
+		snapshot.pendingItems = snapshot.pendingItems + 1
+	end
+end
+
+-- Reads every slot of the given bags. Returns stacks, bag entries and capacity.
+local function ScanContainers(snapshot, bags, location)
 	local Compat = ns.Compat
+	local stacks, entries = {}, {}
 	local capacity = { total = 0, used = 0, free = 0, specialty = 0 }
-	for _, bag in ipairs(Compat.CarriedBags()) do
+	for _, bag in ipairs(bags) do
 		local size = Compat.NumSlots(bag)
 		if size > 0 then
 			local free, family = Compat.FreeSlots(bag)
-			local entry = { bag = bag, size = size, free = free, family = family }
-			snapshot.bags[#snapshot.bags + 1] = entry
+			entries[#entries + 1] = { bag = bag, size = size, free = free, family = family }
 			capacity.total = capacity.total + size
 			if family and family ~= 0 then
 				capacity.specialty = capacity.specialty + size
@@ -40,10 +58,10 @@ local function ScanBags(snapshot)
 				local item = Compat.SlotItem(bag, slot)
 				if item then
 					used = used + 1
-					local facts = Compat.ItemFacts(item.link or item.itemID)
 					local stack = {
 						bag = bag,
 						slot = slot,
+						location = location,
 						itemID = item.itemID,
 						link = item.link,
 						count = item.count,
@@ -52,24 +70,18 @@ local function ScanBags(snapshot)
 						isBound = item.isBound,
 						hasNoValue = item.hasNoValue,
 						icon = item.icon,
-						loaded = facts ~= nil,
-						item = facts,
 						quest = Compat.SlotQuestInfo(bag, slot),
 						specialtyBag = family ~= nil and family ~= 0,
 					}
-					if not facts then
-						snapshot.waiting[item.itemID] = true
-						snapshot.pendingItems = snapshot.pendingItems + 1
-					end
-					snapshot.stacks[#snapshot.stacks + 1] = stack
+					AttachFacts(snapshot, stack)
+					stacks[#stacks + 1] = stack
 				end
 			end
-			-- Trust the slot walk for used slots; the free count is reported as the client gives it.
 			capacity.used = capacity.used + used
 			capacity.free = capacity.free + (size - used)
 		end
 	end
-	snapshot.capacity = capacity
+	return stacks, entries, capacity
 end
 
 -- Groups stacks of the same item. The key is the item link where known, so items with different
@@ -103,6 +115,87 @@ function Scanner.Group(stacks)
 	return groups
 end
 
+-- -------------------------------------------------------------------- bank
+
+local SAVED_FIELDS = { "bag", "slot", "itemID", "link", "count", "quality", "isBound" }
+
+local function CharRecord(snapshot)
+	local key = snapshot.characterKey
+	if not key or not ns.db then
+		return nil
+	end
+	ns.db.chars = ns.db.chars or {}
+	ns.db.chars[key] = ns.db.chars[key] or {}
+	return ns.db.chars[key]
+end
+
+local function SaveBank(snapshot, bank)
+	local record = CharRecord(snapshot)
+	if not record then
+		return
+	end
+	local saved = { seenAt = bank.seenAt, bags = bank.bags, capacity = bank.capacity, stacks = {} }
+	for _, stack in ipairs(bank.stacks) do
+		local copy = {}
+		for _, field in ipairs(SAVED_FIELDS) do
+			copy[field] = stack[field]
+		end
+		if stack.quest then
+			copy.quest = { isQuestItem = stack.quest.isQuestItem, questID = stack.quest.questID }
+		end
+		saved.stacks[#saved.stacks + 1] = copy
+	end
+	record.bank = saved
+end
+
+local function LoadBank(snapshot)
+	local record = CharRecord(snapshot)
+	local saved = record and record.bank
+	if type(saved) ~= "table" or type(saved.stacks) ~= "table" then
+		return { status = "unseen", stacks = {}, bags = {} }
+	end
+	local bank = {
+		status = "saved",
+		seenAt = saved.seenAt,
+		bags = saved.bags or {},
+		capacity = saved.capacity,
+		stacks = {},
+	}
+	for _, s in ipairs(saved.stacks) do
+		if type(s) == "table" and type(s.itemID) == "number" then
+			local stack = { location = "bank" }
+			for _, field in ipairs(SAVED_FIELDS) do
+				stack[field] = s[field]
+			end
+			stack.quest = s.quest
+			AttachFacts(snapshot, stack)
+			bank.stacks[#bank.stacks + 1] = stack
+		end
+	end
+	return bank
+end
+
+local function ScanBank(snapshot)
+	local bank
+	if ns.bankOpen then
+		local stacks, entries, capacity = ScanContainers(snapshot, ns.Compat.BankBags(), "bank")
+		bank = {
+			status = "live",
+			seenAt = snapshot.time,
+			bags = entries,
+			capacity = capacity,
+			stacks = stacks,
+		}
+		SaveBank(snapshot, bank)
+	else
+		bank = LoadBank(snapshot)
+	end
+	bank.groups = Scanner.Group(bank.stacks)
+	snapshot.bank = bank
+end
+
+-- -------------------------------------------------------------------- quest log
+
 local function ScanQuestLog(snapshot)
 	local quests = ns.Compat.QuestLog()
 	local objectiveItems = {}
@@ -120,20 +213,33 @@ local function ScanQuestLog(snapshot)
 	snapshot.questLog = { quests = quests, objectiveItems = objectiveItems }
 end
 
+-- -------------------------------------------------------------------- build
+
 function Scanner.Build()
 	generation = generation + 1
+	local Compat = ns.Compat
 	local snapshot = {
 		generation = generation,
 		time = type(time) == "function" and time() or nil,
-		client = ns.Compat.ClientInfo(),
-		character = ns.Compat.Character(),
-		bags = {},
-		stacks = {},
+		client = Compat.ClientInfo(),
+		character = Compat.Character(),
+		characterKey = Compat.CharacterKey(),
 		waiting = {},
 		pendingItems = 0,
 	}
-	ScanBags(snapshot)
-	snapshot.groups = Scanner.Group(snapshot.stacks)
+	local stacks, bags, capacity = ScanContainers(snapshot, Compat.CarriedBags(), "bags")
+	snapshot.bags, snapshot.capacity = bags, capacity
+	local keyring = Compat.KeyringBag()
+	if keyring then
+		local keys, keyBags = ScanContainers(snapshot, { keyring }, "keyring")
+		snapshot.keyring = keyBags[1]
+		for _, stack in ipairs(keys) do
+			stacks[#stacks + 1] = stack
+		end
+	end
+	snapshot.stacks = stacks
+	snapshot.groups = Scanner.Group(stacks)
+	ScanBank(snapshot)
 	ScanQuestLog(snapshot)
 	return snapshot
 end

@@ -188,6 +188,33 @@ local function Install(state)
 	_G.UnitFactionGroup = function()
 		return state.faction
 	end
+	_G.UnitName = function()
+		return state.name or "Thrallson"
+	end
+	_G.GetRealmName = function()
+		return "Testrealm"
+	end
+	_G.date = os.date
+	-- Forever: keyring at -1, reagent bag 5, character bank tabs 6 to 11 (Mainline layout).
+	_G.Enum = state.enum or {
+		BagIndex = {
+			Keyring = -1, Backpack = 0, Bag_1 = 1, Bag_2 = 2, Bag_3 = 3, Bag_4 = 4, ReagentBag = 5,
+			CharacterBankTab_1 = 6, CharacterBankTab_2 = 7, CharacterBankTab_3 = 8,
+			CharacterBankTab_4 = 9, CharacterBankTab_5 = 10, CharacterBankTab_6 = 11,
+			AccountBankTab_1 = 12, Bankbag = -4,
+		},
+		BankType = { Character = 0, Account = 2 },
+	}
+	_G.BANK_CONTAINER = state.bankContainer
+	_G.NUM_BANKBAGSLOTS = state.numBankBagSlots
+	_G.C_Bank = {
+		FetchPurchasedBankTabIDs = function(bankType)
+			if bankType == 0 then
+				return state.purchasedTabs or {}
+			end
+			return {}
+		end,
+	}
 	_G.C_AddOns = {
 		GetAddOnMetadata = function(_, field)
 			if field == "Version" then
