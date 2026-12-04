@@ -49,6 +49,11 @@ from your own quest log: it remembers, per account, which items each quest asked
 you, so Forever's own quests (and players without QuestieDB) are covered once you have done them.
 Without QuestieDB, quest items you are not questing for read Your call.
 
+Where QuestieDB has no answer, Bags Nasty falls back on its own item list, built from what the
+Forever client itself says about each item. For now it knows which pieces make which item (map
+fragments joined into a treasure map, card sets, doll pieces), so a piece follows the quest of
+what it makes.
+
 It reads nothing while you are in combat. A scan waits until combat ends.
 
 ## Getting started

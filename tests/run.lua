@@ -985,6 +985,38 @@ test("harvest collects the kinds of items quests hand out, and finishes", functi
 	eq(BagsNastyHarvest, nil)
 end)
 
+test("a piece QuestieDB does not know follows the quest of what it makes (our own list)", function()
+	local state = QuestWorld()
+	state.questieData.quests[2882] = { name = "Cuergo's Gold", questLevel = 45, startedBy = { nil, nil, { 9254 } },
+		finishedBy = { { 3000 } } }
+	local FRAGMENT = { name = "Lower Map Fragment", quality = 1, sellPrice = 62, classID = 12,
+		use = "Join together the Lower, Middle and Upper Map Fragments." }
+	Mock.Put(state, 0, 1, 9252, 1, FRAGMENT, { bound = false })
+	local ns = Mock.Login(state)
+	eq(ns.QuestData.Product(9252), 9254, "shipped list links the fragment to the map")
+	local v = Verdict(ns, 9252)
+	eq(v.action, "KEEP")
+	local info = ns.Assess.Explain(v)
+	has(info.why, "Cuergo's Gold")
+	eq(info.lines[1], "Use it to make Cuergo's Treasure Map.")
+	eq(info.lines[2], nil, "no delivery line for a piece")
+
+	state.completed = { [2882] = true }
+	ns = Mock.Login(state)
+	eq(Verdict(ns, 9252).action, "DISCARD", "map quest done: the fragments can go")
+end)
+
+test("our own list is only a fallback: QuestieDB links win", function()
+	local state = QuestWorld()
+	state.questieData.quests[1030] = { name = "Fragment Hunt", questLevel = 40, objectives = { nil, nil, { { 9252 } } } }
+	Mock.Put(state, 0, 1, 9252, 1, { name = "Lower Map Fragment", quality = 1, sellPrice = 62, classID = 12 })
+	local ns = Mock.Login(state)
+	local v = Verdict(ns, 9252)
+	eq(v.quests[1].name, "Fragment Hunt")
+	eq(#v.quests, 1)
+	eq(ns.Assess.MakesLine(v), nil)
+end)
+
 test("protected items are kept whatever their quests say", function()
 	local state = QuestWorld()
 	Mock.Put(state, 0, 1, 6948, 1, { name = "Hearthstone", quality = 1, sellPrice = 0, classID = 15 })

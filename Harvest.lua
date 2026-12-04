@@ -11,7 +11,7 @@ ns.Harvest = Harvest
 
 local String, Number, Known = ns.String, ns.Number, ns.Known
 
-Harvest.MAX_ID = 260000
+Harvest.MAX_ID = 300000
 Harvest.SCAN_PER_TICK = 4000 -- instant lookups, read from the client's own files
 Harvest.LOAD_PER_TICK = 20 -- full lookups per tick, which may ask the server
 Harvest.MAX_INFLIGHT = 40 -- items waiting on the server at once
@@ -42,7 +42,7 @@ local function Clean(text)
 	if not text then
 		return nil
 	end
-	text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|4[^:;]*:([^;]*);", "%1")
+	text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn[^:]*:", ""):gsub("|r", ""):gsub("|4[^:;]*:([^;]*);", "%1")
 	return text
 end
 

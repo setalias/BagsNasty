@@ -171,7 +171,7 @@ end
 
 -- Every quest linked to an item: { {questID, role}, ... }. Adds the quest the client says the
 -- item starts, when given.
-function QuestData.LinksFor(itemID, clientStartsQuest)
+function QuestData.LinksFor(itemID, clientStartsQuest, depth)
 	local out = {}
 	local seen = {}
 	local function Add(questID, role)
@@ -200,7 +200,31 @@ function QuestData.LinksFor(itemID, clientStartsQuest)
 			Add(link[1], link[2])
 		end
 	end
+	-- Our own list, only when nothing above knows the item: a piece used to make another item
+	-- (map fragments joined into a treasure map) follows the quests of what it makes.
+	local product = #out == 0 and QuestData.Product(itemID)
+	if product and (depth or 0) < 3 then
+		for _, link in ipairs(QuestData.LinksFor(product, nil, (depth or 0) + 1)) do
+			Add(link[1], "makes")
+		end
+	end
 	return out
+end
+
+-- The item a piece is used to make, from Bags Nasty's own list (ItemData.lua), or nil.
+function QuestData.Product(itemID)
+	local data = ns.ItemData
+	return data and data.makes and data.makes[itemID] or nil
+end
+
+-- A product's name: the client's own (localized) when loaded, otherwise the list's.
+function QuestData.ProductName(productID)
+	local facts = productID and ns.Compat.ItemFacts(productID)
+	if facts and facts.name then
+		return facts.name
+	end
+	local data = ns.ItemData
+	return data and data.names and data.names[productID] or nil
 end
 
 local QUEST_FIELDS = {

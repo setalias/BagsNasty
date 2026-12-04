@@ -18,6 +18,9 @@ what to do with your quest items.
   than nothing.
 - A quest item QuestieDB does not know reads Keep when it does something (map fragments you join
   together, say), with its "Use:" text quoted.
+- Bags Nasty's own item list, used only when QuestieDB has no answer: pieces used to make another
+  item (map fragments, card sets, doll pieces) follow the quest of what they make, and the
+  tooltip says "Use it to make Cuergo's Treasure Map." Built from the Forever client's own data.
 - Learns from your quest log, per account: which items each quest asked for or handed you. After
   you turn the quest in, those items can go, even for Forever quests QuestieDB does not know.
 - QuestieDB is a required dependency on CurseForge, so it installs with Bags Nasty. A login

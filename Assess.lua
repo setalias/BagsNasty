@@ -376,11 +376,25 @@ function Assess.TurninLine(result)
 	local where = t.zone and (", " .. Esc(t.zone) .. Coords(t)) or ""
 	local verb = "Deliver to"
 	for _, q in ipairs(result.quests or {}) do
+		if q.questID == t.questID and q.role == "makes" then
+			return nil -- the piece is not delivered; what it makes is
+		end
 		if q.questID == t.questID and q.role == "starts" and q.state == "OPEN" then
 			verb = "Bring to" -- starting the quest is the first step; the giver takes it in
 		end
 	end
 	return verb .. " " .. who .. where
+end
+
+-- "Use it to make Cuergo's Treasure Map." for a piece known only through Bags Nasty's own list.
+function Assess.MakesLine(result)
+	for _, q in ipairs(result.quests or {}) do
+		if q.role == "makes" then
+			local name = ns.QuestData.ProductName(ns.QuestData.Product(result.itemID))
+			return name and ("Use it to make " .. Esc(name) .. ".") or nil
+		end
+	end
+	return nil
 end
 
 -- "Rewards: 250 Undercity reputation", or nil.
@@ -434,6 +448,7 @@ function Assess.Explain(result, snapshot)
 	if result.takeFromBank then
 		Line("It is in your bank: take it out.")
 	end
+	Line(Assess.MakesLine(result))
 	Line(Assess.TurninLine(result))
 	Line(Assess.RewardLine(result))
 	return {

@@ -440,7 +440,7 @@ function Compat.UseText(itemID)
 	local found = false
 	for _, line in ipairs(data.lines) do
 		local text = type(line) == "table" and String(line.leftText)
-		text = text and text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+		text = text and text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn[^:]*:", ""):gsub("|r", "")
 		if text and text:sub(1, #prefix) == prefix then
 			-- "|4singular:plural;" grammar codes: keep the plural.
 			found = text:gsub("|4[^:;]*:([^;]*);", "%1")

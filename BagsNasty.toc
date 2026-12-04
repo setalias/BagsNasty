@@ -12,6 +12,7 @@
 Core.lua
 Compat.lua
 Scanner.lua
+ItemData.lua
 QuestData.lua
 Learn.lua
 Engine.lua
