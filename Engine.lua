@@ -263,12 +263,18 @@ local function AfterQuests(result, item)
 		result.questClass = true
 		return "DISCARD"
 	end
-	if item.isBound ~= true then
-		return "REVIEW" -- tradable or not known: its auction value is not known in this version
+	if item.isBound == false then
+		result.afterWhy = "tradable" -- may be worth something to another player
+		return "REVIEW"
+	end
+	if item.isBound == nil then
+		result.afterWhy = "unknown" -- not in the bags, so binding is not known
+		return "REVIEW"
 	end
 	if (item.sellPrice or 0) > 0 then
 		return "VENDOR"
 	end
+	result.afterWhy = "novalue"
 	return "REVIEW"
 end
 

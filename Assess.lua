@@ -199,6 +199,15 @@ local WHY = {
 	prereq = "a quest it needs is out of reach",
 }
 
+-- What to do once an item's quests are over, by why the engine chose its action.
+local AFTER = {
+	DISCARD = "It is a quest item with no other use: safe to destroy.",
+	VENDOR = "Nothing else needs it: sell it to a vendor.",
+	tradable = "It is not a quest item and can be traded, so it may sell on the auction house. Your call.",
+	unknown = "It is not a quest item. Check whether it is worth anything before you toss it.",
+	novalue = "Nothing else needs it and vendors will not buy it. Your call.",
+}
+
 local SENTENCES = {
 	ITEM_DATA_PENDING = function()
 		return "Item details are still loading."
@@ -267,11 +276,14 @@ local SENTENCES = {
 	end,
 	QUEST_COMPLETED = function(result)
 		local q = QuestIn(result, "COMPLETED")
+		local first
 		if q then
-			return ("Its quest is done: %s."):format(QuestNamed(q))
+			first = ("Its quest is done: %s."):format(QuestNamed(q))
+		else
+			q = QuestIn(result, "CLOSED")
+			first = ("Its quest is out of reach: %s, %s."):format(QuestNamed(q), WHY[q and q.why] or "closed")
 		end
-		q = QuestIn(result, "CLOSED")
-		return ("Its quest is out of reach: %s, %s."):format(QuestNamed(q), WHY[q and q.why] or "closed")
+		return first .. " " .. (AFTER[result.afterWhy or result.action] or "")
 	end,
 	VENDOR_JUNK = function()
 		return "Grey item. Sell it to any vendor."
