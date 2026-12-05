@@ -1278,7 +1278,7 @@ test("a turn-in NPC in several spots: no coordinates until you are in the zone, 
 	here = ns.QuestData.Here(result.turnin)
 	eq(here.x, 20.0, "the spot nearest the player")
 	eq(here.nearest, true)
-	has(ns.Assess.TurninLine(result)[2], "Duskwood 20.0, 60.0 (nearest of 3 spots) |cff66d966(you are here)")
+	eq(ns.Assess.TurninLine(result)[2], "Duskwood 20.0, 60.0 (nearest of 3 spots) (you are here)", "not ready: no green")
 	eq(ns.Waypoint.Hint(here), "")
 end)
 
@@ -1296,7 +1296,7 @@ test("a turn-in NPC in several zones: use the one you are in, else name the othe
 	local here = ns.QuestData.Here(result.turnin)
 	eq(here.zone, "Mulgore")
 	eq(here.x, 37.0)
-	has(ns.Assess.TurninLine(result)[2], "Mulgore 37.0, 38.0 |cff66d966(you are here)")
+	eq(ns.Assess.TurninLine(result)[2], "Mulgore 37.0, 38.0 (you are here)")
 end)
 
 test("export puts a multi-line sentence on one line", function()
@@ -2133,10 +2133,14 @@ test("a ? for an item whose quest in the log is complete, none while it is not",
 	state.quests[1].complete = true
 	ns.ScanNow("test")
 	eq(ns.Overlay.TextureFor(5001), nil, "the game says complete but the objective still reads 0/1: no mark")
+	local lines = table.concat(ns.Assess.Explain(Verdict(ns, 5001)).lines, "\n")
+	has(lines, "(you are here)")
+	hasnt(lines, "|cff66d966(you are here)", "not ready: (you are here) is not green")
 	state.quests[1].objectives[1] = { text = "Dented Token: 1/1", type = "item", finished = true,
 		numFulfilled = 1, numRequired = 1 }
 	ns.ScanNow("test")
 	eq(ns.Overlay.TextureFor(5001), ns.Overlay.TEXTURES.HERE, "complete and every objective done: mark")
+	has(table.concat(ns.Assess.Explain(Verdict(ns, 5001)).lines, "\n"), "|cff66d966(you are here)", "ready: green")
 end)
 
 print(("%d passed, %d failed"):format(passed, failed))

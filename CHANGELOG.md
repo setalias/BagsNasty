@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Changed
+- "(you are here)" on a tooltip is green only when you can hand the item in now.
 - The Status block (version, QuestieDB, Auctionator, your bags) moved to the bottom of the settings panel.
 
 ### Fixed

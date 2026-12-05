@@ -642,7 +642,9 @@ function Assess.TurninLine(result)
 	local who = Esc(t.name) -- no title ("Gadgetzan Water Co."): the name is enough to find them
 	local where = t.zone and (Esc(t.zone) .. Coords(t)) or nil
 	if where and InZone(t) then
-		where = where .. (wording.color and " |cff66d966(you are here)|r" or " (you are here)")
+		-- Green only when it can be handed in now (the bag mark's rule); otherwise a plain fact.
+		local green = wording.color and Assess.TurninHere(result)
+		where = where .. (green and " |cff66d966(you are here)|r" or " (you are here)")
 	end
 	return { who, where }
 end
