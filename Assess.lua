@@ -427,8 +427,9 @@ function Assess.TurninLine(result)
 	return { who, t.zone and (Esc(t.zone) .. Coords(t)) or nil }
 end
 
--- { "Summons Witherbark Goliath (level 35 elite)", "Arathi Highlands 68.3, 80.7",
--- "Drops Goliath's Wristguards" }. With a subject: "Mallet of Zul'Farrak summons Gahz'rilla ...".
+-- { "Summons Witherbark Goliath (level 35 elite)", "Arathi Highlands 68.3, 80.7" }. What it
+-- drops is left out: the quest it leads to is named in the verdict.
+-- With a subject: "Mallet of Zul'Farrak summons Gahz'rilla ...".
 local function SummonText(summon, subject)
 	local who = summon.npc and ns.QuestData.Creature(summon.npc)
 	if not who then
@@ -439,10 +440,6 @@ local function SummonText(summon, subject)
 	local out = { verb .. Esc(who.name) .. level }
 	if who.zone then
 		out[#out + 1] = Esc(who.zone) .. Coords(who)
-	end
-	local drops = summon.drops and ns.QuestData.ProductName(summon.drops)
-	if drops then
-		out[#out + 1] = "Drops " .. Esc(drops)
 	end
 	return out
 end
@@ -525,7 +522,6 @@ local STATE_WORDS = {
 	CLOSED = "closed",
 	REPEATABLE = "repeatable",
 	SEASONAL = "holiday / event",
-	NOT_FOR_YOU = "not for you",
 }
 Assess.MAX_OTHER_QUESTS = 3
 
@@ -533,6 +529,13 @@ Assess.MAX_OTHER_QUESTS = 3
 -- quests the sentence does not name, or nil.
 function Assess.OtherQuestLines(result, main)
 	local out, seen, more = {}, {}, 0
+	-- Quests your race or class cannot take are left out (they have no state word), and so is
+	-- any quest sharing the main quest's name: the same quest for another race or faction.
+	for _, q in ipairs(result.quests or {}) do
+		if q.questID == main then
+			seen[q.name or q.questID] = true
+		end
+	end
 	for _, q in ipairs(result.quests or {}) do
 		local words = STATE_WORDS[q.state]
 		local key = q.name or q.questID

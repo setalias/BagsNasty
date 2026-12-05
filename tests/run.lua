@@ -1054,8 +1054,7 @@ test("a summoning item follows the quest of what the summoned creature drops", f
 	has(info.why, "The Giant in the Den")
 	eq(info.lines[1], "Summons Witherbark Goliath (level 35 elite)")
 	eq(info.lines[2], "Arathi Highlands 68.3, 80.7")
-	eq(info.lines[3], "Drops Goliath's Wristguards")
-	eq(info.lines[4], nil, "no delivery line for the mallet itself")
+	eq(info.lines[3], nil, "no drops line and no delivery line for the mallet itself")
 
 	state.completed = { [92707] = true }
 	ns = Mock.Login(state)
@@ -1087,8 +1086,7 @@ test("a piece of a summoning item says what the summon calls up, not what the ga
 	has(info.why, "|cffffd100[50] Gahz'rilla|r")
 	eq(info.lines[1], "Mallet of Zul'Farrak summons Gahz'rilla (level 46 elite)")
 	eq(info.lines[2], "Zul'Farrak", "no -1, -1 coordinates inside an instance")
-	eq(info.lines[3], "Drops Gahz'rilla's Electrified Scale")
-	eq(info.lines[4], nil)
+	eq(info.lines[3], nil, "no drops line")
 	hasnt(ns.Assess.Explain(v, nil, true).why, "|c", "export has no color codes")
 
 	state.completed = { [2770] = true }
@@ -1101,6 +1099,20 @@ test("export puts a multi-line sentence on one line", function()
 	eq(ns.Assess.OneLine("Quest complete:\n[30] Old Trophies\nVendor."), "Quest complete: [30] Old Trophies. Vendor.")
 	eq(ns.Assess.OneLine("Starts quest:\n[48] A Letter\nRight-click it to begin."),
 		"Starts quest: [48] A Letter. Right-click it to begin.")
+end)
+
+test("other quests leave out the same quest for another race, and quests you cannot take", function()
+	local ns = Mock.Login(QuestWorld())
+	local result = { quests = {
+		{ questID = 1, name = "Storm, Earth, and Fire", state = "ACTIVE", questLevel = 43 },
+		{ questID = 2, name = "Storm, Earth, and Fire", state = "OPEN", questLevel = 43 },
+		{ questID = 3, name = "Call of Water", state = "NOT_FOR_YOU", questLevel = 30 },
+	} }
+	eq(ns.Assess.OtherQuestLines(result, 1), nil)
+	result.quests[4] = { questID = 4, name = "Errand", state = "COMPLETED", questLevel = 45 }
+	local lines = ns.Assess.OtherQuestLines(result, 1)
+	eq(#lines, 2)
+	has(lines[2], "Errand")
 end)
 
 test("quest levels take the quest log's colors", function()
