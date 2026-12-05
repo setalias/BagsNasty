@@ -1,15 +1,24 @@
 # Changelog
 
-## Unreleased
+## 1.0.3
 
-- Questie's quest lines on item tooltips (quest name and progress) are hidden by default, since Bags Nasty's lines already show them. Settings > Tooltips turns this off. Questie's NPC and object tooltips are not affected.
-- Quest rewards no quest needs are no longer "Unknown quest item": the tooltip names the quest that gave it. Keep when it does something (Cozy Sleeping Bag, Night Watchman's Torch), Maybe otherwise.
+Far fewer unknown items, and a plain answer for the rest.
+
+### Tooltips
+- Questie's quest lines on item tooltips are hidden by default, since Bags Nasty already shows the quest. Settings > Tooltips turns this off. Questie's NPC and object tooltips are not affected.
+- "Unknown quest item" is now only used for real quest items. A soulbound one-off no quest needs says so plainly: "No quest needs it.", whether a vendor buys it, and whether it has a use.
+
+### Verdicts
+- Quest rewards no quest needs name the quest that gave them. Keep when they do something (Cozy Sleeping Bag, Night Watchman's Torch), Maybe otherwise.
 - Goblin Transponder (reward from Gnomer-gooooone!) reads Keep as a travel item.
-- Far fewer unknowns. Items no quest needs now get the game's own answer: keys read Keep; runes, pets and mounts read "Use it to learn", or Sell / Trash once already known; lootable items read "Open it"; conjured items and items for your own class (soulstones, totems) read Keep; items only another class can use (a Mage scroll on a Shaman) read Sell when tradable, Maybe when soulbound; holiday items read Keep.
+- Keys read Keep.
+- Runes, pets and mounts read "Use it to learn", or Sell / Trash once already known.
+- Items that hold loot read "Open it".
+- Conjured items and items for your class (soulstones, totems) read Keep. Items only another class can use (a Mage scroll on a Shaman) read Sell, or Maybe when soulbound.
+- Holiday items read Keep.
 - Darkmoon cards follow their deck to the Faire turn-in.
 - Quest items QuestieDB names only in a quest's text (e.g. Shrunken Head for Headhunting) are linked to that quest.
 - Forever's supply crates: a Waylaid Crate and every Sealed Crate follow the "A Sealed Crate" delivery quest.
-- "Unknown quest item" is now only used for real quest items. A soulbound one-off no quest needs says so plainly: "No quest needs it.", whether a vendor buys it, and whether it has a use.
 
 ## 1.0.2
 
