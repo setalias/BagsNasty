@@ -4,21 +4,38 @@ A WoW: Forever addon that tells you which quest items to keep and which to dump.
 
 Bags Nasty only advises. It never sells, deletes, equips, uses or mails anything.
 
+## The five verdicts
+
+| Verdict | When you see it |
+| --- | --- |
+| **Keep** | A quest in your log needs it, a quest you have not done yet needs it, it belongs to a repeatable or holiday quest, or it still opens something. |
+| **Use** | It starts a quest you can still take. |
+| **Your call** | Bags Nasty will not decide for you: gear near your level, a quest far below your level, a quest your race or class cannot take, or an item that does something no quest explains. Unknown is never treated as safe to toss. |
+| **Sell** | Grey junk, or an item whose quests are all done and that a vendor buys. With Auctionator, it says "Sell on auction" when the auction house pays clearly more. |
+| **Trash** | Quest items, and items that only mattered for a quest, once their quests are done or out of reach for good. |
+
 ## Features
 
-- **A verdict on every quest item.** Your bags, keyring and bank each get Keep, Use, Your call, Sell or Trash, with the reason:
-  - **Keep**: a quest in your log needs it, a quest you have not done yet needs it, it belongs to a repeatable or holiday quest, or it still opens something.
-  - **Use**: it starts a quest you can still take.
-  - **Your call**: Bags Nasty will not decide for you. For gear near your level, a quest far below your level (10 levels by default), a quest your race or class cannot take, or an item that does something no quest explains (its "Use:" text is quoted). Unknown is never treated as safe to toss.
-  - **Sell**: grey junk, or an item whose quests are all done and that a vendor buys. With Auctionator, it says "Sell on auction" when the auction house pays clearly more.
-  - **Trash**: quest items, and items that only mattered for a quest (a pendant that started it, a letter you were handed), once their quests are done or out of reach for good.
-- **Catches the items the game does not call quest items.** Soulbound leftovers like the Pendant of Myzrael, outgrown quest gear and quest-giving letters are judged by their quests, not by their item type.
-- **Says where to go.** "Deliver to Owen Thadd (Librarian), Undercity 73.2, 33.6", plus the reputation a quest gives.
-- **Knows what pieces make.** Map fragments, card sets and doll pieces follow the quest of what they make. Summoning items say what they summon: the Witherbark Mallet names the Witherbark Goliath, its level and where it is.
-- **Safe with class quests.** Class quest items are never Trash, since many cannot be replaced.
-- **Learns as you play.** It remembers, per account, which items each quest asked for or handed you, so Forever's own quests are covered once you have done them.
-- **Remembers your bank.** Seen each time you open it, per character. A bank you have never opened is "not seen", never "empty".
-- **Stays out of the way.** Reads nothing in combat. Tooltip lines go at the bottom of the tooltip.
+### Catches what the game misses
+Soulbound leftovers like the Pendant of Myzrael, outgrown quest gear and quest-giving letters are judged by their quests, not by their item type.
+
+### Says where to go
+"Deliver to Owen Thadd (Librarian), Undercity 73.2, 33.6", plus the reputation the quest gives.
+
+### Knows what pieces make
+Map fragments, card sets and doll pieces follow the quest of what they make. Summoning items say what they summon: the Witherbark Mallet names the Witherbark Goliath, its level and where to find it.
+
+### Safe with class quests
+Class quest items are never Trash, since many cannot be replaced.
+
+### Learns as you play
+Bags Nasty remembers, per account, which items each quest asked for or handed you, so Forever's own quests are covered once you have done them.
+
+### Remembers your bank
+Seen each time you open it, per character. A bank you have never opened is "not seen", never "empty".
+
+### Stays out of the way
+Reads nothing in combat, and its tooltip lines sit at the bottom of the tooltip.
 
 ## Getting started
 
