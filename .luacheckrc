@@ -10,6 +10,9 @@ globals = {
 	"SLASH_BAGSNASTY2",
 	"SlashCmdList",
 	"BagsNasty_OnCompartmentClick",
+	"BagsNasty_Waypoint",
+	"BINDING_HEADER_BAGSNASTY",
+	"BINDING_NAME_BAGSNASTY_WAYPOINT",
 }
 
 -- Game API the addon reads.
@@ -20,6 +23,8 @@ read_globals = {
 	"UISpecialFrames",
 	"DEFAULT_CHAT_FRAME",
 	"InCombatLockdown",
+	"UiMapPoint",
+	"C_SuperTrack",
 	"IsControlKeyDown",
 	"ButtonFrameTemplate_HidePortrait",
 	"GetBuildInfo",

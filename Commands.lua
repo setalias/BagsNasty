@@ -2,6 +2,7 @@
 --   /bn            short summary of your bags and quest log
 --   /bn export     verdicts, inventory, bank and quest log as copyable text
 --   /bn diag       what the client and optional addons answered
+--   /bn way        waypoint to the NPC of the last item hovered
 --   /bn debug on|off
 --   /bn help
 
@@ -128,6 +129,7 @@ function Commands.Help()
 	ns.Print("/bn - summary of your bags and quest log")
 	ns.Print("/bn export - verdicts plus a copyable list of your bags, bank and quests")
 	ns.Print("/bn tooltip on|off - verdict lines on item tooltips")
+	ns.Print("/bn way - waypoint to the NPC of the last item you hovered (or bind a key: Key Bindings > AddOns)")
 	ns.Print("/bn spec 1 resto - name your spec slots (spec 1 and spec 2)")
 	ns.Print("/bn diag - what the game and your other addons report, for bug reports")
 	ns.Print("/bn debug on|off - extra chat messages for troubleshooting")
@@ -156,6 +158,9 @@ local ROUTES = {
 	spec = Commands.Spec,
 	tooltips = Commands.Tooltip,
 	harvest = Commands.Harvest,
+	way = function()
+		BagsNasty_Waypoint()
+	end,
 	help = Commands.Help,
 }
 

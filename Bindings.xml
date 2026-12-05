@@ -1,0 +1,5 @@
+<Bindings>
+	<Binding name="BAGSNASTY_WAYPOINT" header="BAGSNASTY" category="ADDONS">
+		BagsNasty_Waypoint()
+	</Binding>
+</Bindings>

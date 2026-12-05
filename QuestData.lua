@@ -241,7 +241,13 @@ function QuestData.Creature(npcID)
 				local okZone, name = pcall(C_Map.GetAreaInfo, zoneID)
 				out.zone = okZone and String(name) or nil
 			end
-			local points = type(v[5]) == "table" and (v[5][zoneID] or select(2, next(v[5])))
+			local points = type(v[5]) == "table" and v[5][zoneID]
+			if type(v[5]) == "table" and type(points) ~= "table" then
+				local spawnZone
+				spawnZone, points = next(v[5])
+				zoneID = Number(spawnZone) or zoneID
+			end
+			out.zoneID = zoneID
 			if type(points) == "table" and type(points[1]) == "table" then
 				out.x, out.y = Number(points[1][1]), Number(points[1][2])
 			end
@@ -251,6 +257,37 @@ function QuestData.Creature(npcID)
 		end
 	end
 	return out.name and out or nil
+end
+
+-- The game's map ID (UiMapID) for a QuestieDB zone (AreaID), from QuestieDB's own Forever table
+-- (LibQuestieDB.Support), for waypoints. nil when unknown.
+local uiMaps
+function QuestData.UiMapID(areaID)
+	if not uiMaps then
+		uiMaps = {}
+		local lib = LibQuestieDB
+		local support = type(lib) == "table" and type(lib.Support) == "table" and lib.Support
+		local ok, zones = pcall(function()
+			return support and support.Get("ZoneDB")
+		end)
+		local private = ok and type(zones) == "table" and type(zones.private) == "table" and zones.private or {}
+		-- The main table first, then QuestieDB's overrides on top.
+		for _, key in ipairs({ "areaIdToUiMapId", "areaIdToUiMapIdOverride" }) do
+			local data = private[key]
+			if type(data) == "string" and type(loadstring) == "function" then
+				local chunk = loadstring(data)
+				local okLoad, t = pcall(chunk or error)
+				data = okLoad and t or nil
+			end
+			if type(data) == "table" then
+				for area, map in pairs(data) do
+					uiMaps[area] = map
+				end
+			end
+		end
+	end
+	local map = Number(uiMaps[areaID])
+	return map and map > 0 and map or nil
 end
 
 -- The item a piece is used to make, from Bags Nasty's own list (ItemData.lua), or nil.
@@ -383,21 +420,26 @@ function QuestData.Turnin(questID, faction)
 		return nil
 	end
 	local zone, x, y
-	if best.zoneID and best.zoneID ~= 0 and type(C_Map) == "table" and type(C_Map.GetAreaInfo) == "function" then
-		local ok, name = pcall(C_Map.GetAreaInfo, best.zoneID)
-		zone = ok and String(name) or nil
-	end
+	local zoneID = best.zoneID
 	if type(best.spawns) == "table" then
-		local points = best.spawns[best.zoneID]
+		local points = best.spawns[zoneID]
 		if type(points) ~= "table" then
-			local _, list = next(best.spawns)
-			points = list
+			-- No spawn in the NPC's own zone: use the zone the spawn is listed under.
+			zoneID, points = next(best.spawns)
 		end
 		if type(points) == "table" and type(points[1]) == "table" then
 			x, y = Number(points[1][1]), Number(points[1][2])
 		end
 	end
-	return { name = best.name, subName = best.subName, zone = zone, x = x, y = y }
+	if not x or x < 0 or not y or y < 0 then
+		x, y = nil, nil -- inside an instance: QuestieDB writes -1, -1
+	end
+	zoneID = Number(zoneID)
+	if zoneID and zoneID ~= 0 and type(C_Map) == "table" and type(C_Map.GetAreaInfo) == "function" then
+		local ok, name = pcall(C_Map.GetAreaInfo, zoneID)
+		zone = ok and String(name) or nil
+	end
+	return { name = best.name, subName = best.subName, zone = zone, zoneID = zoneID, x = x, y = y }
 end
 
 -- A faction's name, or nil.

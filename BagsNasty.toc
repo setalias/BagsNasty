@@ -6,7 +6,7 @@
 ## Category: Inventory
 ## X-Curse-Project-ID: 1852354
 ## IconTexture: Interface\Icons\INV_Misc_Bag_08
-## OptionalDeps: QuestieDB, Auctionator, Pawn, Baganator
+## OptionalDeps: QuestieDB, Auctionator, Pawn, Baganator, TomTom
 ## SavedVariables: BagsNastyDB, BagsNastyHarvest
 ## AddonCompartmentFunc: BagsNasty_OnCompartmentClick
 
@@ -23,4 +23,5 @@ Diagnostics.lua
 Harvest.lua
 Window.lua
 Tooltip.lua
+Waypoint.lua
 Commands.lua
