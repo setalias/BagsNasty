@@ -5,7 +5,7 @@
 - Questie's quest lines on item tooltips (quest name and progress) are hidden by default, since Bags Nasty's lines already show them. Settings > Tooltips turns this off. Questie's NPC and object tooltips are not affected.
 - Quest rewards no quest needs are no longer "Unknown quest item": the tooltip names the quest that gave it. Keep when it does something (Cozy Sleeping Bag, Night Watchman's Torch), Maybe otherwise.
 - Goblin Transponder (reward from Gnomer-gooooone!) reads Keep as a travel item.
-- Far fewer unknowns. Items no quest needs now get the game's own answer: keys read Keep; runes, pets and mounts read "Use it to learn", or Sell / Trash once already known; lootable items read "Open it"; conjured and class-only items (soulstones, poisons) read Keep; holiday items read Keep.
+- Far fewer unknowns. Items no quest needs now get the game's own answer: keys read Keep; runes, pets and mounts read "Use it to learn", or Sell / Trash once already known; lootable items read "Open it"; conjured items and items for your own class (soulstones, totems) read Keep; items only another class can use (a Mage scroll on a Shaman) read Sell when tradable, Maybe when soulbound; holiday items read Keep.
 - Darkmoon cards follow their deck to the Faire turn-in.
 - Quest items QuestieDB names only in a quest's text (e.g. Shrunken Head for Headhunting) are linked to that quest.
 - Forever's supply crates: a Waylaid Crate and every Sealed Crate follow the "A Sealed Crate" delivery quest.

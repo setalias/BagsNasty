@@ -420,12 +420,27 @@ function Compat.Skills()
 end
 
 -- What an item's own tooltip says that matters for a verdict: { use = the "Use:" line or nil,
--- conjured, classRestricted, known ("Already known") }, or nil when the tooltip is not ready.
+-- conjured, classRestricted, otherClass (not for the player's class), classes, known ("Already known") },
+-- or nil when the tooltip is not ready.
 -- Cached per item for the session, except "known", which changes when the player learns it.
 local factsCache = {}
 
 local function Plain(text)
 	return text and text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn[^:]*:", ""):gsub("|r", "")
+end
+
+-- True when "Mage, Warlock" (a tooltip's Classes: list) names the player's own class.
+local function ForPlayerClass(list)
+	local mine = type(UnitClass) == "function" and String((UnitClass("player")))
+	if not mine then
+		return true -- cannot tell: do not call it someone else's
+	end
+	for name in list:gmatch("[^,]+") do
+		if Plain(name):match("^%s*(.-)%s*$") == mine then
+			return true
+		end
+	end
+	return false
 end
 
 local function StartsWith(text, prefix)
@@ -462,6 +477,8 @@ function Compat.TooltipFacts(itemID)
 				out.conjured = true
 			elseif StartsWith(text, classesPrefix) then
 				out.classRestricted = true
+				out.otherClass = not ForPlayerClass(text:sub(#classesPrefix + 1))
+				out.classes = text:sub(#classesPrefix + 1)
 			elseif text == known then
 				out.known = true
 			end

@@ -60,6 +60,8 @@ local function WithTooltip(item)
 		item.useText = tip.use
 		item.conjured = tip.conjured
 		item.classRestricted = tip.classRestricted
+		item.otherClass = tip.otherClass
+		item.classes = tip.classes
 		item.known = tip.known
 	end
 	return item
@@ -445,6 +447,14 @@ local SENTENCES = {
 	end,
 	CLASS_ITEM = function()
 		return "Class item. Keep it to use."
+	end,
+	OTHER_CLASS = function(result)
+		local f = result.otherClass or {}
+		local first = f.classes and (Esc(f.classes) .. " item. Not for your class.") or "Not for your class."
+		if result.action == "VENDOR" then
+			return first .. "\n" .. (result.auction and "Sell on auction." or "Sell to vendor.")
+		end
+		return first
 	end,
 	HOLIDAY_ITEM = function()
 		return "Holiday item."

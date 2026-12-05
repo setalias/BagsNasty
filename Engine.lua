@@ -225,7 +225,8 @@ Engine.REASONS = {
 	LEARNABLE = { "USE", true, "Medium" }, -- a rune, recipe, pet or mount not learned yet
 	ALREADY_KNOWN = { nil, false, "High" }, -- learned already: sell or throw away (see Describe)
 	OPEN_IT = { "USE", true, "High" }, -- the game says it holds loot
-	CLASS_ITEM = { "KEEP", true, "Medium" }, -- conjured, or for one class only
+	CLASS_ITEM = { "KEEP", true, "Medium" }, -- conjured, or for the player's class only
+	OTHER_CLASS = { "REVIEW", false, "High" }, -- for other classes only: sell it when it can be sold
 	HOLIDAY_ITEM = { "KEEP", true, "Low" },
 	NO_QUEST = { "REVIEW", true, "Low" }, -- a one-off no quest needs: the player decides
 	QUEST_REWARD_USE = { "KEEP", true, "Medium" }, -- a quest gave it, no quest needs it, it does something
@@ -543,7 +544,12 @@ end
 Engine.Learnable = Learnable
 
 function Engine.Describe(result, item)
-	if item.classID == CLASS_KEY then
+	if item.otherClass then
+		-- "Classes: Mage" on a Shaman: never theirs to use. Tradable with a price: sell it.
+		local sellable = item.isBound ~= true and (item.sellPrice or 0) > 0
+		result.otherClass = { classes = item.classes, sellable = sellable }
+		Add(result, "OTHER_CLASS", sellable and "VENDOR" or nil)
+	elseif item.classID == CLASS_KEY then
 		Add(result, "KEY_ITEM")
 	elseif Learnable(item) then
 		result.learnable = true

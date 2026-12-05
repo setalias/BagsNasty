@@ -1015,7 +1015,7 @@ test("items no quest needs get the game's own answer: key, learn, open, class it
 	put(5, 7105, { name = "Battered Chest", classID = 15, subclassID = 0 }, { loot = true })
 	put(6, 7106, { name = "Minor Soulstone", classID = 0, subclassID = 8, tip = { "Conjured Item" } },
 		{ bound = true })
-	put(7, 7107, { name = "Deadly Poison IV", classID = 0, subclassID = 8, maxStack = 20, tip = { "Classes: Rogue" } },
+	put(7, 7107, { name = "Totem of Wrath", classID = 0, subclassID = 8, tip = { "Classes: Shaman" } },
 		{ bound = true })
 	put(8, 7108, { name = "Tasty Summer Treat", classID = 15, subclassID = 3 }, { bound = true })
 	local ns = Mock.Login(state)
@@ -1032,6 +1032,25 @@ test("items no quest needs get the game's own answer: key, learn, open, class it
 	check(7106, "KEEP", "Class item. Keep it to use.")
 	check(7107, "KEEP", "Class item. Keep it to use.")
 	check(7108, "KEEP", "Holiday item.")
+end)
+
+test("class items for another class: sell when tradable, never keep", function()
+	local state = QuestWorld() -- a Shaman
+	Mock.Put(state, 0, 1, 213545, 1, { name = "Scroll: PEATCHY ATTAX", quality = 1, sellPrice = 15, classID = 0,
+		subclassID = 8, maxStack = 1, tip = { "Classes: Mage" } })
+	Mock.Put(state, 0, 2, 7110, 1, { name = "Deadly Poison IV", quality = 1, sellPrice = 0, classID = 0,
+		subclassID = 8, maxStack = 20, tip = { "Classes: Rogue, Warlock" } }, { bound = true })
+	Mock.Put(state, 0, 3, 7111, 1, { name = "Shared Tome", quality = 1, sellPrice = 0, classID = 0,
+		subclassID = 8, maxStack = 1, tip = { "Classes: Mage, Shaman" } }, { bound = true })
+	state.auctionator = AuctionatorWith({ [213545] = { 425, 0 } })
+	local ns = Mock.Login(state)
+	local scroll = Verdict(ns, 213545)
+	eq(scroll.action, "VENDOR", "a Mage scroll on a Shaman is for sale")
+	eq(ns.Assess.Explain(scroll).why, "Mage item. Not for your class.\nSell on auction.")
+	local poison = Verdict(ns, 7110)
+	eq(poison.action, "REVIEW", "soulbound, cannot be sold: the player decides")
+	eq(ns.Assess.Explain(poison).why, "Rogue, Warlock item. Not for your class.")
+	eq(Verdict(ns, 7111).action, "KEEP", "a list that names Shaman is the player's")
 end)
 
 test("a Darkmoon card follows its deck to the Faire turn-in", function()
