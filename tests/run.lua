@@ -1206,6 +1206,15 @@ test("item tooltips show the verdict, why and where to deliver", function()
 	hasnt(text, "Bags Nasty:")
 	has(text, "ReadyCheck-Waiting", "the icon says the verdict")
 	has(text, "    Owen Thadd (Librarian)\n    Undercity")
+	for _, l in ipairs(tip.lines) do
+		if l.text:find("Owen Thadd", 1, true) or l.text:find("Undercity 73", 1, true) then
+			eq(l.wrap, false, "short details stay whole: " .. l.text)
+		end
+	end
+	eq(tip.lines[2].wrap, true, "the verdict sentence wraps")
+	eq(ns.Tooltip.Short("Chief Engineer Bilgewhizzle (Gadgetzan Water Co.)"), true)
+	eq(ns.Tooltip.Short("Class quest items often cannot be replaced, keep unless certain."), false)
+	eq(ns.Tooltip.Short("|cff40c040[46] Tanaris Field Sampling|r (1/1)"), true)
 	-- Not carried, but QuestieDB knows it: worked out on hover, out of combat.
 	state.items[5001] = TOKEN
 	state.completed = { [1001] = true }
