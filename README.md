@@ -8,11 +8,11 @@ Bags Nasty only suggests: it never sells, deletes, or moves.
 
 | Verdict | When you see it |
 | --- | --- |
-| **Keep** | A quest in your log needs it, a quest you have not done yet needs it, it belongs to a repeatable or holiday quest, it still opens something, or it is a quest reward that still does something (a sleeping bag, a torch). |
-| **Use** | It starts a quest you can still take. Right-click it to begin. |
+| **Keep** | A quest in your log needs it, a quest you have not done yet needs it, it belongs to a repeatable or holiday quest, it is a key, a class item (soulstones, poisons) or a holiday item, or it is a quest reward that still does something (a sleeping bag, a torch). |
+| **Use** | It starts a quest you can still take, teaches something you have not learned (a rune, a pet, a mount), or holds loot to open. |
 | **Maybe** | It could go either way: gear near your level, a quest that is grey in your quest log, a summon you might want again, or an item Bags Nasty cannot place ("Unknown quest item"). Unknown is never treated as safe to toss. |
-| **Sell** | Grey junk, an item whose quests are all done, or one only the other faction can turn in, when a vendor buys it. With Auctionator, it says "Sell on auction" when the auction house pays clearly more. |
-| **Trash** | Quest items, and items that only mattered for a quest, once their quests are done or out of reach for good. |
+| **Sell** | Grey junk, an item whose quests are all done, one only the other faction can turn in, or one that teaches something you already know, when a vendor buys it. With Auctionator, it says "Sell on auction" when the auction house pays clearly more. |
+| **Trash** | Quest items, and items that only mattered for a quest, once their quests are done or out of reach for good, and things you already learned that no vendor buys. |
 
 ## Features
 

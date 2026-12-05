@@ -309,6 +309,7 @@ local function Install(state)
 				isLocked = false,
 				isBound = s.bound or false,
 				hasNoValue = (item.sellPrice or 0) == 0,
+				hasLoot = s.loot or false,
 			}
 		end),
 		GetContainerItemQuestInfo = Maybe(state, "C_Container.GetContainerItemQuestInfo", function(bag, slot)
@@ -455,6 +456,9 @@ local function Install(state)
 				return nil
 			end
 			local lines = { { leftText = i.name } }
+			for _, text in ipairs(i.tip or {}) do -- other tooltip lines ("Conjured Item", "Already known")
+				lines[#lines + 1] = { leftText = text }
+			end
 			if i.use then
 				lines[#lines + 1] = { leftText = "|cff00ff00Use: " .. i.use .. "|r" }
 			end

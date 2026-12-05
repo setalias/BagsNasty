@@ -181,12 +181,13 @@ function Compat.SlotItem(bag, slot)
 			isLocked = Known(info.isLocked) == true,
 			isBound = Known(info.isBound),
 			hasNoValue = Known(info.hasNoValue),
+			hasLoot = Known(info.hasLoot),
 		}
 	end
 	fn = Global("GetContainerItemInfo")
 	if fn then
 		Note("SlotItem", "legacy")
-		local icon, count, locked, quality, _, _, link, _, noValue, itemID, bound = Try("SlotItem", fn, bag, slot)
+		local icon, count, locked, quality, _, lootable, link, _, noValue, itemID, bound = Try("SlotItem", fn, bag, slot)
 		itemID = Number(itemID)
 		if not itemID then
 			return nil
@@ -200,6 +201,7 @@ function Compat.SlotItem(bag, slot)
 			isLocked = Known(locked) == true,
 			isBound = Known(bound),
 			hasNoValue = Known(noValue),
+			hasLoot = Known(lootable),
 		}
 	end
 	Note("SlotItem", "missing")
@@ -417,13 +419,22 @@ function Compat.Skills()
 	return skills
 end
 
--- The item's "Use:" line from its tooltip, or nil. Cached per item for the session; an item whose
--- tooltip is not ready yet is asked again next time.
-local useCache = {}
+-- What an item's own tooltip says that matters for a verdict: { use = the "Use:" line or nil,
+-- conjured, classRestricted, known ("Already known") }, or nil when the tooltip is not ready.
+-- Cached per item for the session, except "known", which changes when the player learns it.
+local factsCache = {}
 
-function Compat.UseText(itemID)
-	local hit = useCache[itemID]
-	if hit ~= nil then
+local function Plain(text)
+	return text and text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn[^:]*:", ""):gsub("|r", "")
+end
+
+local function StartsWith(text, prefix)
+	return prefix ~= nil and prefix ~= "" and text:sub(1, #prefix) == prefix
+end
+
+function Compat.TooltipFacts(itemID)
+	local hit = factsCache[itemID]
+	if hit ~= nil and (hit == false or not hit.learnable) then
 		return hit or nil
 	end
 	local fn = Fn("C_TooltipInfo", "GetItemByID")
@@ -436,19 +447,42 @@ function Compat.UseText(itemID)
 		return nil
 	end
 	Note("UseText", "modern")
-	local prefix = String(ITEM_SPELL_TRIGGER_ONUSE) or "Use:"
-	local found = false
+	local usePrefix = String(ITEM_SPELL_TRIGGER_ONUSE) or "Use:"
+	local classesPrefix = (String(ITEM_CLASSES_ALLOWED) or "Classes: %s"):gsub("%%s.*$", "")
+	local known = String(ITEM_SPELL_KNOWN) or "Already known"
+	local conjured = String(ITEM_CONJURED) or "Conjured Item"
+	local out = { conjured = false, classRestricted = false, known = false }
 	for _, line in ipairs(data.lines) do
-		local text = type(line) == "table" and String(line.leftText)
-		text = text and text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn[^:]*:", ""):gsub("|r", "")
-		if text and text:sub(1, #prefix) == prefix then
-			-- "|4singular:plural;" grammar codes: keep the plural.
-			found = text:gsub("|4[^:;]*:([^;]*);", "%1")
-			break
+		local text = type(line) == "table" and Plain(String(line.leftText))
+		if text then
+			if not out.use and StartsWith(text, usePrefix) then
+				-- "|4singular:plural;" grammar codes: keep the plural.
+				out.use = text:gsub("|4[^:;]*:([^;]*);", "%1")
+			elseif text == conjured then
+				out.conjured = true
+			elseif StartsWith(text, classesPrefix) then
+				out.classRestricted = true
+			elseif text == known then
+				out.known = true
+			end
 		end
 	end
-	useCache[itemID] = found
-	return found or nil
+	factsCache[itemID] = out
+	return out
+end
+
+-- Remembers that an item teaches something, so its "Already known" is read fresh each time.
+function Compat.MarkLearnable(itemID)
+	local hit = factsCache[itemID]
+	if type(hit) == "table" then
+		hit.learnable = true
+	end
+end
+
+-- The item's "Use:" line from its tooltip, or nil.
+function Compat.UseText(itemID)
+	local facts = Compat.TooltipFacts(itemID)
+	return facts and facts.use or nil
 end
 
 -- Auctionator's last seen auction price (copper) and its age in days, or nil. Read through its

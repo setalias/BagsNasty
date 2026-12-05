@@ -57,7 +57,7 @@ function Tooltip.LinesFor(itemID)
 	end
 	local info = ns.Assess.Explain(result)
 	if result.unplaced then
-		return { { Tooltip.ICONS.UNKNOWN .. "BN: " .. info.why, GREY[1], GREY[2], GREY[3] } }
+		return nil -- not a quest item, and nothing to add
 	end
 	if not result.action then
 		return nil

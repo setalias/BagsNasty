@@ -69,6 +69,7 @@ local function ScanContainers(snapshot, bags, location)
 						isLocked = item.isLocked,
 						isBound = item.isBound,
 						hasNoValue = item.hasNoValue,
+						hasLoot = item.hasLoot,
 						icon = item.icon,
 						quest = Compat.SlotQuestInfo(bag, slot),
 						specialtyBag = family ~= nil and family ~= 0,

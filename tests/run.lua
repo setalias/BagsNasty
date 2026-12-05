@@ -997,6 +997,74 @@ test("a quest reward no quest needs says which quest gave it, never unknown", fu
 	eq(ns.Assess.Explain(Verdict(ns, 7001)).label, "Maybe")
 end)
 
+test("items no quest needs get the game's own answer: key, learn, open, class item, holiday", function()
+	local state = QuestWorld()
+	local put = function(slot, id, item, extra)
+		item.quality = item.quality or 1
+		item.sellPrice = item.sellPrice or 0
+		item.maxStack = item.maxStack or 1
+		Mock.Put(state, 0, slot, id, 1, item, extra)
+	end
+	put(1, 7101, { name = "Old Key", classID = 13, subclassID = 0 }, { bound = true })
+	put(2, 7102, { name = "Rune of Lacerate", classID = 0, subclassID = 8,
+		use = "Teaches you a new Engraving ability." }, { bound = true })
+	put(3, 7103, { name = "Rune of Shadowbolts", classID = 0, subclassID = 8, tip = { "Already known" },
+		use = "Teaches you a new Engraving ability." }, { bound = true })
+	put(4, 7104, { name = "Mechanical Squirrel Box", classID = 15, subclassID = 2, sellPrice = 500,
+		tip = { "Already known" }, use = "Teaches you how to summon this companion." })
+	put(5, 7105, { name = "Battered Chest", classID = 15, subclassID = 0 }, { loot = true })
+	put(6, 7106, { name = "Minor Soulstone", classID = 0, subclassID = 8, tip = { "Conjured Item" } },
+		{ bound = true })
+	put(7, 7107, { name = "Deadly Poison IV", classID = 0, subclassID = 8, maxStack = 20, tip = { "Classes: Rogue" } },
+		{ bound = true })
+	put(8, 7108, { name = "Tasty Summer Treat", classID = 15, subclassID = 3 }, { bound = true })
+	local ns = Mock.Login(state)
+	local function check(id, action, words)
+		local v = Verdict(ns, id)
+		eq(v and v.action, action, "action for " .. id)
+		has(ns.Assess.Explain(v).why, words)
+	end
+	check(7101, "KEEP", "Key. It may still open something.")
+	check(7102, "USE", "Use it to learn.")
+	check(7103, "DISCARD", "Already known. Throw away.")
+	check(7104, "VENDOR", "Already known. Sell to vendor.")
+	check(7105, "USE", "Open it.")
+	check(7106, "KEEP", "Class item. Keep it to use.")
+	check(7107, "KEEP", "Class item. Keep it to use.")
+	check(7108, "KEEP", "Holiday item.")
+end)
+
+test("a Darkmoon card follows its deck to the Faire turn-in", function()
+	local state = QuestWorld()
+	state.questieData.quests[7929] = { name = "Elementals Deck", questLevel = 60, startedBy = { nil, nil, { 19267 } },
+		objectives = { nil, nil, { { 19267 } } } }
+	Mock.Put(state, 0, 1, 19270, 1, { name = "Three of Elementals", quality = 1, sellPrice = 0, classID = 12,
+		maxStack = 1 })
+	local ns = Mock.Login(state)
+	local v = Verdict(ns, 19270)
+	ok(v.action ~= nil, "a verdict, not unknown")
+	hasnt(ns.Assess.Explain(v).why, "Unknown quest item")
+end)
+
+test("a quest that names the item only in its text still counts", function()
+	local state = QuestWorld()
+	state.questieData.quests[582] = { name = "Headhunting", questLevel = 48,
+		objectivesText = { "Bring 20 Shrunken Heads to Nimboya at the Grom'gol Base Camp." } }
+	state.questieData.quests[594] = { name = "Message in a Bottle", questLevel = 30 }
+	Mock.Put(state, 0, 1, 1532, 3, { name = "Shrunken Head", quality = 1, sellPrice = 0, classID = 12, maxStack = 20 },
+		{ bound = true })
+	Mock.Put(state, 0, 2, 6307, 1, { name = "Message in a Bottle", quality = 1, sellPrice = 0, classID = 15,
+		subclassID = 0, maxStack = 1 })
+	Mock.Put(state, 0, 3, 235517, 1, { name = "Torch", quality = 1, sellPrice = 0, classID = 15, subclassID = 0,
+		maxStack = 1 })
+	local ns = Mock.Login(state)
+	local v = Verdict(ns, 1532)
+	eq(v.action, "KEEP", "not started yet: keep")
+	has(ns.Assess.Explain(v).why, "Headhunting")
+	has(ns.Assess.Explain(Verdict(ns, 6307)).why, "Message in a Bottle")
+	ok(Verdict(ns, 235517).unplaced, "short names and other items never match by text")
+end)
+
 test("sell says vendor without Auctionator", function()
 	local state = QuestWorld()
 	Mock.Put(state, 0, 1, 3301, 1, { name = "Head Rag", quality = 0, sellPrice = 228 })
@@ -1582,14 +1650,14 @@ local TORCH = { name = "Night Watchman's Torch", quality = 2, sellPrice = 0, cla
 local POTION = { name = "Healing Potion", quality = 1, sellPrice = 100, classID = 0, subclassID = 1,
 	use = "Restores 455 to 585 health." }
 
-test("an item no quest explains but that does something reads your call, quoting its use", function()
+test("an item no quest explains is not called a quest item, even when it does something", function()
 	local state = QuestWorld()
 	Mock.Put(state, 0, 1, 216483, 1, MALLET)
 	local ns = Mock.Login(state)
 	local v = Verdict(ns, 216483)
-	eq(v.action, "REVIEW")
-	eq(v.decidedBy, "UNKNOWN_USE")
-	has(ns.Assess.Explain(v).why, "Unknown quest item")
+	eq(v.action, nil)
+	ok(v.unplaced, "no verdict yet")
+	eq(ns.Assess.Explain(v).why, "Not a quest item.")
 end)
 
 test("an odd item nothing explains says no verdict yet, in the tooltip and the export", function()
@@ -1603,7 +1671,7 @@ test("an odd item nothing explains says no verdict yet, in the tooltip and the e
 	eq(Verdict(ns, 118), nil, "everyday consumables are not flagged")
 	local tip = FakeTooltip()
 	Mock.tooltipCalls[1].fn(tip, { id = 7777 })
-	has(tip:Text(), "Unknown quest item")
+	eq(#tip.lines, 0, "nothing to add: no tooltip line")
 	tip = FakeTooltip()
 	Mock.tooltipCalls[1].fn(tip, { id = 118 })
 	eq(#tip.lines, 0)
@@ -1627,8 +1695,8 @@ test("shaman totems are kept as class tools; fish oil and campfire kits stay qui
 	eq(Verdict(ns, 17058), nil, "fish oil: ordinary")
 	eq(Verdict(ns, 279981), nil, "campfire kit: everyday consumable")
 	local torch = Verdict(ns, 280612)
-	eq(torch.decidedBy, "UNKNOWN_USE", "soulbound and worthless: worth a look")
-	has(ns.Assess.Explain(torch).why, "Unknown quest item")
+	ok(torch.unplaced, "soulbound and worthless, but no quest: not a quest item")
+	eq(ns.Assess.Explain(torch).why, "Not a quest item.")
 end)
 
 test("export lines never end with a doubled period, and unmet factions are not shown by id", function()

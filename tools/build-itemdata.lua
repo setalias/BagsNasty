@@ -81,10 +81,32 @@ local function Lookup(name)
 	return byName[name]
 end
 
+-- A Darkmoon card ("Three of Elementals") makes its suit's deck ("Elementals Deck"). Old and new
+-- card sets share suit names, so the deck must be filed the same way as the card.
+local CARD_RANKS = { Ace = true, Two = true, Three = true, Four = true, Five = true, Six = true, Seven = true,
+	Eight = true }
+local function Deck(item)
+	local rank, suit = (item.name or ""):match("^(%a+) of (%a+)$")
+	if not rank or not CARD_RANKS[rank] then
+		return nil
+	end
+	local best
+	for deckID, deck in pairs(items) do
+		if deck.name == suit .. " Deck" and deck.classID == item.classID and (not best or deckID < best) then
+			best = deckID
+		end
+	end
+	return best
+end
+
 -- The item a piece makes, from its spell name or its "Use:" text.
 local function Product(id, item)
 	if item.spellID and MANUAL[item.spellID] then
 		return MANUAL[item.spellID], "manual"
+	end
+	local deck = Deck(item)
+	if deck then
+		return deck, "card"
 	end
 	local spell = item.spell or ""
 	local found = Lookup(spell:match("^Create (.+)$")) or Lookup(spell:match("^Combine (.+)$"))

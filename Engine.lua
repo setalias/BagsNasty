@@ -221,7 +221,12 @@ Engine.REASONS = {
 	QUEST_NOT_FOR_YOU = { "REVIEW", false, "Low" },
 	QUEST_COMPLETED = { nil, false, "High" }, -- its action depends on the item, see below
 	VENDOR_JUNK = { "VENDOR", false, "High" },
-	UNKNOWN_USE = { "REVIEW", true, "Low" },
+	KEY_ITEM = { "KEEP", true, "Medium" }, -- a key no quest speaks for: may still open something
+	LEARNABLE = { "USE", true, "Medium" }, -- a rune, recipe, pet or mount not learned yet
+	ALREADY_KNOWN = { nil, false, "High" }, -- learned already: sell or throw away (see Describe)
+	OPEN_IT = { "USE", true, "High" }, -- the game says it holds loot
+	CLASS_ITEM = { "KEEP", true, "Medium" }, -- conjured, or for one class only
+	HOLIDAY_ITEM = { "KEEP", true, "Low" },
 	QUEST_REWARD_USE = { "KEEP", true, "Medium" }, -- a quest gave it, no quest needs it, it does something
 	QUEST_REWARD = { "REVIEW", true, "Low" }, -- a quest gave it, no quest needs it
 	CLASS_QUEST_ITEM = { "REVIEW", true, "Medium" },
@@ -390,7 +395,7 @@ function Engine.Assess(item, ctx, settings)
 		end
 	end
 
-	local links = ctx.Links and ctx.Links(item.itemID, item.startsQuest) or {}
+	local links = ctx.Links and ctx.Links(item.itemID, item.startsQuest, item.name, item.classID == CLASS_QUEST) or {}
 	-- Materials and everyday consumables are used by countless quests (cloth turn-ins, cooking
 	-- quests), so a quest only speaks for them while it is in the log. Otherwise they wait for
 	-- the version that judges materials.
@@ -500,18 +505,55 @@ function Engine.Assess(item, ctx, settings)
 		and item.isBound == true and (item.sellPrice or 0) == 0 then
 		Add(result, "CLASS_TOOL")
 	end
+	-- No quest speaks for it: what the game itself says about the item (a key, something to learn
+	-- or open, a class item, a holiday item).
+	if not result.reasons[1] and not Equippable(item) then
+		Engine.Describe(result, item)
+	end
 	-- Nothing placed it, but it looks like a one-off item (not gear, a material or an everyday
-	-- consumable). With a "Use:" line it does something, so the player decides; without one it is
-	-- marked unplaced, which shows as "no verdict yet".
+	-- consumable). A quest reward says which quest gave it; anything else is not a quest item and
+	-- is marked unplaced: no tooltip line, "no verdict yet" in the list.
 	if not result.reasons[1] and Engine.Unplaced(item) and not Engine.Rewarded(result, item, ctx) then
-		if item.useText then
-			Add(result, "UNKNOWN_USE")
-			result.useText = item.useText
-		else
-			result.unplaced = true
-		end
+		result.unplaced = true
 	end
 	return Decide(result)
+end
+
+local CLASS_RECIPE = 9
+local SUBCLASS_PET, SUBCLASS_HOLIDAY, SUBCLASS_MOUNT = 2, 3, 5
+
+-- Something that teaches: a rune, a recipe, a pet or a mount.
+local function Learnable(item)
+	if item.classID == CLASS_MISC and (item.subclassID == SUBCLASS_PET or item.subclassID == SUBCLASS_MOUNT) then
+		return true
+	end
+	local use = item.useText
+	if type(use) ~= "string" then
+		return false
+	end
+	return use:find("Teaches you") ~= nil or use:find("^[^:]*: Learn") ~= nil or use:find("Engraving") ~= nil
+		or item.classID == CLASS_RECIPE and use:find("[Tt]each") ~= nil
+end
+Engine.Learnable = Learnable
+
+function Engine.Describe(result, item)
+	if item.classID == CLASS_KEY then
+		Add(result, "KEY_ITEM")
+	elseif Learnable(item) then
+		result.learnable = true
+		if item.known then
+			local sellable = item.isBound ~= true and (item.sellPrice or 0) > 0
+			Add(result, "ALREADY_KNOWN", sellable and "VENDOR" or "DISCARD")
+		else
+			Add(result, "LEARNABLE")
+		end
+	elseif item.hasLoot then
+		Add(result, "OPEN_IT")
+	elseif item.conjured or item.classRestricted then
+		Add(result, "CLASS_ITEM")
+	elseif item.classID == CLASS_MISC and item.subclassID == SUBCLASS_HOLIDAY then
+		Add(result, "HOLIDAY_ITEM")
+	end
 end
 
 -- Item classes and consumable subclasses that are ordinary (judged in later versions), so an

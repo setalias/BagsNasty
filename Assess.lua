@@ -53,12 +53,33 @@ local function FirstBound(stacks)
 	return known
 end
 
+-- Adds what the item's tooltip says (Use: line, conjured, class only, already known).
+local function WithTooltip(item)
+	local tip = item.loaded and ns.Compat.TooltipFacts(item.itemID)
+	if tip then
+		item.useText = tip.use
+		item.conjured = tip.conjured
+		item.classRestricted = tip.classRestricted
+		item.known = tip.known
+	end
+	return item
+end
+
+local function AnyLoot(stacks)
+	for _, stack in ipairs(stacks or {}) do
+		if stack.hasLoot == true then
+			return true
+		end
+	end
+	return nil
+end
+
 -- The engine's view of one group of stacks.
 function Assess.ItemFromGroup(group, location)
 	local facts = group.item
 	local first = group.stacks and group.stacks[1] or {}
 	local quest = group.quest
-	return {
+	return WithTooltip({
 		itemID = group.itemID,
 		name = facts and facts.name,
 		loaded = facts ~= nil,
@@ -71,11 +92,11 @@ function Assess.ItemFromGroup(group, location)
 		equipLoc = facts and facts.equipLoc,
 		reqLevel = facts and facts.reqLevel,
 		maxStack = facts and facts.maxStack,
-		useText = facts and ns.Compat.UseText(group.itemID) or nil,
 		startsQuest = quest and quest.questID or nil,
 		location = location or first.location,
 		count = group.count,
-	}
+		hasLoot = AnyLoot(group.stacks),
+	})
 end
 
 -- One assessment context per snapshot, reused by tooltips until the next scan.
@@ -193,8 +214,8 @@ function Assess.ForItem(itemID)
 		equipLoc = facts.equipLoc,
 		reqLevel = facts.reqLevel,
 		maxStack = facts.maxStack,
-		useText = ns.Compat.UseText(itemID),
 	}
+	WithTooltip(item)
 	local result = ns.Engine.Assess(item, current.ctx, Assess.Settings())
 	Assess.MarkAuction(result, item)
 	if not result.action and not result.unplaced then
@@ -410,8 +431,23 @@ local SENTENCES = {
 			or "Used for a class quest."
 		return first .. "\nClass quest items often cannot be replaced, keep unless certain."
 	end,
-	UNKNOWN_USE = function()
-		return Assess.UNKNOWN_TEXT
+	KEY_ITEM = function()
+		return "Key. It may still open something."
+	end,
+	LEARNABLE = function()
+		return "Use it to learn."
+	end,
+	ALREADY_KNOWN = function(result)
+		return result.action == "VENDOR" and "Already known. Sell to vendor." or "Already known. Throw away."
+	end,
+	OPEN_IT = function()
+		return "Open it."
+	end,
+	CLASS_ITEM = function()
+		return "Class item. Keep it to use."
+	end,
+	HOLIDAY_ITEM = function()
+		return "Holiday item."
 	end,
 	QUEST_REWARD_USE = function(result)
 		return ("Reward from quest:\n%s\nNo quest needs it. Keep it for its use."):format(
@@ -534,7 +570,7 @@ end
 -- The game's tooltip already shows the item's own text (its Use: line), so an unknown item gets
 -- this and nothing more: repeating the game's words adds nothing.
 Assess.UNKNOWN_TEXT = "Unknown quest item"
-Assess.UNPLACED_TEXT = Assess.UNKNOWN_TEXT
+Assess.UNPLACED_TEXT = "Not a quest item."
 
 -- What the item's other quests are, as the quest log would put it.
 local STATE_WORDS = {

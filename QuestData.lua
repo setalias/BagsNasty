@@ -30,6 +30,8 @@ local index = {
 	state = "idle", -- idle | building | ready | unavailable
 	reason = nil,
 	byItem = {}, -- [itemID] = { {questID, role}, ... }
+	text = {}, -- [questID] = lowercased name and objective text, for items QuestieDB names only there
+	titles = {}, -- [lowercased quest name] = questID
 	position = 0,
 	total = 0,
 }
@@ -80,7 +82,7 @@ local function AddLink(itemID, questID, role)
 	list[#list + 1] = { questID, role }
 end
 
-local INDEX_FIELDS = { "objectives", "requiredSourceItems", "sourceItemId", "startedBy" }
+local INDEX_FIELDS = { "objectives", "requiredSourceItems", "sourceItemId", "startedBy", "name", "objectivesText" }
 
 local function IndexQuest(questID)
 	local ok, v = pcall(QuestDB.GetAll, questID, INDEX_FIELDS)
@@ -88,6 +90,15 @@ local function IndexQuest(questID)
 		return
 	end
 	local objectives, required, provided, startedBy = v[1], v[2], v[3], v[4]
+	local name = String(v[5])
+	if name then
+		local parts = { name }
+		for _, line in ipairs(type(v[6]) == "table" and v[6] or {}) do
+			parts[#parts + 1] = String(line)
+		end
+		index.text[questID] = table.concat(parts, " | "):lower()
+		index.titles[name:lower()] = index.titles[name:lower()] or questID
+	end
 	if type(objectives) == "table" then
 		for _, o in ipairs(objectives[3] or {}) do
 			if type(o) == "table" then
@@ -169,9 +180,51 @@ end
 
 -- -------------------------------------------------------------------- lookups
 
+-- Quests that name an item only in their text ("Bring 20 Shrunken Heads to Nimboya"), for items
+-- QuestieDB lists under no quest's objectives. A quest item matches anywhere in the quest's name or
+-- objective text; anything else only a quest of exactly its name. At most 3, in quest order.
+local namedCache = {}
+local MIN_NAME = 5
+
+function QuestData.NamedBy(name, questClass)
+	name = String(name)
+	if not name or #name < MIN_NAME or index.state ~= "ready" then
+		return {}
+	end
+	local key = (questClass and "q:" or "o:") .. name:lower()
+	local hit = namedCache[key]
+	if hit then
+		return hit
+	end
+	local lower = name:lower()
+	local out = {}
+	local exact = index.titles[lower]
+	if exact then
+		out[1] = exact
+	end
+	if questClass then
+		local found = {}
+		for questID, text in pairs(index.text) do
+			if questID ~= exact and text:find(lower, 1, true) then
+				found[#found + 1] = questID
+			end
+		end
+		table.sort(found)
+		for _, questID in ipairs(found) do
+			if #out >= 3 then
+				break
+			end
+			out[#out + 1] = questID
+		end
+	end
+	namedCache[key] = out
+	return out
+end
+
 -- Every quest linked to an item: { {questID, role}, ... }. Adds the quest the client says the
--- item starts, when given.
-function QuestData.LinksFor(itemID, clientStartsQuest, depth)
+-- item starts, when given. name and questClass (optional) let a quest that only names the item in
+-- its text count, as a last resort.
+function QuestData.LinksFor(itemID, clientStartsQuest, depth, name, questClass)
 	local out = {}
 	local seen = {}
 	local function Add(questID, role)
@@ -214,6 +267,11 @@ function QuestData.LinksFor(itemID, clientStartsQuest, depth)
 	if summon and summon.drops and (depth or 0) < 3 then
 		for _, link in ipairs(QuestData.LinksFor(summon.drops, nil, (depth or 0) + 1)) do
 			Add(link[1], "summons")
+		end
+	end
+	if #out == 0 and name then
+		for _, questID in ipairs(QuestData.NamedBy(name, questClass)) do
+			Add(questID, "named")
 		end
 	end
 	return out
@@ -506,8 +564,8 @@ function QuestData.Context(snapshot)
 		end
 		return q
 	end
-	function ctx.Links(itemID, clientStartsQuest)
-		return QuestData.LinksFor(itemID, clientStartsQuest)
+	function ctx.Links(itemID, clientStartsQuest, name, questClass)
+		return QuestData.LinksFor(itemID, clientStartsQuest, nil, name, questClass)
 	end
 	function ctx.RewardOf(itemID)
 		return QuestData.RewardOf(itemID)
