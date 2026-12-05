@@ -10,7 +10,7 @@ Bags Nasty only advises. It never sells, deletes, equips, uses or mails anything
 | --- | --- |
 | **Keep** | A quest in your log needs it, a quest you have not done yet needs it, it belongs to a repeatable or holiday quest, or it still opens something. |
 | **Use** | It starts a quest you can still take. |
-| **Maybe** | It could go either way: gear near your level, a quest far below your level, a quest your race or class cannot take, or an item that does something no quest explains. Unknown is never treated as safe to toss. |
+| **Maybe** | It could go either way: gear near your level, a quest that is grey in your quest log, a quest your race or class cannot take, or an item that does something no quest explains. Unknown is never treated as safe to toss. |
 | **Sell** | Grey junk, or an item whose quests are all done and that a vendor buys. With Auctionator, it says "Sell on auction" when the auction house pays clearly more. |
 | **Trash** | Quest items, and items that only mattered for a quest, once their quests are done or out of reach for good. |
 
@@ -68,7 +68,7 @@ No. It only advises.
 [QuestieDB](https://github.com/Questie/QuestieDB), which the CurseForge app installs for you. Installed by hand without it, Bags Nasty still works from your quest log, and quest items it cannot place read Maybe instead of being guessed at.
 
 **Why does a quest item say Maybe?**
-Usually because its quest is far below your level. Turn it in if you pass by, or let it go. Hover the item to see why.
+Usually because its quest is grey in your quest log, too low to be worth much. Turn it in if you pass by, or let it go. Hover the item to see why.
 
 **Why do my cloth and herbs have no verdict?**
 This version judges quest items and grey junk. Materials only get a note while a quest in your log asks for them. Gear, consumables and materials come in a later version.

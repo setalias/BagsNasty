@@ -1,20 +1,24 @@
 # Changelog
 
-## Unreleased
+## 1.0.1
 
+Clearer, tidier tooltips, and a few wrong verdicts fixed.
+
+### Tooltips
+- Each verdict leads with its own icon: a check for Keep, ! for Use, ? for Maybe, a coin for Sell, a cross for Trash.
 - "Your call" is now "Maybe": every verdict is a suggestion, and this one means it could go either way.
-- Shorter, plainer tooltip wording throughout: "Quest complete: "Old Trophies". Vendor.", "In bank", "+ 250 Undercity rep", and the turn-in NPC and place on their own line.
-- Items Bags Nasty cannot place just say "Unknown quest item" instead of repeating the game's own tooltip text.
-- Each tooltip verdict leads with its own icon: check for Keep, ! for Use, ? for Maybe, coin for Sell, cross for Trash.
-- An item's other quests are listed under "Also used for:", e.g. a finished errand that handed you the kit.
-- Turn-in NPCs are shown by name only, without their title.
-- Lines under the verdict are indented, and short ones (NPC, place, reward) never wrap mid-line.
-- "Low level quest" now means exactly what your quest log shows in grey (classic level ranges), instead of a flat 10 levels. Quests QuestieDB lists at "your level" (-1) are never low and show no level.
-- Quest names show their level in the quest log's colors, e.g. [43] Storm, Earth, and Fire.
-- Sacred Mallet: says the Mallet of Zul'Farrak it makes summons Gahz'rilla, and follows the Gahz'rilla quest.
-- Tooltip details one per line: the quest name under its reason, the turn-in NPC, their location, each reputation reward, and what a summon calls up and where.
+- Shorter, plainer wording, e.g. "Quest complete:", "In bank", "+ 250 Undercity rep".
+- Quest names show their level in your quest log's colors, e.g. [43] Storm, Earth, and Fire.
+- One fact per line, indented under the verdict: the quest, the turn-in NPC, their location, each reputation reward.
+- An item's other quests are listed under "Also used for:", e.g. the finished errand that handed you a kit.
+- Items Bags Nasty cannot place say "Unknown quest item" instead of repeating the game's own text.
 - Every faction a Forever quest rewards is named, met or not.
-- An item for the other faction's repeatable quest (e.g. Troll Necklace Bounty) reads as not for you, instead of Keep.
+
+### Verdicts
+- "Low level quest" now means exactly what your quest log shows in grey, instead of a flat 10 levels below you.
+- Items for the other faction's repeatable quests (e.g. Troll Necklace Bounty) read Maybe instead of Keep.
+- Sacred Mallet: says the Mallet of Zul'Farrak it makes summons Gahz'rilla, and follows the Gahz'rilla quest.
+- Quests QuestieDB lists at "your level" are never called low.
 
 ## 1.0.0
 
