@@ -1088,6 +1088,9 @@ test("quest levels take the quest log's colors", function()
 	eq(ns.Assess.QuestColor(52, 49), colors.orange)
 	eq(ns.Assess.QuestColor(47, 49), colors.yellow)
 	eq(ns.Assess.QuestColor(40, 49), colors.green)
+	eq(ns.Assess.QuestColor(43, 49), colors.green, "level 43 is green at 49, as in the quest log")
+	eq(ns.Assess.QuestColor(39, 49), colors.green)
+	eq(ns.Assess.QuestColor(38, 49), colors.grey)
 	eq(ns.Assess.QuestColor(30, 49), colors.grey)
 end)
 
@@ -1177,10 +1180,10 @@ test("item tooltips show the verdict, why and where to deliver", function()
 	eq(tip.lines[1].text, " ", "blank line first")
 	eq(tip.resized, nil, "no re-layout: that made tooltips flicker")
 	local text = tip:Text()
-	has(text, "Maybe:|r Used for low level quest:\n|cff808080[20] Arcanic Systems Manual|r")
+	has(text, "Maybe:|r Used for low level quest:\n    |cff808080[20] Arcanic Systems Manual|r", "indented")
 	hasnt(text, "Bags Nasty:")
 	has(text, "ReadyCheck-Waiting", "the icon says the verdict")
-	has(text, "Owen Thadd (Librarian)\nUndercity")
+	has(text, "    Owen Thadd (Librarian)\n    Undercity")
 	-- Not carried, but QuestieDB knows it: worked out on hover, out of combat.
 	state.items[5001] = TOKEN
 	state.completed = { [1001] = true }

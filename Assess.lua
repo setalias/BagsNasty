@@ -216,15 +216,10 @@ Assess.QUEST_COLORS = {
 	grey = "|cff808080",
 }
 
--- How many levels below you a quest stays green before it turns grey.
+-- How many levels below you a quest stays green before it turns grey, by the classic rules
+-- Forever's quest log follows. (UnitQuestTrivialLevelRange gives a much smaller range on Forever
+-- and turned level 43 quests grey at 49 while the quest log showed them green.)
 local function GreenRange(level)
-	local fn = UnitQuestTrivialLevelRange
-	if type(fn) == "function" then
-		local ok, range = pcall(fn, "player")
-		if ok and type(range) == "number" and range > 0 then
-			return range
-		end
-	end
 	if level <= 5 then
 		return 5
 	elseif level <= 39 then

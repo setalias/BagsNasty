@@ -6,6 +6,7 @@
 - Shorter, plainer tooltip wording throughout: "Quest complete: "Old Trophies". Vendor.", "In bank", "+ 250 Undercity rep", and the turn-in NPC and place on their own line.
 - Items Bags Nasty cannot place just say "Unknown quest item" instead of repeating the game's own tooltip text.
 - Each tooltip verdict leads with its own icon: check for Keep, ! for Use, ? for Maybe, coin for Sell, cross for Trash.
+- Lines under the verdict are indented.
 - Quest names show their level in the quest log's colors, e.g. [43] Storm, Earth, and Fire.
 - Sacred Mallet: says the Mallet of Zul'Farrak it makes summons Gahz'rilla, and follows the Gahz'rilla quest.
 - Tooltip details one per line: the quest name under its reason, the turn-in NPC, their location, each reputation reward, and what a summon calls up, where and what it drops.

@@ -17,6 +17,9 @@ ns.Tooltip = Tooltip
 local WHITE = { 0.9, 0.9, 0.9 }
 local GREY = { 0.7, 0.7, 0.7 }
 
+-- Everything under the verdict line is indented, so it reads as belonging to it.
+Tooltip.INDENT = "    "
+
 -- The first line leads with an icon for the verdict, so it reads at a glance.
 local function Icon(path)
 	return "|T" .. path .. ":0|t "
@@ -57,11 +60,13 @@ function Tooltip.LinesFor(itemID)
 	for part in info.why:gmatch("[^\n]+") do
 		if #lines == 0 then
 			part = (Tooltip.ICONS[info.action] or "") .. Hex(color) .. info.label .. ":|r " .. part
+		else
+			part = Tooltip.INDENT .. part
 		end
 		lines[#lines + 1] = { part, WHITE[1], WHITE[2], WHITE[3] }
 	end
 	for _, text in ipairs(info.lines) do
-		lines[#lines + 1] = { text, GREY[1], GREY[2], GREY[3] }
+		lines[#lines + 1] = { Tooltip.INDENT .. text, GREY[1], GREY[2], GREY[3] }
 	end
 	return lines
 end
