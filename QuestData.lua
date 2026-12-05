@@ -310,13 +310,61 @@ function QuestData.Summon(itemID)
 	return data and data.summons and data.summons[itemID] or nil
 end
 
--- A creature's name, level, rank and first spawn, from QuestieDB, with the list's name as a
+-- Where to look for an NPC: zoneID, x, y and whether it walks a path.
+-- QuestieDB lists spawns per zone and, for NPCs that walk, a path ("waypoints") per zone. A
+-- walker's spawn is only where its path starts, so point at the path's middle instead: the path
+-- point nearest the centre of the area it covers. Short shuffles (under PATROL_SPAN) are ignored.
+local PATROL_SPAN = 1.5
+local function Place(spawns, waypoints, zoneID)
+	local points = type(spawns) == "table" and spawns[zoneID]
+	if type(spawns) == "table" and type(points) ~= "table" then
+		-- No spawn in the NPC's own zone: use the zone the spawn is listed under.
+		local spawnZone
+		spawnZone, points = next(spawns)
+		zoneID = Number(spawnZone) or zoneID
+	end
+	local x, y
+	if type(points) == "table" and type(points[1]) == "table" then
+		x, y = Number(points[1][1]), Number(points[1][2])
+	end
+	if not x or x < 0 or not y or y < 0 then
+		return zoneID, nil, nil, false -- inside an instance: QuestieDB writes -1, -1
+	end
+	local paths = type(waypoints) == "table" and waypoints[zoneID]
+	if type(paths) ~= "table" then
+		return zoneID, x, y, false
+	end
+	local all, minX, maxX, minY, maxY = {}, x, x, y, y
+	for _, path in ipairs(paths) do
+		for _, pt in ipairs(type(path) == "table" and path or {}) do
+			local px, py = type(pt) == "table" and Number(pt[1]), type(pt) == "table" and Number(pt[2])
+			if px and py and px >= 0 and py >= 0 then
+				all[#all + 1] = { px, py }
+				minX, maxX = math.min(minX, px), math.max(maxX, px)
+				minY, maxY = math.min(minY, py), math.max(maxY, py)
+			end
+		end
+	end
+	if math.max(maxX - minX, maxY - minY) < PATROL_SPAN then
+		return zoneID, x, y, false
+	end
+	local cx, cy, best = (minX + maxX) / 2, (minY + maxY) / 2, nil
+	for _, pt in ipairs(all) do
+		local d = (pt[1] - cx) ^ 2 + (pt[2] - cy) ^ 2
+		if not best or d < best then
+			best, x, y = d, pt[1], pt[2]
+		end
+	end
+	return zoneID, x, y, true
+end
+
+-- A creature's name, level, rank and where to find it, from QuestieDB, with the list's name as a
 -- fallback. { name, level, elite, zone, x, y } or nil.
 function QuestData.Creature(npcID)
 	local data = ns.ItemData
 	local out = { name = data and data.npcNames and data.npcNames[npcID] }
 	if type(NpcDB) == "table" and QuestData.Provider() then
-		local ok, v = pcall(NpcDB.GetAll, npcID, { "name", "minLevel", "rank", "zoneID", "spawns" })
+		local ok, v = pcall(NpcDB.GetAll, npcID, { "name", "minLevel", "rank", "zoneID", "spawns", "waypoints" })
 		if ok and type(v) == "table" then
 			out.name = String(v[1]) or out.name
 			out.level = Number(v[2])
@@ -326,19 +374,7 @@ function QuestData.Creature(npcID)
 				local okZone, name = pcall(C_Map.GetAreaInfo, zoneID)
 				out.zone = okZone and String(name) or nil
 			end
-			local points = type(v[5]) == "table" and v[5][zoneID]
-			if type(v[5]) == "table" and type(points) ~= "table" then
-				local spawnZone
-				spawnZone, points = next(v[5])
-				zoneID = Number(spawnZone) or zoneID
-			end
-			out.zoneID = zoneID
-			if type(points) == "table" and type(points[1]) == "table" then
-				out.x, out.y = Number(points[1][1]), Number(points[1][2])
-			end
-			if not out.x or out.x < 0 or not out.y or out.y < 0 then
-				out.x, out.y = nil, nil -- inside an instance: QuestieDB writes -1, -1
-			end
+			out.zoneID, out.x, out.y, out.patrols = Place(v[5], v[6], zoneID)
 		end
 	end
 	return out.name and out or nil
@@ -485,10 +521,13 @@ function QuestData.Turnin(questID, faction)
 	for _, npcID in ipairs(npcs) do
 		local npc = npcCache[npcID]
 		if npc == nil then
-			local ok, v = pcall(NpcDB.GetAll, npcID, { "name", "subName", "zoneID", "spawns", "friendlyToFaction" })
+			local ok, v = pcall(NpcDB.GetAll, npcID, { "name", "subName", "zoneID", "spawns", "friendlyToFaction", "waypoints" })
 			npc = false
 			if ok and type(v) == "table" and String(v[1]) then
-				npc = { name = v[1], subName = String(v[2]), zoneID = Number(v[3]), spawns = v[4], side = String(v[5]) }
+				npc = {
+					name = v[1], subName = String(v[2]), zoneID = Number(v[3]), spawns = v[4], side = String(v[5]),
+					waypoints = v[6],
+				}
 			end
 			npcCache[npcID] = npc
 		end
@@ -504,27 +543,16 @@ function QuestData.Turnin(questID, faction)
 	if not best then
 		return nil
 	end
-	local zone, x, y
-	local zoneID = best.zoneID
-	if type(best.spawns) == "table" then
-		local points = best.spawns[zoneID]
-		if type(points) ~= "table" then
-			-- No spawn in the NPC's own zone: use the zone the spawn is listed under.
-			zoneID, points = next(best.spawns)
-		end
-		if type(points) == "table" and type(points[1]) == "table" then
-			x, y = Number(points[1][1]), Number(points[1][2])
-		end
-	end
-	if not x or x < 0 or not y or y < 0 then
-		x, y = nil, nil -- inside an instance: QuestieDB writes -1, -1
-	end
+	local zone
+	local zoneID, x, y, patrols = Place(best.spawns, best.waypoints, best.zoneID)
 	zoneID = Number(zoneID)
 	if zoneID and zoneID ~= 0 and type(C_Map) == "table" and type(C_Map.GetAreaInfo) == "function" then
 		local ok, name = pcall(C_Map.GetAreaInfo, zoneID)
 		zone = ok and String(name) or nil
 	end
-	return { name = best.name, subName = best.subName, zone = zone, zoneID = zoneID, x = x, y = y }
+	return {
+		name = best.name, subName = best.subName, zone = zone, zoneID = zoneID, x = x, y = y, patrols = patrols,
+	}
 end
 
 -- A faction's name, or nil.

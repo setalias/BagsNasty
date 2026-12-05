@@ -1235,6 +1235,29 @@ test("a piece of a summoning item says what the summon calls up, not what the ga
 	eq(Verdict(ns, 9241).action, "REVIEW", "quest done, but Gahz'rilla can be summoned again")
 end)
 
+test("a turn-in NPC that walks a path: point at the middle of the path and say it walks", function()
+	local state = QuestWorld()
+	state.areas[405] = "Desolace"
+	-- QuestieDB's real data for the Centaur Pariah: the spawn is only where the walk starts.
+	state.questieData.npcs[13717] = { name = "Centaur Pariah", zoneID = 405, friendlyToFaction = "AH",
+		spawns = { [405] = { { 50.42, 86.65 } } },
+		waypoints = { [405] = { { { 50.42, 86.65 }, { 50.83, 87.11 }, { 51.12, 87.59 }, { 49.75, 87.97 },
+			{ 48.67, 88.06 }, { 47.86, 87.455 }, { 47.05, 86.85 }, { 45.72, 86.47 }, { 44.4, 86.09 },
+			{ 46.66, 86.78 }, { 48.71, 88.04 }, { 50.9, 87.86 }, { 50.46, 86.58 } } } } }
+	state.questieData.quests[7067].finishedBy = { { 13717 } }
+	local ns = Mock.Login(state)
+	local t = ns.QuestData.Turnin(7067, "Horde")
+	eq(t.patrols, true)
+	eq(t.x, 47.86, "the path point nearest the middle, not the spawn at the east end")
+	eq(t.y, 87.455)
+	-- A short shuffle around the spawn is not a walk.
+	state.questieData.npcs[13717].waypoints = { [405] = { { { 50.42, 86.65 }, { 50.9, 87.1 } } } }
+	ns = Mock.Login(state)
+	t = ns.QuestData.Turnin(7067, "Horde")
+	eq(t.patrols, false)
+	eq(t.x, 50.42)
+end)
+
 test("export puts a multi-line sentence on one line", function()
 	local ns = Mock.Login(QuestWorld())
 	eq(ns.Assess.OneLine("Quest complete:\n[30] Old Trophies\nVendor."), "Quest complete: [30] Old Trophies. Vendor.")

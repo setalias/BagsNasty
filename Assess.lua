@@ -584,7 +584,8 @@ end
 
 local function Coords(t)
 	if t.x and t.y then
-		return (" %.1f, %.1f"):format(t.x, t.y)
+		-- A walker is somewhere along its path: the point is the middle of it.
+		return (" %.1f, %.1f%s"):format(t.x, t.y, t.patrols and " (walks around)" or "")
 	end
 	return ""
 end

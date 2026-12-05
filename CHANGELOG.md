@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Waypoints to NPCs who walk a path (like the Centaur Pariah in Desolace) now point at the middle of the path instead of where the walk starts, and the tooltip says "(walks around)".
+
 ## 1.0.4
 
 Your bags at a glance: marks on bag slots, a turn-in alert, always keep, and a welcome tour.

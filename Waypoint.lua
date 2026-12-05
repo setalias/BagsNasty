@@ -27,7 +27,7 @@ function Waypoint.Target(itemID)
 		if not (t.x and t.zoneID) then
 			return nil, ("%s has no map location (inside an instance?)."):format(t.name)
 		end
-		return { title = t.name, zone = t.zone, zoneID = t.zoneID, x = t.x, y = t.y }
+		return { title = t.name, zone = t.zone, zoneID = t.zoneID, x = t.x, y = t.y, patrols = t.patrols }
 	end
 	-- What it summons, or what the item it makes summons.
 	local QD = ns.QuestData
@@ -37,7 +37,7 @@ function Waypoint.Target(itemID)
 		if not (who.x and who.zoneID) then
 			return nil, ("%s has no map location (inside an instance?)."):format(who.name)
 		end
-		return { title = who.name, zone = who.zone, zoneID = who.zoneID, x = who.x, y = who.y }
+		return { title = who.name, zone = who.zone, zoneID = who.zoneID, x = who.x, y = who.y, patrols = who.patrols }
 	end
 	return nil, "Bags Nasty has no location for that item."
 end
@@ -94,7 +94,8 @@ function Waypoint.ForItem(itemID)
 		ns.Print(("The game would not take a waypoint for %s."):format(ns.EscapeText(place)))
 		return false
 	end
-	ns.Print(("Waypoint set (%s): %s"):format(how, ns.EscapeText(place)))
+	local walks = target.patrols and " It walks a path, so this is the middle of it: look around." or ""
+	ns.Print(("Waypoint set (%s): %s.%s"):format(how, ns.EscapeText(place), walks))
 	return true
 end
 
