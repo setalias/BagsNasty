@@ -1,11 +1,16 @@
 package-as: BagsNasty
 
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
 # QuestieDB (the standalone data library, not the Questie addon) is installed with Bags Nasty by
 # the CurseForge app. The TOC keeps it optional, so a manual install without it still loads.
 required-dependencies:
   - questiedb
 
 ignore:
+  - README.md
   - tests
   - tools
   - docs
