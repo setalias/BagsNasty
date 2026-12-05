@@ -16,7 +16,7 @@ Overlay.TEXTURES = {
 	DISCARD = MEDIA .. "trash", -- red X
 	HERE = MEDIA .. "turnin", -- yellow ?: turn it in, here
 }
-local SIZE = 16
+local SIZE = 12
 
 -- texture -> itemID it was last painted for (weak keys: buttons can go away).
 local painted = setmetatable({}, { __mode = "k" })
