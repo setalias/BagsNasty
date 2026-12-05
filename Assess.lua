@@ -324,22 +324,27 @@ local SENTENCES = {
 			progress = (" (%d/%d)"):format(logged.have, logged.need)
 		end
 		local title = logged and ns.String(logged.title)
-		return ("A quest in your log asks for it%s%s."):format(title and (": \"" .. Esc(title) .. "\"") or "", progress)
+		if not title then
+			return "A quest in your log asks for it" .. progress .. "."
+		end
+		local q = QuestIn(result, "ACTIVE")
+		local named = q and q.name == title and QuestNamed(q) or ("\"" .. Esc(title) .. "\"")
+		return "A quest in your log asks for it:\n" .. named .. progress
 	end,
 	ACTIVE_QUEST_REQUIRED = function(result)
-		return ("A quest in your log asks for it: %s."):format(QuestNamed(QuestIn(result, "ACTIVE")))
+		return ("A quest in your log asks for it:\n%s"):format(QuestNamed(QuestIn(result, "ACTIVE")))
 	end,
 	REPEATABLE_QUEST = function(result)
-		return ("Used by repeatable quest: %s."):format(QuestNamed(QuestIn(result, "REPEATABLE")))
+		return ("Used by repeatable quest:\n%s"):format(QuestNamed(QuestIn(result, "REPEATABLE")))
 	end,
 	SEASONAL_QUEST = function(result)
-		return ("Used by holiday / event quest: %s."):format(QuestNamed(QuestIn(result, "SEASONAL")))
+		return ("Used by holiday / event quest:\n%s"):format(QuestNamed(QuestIn(result, "SEASONAL")))
 	end,
 	QUEST_STARTER = function(result)
-		return ("Starts %s. Right-click it to begin."):format(QuestNamed(QuestIn(result, "OPEN")))
+		return ("Starts quest:\n%s\nRight-click it to begin."):format(QuestNamed(QuestIn(result, "OPEN")))
 	end,
 	FUTURE_QUEST_REQUIRED = function(result)
-		return ("Needed for unstarted quest: %s."):format(QuestNamed(QuestIn(result, "OPEN")))
+		return ("Needed for unstarted quest:\n%s"):format(QuestNamed(QuestIn(result, "OPEN")))
 	end,
 	QUEST_KEY = function()
 		return "Key, quest complete but may still open something."
@@ -362,35 +367,39 @@ local SENTENCES = {
 	QUEST_OUTLEVELED = function(result)
 		local q = QuestIn(result, "OUTLEVELED")
 		local verb = q and q.role == "starts" and "Starts" or "Used for"
-		return ("%s %s (low)."):format(verb, QuestNamed(q))
+		return ("%s low level quest:\n%s"):format(verb, QuestNamed(q))
 	end,
 	QUEST_NOT_FOR_YOU = function(result)
-		return ("Used for %s, which your race or class cannot take."):format(QuestNamed(QuestIn(result, "NOT_FOR_YOU")))
+		return ("Used for a quest your race or class cannot take:\n%s"):format(
+			QuestNamed(QuestIn(result, "NOT_FOR_YOU")))
 	end,
 	QUEST_COMPLETED = function(result)
 		local q = QuestIn(result, "COMPLETED")
 		if q and result.afterWhy == "summon" then
-			return ("Used for summon during completed quest: %s. Keep if you want to summon again."):format(QuestNamed(q))
+			return ("Used for summon during completed quest:\n%s\nKeep if you want to summon again."):format(
+				QuestNamed(q))
 		end
 		if q and result.afterWhy == "gear" then
-			return ("Quest complete: %s."):format(QuestNamed(q))
+			return ("Quest complete:\n%s"):format(QuestNamed(q))
 		end
 		local first
+		local sep = "\n"
 		if q then
-			first = ("Quest complete: %s."):format(QuestNamed(q))
+			first = ("Quest complete:\n%s"):format(QuestNamed(q))
 		else
+			sep = " " -- the action goes after the reason, on its line
 			q = QuestIn(result, "CLOSED")
-			first = ("Cannot complete quest: %s. %s"):format(QuestNamed(q), WHY[q and q.why] or "It is closed.")
+			first = ("Cannot complete quest:\n%s\n%s"):format(QuestNamed(q), WHY[q and q.why] or "It is closed.")
 		end
 		if result.afterWhy == "oldgear" then
 			local verb = result.action == "VENDOR" and "Vendor." or "Throw away."
-			return ("%s Level %d (low) gear. %s"):format(first, result.gearLevel or 0, verb)
+			return ("%s%sLevel %d (low) gear. %s"):format(first, sep, result.gearLevel or 0, verb)
 		end
 		if result.afterWhy == "gear" or result.afterWhy == "summon" then
 			return first
 		end
 		local after = result.auction and "auction" or result.afterWhy or result.action
-		return first .. " " .. (AFTER[after] or "")
+		return first .. sep .. (AFTER[after] or "")
 	end,
 	VENDOR_JUNK = function(result)
 		if result.auction then
@@ -399,8 +408,9 @@ local SENTENCES = {
 		return "Grey item. Sell to vendor."
 	end,
 	CLASS_QUEST_ITEM = function(result)
-		local name = result.classQuestName and ("\"" .. Esc(result.classQuestName) .. "\" ") or ""
-		return ("Used for %sclass quest. Class quest items often cannot be replaced, keep unless certain."):format(name)
+		local first = result.classQuestName and ("Used for class quest:\n\"" .. Esc(result.classQuestName) .. "\"")
+			or "Used for a class quest."
+		return first .. "\nClass quest items often cannot be replaced, keep unless certain."
 	end,
 	UNKNOWN_USE = function()
 		return Assess.UNKNOWN_TEXT
@@ -524,6 +534,21 @@ end
 Assess.UNKNOWN_TEXT = "Unknown quest item"
 Assess.UNPLACED_TEXT = Assess.UNKNOWN_TEXT
 
+-- A multi-line sentence on one line, for /bn export: "Quest complete: [30] X. Vendor."
+function Assess.OneLine(text)
+	local out
+	for part in tostring(text):gmatch("[^\n]+") do
+		if not out then
+			out = part
+		elseif out:find(":$") then
+			out = out .. " " .. part
+		else
+			out = out .. (out:find("[%.!?]$") and " " or ". ") .. part
+		end
+	end
+	return out or ""
+end
+
 -- plain: no color codes (for /bn export).
 function Assess.Explain(result, snapshot, plain)
 	snapshot = snapshot or ns.snapshot
@@ -594,7 +619,7 @@ function Assess.ExportLines(snapshot)
 	lines[#lines + 1] = "verdict | name | count | where | confidence | why"
 	for _, e in ipairs(entries) do
 		local info = Assess.Explain(e.result, snapshot, true)
-		local why = info.why
+		local why = Assess.OneLine(info.why)
 		for _, extra in ipairs(info.lines) do
 			why = why .. " " .. extra .. (extra:find("[%.!?]$") and "" or ".")
 		end

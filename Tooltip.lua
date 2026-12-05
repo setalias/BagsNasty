@@ -52,10 +52,14 @@ function Tooltip.LinesFor(itemID)
 		return nil
 	end
 	local color = ns.Assess.COLORS[info.action] or WHITE
-	local first = (Tooltip.ICONS[info.action] or "") .. Hex(color) .. info.label .. ":|r " .. info.why
-	local lines = {
-		{ first, WHITE[1], WHITE[2], WHITE[3] },
-	}
+	-- The sentence can run over several lines ("Used by repeatable quest:" then the quest).
+	local lines = {}
+	for part in info.why:gmatch("[^\n]+") do
+		if #lines == 0 then
+			part = (Tooltip.ICONS[info.action] or "") .. Hex(color) .. info.label .. ":|r " .. part
+		end
+		lines[#lines + 1] = { part, WHITE[1], WHITE[2], WHITE[3] }
+	end
 	for _, text in ipairs(info.lines) do
 		lines[#lines + 1] = { text, GREY[1], GREY[2], GREY[3] }
 	end
