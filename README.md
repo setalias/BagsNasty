@@ -26,7 +26,7 @@ Soulbound leftovers like the Pendant of Myzrael, outgrown quest gear and quest-g
 Map fragments, card sets and doll pieces follow the quest of what they make. Summoning items say what they summon and where: the Witherbark Mallet names the Witherbark Goliath, and the Sacred Mallet says its Mallet of Zul'Farrak summons Gahz'rilla.
 
 ### Marks on your bag slots
-Sell items get a small coin and Trash items a red cross, right on their bag slot, so you can spot them without hovering. Keep, Use and Maybe get no mark, except a yellow ? when you can hand the item in right now to an NPC in the zone you are in: its quest is complete in your log, or it is a delivery like a library book. Only when that is certain, never a guess. Works in the game's bags, EllesmereUI Bags (bags and bank) and Baganator.
+Sell items get a small coin and Trash items a red X, right on their bag slot, so you can spot them without hovering. Keep, Use and Maybe get no mark, except a yellow ? when you can hand the item in right now to an NPC in the zone you are in: its quest is complete in your log, or it is a delivery like a library book. Only when that is certain, never a guess. Works in the game's bags, EllesmereUI Bags (bags and bank) and Baganator.
 
 ### Waypoint to the turn-in
 Pick a key in Settings > Waypoint: any key, a combination like Alt + W, a modifier on its own, or a modifier with a mouse click like Alt + Left click. Press it while hovering a quest item to set a waypoint on the NPC who takes it in, or the creature it summons. Uses TomTom when installed, otherwise the game's map pin. The key only does this while an item tooltip is up, out of combat; the rest of the time it does its normal job.

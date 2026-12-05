@@ -10,12 +10,13 @@ local _, ns = ...
 local Overlay = {}
 ns.Overlay = Overlay
 
+local MEDIA = "Interface\\AddOns\\BagsNasty\\media\\"
 Overlay.TEXTURES = {
-	VENDOR = "Interface\\MoneyFrame\\UI-GoldIcon",
-	DISCARD = "Interface\\RaidFrame\\ReadyCheck-NotReady",
-	HERE = "Interface\\GossipFrame\\ActiveQuestIcon", -- yellow ?: turn it in, here
+	VENDOR = MEDIA .. "sell", -- gold coin
+	DISCARD = MEDIA .. "trash", -- red X
+	HERE = MEDIA .. "turnin", -- yellow ?: turn it in, here
 }
-local SIZE = 14
+local SIZE = 16
 
 -- texture -> itemID it was last painted for (weak keys: buttons can go away).
 local painted = setmetatable({}, { __mode = "k" })

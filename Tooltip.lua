@@ -32,13 +32,14 @@ Tooltip.INDENT = "    "
 local function Icon(path)
 	return "|T" .. path .. ":0|t "
 end
+local MEDIA = "Interface\\AddOns\\BagsNasty\\media\\"
 Tooltip.ICONS = {
-	KEEP = Icon("Interface\\RaidFrame\\ReadyCheck-Ready"), -- green check
-	USE = Icon("Interface\\GossipFrame\\AvailableQuestIcon"), -- yellow !
-	REVIEW = Icon("Interface\\RaidFrame\\ReadyCheck-Waiting"), -- question mark
-	VENDOR = Icon("Interface\\MoneyFrame\\UI-GoldIcon"), -- gold coin
-	DISCARD = Icon("Interface\\RaidFrame\\ReadyCheck-NotReady"), -- red cross
-	UNKNOWN = Icon("Interface\\Icons\\INV_Misc_QuestionMark"),
+	KEEP = Icon(MEDIA .. "keep"), -- green check
+	USE = Icon(MEDIA .. "use"), -- blue !
+	REVIEW = Icon(MEDIA .. "maybe"), -- amber ?
+	VENDOR = Icon(MEDIA .. "sell"), -- gold coin
+	DISCARD = Icon(MEDIA .. "trash"), -- red X
+	UNKNOWN = Icon(MEDIA .. "unknown"), -- grey ?
 }
 
 local function Hex(c)

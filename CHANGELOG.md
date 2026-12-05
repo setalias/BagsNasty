@@ -3,7 +3,8 @@
 ## Unreleased
 
 ### New
-- Sell and Trash items get a coin or a red cross on their bag slot. Keep, Use and Maybe get none. Works in the game's bags, EllesmereUI Bags (bags and bank) and Baganator. Settings > Bags turns it off.
+- New icons for every verdict, made to read at a glance on tooltips and bag slots.
+- Sell and Trash items get a coin or a red X on their bag slot. Keep, Use and Maybe get none. Works in the game's bags, EllesmereUI Bags (bags and bank) and Baganator. Settings > Bags turns it off.
 - A yellow ? on the bag slot when you can hand the item in right now to an NPC in the zone you are in: its quest is complete in your log, or it is a delivery like a library book. Only when certain. The turn-in line on the tooltip says "(you are here)". Updates as you travel. Settings > Bags turns it off.
 - Always keep: right-click an item in the verdict list, or hover it and type `/bn keep`. Again to undo. The tooltip says what Bags Nasty said before. Settings > Always keep lists every marked item, carried or not, with Remove and Clear all.
 - The verdict list and the minimap tooltip say what clearing gives you, e.g. "8 slots to free, 1g 20s from vendors".

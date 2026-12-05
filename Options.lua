@@ -315,7 +315,7 @@ function Options.Create()
 
 	header("Bags")
 	check("Mark Sell and Trash items on their bag slot",
-		"A small coin (Sell) or red cross (Trash) on the item's slot, in the game's bags, EllesmereUI Bags "
+		"A small coin (Sell) or red X (Trash) on the item's slot, in the game's bags, EllesmereUI Bags "
 			.. "and Baganator. Keep, Use and Maybe get no mark.",
 		function()
 			return db.bagIcons ~= false
