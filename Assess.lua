@@ -298,9 +298,8 @@ local SENTENCES = {
 	QUEST_NOT_IN_DB = function()
 		return Assess.UNKNOWN_TEXT
 	end,
-	QUEST_ITEM_USE = function(result)
-		return ("Currently unknown quest item: \"%s\" Likely part of a quest chain."):format(
-			Esc(result.useText or "?"))
+	QUEST_ITEM_USE = function()
+		return Assess.UNKNOWN_TEXT
 	end,
 	QUEST_OUTLEVELED = function(result)
 		local q = QuestIn(result, "OUTLEVELED")
@@ -324,7 +323,7 @@ local SENTENCES = {
 		end
 		local first
 		if q then
-			first = ("Quest done: %s."):format(QuestNamed(q))
+			first = ("Quest complete: %s."):format(QuestNamed(q))
 		else
 			q = QuestIn(result, "CLOSED")
 			first = ("Cannot complete quest: %s. %s"):format(QuestNamed(q), WHY[q and q.why] or "It is closed.")
@@ -448,7 +447,9 @@ function Assess.RewardLine(result)
 end
 
 -- Everything worth saying about a verdict: { label, why = sentence, lines = { ... } }.
-Assess.UNKNOWN_TEXT = "Currently unknown quest item."
+-- The game's tooltip already shows the item's own text (its Use: line), so an unknown item gets
+-- this and nothing more: repeating the game's words adds nothing.
+Assess.UNKNOWN_TEXT = "Unknown quest item"
 Assess.UNPLACED_TEXT = Assess.UNKNOWN_TEXT
 
 function Assess.Explain(result, snapshot)

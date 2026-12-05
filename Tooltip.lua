@@ -36,7 +36,7 @@ function Tooltip.LinesFor(itemID)
 	end
 	local info = ns.Assess.Explain(result)
 	if result.unplaced then
-		return { { Tooltip.ICON .. info.why, GREY[1], GREY[2], GREY[3] } }
+		return { { Tooltip.ICON .. "BN: " .. info.why, GREY[1], GREY[2], GREY[3] } }
 	end
 	if not result.action then
 		return nil
