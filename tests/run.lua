@@ -1983,6 +1983,27 @@ test("/bn report on the last hovered item opens a copyable report", function()
 	has(text, "What should it say instead?")
 end)
 
+test("Settings lists always-keep items with Remove and Clear all", function()
+	local state = QuestWorld()
+	state.completed = { [1001] = true, [1002] = true }
+	Mock.Put(state, 0, 1, 5001, 1, TOKEN)
+	Mock.Put(state, 0, 2, 5002, 1, TROPHY, { bound = false })
+	local ns = Mock.Login(state)
+	ns.Verdicts.ToggleMark(5001, Verdict(ns, 5001), "Dented Token")
+	ns.Verdicts.ToggleMark(5002, Verdict(ns, 5002), "Tusk Trophy")
+	local panel = Mock.settings.categories[1].panel
+	panel.scripts.OnShow(panel)
+	local rows = ns.Options.markRows
+	eq(rows[1].itemID, 5001, "sorted by name")
+	eq(rows[2].itemID, 5002)
+	has(rows[1].was.text, "Bags Nasty said Trash")
+	rows[1].remove.scripts.OnClick(rows[1].remove)
+	eq(ns.db.keep[5001], nil, "removed")
+	eq(Verdict(ns, 5001).action, "DISCARD", "judged again")
+	eq(rows[1].itemID, 5002, "list redrawn")
+	eq(rawget(rows[2], "itemID"), nil, "second row emptied")
+end)
+
 print(("%d passed, %d failed"):format(passed, failed))
 if failed > 0 then
 	os.exit(1)

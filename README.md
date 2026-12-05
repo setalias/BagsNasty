@@ -37,7 +37,7 @@ A table of everything Bags Nasty judged in your bags, keyring and bank, most urg
 When you talk to a vendor and have something to sell, the list opens beside the vendor's window and closes with it. You still sell by right-clicking items in your bags.
 
 ### Always keep
-Disagree with a verdict? Right-click the item in the verdict list, or hover it and type `/bn keep`, to always keep it. Do the same again to undo. Bags Nasty remembers what it said before, so a report shows where it was wrong.
+Disagree with a verdict? Right-click the item in the verdict list, or hover it and type `/bn keep`, to always keep it. Do the same again to undo, or remove it from the list in Settings > Always keep, which shows every marked item (even ones you no longer carry) with Remove and Clear all. Bags Nasty remembers what it said before, so a report shows where it was wrong.
 
 ### Easy bug reports
 `/bn report` (or right-click an item in the list, Report a wrong verdict) gives a short report on one item: what Bags Nasty read and why it decided, plus your always-keep marks. Paste it into a [GitHub issue](https://github.com/setalias/BagsNasty/issues/new). Addons can't send anything from the game, so this is how your fixes reach everyone.

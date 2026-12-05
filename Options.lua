@@ -335,17 +335,115 @@ function Options.Create()
 		end)
 
 	header("Always keep")
-	local marks = text("GameFontHighlight", "")
-	marks.refresh = function()
-		local n = 0
-		for _ in pairs(ns.Assess.Marks()) do
-			n = n + 1
+	local marksText = text("GameFontHighlight", "")
+	-- One row per marked item: icon, name, what Bags Nasty said before, and a Remove button.
+	local markRows, markIDs = {}, {}
+	Options.markRows = markRows -- for tests
+	local function markRow(i)
+		local row = markRows[i]
+		if row then
+			return row
 		end
-		marks.fs:SetText(n == 0
-			and "Right-click an item in the verdict list, or hover it and type /bn keep, to always keep it."
-			or ("%d %s marked to always keep. Right-click one in the verdict list, or /bn keep while "
-				.. "hovering it, to undo."):format(n, n == 1 and "item" or "items"))
+		row = CreateFrame("Frame", nil, content)
+		row:SetSize(WIDE, 22)
+		row.icon = row:CreateTexture(nil, "ARTWORK")
+		row.icon:SetSize(18, 18)
+		row.icon:SetPoint("LEFT", 0, 0)
+		row.name = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+		row.name:SetPoint("LEFT", 24, 0)
+		row.name:SetWidth(260)
+		row.name:SetJustifyH("LEFT")
+		row.name:SetWordWrap(false)
+		row.was = row:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+		row.was:SetPoint("LEFT", 290, 0)
+		row.was:SetWidth(150)
+		row.was:SetJustifyH("LEFT")
+		row.remove = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+		row.remove:SetSize(80, 20)
+		row.remove:SetPoint("LEFT", 450, 0)
+		row.remove:SetText("Remove")
+		row.remove:SetScript("OnClick", function()
+			local id = row.itemID
+			if id then
+				ns.Assess.Marks()[id] = nil
+				Options.AfterUnmark()
+				refreshAll()
+			end
+		end)
+		markRows[i] = row
+		return row
 	end
+	local clearAll = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
+	clearAll:SetSize(110, 22)
+	clearAll:SetText("Clear all")
+	-- Two clicks within a few seconds, so one stray click cannot wipe the list.
+	clearAll:SetScript("OnClick", function(self)
+		if not self.armed then
+			self.armed = true
+			self:SetText("Click again")
+			C_Timer.After(3, function()
+				self.armed = nil
+				self:SetText("Clear all")
+			end)
+			return
+		end
+		self.armed = nil
+		self:SetText("Clear all")
+		wipe(ns.Assess.Marks())
+		Options.AfterUnmark()
+		refreshAll()
+	end)
+	add({
+		refresh = function()
+			local marks = ns.Assess.Marks()
+			wipe(markIDs)
+			for id in pairs(marks) do
+				markIDs[#markIDs + 1] = id
+			end
+			table.sort(markIDs, function(a, b)
+				return (marks[a].name or "") < (marks[b].name or "")
+			end)
+			local n = #markIDs
+			marksText.fs:SetText(n == 0
+				and "Nothing marked. Right-click an item in the verdict list, or hover it and type /bn keep, "
+					.. "to always keep it."
+				or ("%d %s marked to always keep, even if Bags Nasty says otherwise. Remove one to let Bags "
+					.. "Nasty judge it again."):format(n, n == 1 and "item" or "items"))
+			for i, id in ipairs(markIDs) do
+				local m, row = marks[id], markRow(i)
+				local facts = not m.name and ns.Compat.ItemFacts(id)
+				row.itemID = id
+				row.name:SetText(ns.EscapeText(m.name or (facts and facts.name) or ("item " .. id)))
+				local C = C_Item
+				local icon = type(C) == "table" and type(C.GetItemIconByID) == "function"
+					and select(2, pcall(C.GetItemIconByID, id))
+				row.icon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+				row.was:SetText(m.was and ("Bags Nasty said " .. (ns.Assess.LABELS[m.was] or m.was)) or "")
+			end
+			for i = n + 1, #markRows do
+				markRows[i]:Hide()
+				markRows[i].itemID = nil
+			end
+		end,
+		place = function(y)
+			for i = 1, #markIDs do
+				local row = markRows[i]
+				row:ClearAllPoints()
+				row:SetPoint("TOPLEFT", X0 + 4, y)
+				row:Show()
+				y = y - 24
+			end
+			if #markIDs > 0 then
+				clearAll:ClearAllPoints()
+				clearAll:SetPoint("TOPLEFT", X0, y - 4)
+				clearAll:Show()
+				y = y - 34
+			else
+				clearAll:Hide()
+			end
+			return y
+		end,
+	})
 
 	header("Verdicts")
 	check("Low level quests read Maybe",
@@ -459,6 +557,15 @@ function Options.Create()
 	S.RegisterAddOnCategory(category)
 	Options.category = category
 	return true
+end
+
+-- New verdicts after marks were removed, in the verdict list too if it is open.
+function Options.AfterUnmark()
+	if ns.Verdicts.IsShown() then
+		ns.Verdicts.Show(true)
+	else
+		ns.ScanNow("unmark")
+	end
 end
 
 function Options.Open()
