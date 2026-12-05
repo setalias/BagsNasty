@@ -3,6 +3,8 @@
 ## Unreleased
 
 - "Your call" is now "Maybe": every verdict is a suggestion, and this one means it could go either way.
+- Shorter, plainer tooltip wording throughout: "Quest done: \"Old Trophies\". Vendor.", "In bank", "+ 250 Undercity rep", and the turn-in NPC and place on their own line.
+- Factions you have not met yet are named when Bags Nasty knows them.
 
 ## 1.0.0
 

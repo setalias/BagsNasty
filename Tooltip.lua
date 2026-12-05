@@ -2,7 +2,7 @@
 --
 --   Maybe: ...
 --   For "Arcanic Systems Manual", a level 20 quest. You are 49: turn it in if you pass by, ...
---   Deliver to Owen Thadd (Librarian), Undercity 73.2, 33.6
+--   Owen Thadd (Librarian), Undercity 73.2, 33.6
 --
 -- The lines sit at the bottom, under a blank line.
 -- Only reads what the last scan worked out, plus a lookup for items you do not carry (out of
@@ -36,7 +36,7 @@ function Tooltip.LinesFor(itemID)
 	end
 	local info = ns.Assess.Explain(result)
 	if result.unplaced then
-		return { { Tooltip.ICON .. info.label .. ": " .. info.why, GREY[1], GREY[2], GREY[3] } }
+		return { { Tooltip.ICON .. info.why, GREY[1], GREY[2], GREY[3] } }
 	end
 	if not result.action then
 		return nil

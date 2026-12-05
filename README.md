@@ -20,7 +20,7 @@ Bags Nasty only advises. It never sells, deletes, equips, uses or mails anything
 Soulbound leftovers like the Pendant of Myzrael, outgrown quest gear and quest-giving letters are judged by their quests, not by their item type.
 
 ### Says where to go
-"Deliver to Owen Thadd (Librarian), Undercity 73.2, 33.6", plus the reputation the quest gives.
+Who takes it in and where, such as "Owen Thadd (Librarian), Undercity 73.2, 33.6", plus the reputation the quest gives ("+ 250 Undercity rep").
 
 ### Knows what pieces make
 Map fragments, card sets and doll pieces follow the quest of what they make. Summoning items say what they summon: the Witherbark Mallet names the Witherbark Goliath, its level and where to find it.

@@ -228,26 +228,24 @@ local function QuestIn(result, ...)
 end
 
 local WHY = {
-	exclusive = "you took another quest that rules it out",
-	breadcrumb = "you already went past it",
-	expired = "it is no longer offered",
-	maxlevel = "you are past its level cap",
-	prereq = "a quest it needs is out of reach",
+	exclusive = "You took another quest that rules it out.",
+	breadcrumb = "You already went past it.",
+	expired = "It is no longer offered.",
+	maxlevel = "You are past its level cap.",
+	prereq = "A quest it needs is out of reach.",
 }
 
 -- What to do once an item's quests are over, by why the engine chose its action.
 local AFTER = {
-	DISCARD = "It has no other use: throw it away.",
-	VENDOR = "It has no other use: sell to vendor.",
-	tradable = "It has no other use: sell to vendor.",
-	gear = "It is gear, so you may still want to wear it.",
-	auction = "It has no other use: sell on auction.",
-	summon = "What it summons still drops loot, so keep it only if you want another go.",
+	DISCARD = "Throw away.",
+	VENDOR = "Vendor.",
+	tradable = "Vendor.",
+	auction = "Auction.",
 }
 
 local SENTENCES = {
 	ITEM_DATA_PENDING = function()
-		return "Item details are still loading."
+		return "Item data is taking a moment to load..."
 	end,
 	USER_PROTECTED = function()
 		return "You marked this item to keep."
@@ -256,10 +254,10 @@ local SENTENCES = {
 		return "You marked this item to look at yourself."
 	end,
 	PROTECTED_ITEM = function()
-		return "A key, attunement or travel item that stays useful. Never toss it."
+		return "A key, attunement or travel item that stays useful. Never delete."
 	end,
 	CLASS_TOOL = function()
-		return "A class tool or spell reagent, soulbound to you. Keep it."
+		return "A class tool or spell reagent, soulbound to you. Never delete."
 	end,
 	QUEST_LOG_OBJECTIVE = function(result)
 		local logged = result.logQuest
@@ -271,69 +269,72 @@ local SENTENCES = {
 		return ("A quest in your log asks for it%s%s."):format(title and (": \"" .. Esc(title) .. "\"") or "", progress)
 	end,
 	ACTIVE_QUEST_REQUIRED = function(result)
-		return ("Needed for %s, which is in your quest log."):format(QuestNamed(QuestIn(result, "ACTIVE")))
+		return ("A quest in your log asks for it: %s."):format(QuestNamed(QuestIn(result, "ACTIVE")))
 	end,
 	REPEATABLE_QUEST = function(result)
-		return ("Used by a repeatable quest: %s."):format(QuestNamed(QuestIn(result, "REPEATABLE")))
+		return ("Used by repeatable quest: %s."):format(QuestNamed(QuestIn(result, "REPEATABLE")))
 	end,
 	SEASONAL_QUEST = function(result)
-		return ("Used by a holiday or event quest: %s."):format(QuestNamed(QuestIn(result, "SEASONAL")))
+		return ("Used by holiday / event quest: %s."):format(QuestNamed(QuestIn(result, "SEASONAL")))
 	end,
 	QUEST_STARTER = function(result)
 		return ("Starts %s. Right-click it to begin."):format(QuestNamed(QuestIn(result, "OPEN")))
 	end,
 	FUTURE_QUEST_REQUIRED = function(result)
-		return ("Needed for %s, which you have not done yet."):format(QuestNamed(QuestIn(result, "OPEN")))
+		return ("Needed for unstarted quest: %s."):format(QuestNamed(QuestIn(result, "OPEN")))
 	end,
 	QUEST_KEY = function()
-		return "A key. Its quest is done, but it may still open something."
+		return "Key, quest complete but may still open something."
 	end,
 	CRAFTING_REAGENT = function()
-		return "Its quest is done, but crafters still use it."
+		return "Component, quest complete but crafters still use it."
 	end,
-	QUEST_DATA_UNAVAILABLE = function(result)
-		if result and result.doneWithoutData then
-			return ("Its quest is done: %s. Without QuestieDB, Bags Nasty cannot check whether a later quest "
-				.. "needs it."):format(QuestNamed(QuestIn(result, "COMPLETED")))
-		end
-		local reason = ns.QuestData.index.reason
-		return "A quest item, but quest data is not available" .. (reason and (": " .. reason) or ".")
+	QUEST_DATA_UNAVAILABLE = function()
+		return Assess.UNKNOWN_TEXT
 	end,
 	QUEST_INDEX_PENDING = function()
-		return "Quest data is still loading. Look again in a moment."
+		return "Quest data is taking a moment to load..."
 	end,
 	QUEST_NOT_IN_DB = function()
-		return "A quest item that QuestieDB does not know yet."
+		return Assess.UNKNOWN_TEXT
 	end,
 	QUEST_ITEM_USE = function(result)
-		return ("A quest item that does something: \"%s\" Likely part of a quest chain."):format(
+		return ("Currently unknown quest item: \"%s\" Likely part of a quest chain."):format(
 			Esc(result.useText or "?"))
 	end,
-	QUEST_OUTLEVELED = function(result, item)
+	QUEST_OUTLEVELED = function(result)
 		local q = QuestIn(result, "OUTLEVELED")
+		local verb = q and q.role == "starts" and "Starts" or "Used for"
 		local level = q and q.questLevel
-		local yours = item and item.characterLevel
-		if level and yours then
-			return ("For %s, a level %d quest. You are %d: turn it in if you pass by, or let it go."):format(
-				QuestNamed(q), level, yours)
+		if level then
+			return ("%s %s (low), a level %d quest."):format(verb, QuestNamed(q), level)
 		end
-		return ("For %s, a quest far below your level: turn it in if you pass by, or let it go."):format(QuestNamed(q))
+		return ("%s %s (low)."):format(verb, QuestNamed(q))
 	end,
 	QUEST_NOT_FOR_YOU = function(result)
-		return ("For %s, which your race or class cannot take."):format(QuestNamed(QuestIn(result, "NOT_FOR_YOU")))
+		return ("Used for %s, which your race or class cannot take."):format(QuestNamed(QuestIn(result, "NOT_FOR_YOU")))
 	end,
 	QUEST_COMPLETED = function(result)
 		local q = QuestIn(result, "COMPLETED")
+		if q and result.afterWhy == "summon" then
+			return ("Used for summon during completed quest: %s. Keep if you want to summon again."):format(QuestNamed(q))
+		end
+		if q and result.afterWhy == "gear" then
+			return ("Quest complete: %s."):format(QuestNamed(q))
+		end
 		local first
 		if q then
-			first = ("Its quest is done: %s."):format(QuestNamed(q))
+			first = ("Quest done: %s."):format(QuestNamed(q))
 		else
 			q = QuestIn(result, "CLOSED")
-			first = ("Its quest is out of reach: %s, %s."):format(QuestNamed(q), WHY[q and q.why] or "closed")
+			first = ("Cannot complete quest: %s. %s"):format(QuestNamed(q), WHY[q and q.why] or "It is closed.")
 		end
 		if result.afterWhy == "oldgear" then
-			local verb = result.action == "VENDOR" and "sell to vendor" or "throw it away"
-			return ("%s Level %d gear you have outgrown: %s."):format(first, result.gearLevel or 0, verb)
+			local verb = result.action == "VENDOR" and "Vendor." or "Throw away."
+			return ("%s Level %d (low) gear. %s"):format(first, result.gearLevel or 0, verb)
+		end
+		if result.afterWhy == "gear" or result.afterWhy == "summon" then
+			return first
 		end
 		local after = result.auction and "auction" or result.afterWhy or result.action
 		return first .. " " .. (AFTER[after] or "")
@@ -345,13 +346,11 @@ local SENTENCES = {
 		return "Grey item. Sell to vendor."
 	end,
 	CLASS_QUEST_ITEM = function(result)
-		local name = result.classQuestName and ("\"" .. Esc(result.classQuestName) .. "\"") or "done"
-		return ("From a class quest (%s). Class quest items often cannot be replaced, so keep it unless you are sure.")
-			:format(name)
+		local name = result.classQuestName and ("\"" .. Esc(result.classQuestName) .. "\" ") or ""
+		return ("Used for %sclass quest. Class quest items often cannot be replaced, keep unless certain."):format(name)
 	end,
-	UNKNOWN_USE = function(result)
-		return ("Not tied to any quest Bags Nasty knows, but it does something: \"%s\" Check before you toss it."):format(
-			Esc(result.useText or "?"))
+	UNKNOWN_USE = function()
+		return Assess.UNKNOWN_TEXT
 	end,
 }
 
@@ -375,16 +374,12 @@ function Assess.TurninLine(result)
 	end
 	local who = Esc(t.name) .. (t.subName and (" (" .. Esc(t.subName) .. ")") or "")
 	local where = t.zone and (", " .. Esc(t.zone) .. Coords(t)) or ""
-	local verb = "Deliver to"
 	for _, q in ipairs(result.quests or {}) do
 		if q.questID == t.questID and (q.role == "makes" or q.role == "summons") then
 			return nil -- the item itself is not delivered; what it leads to is
 		end
-		if q.questID == t.questID and q.role == "starts" and q.state == "OPEN" then
-			verb = "Bring to" -- starting the quest is the first step; the giver takes it in
-		end
 	end
-	return verb .. " " .. who .. where
+	return who .. where
 end
 
 -- "Use it to make Cuergo's Treasure Map." for a piece known only through Bags Nasty's own list.
@@ -398,7 +393,7 @@ function Assess.MakesLine(result)
 	return nil
 end
 
--- "Summons Witherbark Goliath (level 35 elite), Arathi Highlands 68.3, 80.7. It drops Goliath's
+-- "Summons Witherbark Goliath (level 35 elite), Arathi Highlands 68.3, 80.7. Drops Goliath's
 -- Wristguards." for a summoning item from Bags Nasty's own list.
 function Assess.SummonLine(result)
 	local summon = ns.QuestData.Summon(result.itemID)
@@ -414,7 +409,7 @@ function Assess.SummonLine(result)
 	local text = "Summons " .. Esc(who.name) .. level .. where .. "."
 	local drops = summon.drops and ns.QuestData.ProductName(summon.drops)
 	if drops then
-		text = text .. " It drops " .. Esc(drops) .. "."
+		text = text .. " Drops " .. Esc(drops) .. "."
 	end
 	return text
 end
@@ -440,20 +435,21 @@ function Assess.RewardLine(result)
 		if type(r) == "table" and type(r[1]) == "number" and type(r[2]) == "number" and r[2] > 0 then
 			local name = ns.QuestData.FactionName(r[1])
 			if name then
-				parts[#parts + 1] = ("%d %s reputation"):format(r[2], Esc(name))
+				parts[#parts + 1] = ("+ %d %s rep"):format(r[2], Esc(name))
 			else
-				parts[#parts + 1] = ("%d reputation with a faction you have not met yet"):format(r[2])
+				parts[#parts + 1] = ("+ %d rep (faction not met yet)"):format(r[2])
 			end
 		end
 	end
 	if #parts == 0 then
 		return nil
 	end
-	return "Rewards: " .. table.concat(parts, ", ")
+	return table.concat(parts, ", ")
 end
 
 -- Everything worth saying about a verdict: { label, why = sentence, lines = { ... } }.
-Assess.UNPLACED_TEXT = "Not tied to any quest Bags Nasty knows."
+Assess.UNKNOWN_TEXT = "Currently unknown quest item."
+Assess.UNPLACED_TEXT = Assess.UNKNOWN_TEXT
 
 function Assess.Explain(result, snapshot)
 	snapshot = snapshot or ns.snapshot
@@ -468,7 +464,7 @@ function Assess.Explain(result, snapshot)
 		end
 	end
 	if result.takeFromBank then
-		Line("It is in your bank: take it out.")
+		Line("In bank")
 	end
 	Line(Assess.MakesLine(result))
 	Line(Assess.SummonLine(result))

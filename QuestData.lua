@@ -397,15 +397,27 @@ function QuestData.Turnin(questID, faction)
 end
 
 -- A faction's name, or nil.
+-- English names for factions the client will not name until you have met them.
+QuestData.FACTION_NAMES = {
+	[21] = "Booty Bay", [47] = "Ironforge", [54] = "Gnomeregan", [59] = "Thorium Brotherhood",
+	[68] = "Undercity", [69] = "Darnassus", [72] = "Stormwind", [76] = "Orgrimmar", [81] = "Thunder Bluff",
+	[87] = "Bloodsail Buccaneers", [92] = "Gelkis Clan Centaur", [93] = "Magram Clan Centaur",
+	[270] = "Zandalar Tribe", [349] = "Ravenholdt", [369] = "Gadgetzan", [470] = "Ratchet",
+	[509] = "The League of Arathor", [510] = "The Defilers", [529] = "Argent Dawn", [530] = "Darkspear Trolls",
+	[576] = "Timbermaw Hold", [577] = "Everlook", [589] = "Wintersaber Trainers", [609] = "Cenarion Circle",
+	[729] = "Frostwolf Clan", [730] = "Stormpike Guard", [749] = "Hydraxian Waterlords", [809] = "Shen'dralar",
+	[889] = "Warsong Outriders", [890] = "Silverwing Sentinels", [910] = "Brood of Nozdormu",
+}
+
 function QuestData.FactionName(factionID)
 	local R = C_Reputation
 	if type(R) == "table" and type(R.GetFactionDataByID) == "function" then
 		local ok, data = pcall(R.GetFactionDataByID, factionID)
-		if ok and type(data) == "table" then
+		if ok and type(data) == "table" and String(data.name) then
 			return String(data.name)
 		end
 	end
-	return nil
+	return QuestData.FACTION_NAMES[factionID]
 end
 
 -- The context the engine reads: quest facts on demand, cached for one assessment pass.
