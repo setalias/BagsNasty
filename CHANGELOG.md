@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- "Your call" is now "Maybe": every verdict is a suggestion, and this one means it could go either way.
+
 ## 1.0.0
 
 First release for WoW: Forever.

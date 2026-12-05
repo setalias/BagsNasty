@@ -1,6 +1,6 @@
 # Bags Nasty
 
-A WoW: Forever addon that tells you which quest items to keep and which to dump. Hover an item and it says Keep, Use, Your call, Sell or Trash, and why.
+A WoW: Forever addon that tells you which quest items to keep and which to dump. Hover an item and it says Keep, Use, Maybe, Sell or Trash, and why.
 
 Bags Nasty only advises. It never sells, deletes, equips, uses or mails anything.
 
@@ -10,7 +10,7 @@ Bags Nasty only advises. It never sells, deletes, equips, uses or mails anything
 | --- | --- |
 | **Keep** | A quest in your log needs it, a quest you have not done yet needs it, it belongs to a repeatable or holiday quest, or it still opens something. |
 | **Use** | It starts a quest you can still take. |
-| **Your call** | Bags Nasty will not decide for you: gear near your level, a quest far below your level, a quest your race or class cannot take, or an item that does something no quest explains. Unknown is never treated as safe to toss. |
+| **Maybe** | It could go either way: gear near your level, a quest far below your level, a quest your race or class cannot take, or an item that does something no quest explains. Unknown is never treated as safe to toss. |
 | **Sell** | Grey junk, or an item whose quests are all done and that a vendor buys. With Auctionator, it says "Sell on auction" when the auction house pays clearly more. |
 | **Trash** | Quest items, and items that only mattered for a quest, once their quests are done or out of reach for good. |
 
@@ -65,9 +65,9 @@ Type `/bn` for a summary, or `/bn export` for the full list.
 No. It only advises.
 
 **Does it need other addons?**
-[QuestieDB](https://github.com/Questie/QuestieDB), which the CurseForge app installs for you. Installed by hand without it, Bags Nasty still works from your quest log, and quest items it cannot place read Your call instead of being guessed at.
+[QuestieDB](https://github.com/Questie/QuestieDB), which the CurseForge app installs for you. Installed by hand without it, Bags Nasty still works from your quest log, and quest items it cannot place read Maybe instead of being guessed at.
 
-**Why does a quest item say Your call?**
+**Why does a quest item say Maybe?**
 Usually because its quest is far below your level. Turn it in if you pass by, or let it go. Hover the item to see why.
 
 **Why do my cloth and herbs have no verdict?**

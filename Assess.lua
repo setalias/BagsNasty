@@ -18,7 +18,7 @@ ns.Assess = Assess
 Assess.LABELS = {
 	KEEP = "Keep",
 	USE = "Use",
-	REVIEW = "Your call",
+	REVIEW = "Maybe",
 	VENDOR = "Sell",
 	DISCARD = "Trash",
 }
@@ -240,7 +240,7 @@ local AFTER = {
 	DISCARD = "It has no other use: throw it away.",
 	VENDOR = "It has no other use: sell to vendor.",
 	tradable = "It has no other use: sell to vendor.",
-	gear = "It is gear, so you may still want to wear it. Your call.",
+	gear = "It is gear, so you may still want to wear it.",
 	auction = "It has no other use: sell on auction.",
 	summon = "What it summons still drops loot, so keep it only if you want another go.",
 }
@@ -492,10 +492,10 @@ function Assess.ExportLines(snapshot)
 	end
 	local q = a.quest
 	if q.state == "building" then
-		lines[#lines + 1] = ("Quest data still loading (%d of %d quests); quest items read Your call until done."):format(
+		lines[#lines + 1] = ("Quest data still loading (%d of %d quests); quest items read Maybe until done."):format(
 			q.position or 0, q.total or 0)
 	elseif q.state == "unavailable" then
-		lines[#lines + 1] = "Quest data not available: " .. (q.reason or "unknown") .. " Quest items read Your call."
+		lines[#lines + 1] = "Quest data not available: " .. (q.reason or "unknown") .. " Quest items read Maybe."
 	end
 	local rank = {}
 	for i, action in ipairs(ns.Engine.ORDER) do

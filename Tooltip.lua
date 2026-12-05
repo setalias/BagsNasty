@@ -1,6 +1,6 @@
 -- Tooltip: adds the verdict to item tooltips, with why, where the item is and who takes it in.
 --
---   Bags Nasty: Your call
+--   Maybe: ...
 --   For "Arcanic Systems Manual", a level 20 quest. You are 49: turn it in if you pass by, ...
 --   Deliver to Owen Thadd (Librarian), Undercity 73.2, 33.6
 --

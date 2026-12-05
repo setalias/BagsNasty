@@ -149,7 +149,7 @@ function QuestData.Start()
 	local lib, reason = QuestData.Provider()
 	if not lib then
 		index.state, index.reason = "unavailable", reason
-		ns.Print(reason .. " Quest items you are not questing for read Your call until it is installed."
+		ns.Print(reason .. " Quest items you are not questing for read Maybe until it is installed."
 			.. " Bags Nasty still learns from your quest log.")
 		return
 	end
