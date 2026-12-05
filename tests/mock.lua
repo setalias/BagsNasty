@@ -507,6 +507,7 @@ local function Install(state)
 		_G.QuestDB, _G.ItemDB, _G.NpcDB = nil, nil, nil
 	end
 	_G.LibQuestieDB = state.questie
+	_G.QuestieLoader = state.questieLoader -- the Questie addon, when a test installs one
 	_G.Auctionator = state.auctionator
 	_G.Baganator = state.baganator
 	_G.BagsNastyDB = state.savedDB

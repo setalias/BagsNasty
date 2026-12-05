@@ -32,7 +32,7 @@ Pick a key in Settings > Waypoint: any key, a combination like Alt + W, a modifi
 A table of everything Bags Nasty judged in your bags, keyring and bank, most urgent first: Trash, Sell, Maybe, Use, Keep. Click a heading to fold that section (Keep starts folded). Hover a row for the item's tooltip. Buttons for Export as text, Rescan and Settings. Right-click the minimap button or the AddOn Compartment entry, or type `/bn list`.
 
 ### Settings and minimap button
-Game Menu > Options > AddOns > Bags Nasty, the minimap button (left-click) or the AddOn Compartment. Turn tooltips, low level quests and auction suggestions on or off, set the waypoint key, name your spec slots, and show or hide the minimap button.
+Game Menu > Options > AddOns > Bags Nasty, the minimap button (left-click) or the AddOn Compartment. Turn tooltips, low level quests and auction suggestions on or off, hide Questie's quest lines on item tooltips (on by default, since ours cover them), set the waypoint key, name your spec slots, and show or hide the minimap button.
 
 ### Safe with class quests
 Class quest items are never Trash, since many cannot be replaced.

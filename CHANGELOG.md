@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Questie's quest lines on item tooltips (quest name and progress) are hidden by default, since Bags Nasty's lines already show them. Settings > Tooltips turns this off. Questie's NPC and object tooltips are not affected.
+
 ## 1.0.2
 
 ### New

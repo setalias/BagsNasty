@@ -81,6 +81,7 @@ local DEFAULTS = {
 	outleveledThreshold = 10, -- above 0: grey (low level) quests read REVIEW; 0 turns it off
 	auction = true, -- "Sell on auction" from Auctionator's prices
 	minimapHide = false,
+	hideQuestieItems = true, -- leave out Questie's quest lines on item tooltips (ours cover them)
 }
 
 -- Fills in missing settings. A database from a newer or unknown format is set aside (kept under

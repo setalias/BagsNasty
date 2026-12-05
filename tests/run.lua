@@ -1268,6 +1268,30 @@ test("a modifier + mouse click can be the waypoint key, a bare click never", fun
 	W.ForItem = real
 end)
 
+test("Questie's quest lines on item tooltips are left out by default, its NPC lines kept", function()
+	local state = QuestWorld()
+	local questieTooltips = {
+		GetTooltip = function(key)
+			return { "Questie line for " .. key }
+		end,
+	}
+	state.questieLoader = {
+		ImportModule = function(_, name)
+			return name == "QuestieTooltips" and questieTooltips or {}
+		end,
+	}
+	local ns = Mock.Login(state)
+	ns.Tooltip.Setup()
+	eq(ns.db.hideQuestieItems, true, "on by default")
+	eq(questieTooltips.GetTooltip("i_3917"), nil, "item lines left out")
+	eq(questieTooltips.GetTooltip("m_123")[1], "Questie line for m_123", "NPC lines kept")
+	ns.db.hideQuestieItems = false
+	eq(questieTooltips.GetTooltip("i_3917")[1], "Questie line for i_3917", "setting off: Questie's lines back")
+	ns.db.hideQuestieItems = true
+	ns.db.tooltips = false
+	eq(questieTooltips.GetTooltip("i_3917")[1], "Questie line for i_3917", "our tooltips off: keep Questie's")
+end)
+
 test("quest levels take the quest log's colors", function()
 	local ns = Mock.Login(QuestWorld())
 	local colors = ns.Assess.QUEST_COLORS

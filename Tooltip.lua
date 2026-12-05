@@ -117,7 +117,40 @@ local function ItemIDFromLink(link)
 	return id and tonumber(id) or nil
 end
 
+-- Questie adds its own quest lines (name and progress) to item tooltips, which repeat ours. With the
+-- setting on (default), its item lines are left out; its NPC and object tooltips are untouched.
+-- Questie looks item lines up by keys starting "i_" through QuestieTooltips.GetTooltip, which it
+-- keeps stable for other addons (Plater reads it too), so only those keys are filtered.
+function Tooltip.HideQuestieItems()
+	local db = ns.db
+	return db ~= nil and db.hideQuestieItems ~= false and db.tooltips ~= false
+end
+
+function Tooltip.HookQuestie()
+	if Tooltip.questieHooked then
+		return true
+	end
+	local loader = _G.QuestieLoader
+	if type(loader) ~= "table" or type(loader.ImportModule) ~= "function" then
+		return false
+	end
+	local ok, module = pcall(loader.ImportModule, loader, "QuestieTooltips")
+	if not ok or type(module) ~= "table" or type(module.GetTooltip) ~= "function" then
+		return false
+	end
+	local original = module.GetTooltip
+	module.GetTooltip = function(key, ...)
+		if type(key) == "string" and key:sub(1, 2) == "i_" and Tooltip.HideQuestieItems() then
+			return nil
+		end
+		return original(key, ...)
+	end
+	Tooltip.questieHooked = true
+	return true
+end
+
 function Tooltip.Setup()
+	pcall(Tooltip.HookQuestie)
 	if Tooltip.ready then
 		return
 	end

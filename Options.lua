@@ -303,6 +303,16 @@ function Options.Create()
 			db.tooltips = v
 		end)
 
+	check("Hide Questie's quest lines on item tooltips",
+		"Questie adds the quest name and progress to item tooltips, which repeats Bags Nasty's lines. "
+			.. "Questie's NPC and object tooltips are not affected. Only applies while verdicts show on tooltips.",
+		function()
+			return db.hideQuestieItems ~= false
+		end,
+		function(v)
+			db.hideQuestieItems = v
+		end)
+
 	header("Verdicts")
 	check("Low level quests read Maybe",
 		"Items for quests that are grey in your quest log read Maybe instead of Keep. Off: they stay Keep.",
