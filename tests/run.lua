@@ -1359,6 +1359,9 @@ test("an options panel under AddOns, a minimap button and the compartment entry 
 	category.panel:Show()
 	category.panel.scripts.OnShow(category.panel) -- builds every row; must not error
 	has(table.concat(ns.Options.StatusLines(), "\n"), "QuestieDB: ready")
+	has(ns.Options.StatusLines()[1], "QuestieDB", "QuestieDB first")
+	local status = ns.Options.StatusLines()
+	has(status[#status], "Version", "version last")
 	local button = _G.BagsNastyMinimapButton
 	eq(button.shown, true, "minimap button shown by default")
 	button.scripts.OnClick(button, "LeftButton")

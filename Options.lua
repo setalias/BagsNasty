@@ -25,7 +25,7 @@ end
 
 -- One line per fact about what Bags Nasty can see right now.
 function Options.StatusLines()
-	local lines = { ("Version %s"):format(ns.Version()) }
+	local lines = {}
 	local ok, why = ns.QuestData.Provider()
 	lines[#lines + 1] = ok and "QuestieDB: ready, quest verdicts on"
 		or ("QuestieDB: |cffff6060%s|r Quest items read Maybe until it is installed."):format(why or "missing.")
@@ -34,6 +34,7 @@ function Options.StatusLines()
 		or "Auctionator: not installed, Sell always means vendor"
 	local counts = ns.Assess.CountsText(ns.snapshot)
 	lines[#lines + 1] = "Your bags: " .. (counts or "nothing judged yet")
+	lines[#lines + 1] = ("Version %s"):format(ns.Version())
 	return lines
 end
 
