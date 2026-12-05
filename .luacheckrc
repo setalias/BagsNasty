@@ -20,6 +20,7 @@ read_globals = {
 	"UISpecialFrames",
 	"DEFAULT_CHAT_FRAME",
 	"InCombatLockdown",
+	"UnitQuestTrivialLevelRange",
 	"IsControlKeyDown",
 	"ButtonFrameTemplate_HidePortrait",
 	"GetBuildInfo",

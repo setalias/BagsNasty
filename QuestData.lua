@@ -204,8 +204,9 @@ function QuestData.LinksFor(itemID, clientStartsQuest, depth)
 	-- (map fragments joined into a treasure map) follows the quests of what it makes.
 	local product = #out == 0 and QuestData.Product(itemID)
 	if product and (depth or 0) < 3 then
+		-- A piece of a summoning item (Sacred Mallet -> Mallet of Zul'Farrak) is a summoning item too.
 		for _, link in ipairs(QuestData.LinksFor(product, nil, (depth or 0) + 1)) do
-			Add(link[1], "makes")
+			Add(link[1], link[2] == "summons" and "summons" or "makes")
 		end
 	end
 	-- A summoning item follows the quests of what the summoned creature drops.
@@ -243,6 +244,9 @@ function QuestData.Creature(npcID)
 			local points = type(v[5]) == "table" and (v[5][zoneID] or select(2, next(v[5])))
 			if type(points) == "table" and type(points[1]) == "table" then
 				out.x, out.y = Number(points[1][1]), Number(points[1][2])
+			end
+			if not out.x or out.x < 0 or not out.y or out.y < 0 then
+				out.x, out.y = nil, nil -- inside an instance: QuestieDB writes -1, -1
 			end
 		end
 	end

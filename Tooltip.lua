@@ -16,9 +16,18 @@ ns.Tooltip = Tooltip
 local WHITE = { 0.9, 0.9, 0.9 }
 local GREY = { 0.7, 0.7, 0.7 }
 
--- Lines to add for an item id: { { text, r, g, b }, ... }, or nil.
--- A small bag icon marks the lines as Bags Nasty's, instead of the addon's name.
-Tooltip.ICON = "|TInterface\\Icons\\INV_Misc_Bag_08:0|t "
+-- The first line leads with an icon for the verdict, so it reads at a glance.
+local function Icon(path)
+	return "|T" .. path .. ":0|t "
+end
+Tooltip.ICONS = {
+	KEEP = Icon("Interface\\RaidFrame\\ReadyCheck-Ready"), -- green check
+	USE = Icon("Interface\\GossipFrame\\AvailableQuestIcon"), -- yellow !
+	REVIEW = Icon("Interface\\RaidFrame\\ReadyCheck-Waiting"), -- question mark
+	VENDOR = Icon("Interface\\MoneyFrame\\UI-GoldIcon"), -- gold coin
+	DISCARD = Icon("Interface\\RaidFrame\\ReadyCheck-NotReady"), -- red cross
+	UNKNOWN = Icon("Interface\\Icons\\INV_Misc_QuestionMark"),
+}
 
 local function Hex(c)
 	return ("|cff%02x%02x%02x"):format(c[1] * 255, c[2] * 255, c[3] * 255)
@@ -36,14 +45,14 @@ function Tooltip.LinesFor(itemID)
 	end
 	local info = ns.Assess.Explain(result)
 	if result.unplaced then
-		return { { Tooltip.ICON .. "BN: " .. info.why, GREY[1], GREY[2], GREY[3] } }
+		return { { Tooltip.ICONS.UNKNOWN .. "BN: " .. info.why, GREY[1], GREY[2], GREY[3] } }
 	end
 	if not result.action then
 		return nil
 	end
 	local color = ns.Assess.COLORS[info.action] or WHITE
 	local lines = {
-		{ Tooltip.ICON .. Hex(color) .. info.label .. ":|r " .. info.why, WHITE[1], WHITE[2], WHITE[3] },
+		{ (Tooltip.ICONS[info.action] or "") .. Hex(color) .. info.label .. ":|r " .. info.why, WHITE[1], WHITE[2], WHITE[3] },
 	}
 	for _, text in ipairs(info.lines) do
 		lines[#lines + 1] = { text, GREY[1], GREY[2], GREY[3] }

@@ -27,6 +27,9 @@ local SUMMONS = {
 	-- "Strike the gong inside the Witherbark's den": Witherbark Goliath, whose Goliath's
 	-- Wristguards start The Giant in the Den.
 	[216483] = { npc = 218032, npcName = "Witherbark Goliath", drops = 253711, dropsName = "Goliath's Wristguards" },
+	-- "Gong Zul'Farrak Gong": the Mallet of Zul'Farrak (made from the Sacred Mallet) rings the
+	-- gong in Zul'Farrak and calls up Gahz'rilla, whose Electrified Scale is for quest Gahz'rilla.
+	[9240] = { npc = 7273, npcName = "Gahz'rilla", drops = 8707, dropsName = "Gahz'rilla's Electrified Scale" },
 }
 
 local function UseLine(item)

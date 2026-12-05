@@ -207,11 +207,69 @@ local function Esc(text)
 	return ns.EscapeText(text)
 end
 
+-- Quest difficulty colors, as the quest log shows them.
+Assess.QUEST_COLORS = {
+	red = "|cffff1919",
+	orange = "|cffff8040",
+	yellow = "|cffffd100",
+	green = "|cff40c040",
+	grey = "|cff808080",
+}
+
+-- How many levels below you a quest stays green before it turns grey.
+local function GreenRange(level)
+	local fn = UnitQuestTrivialLevelRange
+	if type(fn) == "function" then
+		local ok, range = pcall(fn, "player")
+		if ok and type(range) == "number" and range > 0 then
+			return range
+		end
+	end
+	if level <= 5 then
+		return 5
+	elseif level <= 39 then
+		return 5 + math.floor(level / 10)
+	elseif level <= 59 then
+		return 1 + math.floor(level / 5)
+	end
+	return 9
+end
+
+-- The quest log's color for a quest of this level, seen by a character of that level.
+function Assess.QuestColor(questLevel, level)
+	local diff = questLevel - level
+	if diff >= 5 then
+		return Assess.QUEST_COLORS.red
+	elseif diff >= 3 then
+		return Assess.QUEST_COLORS.orange
+	elseif diff >= -2 then
+		return Assess.QUEST_COLORS.yellow
+	elseif -diff <= GreenRange(level) then
+		return Assess.QUEST_COLORS.green
+	end
+	return Assess.QUEST_COLORS.grey
+end
+
+-- Set by Explain for the sentence it is building: the character's level, and whether to color.
+local wording = { level = nil, color = true }
+
+-- "[43] Storm, Earth, and Fire" in the quest's difficulty color, or "Name" in quotes when the
+-- quest level is unknown.
 local function QuestNamed(q)
 	if not q then
 		return "a quest"
 	end
-	return q.name and ("\"" .. Esc(q.name) .. "\"") or ("quest " .. q.questID)
+	if not q.name then
+		return "quest " .. q.questID
+	end
+	if not q.questLevel then
+		return "\"" .. Esc(q.name) .. "\""
+	end
+	local text = ("[%d] %s"):format(q.questLevel, Esc(q.name))
+	if wording.color and wording.level then
+		return Assess.QuestColor(q.questLevel, wording.level) .. text .. "|r"
+	end
+	return text
 end
 
 -- The first linked quest in one of the given states.
@@ -304,10 +362,6 @@ local SENTENCES = {
 	QUEST_OUTLEVELED = function(result)
 		local q = QuestIn(result, "OUTLEVELED")
 		local verb = q and q.role == "starts" and "Starts" or "Used for"
-		local level = q and q.questLevel
-		if level then
-			return ("%s %s (low), a level %d quest."):format(verb, QuestNamed(q), level)
-		end
 		return ("%s %s (low)."):format(verb, QuestNamed(q))
 	end,
 	QUEST_NOT_FOR_YOU = function(result)
@@ -381,36 +435,52 @@ function Assess.TurninLine(result)
 	return who .. where
 end
 
--- "Use it to make Cuergo's Treasure Map." for a piece known only through Bags Nasty's own list.
-function Assess.MakesLine(result)
-	for _, q in ipairs(result.quests or {}) do
-		if q.role == "makes" then
-			local name = ns.QuestData.ProductName(ns.QuestData.Product(result.itemID))
-			return name and ("Use it to make " .. Esc(name) .. ".") or nil
-		end
-	end
-	return nil
-end
-
 -- "Summons Witherbark Goliath (level 35 elite), Arathi Highlands 68.3, 80.7. Drops Goliath's
--- Wristguards." for a summoning item from Bags Nasty's own list.
-function Assess.SummonLine(result)
-	local summon = ns.QuestData.Summon(result.itemID)
-	if not summon then
-		return nil
-	end
+-- Wristguards." With a subject: "Mallet of Zul'Farrak summons Gahz'rilla ...".
+local function SummonText(summon, subject)
 	local who = summon.npc and ns.QuestData.Creature(summon.npc)
 	if not who then
 		return nil
 	end
 	local level = who.level and ((" (level %d%s)"):format(who.level, who.elite and " elite" or "")) or ""
 	local where = who.zone and (", " .. Esc(who.zone) .. Coords(who)) or ""
-	local text = "Summons " .. Esc(who.name) .. level .. where .. "."
+	local verb = subject and (Esc(subject) .. " summons ") or "Summons "
+	local text = verb .. Esc(who.name) .. level .. where .. "."
 	local drops = summon.drops and ns.QuestData.ProductName(summon.drops)
 	if drops then
 		text = text .. " Drops " .. Esc(drops) .. "."
 	end
 	return text
+end
+
+-- For a piece known only through Bags Nasty's own list: what the thing it makes summons, or
+-- "Use it to make Cuergo's Treasure Map." when the game's own Use: line does not already say so.
+function Assess.MakesLine(result)
+	local product = ns.QuestData.Product(result.itemID)
+	if not product then
+		return nil
+	end
+	local name = ns.QuestData.ProductName(product)
+	local summon = ns.QuestData.Summon(product)
+	if summon then
+		return SummonText(summon, name)
+	end
+	for _, q in ipairs(result.quests or {}) do
+		if q.role == "makes" then
+			local use = name and ns.Compat.UseText(result.itemID)
+			if not name or (use and use:find(name, 1, true)) then
+				return nil
+			end
+			return "Use it to make " .. Esc(name) .. "."
+		end
+	end
+	return nil
+end
+
+-- What a summoning item from Bags Nasty's own list calls up.
+function Assess.SummonLine(result)
+	local summon = ns.QuestData.Summon(result.itemID)
+	return summon and SummonText(summon) or nil
 end
 
 -- "Rewards: 250 Undercity reputation", or nil.
@@ -452,8 +522,11 @@ end
 Assess.UNKNOWN_TEXT = "Unknown quest item"
 Assess.UNPLACED_TEXT = Assess.UNKNOWN_TEXT
 
-function Assess.Explain(result, snapshot)
+-- plain: no color codes (for /bn export).
+function Assess.Explain(result, snapshot, plain)
 	snapshot = snapshot or ns.snapshot
+	wording.level = snapshot and snapshot.character and snapshot.character.level
+	wording.color = not plain
 	if result.unplaced then
 		return { action = nil, label = "No verdict yet", why = Assess.UNPLACED_TEXT, lines = {} }
 	end
@@ -514,7 +587,7 @@ function Assess.ExportLines(snapshot)
 	end)
 	lines[#lines + 1] = "verdict | name | count | where | confidence | why"
 	for _, e in ipairs(entries) do
-		local info = Assess.Explain(e.result, snapshot)
+		local info = Assess.Explain(e.result, snapshot, true)
 		local why = info.why
 		for _, extra in ipairs(info.lines) do
 			why = why .. " " .. extra .. (extra:find("[%.!?]$") and "" or ".")

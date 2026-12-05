@@ -89,6 +89,7 @@ ns.ItemData = {
 		[231845] = 231789, -- Third Sigil Fragment
 	},
 	names = {
+		[8707] = "Gahz'rilla's Electrified Scale",
 		[9240] = "Mallet of Zul'Farrak",
 		[9254] = "Cuergo's Treasure Map",
 		[9319] = "Nimboya's Laden Pike",
@@ -126,9 +127,11 @@ ns.ItemData = {
 		[253711] = "Goliath's Wristguards",
 	},
 	summons = {
+		[9240] = { npc = 7273, drops = 8707 }, -- Mallet of Zul'Farrak
 		[216483] = { npc = 218032, drops = 253711 }, -- Witherbark Mallet
 	},
 	npcNames = {
+		[7273] = "Gahz'rilla",
 		[218032] = "Witherbark Goliath",
 	},
 }

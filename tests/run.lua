@@ -754,7 +754,7 @@ test("an outleveled library book reads review and says who takes it, with the re
 	eq(v.action, "REVIEW")
 	eq(v.decidedBy, "QUEST_OUTLEVELED")
 	local info = ns.Assess.Explain(v)
-	has(info.why, "Used for \"Arcanic Systems Manual\" (low), a level 20 quest.")
+	has(info.why, "Used for |cff808080[20] Arcanic Systems Manual|r (low).")
 	local extra = table.concat(info.lines, "\n")
 	has(extra, "Owen Thadd (Librarian), Undercity 73.2, 33.6")
 	has(extra, "+ 250 Undercity rep")
@@ -791,7 +791,7 @@ test("quest items are trash once their quest is done; other items are not", func
 	local ns = Mock.Login(state)
 	eq(Verdict(ns, 5001).action, "DISCARD")
 	eq(Verdict(ns, 5001).confidence, "High")
-	has(ns.Assess.Explain(Verdict(ns, 5001)).why, "Quest complete: \"Tokens of the Past\". Throw away.")
+	has(ns.Assess.Explain(Verdict(ns, 5001)).why, "Quest complete: |cff808080[30] Tokens of the Past|r. Throw away.")
 	has(ns.Assess.Explain(Verdict(ns, 5002)).why, "Vendor.")
 	eq(Verdict(ns, 5002).action, "VENDOR", "bound, sells: vendor, not discard")
 	eq(Verdict(ns, 5002).confidence, "Medium")
@@ -809,9 +809,9 @@ test("a finished quest's soulbound item is trash even when not filed as a quest 
 	local ns = Mock.Login(state)
 	local v = Verdict(ns, 4614)
 	eq(v.action, "DISCARD")
-	has(ns.Assess.Explain(v).why, "Quest complete: \"Crystal in the Mountains\". Level 30 (low) gear. Throw away.")
+	has(ns.Assess.Explain(v).why, "Quest complete: |cff808080[35] Crystal in the Mountains|r. Level 30 (low) gear. Throw away.")
 	eq(Verdict(ns, 5008).action, "REVIEW", "gear near your level is your call")
-	eq(ns.Assess.Explain(Verdict(ns, 5008)).why, "Quest complete: \"A Gift of Gear\".")
+	eq(ns.Assess.Explain(Verdict(ns, 5008)).why, "Quest complete: |cff808080[30] A Gift of Gear|r.")
 end)
 
 local function AuctionatorWith(prices)
@@ -830,10 +830,10 @@ test("a tradable non-quest item whose quest is done reads sell, on auction when 
 	Mock.Put(state, 0, 1, 5002, 1, TROPHY, { bound = false })
 	local ns = Mock.Login(state)
 	eq(Verdict(ns, 5002).action, "VENDOR")
-	has(ns.Assess.Explain(Verdict(ns, 5002)).why, "Quest complete: \"Old Trophies\". Vendor.")
+	has(ns.Assess.Explain(Verdict(ns, 5002)).why, "Quest complete: |cff808080[30] Old Trophies|r. Vendor.")
 	state.auctionator = AuctionatorWith({ [5002] = { 100000, 0 } })
 	ns = Mock.Login(state)
-	has(ns.Assess.Explain(Verdict(ns, 5002)).why, "Quest complete: \"Old Trophies\". Auction.")
+	has(ns.Assess.Explain(Verdict(ns, 5002)).why, "Quest complete: |cff808080[30] Old Trophies|r. Auction.")
 end)
 
 test("repeatable quests keep their items", function()
@@ -860,7 +860,7 @@ test("a quest closed by the other path you took frees its item", function()
 	local ns = Mock.Login(state)
 	local v = Verdict(ns, 5005)
 	eq(v.action, "DISCARD")
-	has(ns.Assess.Explain(v).why, "Cannot complete quest: \"Path A\". You took another quest that rules it out. Throw away.")
+	has(ns.Assess.Explain(v).why, "Cannot complete quest: |cff40c040[45] Path A|r. You took another quest that rules it out. Throw away.")
 end)
 
 test("an item that starts a quest says use it, and who to bring it to", function()
@@ -869,7 +869,7 @@ test("an item that starts a quest says use it, and who to bring it to", function
 	local ns = Mock.Login(state)
 	local v = Verdict(ns, 5007)
 	eq(v.action, "USE")
-	has(ns.Assess.Explain(v).why, "Starts \"A Sealed Letter\"")
+	has(ns.Assess.Explain(v).why, "Starts |cffffd100[48] A Sealed Letter|r")
 	has(ns.Assess.TurninLine(v), "Gruff Courier, The Barrens 51.0, 30.2")
 end)
 
@@ -1038,12 +1038,48 @@ test("a summoning item follows the quest of what the summoned creature drops", f
 	ns = Mock.Login(state)
 	v = Verdict(ns, 216483)
 	eq(v.action, "REVIEW", "quest done, but the Goliath still drops loot")
-	has(ns.Assess.Explain(v).why, "Used for summon during completed quest: \"The Giant in the Den\". Keep if you want to summon again.")
+	has(ns.Assess.Explain(v).why, "Used for summon during completed quest: |cffffd100[33] The Giant in the Den|r. Keep if you want to summon again.")
 
 	ns = Mock.Login(MalletWorld({ "Human", "Human", 1 }))
 	v = Verdict(ns, 216483)
 	eq(v.action, "REVIEW", "Alliance: the quest is Horde only")
 	has(ns.Assess.Explain(v).why, "your race or class cannot take")
+end)
+
+test("a piece of a summoning item says what the summon calls up, not what the game already says", function()
+	local state = QuestWorld()
+	state.level = 49
+	state.areas[1176] = "Zul'Farrak"
+	state.questieData.items[9241] = { name = "Sacred Mallet", npcDrops = { 7996 } }
+	state.questieData.quests[2770] = { name = "Gahz'rilla", questLevel = 50, requiredLevel = 40,
+		objectives = { nil, nil, { { 8707 } } }, finishedBy = { { 4453 } } }
+	state.questieData.npcs[7273] = { name = "Gahz'rilla", minLevel = 46, rank = 1, zoneID = 1176,
+		spawns = { [1176] = { { -1, -1 } } } }
+	Mock.Put(state, 0, 1, 9241, 1, { name = "Sacred Mallet", quality = 1, sellPrice = 0, classID = 12,
+		maxStack = 1, use = "Use at the Jintha'Alor Altar to create the Mallet of Zul'Farrak." }, { bound = true })
+	local ns = Mock.Login(state)
+	local v = Verdict(ns, 9241)
+	eq(v.action, "KEEP")
+	local info = ns.Assess.Explain(v)
+	has(info.why, "|cffffd100[50] Gahz'rilla|r")
+	eq(info.lines[1], "Mallet of Zul'Farrak summons Gahz'rilla (level 46 elite), Zul'Farrak. "
+		.. "Drops Gahz'rilla's Electrified Scale.", "no -1, -1 coordinates inside an instance")
+	eq(info.lines[2], nil)
+	hasnt(ns.Assess.Explain(v, nil, true).why, "|c", "export has no color codes")
+
+	state.completed = { [2770] = true }
+	ns = Mock.Login(state)
+	eq(Verdict(ns, 9241).action, "REVIEW", "quest done, but Gahz'rilla can be summoned again")
+end)
+
+test("quest levels take the quest log's colors", function()
+	local ns = Mock.Login(QuestWorld())
+	local colors = ns.Assess.QUEST_COLORS
+	eq(ns.Assess.QuestColor(55, 49), colors.red)
+	eq(ns.Assess.QuestColor(52, 49), colors.orange)
+	eq(ns.Assess.QuestColor(47, 49), colors.yellow)
+	eq(ns.Assess.QuestColor(40, 49), colors.green)
+	eq(ns.Assess.QuestColor(30, 49), colors.grey)
 end)
 
 test("our own list is only a fallback: QuestieDB links win", function()
@@ -1132,9 +1168,9 @@ test("item tooltips show the verdict, why and where to deliver", function()
 	eq(tip.lines[1].text, " ", "blank line first")
 	eq(tip.resized, nil, "no re-layout: that made tooltips flicker")
 	local text = tip:Text()
-	has(text, "Maybe:|r Used for \"Arcanic Systems Manual\" (low)")
+	has(text, "Maybe:|r Used for |cff808080[20] Arcanic Systems Manual|r (low)")
 	hasnt(text, "Bags Nasty:")
-	has(text, "INV_Misc_Bag_08")
+	has(text, "ReadyCheck-Waiting", "the icon says the verdict")
 	has(text, "Owen Thadd (Librarian), Undercity")
 	-- Not carried, but QuestieDB knows it: worked out on hover, out of combat.
 	state.items[5001] = TOKEN
