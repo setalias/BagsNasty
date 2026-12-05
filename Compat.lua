@@ -601,6 +601,16 @@ function Compat.CharacterKey()
 	return name .. "-" .. (realm or "?")
 end
 
+-- The zone the player is in, by the name the map uses ("Undercity"), or nil.
+function Compat.PlayerZone()
+	local fn = Global("GetRealZoneText")
+	if not fn then
+		return nil
+	end
+	local ok, name = pcall(fn)
+	return ok and String(name) or nil
+end
+
 function Compat.Character()
 	local _, classFile = UnitClass("player")
 	local raceName, _, raceID = UnitRace("player")

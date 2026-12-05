@@ -443,6 +443,9 @@ local function Install(state)
 		end
 		return t
 	end
+	_G.GetRealZoneText = function()
+		return state.zone
+	end
 	_G.C_Map = {
 		GetAreaInfo = function(areaID)
 			return state.areas and state.areas[areaID]

@@ -324,6 +324,16 @@ function Options.Create()
 			db.bagIcons = v
 			ns.Overlay.Refresh()
 		end)
+	check("Mark items you can turn in in this zone",
+		"A yellow ? on the item's slot when the NPC who takes it is in the zone you are in, and \"(you are "
+			.. "here)\" on its tooltip. Changes as you travel.",
+		function()
+			return db.zoneIcons ~= false
+		end,
+		function(v)
+			db.zoneIcons = v
+			ns.Overlay.Refresh()
+		end)
 	check("Open the verdict list at vendors",
 		"When you talk to a vendor and have something to sell, the verdict list opens beside it. "
 			.. "Right-click items in your bags to sell them: Bags Nasty never sells for you.",

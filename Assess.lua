@@ -591,18 +591,39 @@ end
 
 -- Detail lines come as lists, one fact per tooltip line.
 -- { "Owen Thadd", "Undercity 73.2, 33.6" }, or nil.
-function Assess.TurninLine(result)
-	local t = result.turnin
+-- The turn-in NPC this item itself is taken to, or nil (for a piece or a summoning item, what it
+-- leads to is delivered, not the item).
+function Assess.DeliveredTo(result)
+	local t = result and result.turnin
 	if not t or not t.name then
 		return nil
 	end
-	local who = Esc(t.name) -- no title ("Gadgetzan Water Co."): the name is enough to find them
 	for _, q in ipairs(result.quests or {}) do
 		if q.questID == t.questID and (q.role == "makes" or q.role == "summons") then
-			return nil -- the item itself is not delivered; what it leads to is
+			return nil
 		end
 	end
-	return { who, t.zone and (Esc(t.zone) .. Coords(t)) or nil }
+	return t
+end
+
+-- True when the item is taken to an NPC in the zone the player is in now.
+function Assess.TurninHere(result)
+	local t = Assess.DeliveredTo(result)
+	local here = t and t.zone and ns.Compat.PlayerZone()
+	return here ~= nil and here == t.zone
+end
+
+function Assess.TurninLine(result)
+	local t = Assess.DeliveredTo(result)
+	if not t then
+		return nil
+	end
+	local who = Esc(t.name) -- no title ("Gadgetzan Water Co."): the name is enough to find them
+	local where = t.zone and (Esc(t.zone) .. Coords(t)) or nil
+	if where and Assess.TurninHere(result) then
+		where = where .. (wording.color and " |cff66d966(you are here)|r" or " (you are here)")
+	end
+	return { who, where }
 end
 
 -- { "Summons Witherbark Goliath (level 35 elite)", "Arathi Highlands 68.3, 80.7" }. What it

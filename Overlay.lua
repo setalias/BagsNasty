@@ -1,5 +1,6 @@
 -- Overlay: a small icon on the bag slot of every item Bags Nasty says to Sell or Trash, so bags
--- can be read at a glance. Keep, Use and Maybe get no icon. Works with the game's own bags,
+-- can be read at a glance. Keep, Use and Maybe get no icon, except a quest-turn-in "?" when the
+-- NPC who takes the item is in the zone the player is in. Works with the game's own bags,
 -- EllesmereUI Bags (its overlay API, bags and bank) and Baganator (its corner widgets).
 -- Each painted button is remembered with its item, so a new scan repaints the icons without
 -- asking the bag addon to redraw.
@@ -12,6 +13,7 @@ ns.Overlay = Overlay
 Overlay.TEXTURES = {
 	VENDOR = "Interface\\MoneyFrame\\UI-GoldIcon",
 	DISCARD = "Interface\\RaidFrame\\ReadyCheck-NotReady",
+	HERE = "Interface\\GossipFrame\\ActiveQuestIcon", -- yellow ?: turn it in, here
 }
 local SIZE = 14
 
@@ -24,14 +26,26 @@ function Overlay.Enabled()
 	return ns.db ~= nil and ns.db.bagIcons ~= false
 end
 
+function Overlay.ZoneEnabled()
+	return ns.db ~= nil and ns.db.zoneIcons ~= false
+end
+
 -- Which icon an item gets: a texture path, or nil for none.
 function Overlay.TextureFor(itemID)
-	if not itemID or not Overlay.Enabled() then
+	if not itemID then
 		return nil
 	end
 	local a = ns.snapshot and ns.snapshot.assessment
 	local result = a and a.byItem[itemID]
-	return result and Overlay.TEXTURES[result.action] or nil
+	if not result then
+		return nil
+	end
+	local path = Overlay.Enabled() and Overlay.TEXTURES[result.action] or nil
+	if not path and Overlay.ZoneEnabled() and result.action ~= "VENDOR" and result.action ~= "DISCARD"
+		and ns.Assess.TurninHere(result) then
+		path = Overlay.TEXTURES.HERE
+	end
+	return path
 end
 
 local function Paint(texture, itemID)
@@ -174,12 +188,16 @@ function Overlay.Setup()
 		ellesmere = HookEllesmere(),
 		baganator = HookBaganator(),
 	}
-	ns.Listen("SNAPSHOT_UPDATED", function()
+	local function RefreshAll()
 		Overlay.Refresh()
 		local B = _G.Baganator
 		if Overlay.baganator and type(B) == "table" and type(B.API) == "table"
 			and type(B.API.RequestItemButtonsRefresh) == "function" then
 			pcall(B.API.RequestItemButtonsRefresh)
 		end
-	end)
+	end
+	-- A new zone can put a turn-in NPC nearby (or take it away).
+	ns.On("ZONE_CHANGED_NEW_AREA", RefreshAll)
+	ns.On("PLAYER_ENTERING_WORLD", RefreshAll)
+	ns.Listen("SNAPSHOT_UPDATED", RefreshAll)
 end

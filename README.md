@@ -26,7 +26,7 @@ Soulbound leftovers like the Pendant of Myzrael, outgrown quest gear and quest-g
 Map fragments, card sets and doll pieces follow the quest of what they make. Summoning items say what they summon and where: the Witherbark Mallet names the Witherbark Goliath, and the Sacred Mallet says its Mallet of Zul'Farrak summons Gahz'rilla.
 
 ### Marks on your bag slots
-Sell items get a small coin and Trash items a red cross, right on their bag slot, so you can spot them without hovering. Keep, Use and Maybe get no mark. Works in the game's bags, EllesmereUI Bags (bags and bank) and Baganator.
+Sell items get a small coin and Trash items a red cross, right on their bag slot, so you can spot them without hovering. Keep, Use and Maybe get no mark, except a yellow ? when the NPC who takes the item is in the zone you are in (its tooltip says "you are here"). Works in the game's bags, EllesmereUI Bags (bags and bank) and Baganator.
 
 ### Waypoint to the turn-in
 Pick a key in Settings > Waypoint: any key, a combination like Alt + W, a modifier on its own, or a modifier with a mouse click like Alt + Left click. Press it while hovering a quest item to set a waypoint on the NPC who takes it in, or the creature it summons. Uses TomTom when installed, otherwise the game's map pin. The key only does this while an item tooltip is up, out of combat; the rest of the time it does its normal job.
@@ -43,7 +43,7 @@ Disagree with a verdict? Right-click the item in the verdict list, or hover it a
 `/bn report` (or right-click an item in the list, Report a wrong verdict) gives a short report on one item: what Bags Nasty read and why it decided, plus your always-keep marks. Paste it into a [GitHub issue](https://github.com/setalias/BagsNasty/issues/new). Addons can't send anything from the game, so this is how your fixes reach everyone.
 
 ### Settings and minimap button
-Game Menu > Options > AddOns > Bags Nasty, the minimap button (left-click) or the AddOn Compartment. Turn tooltips, bag slot marks, the list at vendors, low level quests and auction suggestions on or off, hide Questie's quest lines on item tooltips (on by default, since ours cover them), set the waypoint key, name your spec slots, and show or hide the minimap button.
+Game Menu > Options > AddOns > Bags Nasty, the minimap button (left-click) or the AddOn Compartment. Turn tooltips, bag slot marks, turn-in marks, the list at vendors, low level quests and auction suggestions on or off, hide Questie's quest lines on item tooltips (on by default, since ours cover them), set the waypoint key, name your spec slots, and show or hide the minimap button.
 
 ### Safe with class quests
 Class quest items are never Trash, since many cannot be replaced.

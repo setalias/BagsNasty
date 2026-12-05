@@ -2004,6 +2004,23 @@ test("Settings lists always-keep items with Remove and Clear all", function()
 	eq(rawget(rows[2], "itemID"), nil, "second row emptied")
 end)
 
+test("a yellow ? on the slot, and (you are here), when the turn-in NPC is in this zone", function()
+	local state = QuestWorld()
+	state.zone = "The Barrens"
+	Mock.Put(state, 0, 1, 209847, 1, BOOK, { bound = true })
+	local ns = Mock.Login(state)
+	local v = Verdict(ns, 209847)
+	eq(v.action, "REVIEW")
+	eq(ns.Overlay.TextureFor(209847), nil, "elsewhere: no icon")
+	hasnt(table.concat(ns.Assess.Explain(v).lines, "\n"), "you are here")
+	state.zone = "Undercity"
+	Mock.Fire("ZONE_CHANGED_NEW_AREA")
+	eq(ns.Overlay.TextureFor(209847), ns.Overlay.TEXTURES.HERE, "in Undercity: turn-in icon")
+	has(table.concat(ns.Assess.Explain(v, nil, true).lines, "\n"), "Undercity 73.2, 33.6 (you are here)")
+	ns.db.zoneIcons = false
+	eq(ns.Overlay.TextureFor(209847), nil, "setting off")
+end)
+
 print(("%d passed, %d failed"):format(passed, failed))
 if failed > 0 then
 	os.exit(1)
