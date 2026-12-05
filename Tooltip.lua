@@ -51,8 +51,9 @@ function Tooltip.LinesFor(itemID)
 		return nil
 	end
 	local color = ns.Assess.COLORS[info.action] or WHITE
+	local first = (Tooltip.ICONS[info.action] or "") .. Hex(color) .. info.label .. ":|r " .. info.why
 	local lines = {
-		{ (Tooltip.ICONS[info.action] or "") .. Hex(color) .. info.label .. ":|r " .. info.why, WHITE[1], WHITE[2], WHITE[3] },
+		{ first, WHITE[1], WHITE[2], WHITE[3] },
 	}
 	for _, text in ipairs(info.lines) do
 		lines[#lines + 1] = { text, GREY[1], GREY[2], GREY[3] }
