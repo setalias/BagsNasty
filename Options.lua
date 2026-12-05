@@ -276,7 +276,7 @@ function Options.Create()
 	})
 	text("GameFontHighlight", "Tells you which quest items to keep and which to dump. Hover an item to see "
 		.. "Keep, Use, Maybe, Sell or Trash, and why. Bags Nasty only suggests: it never sells, deletes, "
-		.. "or moves anything.")
+		.. "or moves.")
 
 	header("Status")
 	local status = text("GameFontNormal", "")
