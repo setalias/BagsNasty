@@ -2133,14 +2133,24 @@ test("a ? for an item whose quest in the log is complete, none while it is not",
 	state.quests[1].complete = true
 	ns.ScanNow("test")
 	eq(ns.Overlay.TextureFor(5001), nil, "the game says complete but the objective still reads 0/1: no mark")
-	local lines = table.concat(ns.Assess.Explain(Verdict(ns, 5001)).lines, "\n")
-	has(lines, "(you are here)")
-	hasnt(lines, "|cff66d966(you are here)", "not ready: (you are here) is not green")
+	local info = ns.Assess.Explain(Verdict(ns, 5001))
+	has(table.concat(info.lines, "\n"), "(you are here)")
+	eq(info.ready, nil, "not ready: the turn-in lines stay grey")
 	state.quests[1].objectives[1] = { text = "Dented Token: 1/1", type = "item", finished = true,
 		numFulfilled = 1, numRequired = 1 }
 	ns.ScanNow("test")
 	eq(ns.Overlay.TextureFor(5001), ns.Overlay.TEXTURES.HERE, "complete and every objective done: mark")
-	has(table.concat(ns.Assess.Explain(Verdict(ns, 5001)).lines, "\n"), "|cff66d966(you are here)", "ready: green")
+	info = ns.Assess.Explain(Verdict(ns, 5001))
+	eq(info.lines[1], "Owen Thadd")
+	ok(info.ready and info.ready[1] and info.ready[2], "ready: the NPC and place lines are green")
+	local tip = ns.Tooltip.LinesFor(5001)
+	local green = 0
+	for _, line in ipairs(tip) do
+		if line[2] == 0.4 and line[3] == 0.85 then
+			green = green + 1
+		end
+	end
+	eq(green, 2, "two green lines on the tooltip")
 end)
 
 print(("%d passed, %d failed"):format(passed, failed))

@@ -634,6 +634,14 @@ function Assess.TurninHere(result)
 	return result ~= nil and InZone(ns.QuestData.Here(result.readyTurnin))
 end
 
+-- True when the NPC on the turn-in lines takes the item now (Engine.ReadyTurnin, the same rule
+-- as the bag mark, in any zone): those lines show green on the tooltip.
+function Assess.TurninReady(result)
+	local t = Assess.DeliveredTo(result)
+	local r = result and result.readyTurnin
+	return t ~= nil and r ~= nil and r.questID == t.questID
+end
+
 function Assess.TurninLine(result)
 	local t = ns.QuestData.Here(Assess.DeliveredTo(result))
 	if not t then
@@ -642,9 +650,7 @@ function Assess.TurninLine(result)
 	local who = Esc(t.name) -- no title ("Gadgetzan Water Co."): the name is enough to find them
 	local where = t.zone and (Esc(t.zone) .. Coords(t)) or nil
 	if where and InZone(t) then
-		-- Green only when it can be handed in now (the bag mark's rule); otherwise a plain fact.
-		local green = wording.color and Assess.TurninHere(result)
-		where = where .. (green and " |cff66d966(you are here)|r" or " (you are here)")
+		where = where .. " (you are here)"
 	end
 	return { who, where }
 end
@@ -821,7 +827,15 @@ function Assess.Explain(result, snapshot, plain)
 	local why = Assess.Sentence(result.decidedBy or result.reasons[1], result, item)
 	Line(Assess.MakesLine(result))
 	Line(Assess.SummonLine(result))
+	local first = #lines + 1
 	Line(Assess.TurninLine(result))
+	local ready
+	if #lines >= first and Assess.TurninReady(result) then
+		ready = {}
+		for i = first, #lines do
+			ready[i] = true
+		end
+	end
 	Line(Assess.RewardLine(result))
 	Line(Assess.OtherQuestLines(result, wording.main or (result.turnin and result.turnin.questID)))
 	return {
@@ -829,6 +843,7 @@ function Assess.Explain(result, snapshot, plain)
 		label = Assess.LABELS[result.action] or result.action,
 		why = why,
 		lines = lines,
+		ready = ready, -- line numbers of the turn-in lines when it can be handed in now
 	}
 end
 

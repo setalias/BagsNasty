@@ -16,6 +16,7 @@ ns.Tooltip = Tooltip
 
 local WHITE = { 0.9, 0.9, 0.9 }
 local GREY = { 0.7, 0.7, 0.7 }
+local READY = { 0.4, 0.85, 0.4 } -- the Keep green
 
 -- Short enough to keep on one line without widening the tooltip much: a quest name, an NPC
 -- with their title, a place. Long sentences still wrap.
@@ -78,8 +79,10 @@ function Tooltip.LinesFor(itemID)
 	end
 	-- Details are short facts (an NPC, a place, a reward): kept whole on their line, since a
 	-- wrapped piece would lose its indent and read as a new fact.
-	for _, text in ipairs(info.lines) do
-		lines[#lines + 1] = { Tooltip.INDENT .. text, GREY[1], GREY[2], GREY[3], not Tooltip.Short(text) }
+	-- The turn-in NPC and place go green when the item can be handed in now.
+	for i, text in ipairs(info.lines) do
+		local c = info.ready and info.ready[i] and READY or GREY
+		lines[#lines + 1] = { Tooltip.INDENT .. text, c[1], c[2], c[3], not Tooltip.Short(text) }
 	end
 	return lines
 end

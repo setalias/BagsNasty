@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Changed
-- "(you are here)" on a tooltip is green only when you can hand the item in now.
+- When you can hand an item in now, the turn-in NPC and location lines on its tooltip turn green. Otherwise they stay grey.
 - The Status block (version, QuestieDB, Auctionator, your bags) moved to the bottom of the settings panel.
 
 ### Fixed
