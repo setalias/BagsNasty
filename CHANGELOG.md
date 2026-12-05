@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### New
+- Sell and Trash items get a coin or a red cross on their bag slot. Keep, Use and Maybe get none. Works in the game's bags, EllesmereUI Bags (bags and bank) and Baganator. Settings > Bags turns it off.
+- Always keep: right-click an item in the verdict list, or hover it and type `/bn keep`. Again to undo. The tooltip says what Bags Nasty said before.
+- The verdict list and the minimap tooltip say what clearing gives you, e.g. "8 slots to free, 1g 20s from vendors".
+- At a vendor with something to sell, the verdict list opens beside the vendor and closes with it. Settings > Bags turns it off. Bags Nasty still never sells for you.
+- A welcome tour on first login. `/bn welcome` or Settings > Tools shows it again.
+- `/bn report`: a short report on the last item you hovered (or right-click it in the list), with your always-keep marks, to paste into a GitHub issue.
+
 ## 1.0.3
 
 Far fewer unknown items, and a plain answer for the rest.

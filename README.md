@@ -25,14 +25,25 @@ Soulbound leftovers like the Pendant of Myzrael, outgrown quest gear and quest-g
 ### Knows what pieces make
 Map fragments, card sets and doll pieces follow the quest of what they make. Summoning items say what they summon and where: the Witherbark Mallet names the Witherbark Goliath, and the Sacred Mallet says its Mallet of Zul'Farrak summons Gahz'rilla.
 
+### Marks on your bag slots
+Sell items get a small coin and Trash items a red cross, right on their bag slot, so you can spot them without hovering. Keep, Use and Maybe get no mark. Works in the game's bags, EllesmereUI Bags (bags and bank) and Baganator.
+
 ### Waypoint to the turn-in
 Pick a key in Settings > Waypoint: any key, a combination like Alt + W, a modifier on its own, or a modifier with a mouse click like Alt + Left click. Press it while hovering a quest item to set a waypoint on the NPC who takes it in, or the creature it summons. Uses TomTom when installed, otherwise the game's map pin. The key only does this while an item tooltip is up, out of combat; the rest of the time it does its normal job.
 
 ### Verdict list
-A table of everything Bags Nasty judged in your bags, keyring and bank, most urgent first: Trash, Sell, Maybe, Use, Keep. Click a heading to fold that section (Keep starts folded). Hover a row for the item's tooltip. Buttons for Export as text, Rescan and Settings. Right-click the minimap button or the AddOn Compartment entry, or type `/bn list`.
+A table of everything Bags Nasty judged in your bags, keyring and bank, most urgent first: Trash, Sell, Maybe, Use, Keep. The top says what clearing it gives you, e.g. "8 slots to free, 1g 20s from vendors" (the minimap tooltip says it too). Click a heading to fold that section (Keep starts folded). Hover a row for the item's tooltip. Buttons for Export as text, Rescan and Settings. Right-click the minimap button or the AddOn Compartment entry, or type `/bn list`.
+
+When you talk to a vendor and have something to sell, the list opens beside the vendor's window and closes with it. You still sell by right-clicking items in your bags.
+
+### Always keep
+Disagree with a verdict? Right-click the item in the verdict list, or hover it and type `/bn keep`, to always keep it. Do the same again to undo. Bags Nasty remembers what it said before, so a report shows where it was wrong.
+
+### Easy bug reports
+`/bn report` (or right-click an item in the list, Report a wrong verdict) gives a short report on one item: what Bags Nasty read and why it decided, plus your always-keep marks. Paste it into a [GitHub issue](https://github.com/setalias/BagsNasty/issues/new). Addons can't send anything from the game, so this is how your fixes reach everyone.
 
 ### Settings and minimap button
-Game Menu > Options > AddOns > Bags Nasty, the minimap button (left-click) or the AddOn Compartment. Turn tooltips, low level quests and auction suggestions on or off, hide Questie's quest lines on item tooltips (on by default, since ours cover them), set the waypoint key, name your spec slots, and show or hide the minimap button.
+Game Menu > Options > AddOns > Bags Nasty, the minimap button (left-click) or the AddOn Compartment. Turn tooltips, bag slot marks, the list at vendors, low level quests and auction suggestions on or off, hide Questie's quest lines on item tooltips (on by default, since ours cover them), set the waypoint key, name your spec slots, and show or hide the minimap button.
 
 ### Safe with class quests
 Class quest items are never Trash, since many cannot be replaced.
@@ -42,6 +53,9 @@ Bags Nasty remembers, per account, which items each quest asked for or handed yo
 
 ### Remembers your bank
 Seen each time you open it, per character. A bank you have never opened is "not seen", never "empty".
+
+### A quick welcome
+A short tour pops up the first time you log in. `/bn welcome` shows it again.
 
 ### Stays out of the way
 Reads nothing in combat, and its tooltip lines sit at the bottom of the tooltip.
@@ -64,6 +78,9 @@ Type `/bn` for a summary, or `/bn list` for the verdict list.
 | `/bn list` | The verdict list (or right-click the minimap button) |
 | `/bn export` | Every verdict, then your bags, bank and quests, as text you can copy |
 | `/bn way` | Waypoint for the last item you hovered (for macros) |
+| `/bn keep` | Always keep the last item you hovered (again to undo) |
+| `/bn report` | A short report on the last item you hovered, to paste into a bug report |
+| `/bn welcome` | The welcome tour again |
 | `/bn tooltip on` / `off` | Verdict lines on item tooltips |
 | `/bn spec 1 resto` | Name a spec slot (`/bn spec 2 clear` forgets it) |
 | `/bn minimap` | Show or hide the minimap button |
@@ -91,7 +108,7 @@ This version judges quest items and grey junk. Materials only get a note while a
 No. It includes your level, race, class and faction, plus the client version, so a bug report has what it needs.
 
 **Found a bug or have an idea?**
-Open an issue on [GitHub](https://github.com/setalias/BagsNasty/issues). `/bn diag` and `/bn export` give you text to paste.
+Open an issue on [GitHub](https://github.com/setalias/BagsNasty/issues). For a wrong verdict, hover the item and type `/bn report`; `/bn diag` and `/bn export` give the bigger picture.
 
 ## License
 

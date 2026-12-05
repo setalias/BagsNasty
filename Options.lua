@@ -313,6 +313,40 @@ function Options.Create()
 			db.hideQuestieItems = v
 		end)
 
+	header("Bags")
+	check("Mark Sell and Trash items on their bag slot",
+		"A small coin (Sell) or red cross (Trash) on the item's slot, in the game's bags, EllesmereUI Bags "
+			.. "and Baganator. Keep, Use and Maybe get no mark.",
+		function()
+			return db.bagIcons ~= false
+		end,
+		function(v)
+			db.bagIcons = v
+			ns.Overlay.Refresh()
+		end)
+	check("Open the verdict list at vendors",
+		"When you talk to a vendor and have something to sell, the verdict list opens beside it. "
+			.. "Right-click items in your bags to sell them: Bags Nasty never sells for you.",
+		function()
+			return db.openAtVendor ~= false
+		end,
+		function(v)
+			db.openAtVendor = v
+		end)
+
+	header("Always keep")
+	local marks = text("GameFontHighlight", "")
+	marks.refresh = function()
+		local n = 0
+		for _ in pairs(ns.Assess.Marks()) do
+			n = n + 1
+		end
+		marks.fs:SetText(n == 0
+			and "Right-click an item in the verdict list, or hover it and type /bn keep, to always keep it."
+			or ("%d %s marked to always keep. Right-click one in the verdict list, or /bn keep while "
+				.. "hovering it, to undo."):format(n, n == 1 and "item" or "items"))
+	end
+
 	header("Verdicts")
 	check("Low level quests read Maybe",
 		"Items for quests that are grey in your quest log read Maybe instead of Keep. Off: they stay Keep.",
@@ -371,6 +405,14 @@ function Options.Create()
 
 	header("Tools")
 	buttons({
+		{ label = "Welcome tour", width = 130, x = 0, onClick = function()
+			ns.Welcome.Show()
+		end },
+		{ label = "Report an item", width = 130, x = 140, onClick = function()
+			ns.Report.Show()
+		end },
+	})
+	buttons({
 		{ label = "Verdict list", width = 130, x = 0, onClick = function()
 			ns.Verdicts.Show()
 		end },
@@ -385,7 +427,9 @@ function Options.Create()
 			ns.Commands.Export()
 		end },
 	})
-	text("GameFontDisableSmall", "Verdict list: a table of every item Bags Nasty judged, most urgent first. "
+	text("GameFontDisableSmall", "Report an item: a short report on the last item you hovered, to paste "
+		.. "into a GitHub issue when a verdict is wrong. "
+		.. "Verdict list: a table of every item Bags Nasty judged, most urgent first. "
 		.. "Export as text: every verdict, then your bags, bank and quests, as text you can copy. "
 		.. "Diagnostics: what the game and your other addons report, for bug reports.")
 
@@ -396,6 +440,9 @@ function Options.Create()
 		.. "/bn list    The verdict list\n"
 		.. "/bn export    Every verdict, then your bags, bank and quests, as text you can copy\n"
 		.. "/bn way    Waypoint for the last item you hovered (for macros)\n"
+		.. "/bn keep    Always keep the last item you hovered (again to undo)\n"
+		.. "/bn report    A short report on the last item you hovered, for a bug report\n"
+		.. "/bn welcome    The welcome tour again\n"
 		.. "/bn tooltip on|off    Verdict lines on item tooltips\n"
 		.. "/bn spec 1 resto    Name a spec slot\n"
 		.. "/bn minimap    Show or hide the minimap button\n"
@@ -451,6 +498,10 @@ local function FillTooltip(tooltip)
 	tooltip:AddLine("Bags Nasty")
 	local counts = ns.Assess.CountsText(ns.snapshot)
 	tooltip:AddLine(counts and ("Your bags: " .. counts) or "Nothing judged yet.", 1, 1, 1, true)
+	local payoff = ns.Assess.PayoffText(ns.snapshot)
+	if payoff then
+		tooltip:AddLine(payoff:sub(1, 1):upper() .. payoff:sub(2) .. ".", 1, 0.82, 0, true)
+	end
 	tooltip:AddLine(" ")
 	tooltip:AddLine("Left-click: settings", 0.7, 0.7, 0.7)
 	tooltip:AddLine("Right-click: verdict list", 0.7, 0.7, 0.7)

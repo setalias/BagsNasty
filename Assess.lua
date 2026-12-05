@@ -134,6 +134,98 @@ function Assess.MarkAuction(result, item)
 	end
 end
 
+-- -------------------------------------------------------------------- "always keep" marks
+
+-- Items the player marked to always keep, account-wide:
+-- db.keep[itemID] = { was = "DISCARD", why = "QUEST_COMPLETED", name = "...", at = time }
+-- "was" is what Bags Nasty said before the mark, so a report shows where it was wrong.
+function Assess.Marks()
+	local db = ns.db
+	if not db then
+		return {}
+	end
+	if type(db.keep) ~= "table" then
+		db.keep = {}
+	end
+	return db.keep
+end
+
+function Assess.Marked(itemID)
+	return itemID ~= nil and Assess.Marks()[itemID] ~= nil
+end
+
+-- The verdict with the player's mark on top: Keep, saying what Bags Nasty would have said.
+-- The engine's own result is left untouched (it is cached).
+function Assess.ApplyMark(result, itemID)
+	if not result or result.marked or not Assess.Marked(itemID) then
+		return result
+	end
+	local out = {}
+	for k, v in pairs(result) do
+		out[k] = v
+	end
+	out.marked = { action = result.action, decidedBy = result.decidedBy or (result.reasons and result.reasons[1]) }
+	out.action = "KEEP"
+	out.decidedBy = "USER_PROTECTED"
+	out.unplaced = nil
+	out.auction = nil
+	out.confidence = "High"
+	return out
+end
+
+-- Marks or unmarks an item. `result` is what Bags Nasty says now (recorded as "was").
+-- Returns true when the item is now marked.
+function Assess.ToggleMark(itemID, result, name)
+	local marks = Assess.Marks()
+	if marks[itemID] then
+		marks[itemID] = nil
+		return false
+	end
+	local was = result and (result.marked or result)
+	marks[itemID] = {
+		was = was and was.action or nil,
+		why = was and (was.decidedBy or (was.reasons and was.reasons[1])) or nil,
+		name = name,
+		at = type(time) == "function" and time() or nil,
+	}
+	return true
+end
+
+-- What clearing the marked items would give: slots freed and vendor money, from Sell and Trash.
+-- Sell on auction counts at its vendor price, the least it fetches.
+function Assess.Payoff(snapshot)
+	local a = snapshot and snapshot.assessment
+	local out = { slots = 0, copper = 0, items = 0 }
+	if not a then
+		return out
+	end
+	for _, e in ipairs(a.entries) do
+		local action = e.result.action
+		if action == "VENDOR" or action == "DISCARD" then
+			out.items = out.items + 1
+			out.slots = out.slots + math.max(#(e.group.stacks or {}), 1)
+			if action == "VENDOR" then
+				local price = e.group.item and e.group.item.sellPrice or 0
+				out.copper = out.copper + price * (e.group.count or 1)
+			end
+		end
+	end
+	return out
+end
+
+-- "8 slots to free, 1g 20s from vendors", or nil when there is nothing to clear.
+function Assess.PayoffText(snapshot)
+	local p = Assess.Payoff(snapshot)
+	if p.slots == 0 then
+		return nil
+	end
+	local text = ("%d %s to free"):format(p.slots, p.slots == 1 and "slot" or "slots")
+	if p.copper > 0 then
+		text = text .. ", " .. ns.Export.Money(p.copper) .. " from vendors"
+	end
+	return text
+end
+
 function Assess.Run(snapshot)
 	local ctx = ContextFor(snapshot)
 	local settings = Assess.Settings()
@@ -154,6 +246,7 @@ function Assess.Run(snapshot)
 			local item = Assess.ItemFromGroup(group, location)
 			local result = ns.Engine.Assess(item, ctx, settings)
 			Assess.MarkAuction(result, item)
+			result = Assess.ApplyMark(result, group.itemID)
 			if result.unplaced then
 				out.unplaced[#out.unplaced + 1] = { group = group, location = item.location, result = result }
 				out.byItem[group.itemID] = out.byItem[group.itemID] or result
@@ -194,7 +287,7 @@ function Assess.ForItem(itemID)
 	ContextFor(snapshot)
 	local cached = current.extra[itemID]
 	if cached ~= nil then
-		return cached or nil
+		return Assess.ApplyMark(cached or nil, itemID)
 	end
 	if InCombat() then
 		return nil -- combat first: no new reads
@@ -224,7 +317,7 @@ function Assess.ForItem(itemID)
 		result = false
 	end
 	current.extra[itemID] = result
-	return result or nil
+	return Assess.ApplyMark(result or nil, itemID)
 end
 
 -- -------------------------------------------------------------------- wording
@@ -321,8 +414,12 @@ local SENTENCES = {
 	ITEM_DATA_PENDING = function()
 		return "Item data is taking a moment to load..."
 	end,
-	USER_PROTECTED = function()
-		return "You marked this item to keep."
+	USER_PROTECTED = function(result)
+		local was = result.marked and Assess.LABELS[result.marked.action]
+		if was and result.marked.action ~= "KEEP" then
+			return ("You marked it to always keep.\nBags Nasty said: %s."):format(was)
+		end
+		return "You marked it to always keep."
 	end,
 	USER_REVIEW = function()
 		return "You marked this item to look at yourself."

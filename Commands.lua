@@ -3,6 +3,9 @@
 --   /bn export     verdicts, inventory, bank and quest log as copyable text
 --   /bn diag       what the client and optional addons answered
 --   /bn way        waypoint to the NPC of the last item hovered
+--   /bn keep       always keep the last item hovered (again to undo)
+--   /bn report     a short report on the last item hovered, for a GitHub issue
+--   /bn welcome    the welcome tour
 --   /bn debug on|off
 --   /bn help
 
@@ -45,7 +48,11 @@ function Commands.Summary()
 	end
 	local counts = ns.Assess.CountsText(snap)
 	if counts then
-		ns.Print(("Verdicts: %s. Hover an item for why, or /bn export for the list."):format(counts))
+		ns.Print(("Verdicts: %s. Hover an item for why, or /bn list for the list."):format(counts))
+		local payoff = ns.Assess.PayoffText(snap)
+		if payoff then
+			ns.Print(payoff:sub(1, 1):upper() .. payoff:sub(2) .. ".")
+		end
 	else
 		ns.Print("No verdicts yet. This version judges quest items and grey junk.")
 	end
@@ -124,6 +131,17 @@ function Commands.Spec(arg)
 	end
 end
 
+-- Always keep the last item hovered, or stop.
+function Commands.Keep()
+	local itemID = ns.Tooltip and ns.Tooltip.lastItemID
+	if not itemID then
+		ns.Print("Hover an item first, then /bn keep.")
+		return
+	end
+	local facts = ns.Compat.ItemFacts(itemID)
+	ns.Verdicts.ToggleMark(itemID, ns.Assess.ForItem(itemID), facts and facts.name)
+end
+
 function Commands.Minimap()
 	ns.db.minimapHide = not ns.db.minimapHide
 	ns.Options.UpdateMinimap()
@@ -137,6 +155,9 @@ function Commands.Help()
 	ns.Print("/bn list - the verdict list (also right-click the minimap button)")
 	ns.Print("/bn export - every verdict, then your bags, bank and quests, as text you can copy")
 	ns.Print("/bn way - waypoint for the last item you hovered (or set a key in Settings > Waypoint)")
+	ns.Print("/bn keep - always keep the last item you hovered (again to undo)")
+	ns.Print("/bn report - a short report on the last item you hovered, to paste into a bug report")
+	ns.Print("/bn welcome - the welcome tour again")
 	ns.Print("/bn tooltip on|off - verdict lines on item tooltips")
 	ns.Print("/bn spec 1 resto - name a spec slot (/bn spec 2 clear forgets it)")
 	ns.Print("/bn minimap - show or hide the minimap button")
@@ -179,6 +200,13 @@ local ROUTES = {
 	end,
 	way = function()
 		BagsNasty_Waypoint()
+	end,
+	keep = Commands.Keep,
+	report = function()
+		ns.Report.Show()
+	end,
+	welcome = function()
+		ns.Welcome.Show()
 	end,
 	help = Commands.Help,
 }

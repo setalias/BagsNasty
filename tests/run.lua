@@ -457,7 +457,11 @@ test("/bn export opens the copy window with the text selected", function()
 	ok(window and window.shown, "window shown")
 	has(_G.BagsNastyTextWindowText.text, "Linen Cloth")
 	ok(_G.BagsNastyTextWindowText.highlighted, "text selected for copying")
-	eq(UISpecialFrames[1], "BagsNastyTextWindow", "Escape closes it")
+	local listed = false
+	for _, name in ipairs(UISpecialFrames) do
+		listed = listed or name == "BagsNastyTextWindow"
+	end
+	ok(listed, "Escape closes it")
 end)
 
 test("/bn diag opens diagnostics, even in combat", function()
@@ -1860,6 +1864,123 @@ test("one failing event handler does not stop the others", function()
 	Mock.Fire("TEST_EVENT")
 	ok(ran, "second handler ran")
 	has(ns.lastError, "broken")
+end)
+
+-- ------------------------------------------------------------------ next version: UX
+
+test("always keep: a Trash item reads Keep, says what Bags Nasty said, and undoes", function()
+	local state = QuestWorld()
+	state.completed = { [1001] = true }
+	Mock.Put(state, 0, 1, 5001, 1, TOKEN)
+	local ns = Mock.Login(state)
+	eq(Verdict(ns, 5001).action, "DISCARD")
+	ns.Tooltip.lastItemID = 5001
+	SlashCmdList.BAGSNASTY("keep")
+	ok(chatHas("Always keeping Dented Token."), "chat says so")
+	local v = Verdict(ns, 5001)
+	eq(v.action, "KEEP", "marked: Keep")
+	eq(ns.Assess.Explain(v).why, "You marked it to always keep.\nBags Nasty said: Trash.")
+	eq(ns.db.keep[5001].was, "DISCARD", "remembers what it said")
+	eq(ns.db.keep[5001].why, "QUEST_COMPLETED")
+	local report = ns.Report.Build(5001)
+	has(report, "Item: Dented Token (5001)")
+	has(report, "You marked it to always keep. Bags Nasty said Trash (QUEST_COMPLETED).")
+	has(report, "Dented Token (5001): Bags Nasty said Trash (QUEST_COMPLETED)")
+	has(report, "https://github.com/setalias/BagsNasty/issues/new")
+	SlashCmdList.BAGSNASTY("keep")
+	eq(Verdict(ns, 5001).action, "DISCARD", "undone")
+	eq(ns.db.keep[5001], nil)
+end)
+
+test("the verdict list shows the payoff: slots to free and vendor money", function()
+	local state = QuestWorld()
+	state.completed = { [1001] = true, [1002] = true }
+	Mock.Put(state, 0, 1, 5001, 1, TOKEN)
+	Mock.Put(state, 0, 2, 5002, 3, TROPHY, { bound = false })
+	local ns = Mock.Login(state)
+	eq(ns.Assess.PayoffText(ns.snapshot), "2 slots to free, 1s 20c from vendors")
+	local data = ns.Verdicts.Build(ns.snapshot)
+	eq(data.payoff, "2 slots to free, 1s 20c from vendors")
+	eq(data.sellable, 1)
+end)
+
+test("bag slot icons only for Sell and Trash, through EllesmereUI Bags' overlay API", function()
+	local state = QuestWorld()
+	state.completed = { [1001] = true, [1002] = true }
+	Mock.Put(state, 0, 1, 5001, 1, TOKEN)
+	Mock.Put(state, 0, 2, 5002, 1, TROPHY, { bound = false })
+	Mock.Put(state, 0, 3, 209847, 1, { name = "Arcanic Systems Manual", quality = 1, sellPrice = 0, classID = 12,
+		maxStack = 1 })
+	local painters = {}
+	_G.EUI_Bags = { RegisterItemOverlayIcon = function(name, fn)
+		painters[name] = fn
+	end }
+	local ns = Mock.Login(state)
+	_G.EUI_Bags = nil
+	local paint = painters.BagsNasty
+	ok(paint, "registered with EllesmereUI Bags")
+	local function Icon(itemID)
+		local button = CreateFrame("Button")
+		button._textOverlay = CreateFrame("Frame")
+		paint(button, { bag = 0, slot = 1, info = { itemID = itemID } })
+		return button
+	end
+	eq(ns.Overlay.TextureFor(5001), ns.Overlay.TEXTURES.DISCARD, "Trash: cross")
+	eq(ns.Overlay.TextureFor(5002), ns.Overlay.TEXTURES.VENDOR, "Sell: coin")
+	eq(ns.Overlay.TextureFor(209847), nil, "Maybe: no icon")
+	Icon(5001)
+	ns.db.bagIcons = false
+	eq(ns.Overlay.TextureFor(5001), nil, "setting off: no icons")
+end)
+
+test("the verdict list opens beside a vendor when there is something to sell, and closes with it", function()
+	local state = QuestWorld()
+	state.completed = { [1002] = true }
+	Mock.Put(state, 0, 1, 5002, 1, TROPHY, { bound = false })
+	Mock.Login(state)
+	Mock.Fire("MERCHANT_SHOW")
+	ok(_G.BagsNastyVerdicts and _G.BagsNastyVerdicts.shown, "opened at the vendor")
+	Mock.Fire("MERCHANT_CLOSED")
+	ok(not _G.BagsNastyVerdicts.shown, "closed with the vendor")
+end)
+
+test("the verdict list stays shut at a vendor when nothing sells", function()
+	local state = QuestWorld()
+	Mock.Put(state, 0, 1, 209847, 1, { name = "Arcanic Systems Manual", quality = 1, sellPrice = 0, classID = 12,
+		maxStack = 1 })
+	Mock.Login(state)
+	if _G.BagsNastyVerdicts then
+		_G.BagsNastyVerdicts.shown = false
+	end
+	Mock.Fire("MERCHANT_SHOW")
+	ok(not (_G.BagsNastyVerdicts and _G.BagsNastyVerdicts.shown), "not opened")
+end)
+
+test("the welcome tour shows once, then only on /bn welcome", function()
+	local state = Mock.DefaultState()
+	local ns = Mock.Login(state)
+	ok(_G.BagsNastyWelcome and _G.BagsNastyWelcome.shown, "shown on first login")
+	eq(ns.db.welcomed, ns.Welcome.VERSION)
+	_G.BagsNastyWelcome.shown = false
+	state.savedDB = ns.db
+	Mock.Login(state)
+	ok(not _G.BagsNastyWelcome.shown, "not again")
+	SlashCmdList.BAGSNASTY("welcome")
+	ok(_G.BagsNastyWelcome.shown, "/bn welcome shows it")
+end)
+
+test("/bn report on the last hovered item opens a copyable report", function()
+	local state = QuestWorld()
+	Mock.Put(state, 0, 1, 213545, 1, { name = "Scroll: PEATCHY ATTAX", quality = 1, sellPrice = 15, classID = 0,
+		subclassID = 8, maxStack = 1, tip = { "Classes: Mage" } })
+	local ns = Mock.Login(state)
+	ns.Tooltip.lastItemID = 213545
+	SlashCmdList.BAGSNASTY("report")
+	local text = _G.BagsNastyTextWindowText.text
+	has(text, "Item: Scroll: PEATCHY ATTAX (213545)")
+	has(text, "Verdict: Sell (OTHER_CLASS)")
+	has(text, "classes Mage")
+	has(text, "What should it say instead?")
 end)
 
 print(("%d passed, %d failed"):format(passed, failed))

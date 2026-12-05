@@ -66,6 +66,7 @@ read_globals = {
 	"C_SkillInfo",
 	"C_SpecializationInfo",
 	"C_Timer",
+	"hooksecurefunc",
 	"LibQuestieDB",
 	"QuestDB",
 	"ItemDB",

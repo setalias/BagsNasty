@@ -113,6 +113,11 @@ function Diagnostics.IntegrationLines()
 		)
 	end
 	lines[#lines + 1] = "  Baganator: " .. baganator
+	local hooks = ns.Overlay and ns.Overlay.hooks
+	if hooks then
+		lines[#lines + 1] = ("  Bag slot icons: game bags %s, EllesmereUI Bags %s, Baganator %s"):format(
+			hooks.blizzard and "yes" or "no", hooks.ellesmere and "yes" or "no", hooks.baganator and "yes" or "no")
+	end
 
 	return lines
 end

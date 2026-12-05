@@ -82,6 +82,8 @@ local DEFAULTS = {
 	auction = true, -- "Sell on auction" from Auctionator's prices
 	minimapHide = false,
 	hideQuestieItems = true, -- leave out Questie's quest lines on item tooltips (ours cover them)
+	bagIcons = true, -- coin / cross on the bag slot of Sell and Trash items
+	openAtVendor = true, -- open the verdict list beside a vendor when there is something to sell
 }
 
 -- Fills in missing settings. A database from a newer or unknown format is set aside (kept under
@@ -249,6 +251,12 @@ ns.On("PLAYER_LOGIN", function()
 	ns.InitDB()
 	ns.Options.Setup()
 	ns.Waypoint.Setup()
+	for _, module in ipairs({ ns.Overlay, ns.Verdicts, ns.Welcome }) do
+		local ok, err = pcall(module.Setup)
+		if not ok then
+			ns.lastError = "setup: " .. tostring(err)
+		end
+	end
 	for _, event in ipairs(RESCAN_EVENTS) do
 		ns.On(event, function(e)
 			ns.RequestScan(e)

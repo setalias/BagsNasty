@@ -1,0 +1,185 @@
+-- Overlay: a small icon on the bag slot of every item Bags Nasty says to Sell or Trash, so bags
+-- can be read at a glance. Keep, Use and Maybe get no icon. Works with the game's own bags,
+-- EllesmereUI Bags (its overlay API, bags and bank) and Baganator (its corner widgets).
+-- Each painted button is remembered with its item, so a new scan repaints the icons without
+-- asking the bag addon to redraw.
+
+local _, ns = ...
+
+local Overlay = {}
+ns.Overlay = Overlay
+
+Overlay.TEXTURES = {
+	VENDOR = "Interface\\MoneyFrame\\UI-GoldIcon",
+	DISCARD = "Interface\\RaidFrame\\ReadyCheck-NotReady",
+}
+local SIZE = 14
+
+-- texture -> itemID it was last painted for (weak keys: buttons can go away).
+local painted = setmetatable({}, { __mode = "k" })
+-- button -> our texture.
+local textures = setmetatable({}, { __mode = "k" })
+
+function Overlay.Enabled()
+	return ns.db ~= nil and ns.db.bagIcons ~= false
+end
+
+-- Which icon an item gets: a texture path, or nil for none.
+function Overlay.TextureFor(itemID)
+	if not itemID or not Overlay.Enabled() then
+		return nil
+	end
+	local a = ns.snapshot and ns.snapshot.assessment
+	local result = a and a.byItem[itemID]
+	return result and Overlay.TEXTURES[result.action] or nil
+end
+
+local function Paint(texture, itemID)
+	painted[texture] = itemID or false
+	local path = Overlay.TextureFor(itemID)
+	if path then
+		texture:SetTexture(path)
+		texture:Show()
+	else
+		texture:Hide()
+	end
+	return path ~= nil
+end
+
+local function TextureOn(button, parent)
+	local texture = textures[button]
+	if not texture then
+		texture = (parent or button):CreateTexture(nil, "OVERLAY", nil, 7)
+		texture:SetSize(SIZE, SIZE)
+		texture:SetPoint("TOPRIGHT", button, "TOPRIGHT", -1, -1)
+		texture:Hide()
+		textures[button] = texture
+	end
+	return texture
+end
+
+-- Every known icon again, for the items they were painted for (after a scan or a mark).
+function Overlay.Refresh()
+	for texture, itemID in pairs(painted) do
+		Paint(texture, itemID or nil)
+	end
+end
+
+-- ----------------------------------------------------------------- the game's bags
+
+local function ItemAt(bag, slot)
+	local C = C_Container
+	if type(C) ~= "table" or type(C.GetContainerItemID) ~= "function" or not bag or not slot then
+		return nil
+	end
+	local ok, id = pcall(C.GetContainerItemID, bag, slot)
+	return ok and ns.Number(id) or nil
+end
+
+local function PaintBlizzardButton(frame, button)
+	if not button or not button.IsShown or not button:IsShown() then
+		return
+	end
+	local bag = button.bagID or (button.GetBagID and button:GetBagID()) or (frame.GetID and frame:GetID())
+	local slot = button.GetID and button:GetID()
+	Paint(TextureOn(button), ItemAt(bag, slot))
+end
+
+local function PaintBlizzardFrame(frame)
+	if not frame then
+		return
+	end
+	if type(frame.Items) == "table" then
+		for _, button in ipairs(frame.Items) do
+			PaintBlizzardButton(frame, button)
+		end
+		return
+	end
+	local name = frame.GetName and frame:GetName()
+	local i = 1
+	while name and _G[name .. "Item" .. i] do
+		PaintBlizzardButton(frame, _G[name .. "Item" .. i])
+		i = i + 1
+	end
+end
+
+local function HookBlizzard()
+	if type(hooksecurefunc) ~= "function" then
+		return false
+	end
+	local hooked = false
+	local function Hook(frame)
+		if frame and type(frame.Update) == "function" then
+			hooksecurefunc(frame, "Update", PaintBlizzardFrame)
+			hooked = true
+		end
+	end
+	Hook(_G.ContainerFrameCombinedBags)
+	local i = 1
+	while _G["ContainerFrame" .. i] do
+		Hook(_G["ContainerFrame" .. i])
+		i = i + 1
+	end
+	return hooked
+end
+
+-- ----------------------------------------------------------------- EllesmereUI Bags
+
+-- Its public overlay API: our painter runs for every slot it draws, bags and bank alike.
+-- data = { bag, slot, info, itemLink }, valid during the call only.
+local function HookEllesmere()
+	local EUI = _G.EUI_Bags
+	if type(EUI) ~= "table" or type(EUI.RegisterItemOverlayIcon) ~= "function" then
+		return false
+	end
+	EUI.RegisterItemOverlayIcon("BagsNasty", function(button, data)
+		local itemID = data and type(data.info) == "table" and ns.Number(data.info.itemID) or nil
+		if not itemID and data and data.bag and data.slot and data.slot > 0 then
+			itemID = ItemAt(data.bag, data.slot)
+		end
+		Paint(TextureOn(button, button._textOverlay), itemID)
+	end)
+	return true
+end
+
+-- ----------------------------------------------------------------- Baganator
+
+-- Its corner widget API: onInit makes our texture for a button, onUpdate shows it or not.
+local function HookBaganator()
+	local B = _G.Baganator
+	local api = type(B) == "table" and B.API
+	if type(api) ~= "table" or type(api.RegisterCornerWidget) ~= "function" then
+		return false
+	end
+	local ok = pcall(api.RegisterCornerWidget, "Bags Nasty: Sell or Trash", "bagsnasty", function(texture, details)
+		local itemID = details and ns.Number(details.itemID)
+		if not itemID and details and type(details.itemLink) == "string" then
+			itemID = tonumber(details.itemLink:match("item:(%d+)"))
+		end
+		return Paint(texture, itemID)
+	end, function(button)
+		local texture = button:CreateTexture(nil, "OVERLAY")
+		texture:SetSize(SIZE, SIZE)
+		return texture
+	end, { corner = "top_right", priority = 1 })
+	Overlay.baganator = ok
+	return ok
+end
+
+-- ----------------------------------------------------------------- setup
+
+function Overlay.Setup()
+	Overlay.hooks = {
+		blizzard = HookBlizzard(),
+		ellesmere = HookEllesmere(),
+		baganator = HookBaganator(),
+	}
+	ns.Listen("SNAPSHOT_UPDATED", function()
+		Overlay.Refresh()
+		local B = _G.Baganator
+		if Overlay.baganator and type(B) == "table" and type(B.API) == "table"
+			and type(B.API.RequestItemButtonsRefresh) == "function" then
+			pcall(B.API.RequestItemButtonsRefresh)
+		end
+	end)
+end
