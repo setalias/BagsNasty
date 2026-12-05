@@ -1534,7 +1534,7 @@ test("item tooltips show the verdict, why and where to deliver", function()
 	local text = tip:Text()
 	has(text, "Maybe:|r Used for low level quest:\n    |cff808080[20] Arcanic Systems Manual|r", "indented")
 	hasnt(text, "Bags Nasty:")
-	has(text, "ReadyCheck-Waiting", "the icon says the verdict")
+	has(text, "media\\maybe", "the icon says the verdict")
 	has(text, "    Owen Thadd\n    Undercity")
 	for _, l in ipairs(tip.lines) do
 		if l.text:find("Owen Thadd", 1, true) or l.text:find("Undercity 73", 1, true) then
