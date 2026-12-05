@@ -9,7 +9,6 @@
 - Always keep: right-click an item in the verdict list, or hover it and type `/bn keep`. Again to undo. The tooltip says what Bags Nasty said before. Settings > Always keep lists every marked item, carried or not, with Remove and Clear all.
 - The verdict list and the minimap tooltip say what clearing gives you, e.g. "8 slots to free, 1g 20s from vendors".
 - At a vendor with something to sell, the verdict list opens beside the vendor and closes with it. Settings > Bags turns it off. Bags Nasty still never sells for you.
-- With a waypoint key set, tooltips of items with a place to go remind you of it, e.g. "Alt + W: waypoint".
 - A welcome tour on first login. `/bn welcome` or Settings > Tools shows it again.
 - `/bn report`: a short report on the last item you hovered (or right-click it in the list), with your always-keep marks, to paste into a GitHub issue.
 

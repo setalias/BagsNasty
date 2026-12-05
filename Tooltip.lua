@@ -16,7 +16,6 @@ ns.Tooltip = Tooltip
 
 local WHITE = { 0.9, 0.9, 0.9 }
 local GREY = { 0.7, 0.7, 0.7 }
-local HINT = { 0.4, 0.75, 1 } -- the waypoint key: a control, not a fact
 
 -- Short enough to keep on one line without widening the tooltip much: a quest name, an NPC
 -- with their title, a place. Long sentences still wrap.
@@ -82,26 +81,7 @@ function Tooltip.LinesFor(itemID)
 	for _, text in ipairs(info.lines) do
 		lines[#lines + 1] = { Tooltip.INDENT .. text, GREY[1], GREY[2], GREY[3], not Tooltip.Short(text) }
 	end
-	local hint = Tooltip.WaypointHint(itemID)
-	if hint then
-		lines[#lines + 1] = { Tooltip.INDENT .. hint, HINT[1], HINT[2], HINT[3], false }
-	end
 	return lines
-end
-
--- "Alt + W: waypoint", when a waypoint key is set and the key would find a place for this item
--- (a turn-in NPC or a creature to summon). Nothing when no key is set: the welcome tour and
--- Settings say how to pick one.
-function Tooltip.WaypointHint(itemID)
-	local key = ns.db and ns.db.wayKey
-	if not key or not ns.Waypoint then
-		return nil
-	end
-	local target = ns.Waypoint.Target(itemID)
-	if not target then
-		return nil
-	end
-	return ("%s: waypoint"):format(ns.Waypoint.Label(key))
 end
 
 local function IsCompare(tooltip)

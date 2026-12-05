@@ -2068,25 +2068,6 @@ test("a ? for an item whose quest in the log is complete, none while it is not",
 	eq(ns.Overlay.TextureFor(5001), ns.Overlay.TEXTURES.HERE, "complete: mark")
 end)
 
-test("the tooltip names the waypoint key when the item has a place to go", function()
-	local state = QuestWorld()
-	Mock.Put(state, 0, 1, 209847, 1, BOOK, { bound = true })
-	state.completed = { [1001] = true }
-	Mock.Put(state, 0, 2, 5001, 1, TOKEN)
-	local ns = Mock.Login(state)
-	local function Text(id)
-		local out = {}
-		for _, l in ipairs(ns.Tooltip.LinesFor(id) or {}) do
-			out[#out + 1] = l[1]
-		end
-		return table.concat(out, "\n")
-	end
-	hasnt(Text(209847), "waypoint", "no key set: no hint")
-	ns.db.wayKey = "ALT-W"
-	has(Text(209847), "    Alt + W: waypoint")
-	hasnt(Text(5001), "waypoint", "nowhere to go: no hint")
-end)
-
 print(("%d passed, %d failed"):format(passed, failed))
 if failed > 0 then
 	os.exit(1)
