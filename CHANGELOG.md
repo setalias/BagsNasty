@@ -13,7 +13,8 @@
 - Quest names show their level in the quest log's colors, e.g. [43] Storm, Earth, and Fire.
 - Sacred Mallet: says the Mallet of Zul'Farrak it makes summons Gahz'rilla, and follows the Gahz'rilla quest.
 - Tooltip details one per line: the quest name under its reason, the turn-in NPC, their location, each reputation reward, and what a summon calls up and where.
-- Factions you have not met yet are named when Bags Nasty knows them.
+- Every faction a Forever quest rewards is named, met or not.
+- An item for the other faction's repeatable quest (e.g. Troll Necklace Bounty) reads as not for you, instead of Keep.
 
 ## 1.0.0
 

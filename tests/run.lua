@@ -1115,6 +1115,26 @@ test("other quests leave out the same quest for another race, and quests you can
 	has(lines[2], "Errand")
 end)
 
+test("every faction a Forever quest rewards has a name, met or not", function()
+	local ns = Mock.Login(QuestWorld())
+	-- Every faction ID in QuestieDB's Forever quest rewards (data/Forever/foreverQuestDB.lua).
+	for _, id in ipairs({ 21, 47, 54, 59, 67, 68, 69, 70, 72, 76, 81, 87, 92, 93, 169, 270, 349, 369,
+		469, 470, 471, 509, 510, 529, 530, 576, 577, 589, 609, 729, 730, 749, 809, 889, 890, 909, 910 }) do
+		eq(type(ns.QuestData.FACTION_NAMES[id]), "string", "faction " .. id)
+	end
+end)
+
+test("a repeatable quest for the other faction is not yours", function()
+	local state = QuestWorld()
+	state.questieData.quests[2881] = { name = "Troll Necklace Bounty", questLevel = 45, requiredRaces = 4294967373,
+		specialFlags = 1, objectives = { nil, nil, { { 9259 } } }, reputationReward = { { 471, 25 } } }
+	Mock.Put(state, 0, 1, 9259, 5, { name = "Troll Tribal Necklace", quality = 1, sellPrice = 0, classID = 12 })
+	local ns = Mock.Login(state)
+	local v = Verdict(ns, 9259)
+	eq(v.decidedBy, "QUEST_NOT_FOR_YOU", "Alliance-only bounty, Horde character")
+	hasnt(table.concat(ns.Assess.Explain(v).lines, "\n"), "faction not met")
+end)
+
 test("quest levels take the quest log's colors", function()
 	local ns = Mock.Login(QuestWorld())
 	local colors = ns.Assess.QUEST_COLORS

@@ -411,6 +411,8 @@ QuestData.FACTION_NAMES = {
 	[576] = "Timbermaw Hold", [577] = "Everlook", [589] = "Wintersaber Trainers", [609] = "Cenarion Circle",
 	[729] = "Frostwolf Clan", [730] = "Stormpike Guard", [749] = "Hydraxian Waterlords", [809] = "Shen'dralar",
 	[889] = "Warsong Outriders", [890] = "Silverwing Sentinels", [910] = "Brood of Nozdormu",
+	[67] = "Horde", [469] = "Alliance", [70] = "Syndicate", [169] = "Steamwheedle Cartel",
+	[471] = "Wildhammer Clan", [909] = "Darkmoon Faire",
 }
 
 function QuestData.FactionName(factionID)

@@ -124,6 +124,16 @@ function Engine.QuestState(questID, ctx, settings, depth, seen)
 		end
 		return "NO_DATA"
 	end
+	-- Before repeatable and seasonal: an Alliance-only bounty is not yours to repeat as Horde.
+	local char = ctx.character or {}
+	local raceMask = not UNVERIFIED_RACES[char.raceID or 0] and ctx.RaceMask and ctx.RaceMask() or nil
+	if raceMask and Nonzero(q.requiredRaces) and not HasBit(q.requiredRaces, raceMask) then
+		return "NOT_FOR_YOU"
+	end
+	local classMask = ctx.ClassMask and ctx.ClassMask() or nil
+	if classMask and Nonzero(q.requiredClasses) and not HasBit(q.requiredClasses, classMask) then
+		return "NOT_FOR_YOU"
+	end
 	if q.clientRepeatable or HasBit(q.specialFlags, SPECIAL_REPEATABLE) or HasBit(q.questFlags, FLAG_DAILY)
 		or HasBit(q.questFlags, FLAG_WEEKLY) or HasBit(q.questFlags, FLAG_MONTHLY) then
 		return "REPEATABLE"
@@ -133,15 +143,6 @@ function Engine.QuestState(questID, ctx, settings, depth, seen)
 	end
 	if q.completed then
 		return "COMPLETED"
-	end
-	local char = ctx.character or {}
-	local raceMask = not UNVERIFIED_RACES[char.raceID or 0] and ctx.RaceMask and ctx.RaceMask() or nil
-	if raceMask and Nonzero(q.requiredRaces) and not HasBit(q.requiredRaces, raceMask) then
-		return "NOT_FOR_YOU"
-	end
-	local classMask = ctx.ClassMask and ctx.ClassMask() or nil
-	if classMask and Nonzero(q.requiredClasses) and not HasBit(q.requiredClasses, classMask) then
-		return "NOT_FOR_YOU"
 	end
 	for _, other in ipairs(type(q.exclusiveTo) == "table" and q.exclusiveTo or {}) do
 		if other ~= questID and ctx.Quest(other).completed then

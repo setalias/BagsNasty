@@ -497,7 +497,7 @@ function Assess.RewardLine(result)
 			if name then
 				parts[#parts + 1] = ("+ %d %s rep"):format(r[2], Esc(name))
 			else
-				parts[#parts + 1] = ("+ %d rep (faction not met yet)"):format(r[2])
+				parts[#parts + 1] = ("+ %d rep"):format(r[2])
 			end
 		end
 	end
