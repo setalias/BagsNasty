@@ -216,20 +216,6 @@ Assess.QUEST_COLORS = {
 	grey = "|cff808080",
 }
 
--- How many levels below you a quest stays green before it turns grey, by the classic rules
--- Forever's quest log follows. (UnitQuestTrivialLevelRange gives a much smaller range on Forever
--- and turned level 43 quests grey at 49 while the quest log showed them green.)
-local function GreenRange(level)
-	if level <= 5 then
-		return 5
-	elseif level <= 39 then
-		return 5 + math.floor(level / 10)
-	elseif level <= 59 then
-		return 1 + math.floor(level / 5)
-	end
-	return 9
-end
-
 -- The quest log's color for a quest of this level, seen by a character of that level.
 function Assess.QuestColor(questLevel, level)
 	local diff = questLevel - level
@@ -239,7 +225,7 @@ function Assess.QuestColor(questLevel, level)
 		return Assess.QUEST_COLORS.orange
 	elseif diff >= -2 then
 		return Assess.QUEST_COLORS.yellow
-	elseif -diff <= GreenRange(level) then
+	elseif not ns.Engine.IsTrivial(questLevel, level) then
 		return Assess.QUEST_COLORS.green
 	end
 	return Assess.QUEST_COLORS.grey

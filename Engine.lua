@@ -19,7 +19,7 @@
 --   CLOSED      out of reach for good, proven by the character's own progress (why: exclusive,
 --               breadcrumb, expired, maxlevel, prereq)
 --   NO_DATA     QuestieDB does not know it
---   OUTLEVELED  open, but at least `outleveledThreshold` levels below the character
+--   OUTLEVELED  open, but grey in the quest log for the character (classic level ranges)
 --   OPEN        anything else: a quest still ahead
 
 local _, ns = ...
@@ -34,7 +34,7 @@ for i, action in ipairs(Engine.ORDER) do
 end
 
 Engine.DEFAULTS = {
-	outleveledThreshold = 10, -- levels below the character; 0 turns the rule off
+	outleveledThreshold = 10, -- 0 turns off outleveled quests; also how far below you bound quest gear is old
 }
 
 local CLASS_QUEST = 12
@@ -85,6 +85,31 @@ local function Nonzero(v)
 	return type(v) == "number" and v ~= 0
 end
 
+-- A quest level QuestieDB really gives: it writes 0 for none and -1 for "your own level".
+local function Level(v)
+	return type(v) == "number" and v > 0 and v or nil
+end
+
+-- How many levels below you a quest stays green before it turns grey, by the classic rules
+-- Forever's quest log follows. Not UnitQuestTrivialLevelRange: on Forever that gives a much
+-- smaller range than the quest log uses (a level 43 quest read grey at 49 while the log showed
+-- it green).
+function Engine.GreenRange(level)
+	if level <= 5 then
+		return 5
+	elseif level <= 39 then
+		return 5 + math.floor(level / 10)
+	elseif level <= 59 then
+		return 1 + math.floor(level / 5)
+	end
+	return 9
+end
+
+-- Grey in the quest log: too low to be worth much to a character of this level.
+function Engine.IsTrivial(questLevel, level)
+	return level - questLevel > Engine.GreenRange(level)
+end
+
 -- -------------------------------------------------------------------- quest state
 
 function Engine.QuestState(questID, ctx, settings, depth, seen)
@@ -133,7 +158,7 @@ function Engine.QuestState(questID, ctx, settings, depth, seen)
 		return "CLOSED", "expired"
 	end
 	local level = char.level
-	if Nonzero(q.requiredMaxLevel) and level and level > q.requiredMaxLevel then
+	if Level(q.requiredMaxLevel) and level and level > q.requiredMaxLevel then
 		return "CLOSED", "maxlevel"
 	end
 	-- A prerequisite that is closed closes this quest too. One that is only race/class-locked
@@ -162,8 +187,9 @@ function Engine.QuestState(questID, ctx, settings, depth, seen)
 		end
 		seen[questID] = nil
 	end
+	-- Outleveled means grey in the quest log, so the tooltip and the log never disagree.
 	local threshold = (settings or Engine.DEFAULTS).outleveledThreshold or 0
-	if threshold > 0 and level and Nonzero(q.questLevel) and q.questLevel <= level - threshold then
+	if threshold > 0 and level and Level(q.questLevel) and Engine.IsTrivial(q.questLevel, level) then
 		return "OUTLEVELED"
 	end
 	return "OPEN"
@@ -397,8 +423,8 @@ function Engine.Assess(item, ctx, settings)
 				role = role,
 				state = state,
 				why = why,
-				questLevel = Nonzero(q.questLevel) and q.questLevel or nil,
-				requiredLevel = Nonzero(q.requiredLevel) and q.requiredLevel or nil,
+				questLevel = Level(q.questLevel),
+				requiredLevel = Level(q.requiredLevel),
 				reputationReward = q.reputationReward,
 				classQuest = Nonzero(q.requiredClasses),
 			}

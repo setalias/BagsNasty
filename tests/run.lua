@@ -774,6 +774,28 @@ test("the same book is kept while its quest is still at your level, and Alliance
 	has(table.concat(ns.Assess.TurninLine(v), "\n"), "Garion Wendell (Librarian)\nStormwind City")
 end)
 
+test("outleveled means grey in the quest log, nothing else", function()
+	local function At(questLevel)
+		local state = QuestWorld()
+		state.questieData.quests[78145].questLevel = questLevel
+		Mock.Put(state, 0, 1, 209847, 1, BOOK, { bound = true })
+		local ns = Mock.Login(state)
+		local v = Verdict(ns, 209847)
+		return v, ns.Assess.Explain(v)
+	end
+	-- The test character is 49: green down to 39, grey from 38.
+	eq(At(39).decidedBy, "FUTURE_QUEST_REQUIRED", "level 39 is still green at 49")
+	eq(At(38).decidedBy, "QUEST_OUTLEVELED", "level 38 is grey at 49")
+	-- QuestieDB writes -1 for a quest at your own level: never outleveled, no "[-1]".
+	local v, info = At(-1)
+	eq(v.decidedBy, "FUTURE_QUEST_REQUIRED")
+	hasnt(info.why, "[-1]")
+	has(info.why, "\"Arcanic Systems Manual\"")
+	v, info = At(0)
+	eq(v.decidedBy, "FUTURE_QUEST_REQUIRED")
+	hasnt(info.why, "[0]")
+end)
+
 test("outleveled can be turned off", function()
 	local state = QuestWorld()
 	state.savedDB = { version = 1, outleveledThreshold = 0 }
