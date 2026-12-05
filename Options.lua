@@ -183,12 +183,12 @@ function Options.Create()
 	end
 
 	-- The waypoint key picker. Left-click, then press a key (or a combo like Alt + W, or a
-	-- modifier on its own). Escape cancels, right-click clears. Mouse buttons are never keys.
+	-- modifier on its own, or a modifier + mouse click). Escape cancels, a bare right-click clears.
 	local function keyPicker(help)
 		local W = ns.Waypoint
 		local b = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
 		b:SetSize(220, 24)
-		b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+		b:RegisterForClicks("LeftButtonUp", "RightButtonUp", "MiddleButtonUp")
 		local hint = content:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
 		hint:SetWidth(WIDE - 30)
 		hint:SetJustifyH("LEFT")
@@ -212,9 +212,18 @@ function Options.Create()
 			ns.Print("Waypoint key: " .. W.Label(combo) .. ". Hover an item and press it.")
 		end
 		b:SetScript("OnClick", function(_, button)
+			-- While capturing, a click with a modifier held is the key ("Alt + Left click").
+			local click = capturing and W.ClickCombo(button)
+			if click then
+				save(click)
+				return
+			end
 			if button == "RightButton" then
 				db.wayKey = nil
 				stop()
+				return
+			end
+			if capturing or button ~= "LeftButton" then
 				return
 			end
 			if InCombatLockdown() then
@@ -320,7 +329,10 @@ function Options.Create()
 		.. "creature it summons). Uses TomTom's arrow if you have TomTom, otherwise a pin on your map.\n"
 		.. "The key only does this while an item tooltip is showing, out of combat. The rest of the time "
 		.. "it does its normal job, so even W is safe to use.\n"
-		.. "Left-click to set it, then press a key or a combination like Alt + W. Right-click to clear it.")
+		.. "Left-click to set it, then press a key, a combination like Alt + W, or a modifier with a mouse "
+		.. "click like Alt + Left click. Escape cancels. Right-click to clear it.\n"
+		.. "A click still does its usual job too (Shift + Left click links the item in chat), so Alt is "
+		.. "the safest modifier for clicks.")
 
 	header("Spec names")
 	text("GameFontDisableSmall", "Forever does not tell addons what your two spec slots are. Name them so "

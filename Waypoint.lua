@@ -106,8 +106,30 @@ end
 -- ----------------------------------------------------------------- the waypoint key
 
 local MODIFIERS = { LALT = "ALT", RALT = "ALT", LCTRL = "CTRL", RCTRL = "CTRL", LSHIFT = "SHIFT", RSHIFT = "SHIFT" }
-local NAMES = { ALT = "Alt", CTRL = "Ctrl", SHIFT = "Shift" }
+local NAMES = { ALT = "Alt", CTRL = "Ctrl", SHIFT = "Shift",
+	BUTTON1 = "Left click", BUTTON2 = "Right click", BUTTON3 = "Middle click" }
 Waypoint.MODIFIERS = MODIFIERS
+
+-- Mouse buttons, as click handlers and GLOBAL_MOUSE_DOWN name them, to binding names.
+local BUTTONS = { LeftButton = "BUTTON1", RightButton = "BUTTON2", MiddleButton = "BUTTON3" }
+Waypoint.BUTTONS = BUTTONS
+
+-- A mouse click as a combo, only with a modifier held ("ALT-BUTTON1"). A bare click is never a key.
+function Waypoint.ClickCombo(button)
+	local name = BUTTONS[button]
+	if not name then
+		return nil
+	end
+	local combo = Waypoint.Combo(name)
+	if combo == name then
+		return nil
+	end
+	return combo
+end
+
+local function IsClick(combo)
+	return type(combo) == "string" and combo:find("BUTTON%d$") ~= nil
+end
 
 local function Down(fn)
 	return type(fn) == "function" and fn() == true
@@ -152,6 +174,7 @@ local function Stop()
 	if listener then
 		listener.itemID = nil
 		listener:EnableKeyboard(false)
+		listener:UnregisterEvent("GLOBAL_MOUSE_DOWN")
 		listener:Hide()
 	end
 end
@@ -165,7 +188,12 @@ function Waypoint.Watch(tooltip, itemID)
 	end
 	listener.itemID = itemID
 	listener:Show()
-	listener:EnableKeyboard(true)
+	if IsClick(key) then
+		-- The click still reaches whatever is under the mouse; we only hear about it.
+		listener:RegisterEvent("GLOBAL_MOUSE_DOWN")
+	else
+		listener:EnableKeyboard(true)
+	end
 end
 
 function Waypoint.Setup()
@@ -181,6 +209,11 @@ function Waypoint.Setup()
 			self:SetPropagateKeyboardInput(not hit)
 		end
 		if hit then
+			Waypoint.ForItem(self.itemID)
+		end
+	end)
+	listener:SetScript("OnEvent", function(self, _, button)
+		if self.itemID and not InCombat() and Waypoint.ClickCombo(button) == ns.db.wayKey then
 			Waypoint.ForItem(self.itemID)
 		end
 	end)

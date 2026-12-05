@@ -38,7 +38,7 @@ Seen each time you open it, per character. A bank you have never opened is "not 
 Game Menu > Options > AddOns > Bags Nasty, or click the minimap button. Turn tooltips, low level quests and auction suggestions on or off, and name your spec slots.
 
 ### Waypoint to the turn-in
-Pick a key in the settings, then press it while hovering a quest item to set a waypoint on the NPC who takes it (or the creature it summons). Uses TomTom when installed, otherwise the game's own map pin.
+Pick a key, or a modifier + mouse click like Alt + Left click, in the settings, then press it while hovering a quest item to set a waypoint on the NPC who takes it (or the creature it summons). Uses TomTom when installed, otherwise the game's own map pin.
 
 ### Stays out of the way
 Reads nothing in combat, and its tooltip lines sit at the bottom of the tooltip.

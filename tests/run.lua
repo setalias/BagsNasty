@@ -1220,6 +1220,40 @@ test("nothing takes the keyboard on login, or while hovering with a waypoint key
 	eq(#Mock.KeyboardTraps(), 0)
 end)
 
+test("a modifier + mouse click can be the waypoint key, a bare click never", function()
+	local state = QuestWorld()
+	state.held = {}
+	Mock.Put(state, 0, 1, 5001, 1, TOKEN)
+	local ns = Mock.Login(state)
+	local W = ns.Waypoint
+	eq(W.ClickCombo("LeftButton"), nil, "bare left click is not a key")
+	state.held.alt = true
+	eq(W.ClickCombo("LeftButton"), "ALT-BUTTON1")
+	eq(W.ClickCombo("MiddleButton"), "ALT-BUTTON3")
+	state.held.ctrl = true
+	eq(W.ClickCombo("RightButton"), "ALT-CTRL-BUTTON2")
+	eq(W.Label("ALT-CTRL-BUTTON2"), "Alt + Ctrl + Right click")
+	state.held.ctrl = nil
+
+	local hits = {}
+	local real = W.ForItem
+	W.ForItem = function(itemID)
+		hits[#hits + 1] = itemID
+	end
+	ns.db.wayKey = "ALT-BUTTON1"
+	W.Watch(_G.GameTooltip, 5001)
+	local listener = _G.BagsNastyWaypointKey
+	eq(rawget(listener, "keyboard"), false, "a click key does not take the keyboard")
+	eq(listener.events.GLOBAL_MOUSE_DOWN, true, "hears clicks while hovering")
+	Mock.Fire("GLOBAL_MOUSE_DOWN", "RightButton")
+	eq(#hits, 0, "other clicks do nothing")
+	Mock.Fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+	eq(hits[1], 5001, "Alt + Left click sets the waypoint")
+	W.Stop()
+	eq(listener.events.GLOBAL_MOUSE_DOWN, nil, "stops hearing clicks when the tooltip goes")
+	W.ForItem = real
+end)
+
 test("quest levels take the quest log's colors", function()
 	local ns = Mock.Login(QuestWorld())
 	local colors = ns.Assess.QUEST_COLORS

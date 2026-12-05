@@ -193,8 +193,15 @@ local function Install(state)
 	_G.InCombatLockdown = function()
 		return state.combat
 	end
+	local held = state.held or {}
 	_G.IsControlKeyDown = function()
-		return false
+		return held.ctrl == true
+	end
+	_G.IsAltKeyDown = function()
+		return held.alt == true
+	end
+	_G.IsShiftKeyDown = function()
+		return held.shift == true
 	end
 	_G.time = os.time
 	_G.GetTime = function()
