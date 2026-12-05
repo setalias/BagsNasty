@@ -1151,6 +1151,8 @@ test("an options panel under AddOns, a minimap button and the compartment entry 
 	Mock.settings.opened = nil
 	_G.BagsNasty_OnCompartmentClick()
 	eq(Mock.settings.opened, "Bags Nasty", "the compartment opens the panel too")
+	button.scripts.OnClick(button, "RightButton")
+	eq(_G.BagsNastyVerdicts and _G.BagsNastyVerdicts.shown, true, "right-click opens the verdict window")
 	ns.Commands.Run("minimap")
 	eq(button.shown, false, "/bn minimap hides it")
 	eq(ns.db.minimapHide, true)
@@ -1163,6 +1165,25 @@ test("turning off Sell on auction makes Sell say vendor", function()
 	local result = { action = "VENDOR" }
 	ns.Assess.MarkAuction(result, { itemID = 1, sellPrice = 100 })
 	eq(result.auction, nil)
+end)
+
+test("the verdict window lists the most urgent verdicts first, in plain words", function()
+	local state = QuestWorld()
+	state.completed = { [1001] = true }
+	Mock.Put(state, 0, 1, 5001, 1, TOKEN)
+	Mock.Put(state, 0, 2, 209847, 1, BOOK, { bound = true })
+	local ns = Mock.Login(state)
+	local data = ns.Verdicts.Build(ns.ScanNow("test"))
+	eq(data.sections[1].action, "DISCARD", "Trash first")
+	eq(data.sections[2].action, "REVIEW", "then Maybe")
+	local row = data.sections[1].rows[1]
+	eq(row.itemID, 5001)
+	eq(row.where, "Bags")
+	hasnt(row.why, "|c", "no color codes in the table")
+	hasnt(row.why, "\n", "one line per row")
+	has(data.counts, "1 Trash")
+	ns.Verdicts.Show() -- builds the frames; must not error
+	eq(_G.BagsNastyVerdicts.shown, true)
 end)
 
 test("quest levels take the quest log's colors", function()

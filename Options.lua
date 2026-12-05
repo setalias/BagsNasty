@@ -262,7 +262,7 @@ function Options.Create()
 	header("Tools")
 	buttons({
 		{ label = "Verdict list", width = 130, x = 0, onClick = function()
-			ns.Commands.Export()
+			ns.Verdicts.Show()
 		end },
 		{ label = "Rescan bags", width = 130, x = 140, onClick = function()
 			ns.ScanNow("options")
@@ -271,15 +271,20 @@ function Options.Create()
 		{ label = "Diagnostics", width = 130, x = 280, onClick = function()
 			ns.Commands.Diag()
 		end },
+		{ label = "Export as text", width = 130, x = 420, onClick = function()
+			ns.Commands.Export()
+		end },
 	})
-	text("GameFontDisableSmall", "Verdict list: every verdict with its reason, as text you can copy. "
+	text("GameFontDisableSmall", "Verdict list: a table of every item Bags Nasty judged, most urgent first. "
+		.. "Export as text: the same, plus your bags, bank and quests, as text you can copy. "
 		.. "Diagnostics: what the game and your other addons report, for bug reports.")
 
 	header("Commands")
 	text("GameFontHighlight",
 		"/bn    Summary of your bags and quest log\n"
 		.. "/bn options    Open this panel\n"
-		.. "/bn export    The verdict list\n"
+		.. "/bn list    The verdict list\n"
+		.. "/bn export    Everything as copyable text\n"
 		.. "/bn tooltip on|off    Verdicts on item tooltips\n"
 		.. "/bn spec 1 resto    Name a spec slot\n"
 		.. "/bn minimap    Show or hide the minimap button\n"
@@ -361,7 +366,7 @@ function Options.CreateMinimap()
 	b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
 	b:SetScript("OnClick", function(_, button)
 		if button == "RightButton" then
-			ns.Commands.Export()
+			ns.Verdicts.Show()
 		else
 			Options.Open()
 		end

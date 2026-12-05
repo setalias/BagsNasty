@@ -55,6 +55,7 @@ Type `/bn` for a summary, or `/bn export` for the full list.
 | `/bn` | Summary of your bags, quest log and verdicts |
 | `/bn options` | Open the settings panel |
 | `/bn minimap` | Show or hide the minimap button |
+| `/bn list` | Table of every verdict, most urgent first (or right-click the minimap button) |
 | `/bn export` | Every verdict, then a copyable list of your bags, bank and quests |
 | `/bn tooltip on` / `off` | Verdict lines on item tooltips |
 | `/bn spec 1 resto` | Name a spec slot (`/bn spec 2 clear` forgets it) |

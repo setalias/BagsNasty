@@ -133,6 +133,7 @@ function Commands.Help()
 	ns.Print(("version %s. Commands:"):format(ns.Version()))
 	ns.Print("/bn - summary of your bags and quest log")
 	ns.Print("/bn options - settings (also Options > AddOns > Bags Nasty, or the minimap button)")
+	ns.Print("/bn list - table of verdicts (also right-click the minimap button)")
 	ns.Print("/bn export - verdicts plus a copyable list of your bags, bank and quests")
 	ns.Print("/bn tooltip on|off - verdict lines on item tooltips")
 	ns.Print("/bn spec 1 resto - name your spec slots (spec 1 and spec 2)")
@@ -171,6 +172,9 @@ local ROUTES = {
 		ns.Options.Open()
 	end,
 	minimap = Commands.Minimap,
+	list = function()
+		ns.Verdicts.Show()
+	end,
 	help = Commands.Help,
 }
 

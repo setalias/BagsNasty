@@ -24,6 +24,7 @@ Export.lua
 Diagnostics.lua
 Harvest.lua
 Window.lua
+Verdicts.lua
 Tooltip.lua
 Commands.lua
 Options.lua
