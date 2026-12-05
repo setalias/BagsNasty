@@ -283,9 +283,8 @@ function Options.Create()
 			return y - 32
 		end,
 	})
-	text("GameFontHighlight", "Tells you which quest items to keep and which to dump. Hover an item to see "
-		.. "Keep, Use, Maybe, Sell or Trash, and why. Bags Nasty only suggests: it never sells, deletes, "
-		.. "or moves.")
+	text("GameFontHighlight", "Which quest items to keep, which to dump. Hover over an item to see details "
+		.. "and turn in information.")
 
 	header("Tooltips")
 	check("Show verdicts on item tooltips",
