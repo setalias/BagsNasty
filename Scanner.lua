@@ -1,6 +1,6 @@
 -- Scanner: the one module that reads inventory, bank, quest log and character state. It turns
--- the game's answers into a snapshot, a plain table that the rest of the addon (and later the
--- decision engine) reads without touching the game.
+-- the game's answers into a snapshot, a plain table that the rest of the addon (Assess and the
+-- engine included) reads without touching the game. All game calls go through Compat.
 --
 -- snapshot = {
 --   generation, time,
@@ -211,6 +211,7 @@ end
 
 -- -------------------------------------------------------------------- build
 
+-- Reads everything once and returns a new snapshot (shape at the top of this file).
 function Scanner.Build()
 	generation = generation + 1
 	local Compat = ns.Compat
