@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.2
 
 ### New
 - Settings panel: Game Menu > Options > AddOns > Bags Nasty, the minimap button, the AddOn Compartment or `/bn options`. Tooltips, low level quests, Sell on auction, the waypoint key, spec names and the minimap button.
