@@ -1250,12 +1250,53 @@ test("a turn-in NPC that walks a path: point at the middle of the path and say i
 	eq(t.patrols, true)
 	eq(t.x, 47.86, "the path point nearest the middle, not the spawn at the east end")
 	eq(t.y, 87.455)
+	eq(ns.Assess.TurninLine({ turnin = t, quests = {} })[2], "Desolace 47.9, 87.5 (walks around)")
+	has(ns.Waypoint.Hint(t), "It walks a path")
 	-- A short shuffle around the spawn is not a walk.
 	state.questieData.npcs[13717].waypoints = { [405] = { { { 50.42, 86.65 }, { 50.9, 87.1 } } } }
 	ns = Mock.Login(state)
 	t = ns.QuestData.Turnin(7067, "Horde")
 	eq(t.patrols, false)
 	eq(t.x, 50.42)
+end)
+
+test("a turn-in NPC in several spots: no coordinates until you are in the zone, then the nearest", function()
+	local state = QuestWorld()
+	state.areas[10] = "Duskwood"
+	state.questieData.uiMaps = { [10] = 1431 }
+	state.questieData.npcs[3000].zoneID = 10
+	state.questieData.npcs[3000].spawns = { [10] = { { 73.0, 46.0 }, { 20.0, 60.0 }, { 75.0, 70.0 } } }
+	local ns = Mock.Login(state)
+	local here = ns.QuestData.Here(ns.QuestData.Turnin(1007, "Horde"))
+	eq(here.spotCount, 3)
+	eq(here.nearest, nil)
+	local result = { turnin = ns.QuestData.Turnin(1007, "Horde"), quests = {} }
+	eq(ns.Assess.TurninLine(result)[2], "Duskwood (3 spots)", "no single point that would mislead")
+	has(ns.Waypoint.Hint(here), "It stands in 3 spots: this is one. Set it again in Duskwood for the nearest.")
+	state.position = { 1431, 0.22, 0.58 }
+	state.zone = "Duskwood"
+	here = ns.QuestData.Here(result.turnin)
+	eq(here.x, 20.0, "the spot nearest the player")
+	eq(here.nearest, true)
+	has(ns.Assess.TurninLine(result)[2], "Duskwood 20.0, 60.0 (nearest of 3 spots) |cff66d966(you are here)")
+	eq(ns.Waypoint.Hint(here), "")
+end)
+
+test("a turn-in NPC in several zones: use the one you are in, else name the other", function()
+	local state = QuestWorld()
+	state.areas[12], state.areas[215] = "Elwynn Forest", "Mulgore"
+	state.questieData.uiMaps = { [12] = 1429, [215] = 1412 }
+	state.questieData.npcs[3000].zoneID = 12
+	state.questieData.npcs[3000].spawns = { [12] = { { 41.0, 69.0 } }, [215] = { { 37.0, 38.0 } } }
+	local ns = Mock.Login(state)
+	local result = { turnin = ns.QuestData.Turnin(1007, "Horde"), quests = {} }
+	eq(ns.Assess.TurninLine(result)[2], "Elwynn Forest 41.0, 69.0 (also in Mulgore)")
+	state.position = { 1412, 0.4, 0.4 }
+	state.zone = "Mulgore"
+	local here = ns.QuestData.Here(result.turnin)
+	eq(here.zone, "Mulgore")
+	eq(here.x, 37.0)
+	has(ns.Assess.TurninLine(result)[2], "Mulgore 37.0, 38.0 |cff66d966(you are here)")
 end)
 
 test("export puts a multi-line sentence on one line", function()

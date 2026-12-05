@@ -22,22 +22,22 @@ function Waypoint.Target(itemID)
 		return nil, "Bags Nasty has no location for that item."
 	end
 	-- Who takes it in, unless the item only leads to the quest (a piece or a summoning item).
-	local t = result.turnin
+	local t = ns.QuestData.Here(result.turnin)
 	if t and t.name and ns.Assess.TurninLine(result) then
 		if not (t.x and t.zoneID) then
 			return nil, ("%s has no map location (inside an instance?)."):format(t.name)
 		end
-		return { title = t.name, zone = t.zone, zoneID = t.zoneID, x = t.x, y = t.y, patrols = t.patrols }
+		return { title = t.name, zone = t.zone, zoneID = t.zoneID, x = t.x, y = t.y, place = t }
 	end
 	-- What it summons, or what the item it makes summons.
 	local QD = ns.QuestData
 	local summon = QD.Summon(itemID) or QD.Summon(QD.Product(itemID) or 0)
-	local who = summon and summon.npc and QD.Creature(summon.npc)
+	local who = summon and summon.npc and QD.Here(QD.Creature(summon.npc))
 	if who then
 		if not (who.x and who.zoneID) then
 			return nil, ("%s has no map location (inside an instance?)."):format(who.name)
 		end
-		return { title = who.name, zone = who.zone, zoneID = who.zoneID, x = who.x, y = who.y, patrols = who.patrols }
+		return { title = who.name, zone = who.zone, zoneID = who.zoneID, x = who.x, y = who.y, place = who }
 	end
 	return nil, "Bags Nasty has no location for that item."
 end
@@ -67,6 +67,28 @@ local function WithTomTom(mapID, x, y, title)
 	return (pcall(tt.AddWaypoint, tt, mapID, x / 100, y / 100, { title = title, from = "Bags Nasty" }))
 end
 
+-- What to know about the point, after the chat line: it walks, it stands in several spots or
+-- several zones. "" when the point is exact.
+function Waypoint.Hint(t)
+	local out = ""
+	if type(t) ~= "table" then
+		return out
+	end
+	if t.patrols then
+		out = out .. " It walks a path, so this is the middle of it: look around."
+	end
+	if t.spotCount and not t.nearest then
+		out = out .. (" It stands in %d spots: this is one. Set it again in %s for the nearest.")
+			:format(t.spotCount, ns.EscapeText(t.zone or "that zone"))
+	end
+	if t.alsoIn then
+		out = out .. (" It is also in %s."):format(ns.EscapeText(t.alsoIn))
+	elseif (t.alsoCount or 0) > 1 then
+		out = out .. (" It is also in %d other zones: set it again there for that one."):format(t.alsoCount)
+	end
+	return out
+end
+
 -- Set a waypoint for an item. Returns true when one was set; says what happened in chat.
 function Waypoint.ForItem(itemID)
 	if InCombat() then
@@ -94,8 +116,7 @@ function Waypoint.ForItem(itemID)
 		ns.Print(("The game would not take a waypoint for %s."):format(ns.EscapeText(place)))
 		return false
 	end
-	local walks = target.patrols and " It walks a path, so this is the middle of it: look around." or ""
-	ns.Print(("Waypoint set (%s): %s.%s"):format(how, ns.EscapeText(place), walks))
+	ns.Print(("Waypoint set (%s): %s.%s"):format(how, ns.EscapeText(place), Waypoint.Hint(target.place)))
 	return true
 end
 

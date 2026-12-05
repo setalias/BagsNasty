@@ -450,6 +450,16 @@ local function Install(state)
 		GetAreaInfo = function(areaID)
 			return state.areas and state.areas[areaID]
 		end,
+		-- state.position = { mapID, x, y } (0 to 1): the player stands on that map.
+		GetPlayerMapPosition = function(mapID)
+			local p = state.position
+			if not p or p[1] ~= mapID then
+				return nil
+			end
+			return { GetXY = function()
+				return p[2], p[3]
+			end }
+		end,
 	}
 	_G.ITEM_SPELL_TRIGGER_ONUSE = "Use:"
 	_G.C_TooltipInfo = {
@@ -560,6 +570,13 @@ function Mock.InstallQuestie(state, data)
 			end
 			return false, "contract " .. contract
 		end,
+		Support = {
+			Get = function(name)
+				if name == "ZoneDB" then
+					return { private = { areaIdToUiMapId = data.uiMaps or {} } }
+				end
+			end,
+		},
 		Enum = {
 			raceMaskById = data.raceMaskById or { [2] = 2, [5] = 16, [1] = 1 },
 			factionRaceMasks = data.factionRaceMasks or { Alliance = 77, Horde = 178 },

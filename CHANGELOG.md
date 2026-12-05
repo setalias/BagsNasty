@@ -3,7 +3,10 @@
 ## Unreleased
 
 ### Fixed
-- Waypoints to NPCs who walk a path (like the Centaur Pariah in Desolace) now point at the middle of the path instead of where the walk starts, and the tooltip says "(walks around)".
+- Turn-in and summon locations no longer trust a single map point when QuestieDB knows better:
+  - NPCs who walk a path (21 turn-in NPCs, like the Centaur Pariah in Desolace) point at the middle of the path and say "(walks around)".
+  - NPCs who stand in several spots (like Night Watch Guards in Duskwood) show no coordinates until you are in that zone, then the nearest spot.
+  - NPCs in several zones (festival NPCs, the Darkmoon Faire) use the zone you are in, otherwise say where else they are.
 
 ## 1.0.4
 

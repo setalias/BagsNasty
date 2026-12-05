@@ -310,52 +310,192 @@ function QuestData.Summon(itemID)
 	return data and data.summons and data.summons[itemID] or nil
 end
 
--- Where to look for an NPC: zoneID, x, y and whether it walks a path.
--- QuestieDB lists spawns per zone and, for NPCs that walk, a path ("waypoints") per zone. A
--- walker's spawn is only where its path starts, so point at the path's middle instead: the path
--- point nearest the centre of the area it covers. Short shuffles (under PATROL_SPAN) are ignored.
-local PATROL_SPAN = 1.5
+-- Where to look for an NPC. QuestieDB lists spawn points per zone and, for NPCs that walk, a
+-- path ("waypoints") per zone. Three things make a single point wrong:
+-- * A walker's spawn is only where its path starts: point at the path's middle instead (the
+--   path point nearest the centre of the area it covers). Short shuffles (under SPREAD) are
+--   ignored.
+-- * Some NPCs stand in several spots in a zone (nine Night Watch Guards): keep them all and pick
+--   the nearest once the player is in that zone (QuestData.Here).
+-- * Some stand in several zones (festival NPCs, the Darkmoon Faire): keep them all and use the
+--   zone the player is in (QuestData.Here).
+local SPREAD = 1.5
+
+local function Valid(points)
+	local out = {}
+	for _, pt in ipairs(type(points) == "table" and points or {}) do
+		local x, y = type(pt) == "table" and Number(pt[1]), type(pt) == "table" and Number(pt[2])
+		if x and y and x >= 0 and y >= 0 then
+			out[#out + 1] = { x, y }
+		end
+	end
+	return out
+end
+
+local function Span(points)
+	local minX, maxX, minY, maxY = math.huge, -math.huge, math.huge, -math.huge
+	for _, pt in ipairs(points) do
+		minX, maxX = math.min(minX, pt[1]), math.max(maxX, pt[1])
+		minY, maxY = math.min(minY, pt[2]), math.max(maxY, pt[2])
+	end
+	return math.max(maxX - minX, maxY - minY), (minX + maxX) / 2, (minY + maxY) / 2
+end
+
+local function Nearest(points, x, y)
+	local best, bx, by
+	for _, pt in ipairs(points) do
+		local d = (pt[1] - x) ^ 2 + (pt[2] - y) ^ 2
+		if not best or d < best then
+			best, bx, by = d, pt[1], pt[2]
+		end
+	end
+	return bx, by
+end
+
+-- One zone's spot: { x, y, patrols, spots } (spots only when they are far apart), or nil when the
+-- NPC is inside an instance there (QuestieDB writes -1, -1).
+local function Spot(points, paths)
+	local spawns = Valid(points)
+	if #spawns == 0 then
+		return nil
+	end
+	local spot = { x = spawns[1][1], y = spawns[1][2], patrols = false }
+	if #spawns > 1 and Span(spawns) >= SPREAD then
+		spot.spots = spawns
+		return spot
+	end
+	local walk = {}
+	for _, path in ipairs(type(paths) == "table" and paths or {}) do
+		for _, pt in ipairs(Valid(path)) do
+			walk[#walk + 1] = pt
+		end
+	end
+	if #walk > 0 then
+		walk[#walk + 1] = spawns[1]
+		local span, cx, cy = Span(walk)
+		if span >= SPREAD then
+			spot.x, spot.y = Nearest(walk, cx, cy)
+			spot.patrols = true
+		end
+	end
+	return spot
+end
+
+-- zoneID, x, y, patrols, spots, zones. zones (every zone it stands in, by zoneID) only when there
+-- are more than one.
 local function Place(spawns, waypoints, zoneID)
-	local points = type(spawns) == "table" and spawns[zoneID]
-	if type(spawns) == "table" and type(points) ~= "table" then
-		-- No spawn in the NPC's own zone: use the zone the spawn is listed under.
-		local spawnZone
-		spawnZone, points = next(spawns)
-		zoneID = Number(spawnZone) or zoneID
+	if type(spawns) ~= "table" then
+		return zoneID, nil, nil, false
 	end
-	local x, y
-	if type(points) == "table" and type(points[1]) == "table" then
-		x, y = Number(points[1][1]), Number(points[1][2])
+	waypoints = type(waypoints) == "table" and waypoints or {}
+	local zones, count = {}, 0
+	for zid, points in pairs(spawns) do
+		zid = Number(zid)
+		local spot = zid and Spot(points, waypoints[zid])
+		if spot then
+			zones[zid], count = spot, count + 1
+		end
 	end
-	if not x or x < 0 or not y or y < 0 then
-		return zoneID, nil, nil, false -- inside an instance: QuestieDB writes -1, -1
+	if not zones[zoneID] then
+		-- No spawn in the NPC's own zone: use the lowest zone a spawn is listed under.
+		local first
+		for zid in pairs(zones) do
+			first = (not first or zid < first) and zid or first
+		end
+		if not first then
+			-- Inside an instance only: keep the zone the spawn is listed under, without a point.
+			return Number(next(spawns)) or zoneID, nil, nil, false
+		end
+		zoneID = first
 	end
-	local paths = type(waypoints) == "table" and waypoints[zoneID]
-	if type(paths) ~= "table" then
-		return zoneID, x, y, false
+	local spot = zones[zoneID]
+	return zoneID, spot.x, spot.y, spot.patrols, spot.spots, count > 1 and zones or nil
+end
+
+local function AreaName(zoneID)
+	if zoneID and zoneID ~= 0 and type(C_Map) == "table" and type(C_Map.GetAreaInfo) == "function" then
+		local ok, name = pcall(C_Map.GetAreaInfo, zoneID)
+		return ok and String(name) or nil
 	end
-	local all, minX, maxX, minY, maxY = {}, x, x, y, y
-	for _, path in ipairs(paths) do
-		for _, pt in ipairs(type(path) == "table" and path or {}) do
-			local px, py = type(pt) == "table" and Number(pt[1]), type(pt) == "table" and Number(pt[2])
-			if px and py and px >= 0 and py >= 0 then
-				all[#all + 1] = { px, py }
-				minX, maxX = math.min(minX, px), math.max(maxX, px)
-				minY, maxY = math.min(minY, py), math.max(maxY, py)
+	return nil
+end
+
+-- The player's position on a zone's map (0 to 100), or nil when the player is not in that zone
+-- or the game will not say (inside an instance).
+local function PlayerAt(zoneID)
+	local M = C_Map
+	if type(M) ~= "table" or type(M.GetPlayerMapPosition) ~= "function" then
+		return nil
+	end
+	local mapID = QuestData.UiMapID(zoneID)
+	if not mapID then
+		return nil
+	end
+	local ok, x, y = pcall(function()
+		local pos = M.GetPlayerMapPosition(mapID, "player")
+		if pos then
+			return pos:GetXY()
+		end
+	end)
+	x, y = ok and Number(x), ok and Number(y)
+	if not x or not y or x <= 0 or y <= 0 or x >= 1 or y >= 1 then
+		return nil
+	end
+	return x * 100, y * 100
+end
+
+-- Where to look right now, for a place from QuestData.Turnin or QuestData.Creature: the zone the
+-- player is in when the NPC stands there too, and the spot nearest the player when it stands in
+-- several. A copy with zone, zoneID, x and y set, plus:
+--   spotCount (several spots), nearest (x, y is the one nearest the player; otherwise x, y is
+--   just one of them), alsoIn (the other zone's name) or alsoCount (other zones), when the player
+--   is in none of its zones.
+function QuestData.Here(t)
+	if type(t) ~= "table" or not (t.spots or t.zones) then
+		return t
+	end
+	local out = {}
+	for k, v in pairs(t) do
+		out[k] = v
+	end
+	local px, py = PlayerAt(out.zoneID)
+	if t.zones then
+		local ids = {}
+		for zid in pairs(t.zones) do
+			ids[#ids + 1] = zid
+		end
+		table.sort(ids)
+		if not px then
+			for _, zid in ipairs(ids) do
+				local x, y = PlayerAt(zid)
+				if x then
+					local z = t.zones[zid]
+					out.zoneID, out.zone = zid, AreaName(zid) or out.zone
+					out.x, out.y, out.patrols, out.spots = z.x, z.y, z.patrols, z.spots
+					px, py = x, y
+					break
+				end
 			end
 		end
-	end
-	if math.max(maxX - minX, maxY - minY) < PATROL_SPAN then
-		return zoneID, x, y, false
-	end
-	local cx, cy, best = (minX + maxX) / 2, (minY + maxY) / 2, nil
-	for _, pt in ipairs(all) do
-		local d = (pt[1] - cx) ^ 2 + (pt[2] - cy) ^ 2
-		if not best or d < best then
-			best, x, y = d, pt[1], pt[2]
+		if not px then
+			local others = {}
+			for _, zid in ipairs(ids) do
+				if zid ~= out.zoneID then
+					others[#others + 1] = zid
+				end
+			end
+			out.alsoIn = #others == 1 and AreaName(others[1]) or nil
+			out.alsoCount = #others
 		end
 	end
-	return zoneID, x, y, true
+	if out.spots then
+		out.spotCount = #out.spots
+		if px then
+			out.x, out.y = Nearest(out.spots, px, py)
+			out.nearest = true
+		end
+	end
+	return out
 end
 
 -- A creature's name, level, rank and where to find it, from QuestieDB, with the list's name as a
@@ -370,11 +510,8 @@ function QuestData.Creature(npcID)
 			out.level = Number(v[2])
 			out.elite = (Number(v[3]) or 0) > 0
 			local zoneID = Number(v[4])
-			if zoneID and zoneID ~= 0 and type(C_Map) == "table" and type(C_Map.GetAreaInfo) == "function" then
-				local okZone, name = pcall(C_Map.GetAreaInfo, zoneID)
-				out.zone = okZone and String(name) or nil
-			end
-			out.zoneID, out.x, out.y, out.patrols = Place(v[5], v[6], zoneID)
+			out.zone = AreaName(zoneID)
+			out.zoneID, out.x, out.y, out.patrols, out.spots, out.zones = Place(v[5], v[6], zoneID)
 		end
 	end
 	return out.name and out or nil
@@ -543,15 +680,11 @@ function QuestData.Turnin(questID, faction)
 	if not best then
 		return nil
 	end
-	local zone
-	local zoneID, x, y, patrols = Place(best.spawns, best.waypoints, best.zoneID)
+	local zoneID, x, y, patrols, spots, zones = Place(best.spawns, best.waypoints, best.zoneID)
 	zoneID = Number(zoneID)
-	if zoneID and zoneID ~= 0 and type(C_Map) == "table" and type(C_Map.GetAreaInfo) == "function" then
-		local ok, name = pcall(C_Map.GetAreaInfo, zoneID)
-		zone = ok and String(name) or nil
-	end
 	return {
-		name = best.name, subName = best.subName, zone = zone, zoneID = zoneID, x = x, y = y, patrols = patrols,
+		name = best.name, subName = best.subName, zone = AreaName(zoneID), zoneID = zoneID, x = x, y = y,
+		patrols = patrols, spots = spots, zones = zones,
 	}
 end
 

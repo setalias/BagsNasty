@@ -583,11 +583,26 @@ function Assess.Sentence(code, result, item)
 end
 
 local function Coords(t)
-	if t.x and t.y then
-		-- A walker is somewhere along its path: the point is the middle of it.
-		return (" %.1f, %.1f%s"):format(t.x, t.y, t.patrols and " (walks around)" or "")
+	local notes = {}
+	if t.patrols then
+		notes[#notes + 1] = "walks around" -- the point is the middle of its path
 	end
-	return ""
+	if t.spotCount and t.nearest then
+		notes[#notes + 1] = ("nearest of %d spots"):format(t.spotCount)
+	elseif t.spotCount then
+		notes[#notes + 1] = ("%d spots"):format(t.spotCount)
+	end
+	if t.alsoIn then
+		notes[#notes + 1] = "also in " .. Esc(t.alsoIn)
+	elseif (t.alsoCount or 0) > 1 then
+		notes[#notes + 1] = ("also in %d other zones"):format(t.alsoCount)
+	end
+	local note = #notes > 0 and (" (" .. table.concat(notes, ", ") .. ")") or ""
+	-- Several spots and the player is not there yet: any one point would mislead.
+	if t.x and t.y and not (t.spotCount and not t.nearest) then
+		return (" %.1f, %.1f"):format(t.x, t.y) .. note
+	end
+	return note
 end
 
 -- Detail lines come as lists, one fact per tooltip line.
@@ -616,11 +631,11 @@ end
 -- True when the item can be handed in right now (Engine.ReadyTurnin) to an NPC in this zone:
 -- the bag mark. Never a guess.
 function Assess.TurninHere(result)
-	return result ~= nil and InZone(result.readyTurnin)
+	return result ~= nil and InZone(ns.QuestData.Here(result.readyTurnin))
 end
 
 function Assess.TurninLine(result)
-	local t = Assess.DeliveredTo(result)
+	local t = ns.QuestData.Here(Assess.DeliveredTo(result))
 	if not t then
 		return nil
 	end
@@ -636,7 +651,7 @@ end
 -- drops is left out: the quest it leads to is named in the verdict.
 -- With a subject: "Mallet of Zul'Farrak summons Gahz'rilla ...".
 local function SummonText(summon, subject)
-	local who = summon.npc and ns.QuestData.Creature(summon.npc)
+	local who = summon.npc and ns.QuestData.Here(ns.QuestData.Creature(summon.npc))
 	if not who then
 		return nil
 	end
