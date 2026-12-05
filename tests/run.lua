@@ -1204,6 +1204,22 @@ test("the verdict window lists the most urgent verdicts first, in plain words", 
 	eq(ns.Verdicts.Render(data), 4)
 end)
 
+test("nothing takes the keyboard on login, or while hovering with a waypoint key set", function()
+	local state = QuestWorld()
+	Mock.Put(state, 0, 1, 5001, 1, TOKEN)
+	local ns = Mock.Login(state)
+	eq(#Mock.KeyboardTraps(), 0, "no frame swallows keys after login: " .. table.concat(Mock.KeyboardTraps(), ", "))
+	ns.db.wayKey = "ALT"
+	ns.Waypoint.Watch(_G.GameTooltip, 5001)
+	local listener = _G.BagsNastyWaypointKey
+	eq(rawget(listener, "keyboard"), true, "listens while hovering")
+	listener.scripts.OnKeyDown(listener, "A")
+	eq(rawget(listener, "propagate"), true, "any other key goes on to the game")
+	eq(#Mock.KeyboardTraps(), 0)
+	ns.Waypoint.Stop()
+	eq(#Mock.KeyboardTraps(), 0)
+end)
+
 test("quest levels take the quest log's colors", function()
 	local ns = Mock.Login(QuestWorld())
 	local colors = ns.Assess.QUEST_COLORS

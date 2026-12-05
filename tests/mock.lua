@@ -57,6 +57,16 @@ local function NewFrame(kind, name)
 	end
 	function f:SetScript(script, fn)
 		self.scripts[script] = fn
+		-- As in the game: a key script turns keyboard input on, and keys stop at the frame.
+		if fn and (script == "OnKeyDown" or script == "OnKeyUp") then
+			self.keyboard = true
+		end
+	end
+	function f:EnableKeyboard(on)
+		self.keyboard = on and true or false
+	end
+	function f:SetPropagateKeyboardInput(on) -- restricted-ok: mock
+		self.propagate = on and true or false
 	end
 	function f:GetScript(script)
 		return self.scripts[script]
@@ -110,6 +120,17 @@ local function NewFrame(kind, name)
 		_G[name] = f
 	end
 	return f
+end
+
+-- Frames that would swallow every key press: keyboard on, keys not passed on.
+function Mock.KeyboardTraps()
+	local out = {}
+	for _, f in ipairs(frames) do
+		if rawget(f, "keyboard") and not rawget(f, "propagate") then
+			out[#out + 1] = f.name or f.kind
+		end
+	end
+	return out
 end
 
 function Mock.Fire(event, ...)

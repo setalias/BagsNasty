@@ -248,6 +248,9 @@ function Options.Create()
 			end
 		end)
 		b:SetScript("OnHide", stop)
+		-- Setting a key script turns keyboard input on, and a frame that takes keys without passing
+		-- them on blocks the whole keyboard. The picker only listens after a click.
+		stop()
 		add({
 			place = function(y)
 				b:ClearAllPoints()

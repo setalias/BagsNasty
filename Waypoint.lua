@@ -184,6 +184,8 @@ function Waypoint.Setup()
 			Waypoint.ForItem(self.itemID)
 		end
 	end)
+	-- Setting a key script turns keyboard input on. Keep it off until an item is hovered.
+	Stop()
 	listener:SetScript("OnUpdate", function()
 		if not GameTooltip:IsShown() or InCombat() then
 			Stop()
