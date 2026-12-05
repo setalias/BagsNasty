@@ -295,7 +295,7 @@ function Options.Create()
 
 	header("Tooltips")
 	check("Show verdicts on item tooltips",
-		"Adds the verdict, the reason and who takes the item in, at the bottom of the tooltip.",
+		"Adds the verdict, the reason, the quest, and who takes the item in and where, at the bottom of the tooltip.",
 		function()
 			return db.tooltips ~= false
 		end,
@@ -325,8 +325,8 @@ function Options.Create()
 		end)
 
 	header("Waypoint")
-	keyPicker("Hover an item and press this key to set a waypoint to the NPC who takes it in (or the "
-		.. "creature it summons). Uses TomTom's arrow if you have TomTom, otherwise a pin on your map.\n"
+	keyPicker("Hover a quest item and press this key to set a waypoint on the NPC who takes it in (or the "
+		.. "creature it summons). Uses TomTom if you have it, otherwise the game's map pin.\n"
 		.. "The key only does this while an item tooltip is showing, out of combat. The rest of the time "
 		.. "it does its normal job, so even W is safe to use.\n"
 		.. "Left-click to set it, then press a key, a combination like Alt + W, or a modifier with a mouse "
@@ -376,20 +376,21 @@ function Options.Create()
 		end },
 	})
 	text("GameFontDisableSmall", "Verdict list: a table of every item Bags Nasty judged, most urgent first. "
-		.. "Export as text: the same, plus your bags, bank and quests, as text you can copy. "
+		.. "Export as text: every verdict, then your bags, bank and quests, as text you can copy. "
 		.. "Diagnostics: what the game and your other addons report, for bug reports.")
 
 	header("Commands")
 	text("GameFontHighlight",
-		"/bn    Summary of your bags and quest log\n"
+		"/bn    Summary of your bags, quest log and verdicts\n"
 		.. "/bn options    Open this panel\n"
 		.. "/bn list    The verdict list\n"
-		.. "/bn export    Everything as copyable text\n"
-		.. "/bn tooltip on|off    Verdicts on item tooltips\n"
+		.. "/bn export    Every verdict, then your bags, bank and quests, as text you can copy\n"
+		.. "/bn way    Waypoint for the last item you hovered (for macros)\n"
+		.. "/bn tooltip on|off    Verdict lines on item tooltips\n"
 		.. "/bn spec 1 resto    Name a spec slot\n"
 		.. "/bn minimap    Show or hide the minimap button\n"
-		.. "/bn way    Waypoint to the NPC of the last item you hovered (for macros)\n"
-		.. "/bn diag    Diagnostics for bug reports")
+		.. "/bn diag    What the game and your other addons report, for bug reports\n"
+		.. "/bn help    All commands in chat")
 
 	panel:SetScript("OnShow", refreshAll)
 	Options.refresh = function()
@@ -441,7 +442,7 @@ local function FillTooltip(tooltip)
 	local counts = ns.Assess.CountsText(ns.snapshot)
 	tooltip:AddLine(counts and ("Your bags: " .. counts) or "Nothing judged yet.", 1, 1, 1, true)
 	tooltip:AddLine(" ")
-	tooltip:AddLine("Left-click: options", 0.7, 0.7, 0.7)
+	tooltip:AddLine("Left-click: settings", 0.7, 0.7, 0.7)
 	tooltip:AddLine("Right-click: verdict list", 0.7, 0.7, 0.7)
 end
 Options.FillTooltip = FillTooltip
@@ -498,8 +499,13 @@ end
 
 -- ----------------------------------------------------------------- AddOn Compartment (TOC globals)
 
-function BagsNasty_OnCompartmentClick()
-	Options.Open()
+-- Same as the minimap button: left-click settings, right-click the verdict list.
+function BagsNasty_OnCompartmentClick(_, button)
+	if button == "RightButton" then
+		ns.Verdicts.Show()
+	else
+		Options.Open()
+	end
 end
 
 function BagsNasty_OnCompartmentEnter(_, frame)

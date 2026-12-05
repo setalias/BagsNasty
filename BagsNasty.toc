@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: Bags Nasty
-## Notes: Know what to keep. Dump the rest. Looks at what your character carries and explains what each item is still good for. /bn
+## Notes: Tells you which quest items to keep and which to dump, and why. Only suggests: never sells, deletes, or moves. /bn
 ## Author: setalias
 ## Version: @project-version@
 ## Category: Inventory

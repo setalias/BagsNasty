@@ -428,7 +428,7 @@ local function Coords(t)
 end
 
 -- Detail lines come as lists, one fact per tooltip line.
--- { "Owen Thadd (Librarian)", "Undercity 73.2, 33.6" }, or nil.
+-- { "Owen Thadd", "Undercity 73.2, 33.6" }, or nil.
 function Assess.TurninLine(result)
 	local t = result.turnin
 	if not t or not t.name then
