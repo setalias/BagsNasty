@@ -8,7 +8,7 @@ Bags Nasty only suggests: it never sells, deletes, or moves.
 
 | Verdict | When you see it |
 | --- | --- |
-| **Keep** | A quest in your log needs it, a quest you have not done yet needs it, it belongs to a repeatable or holiday quest, or it still opens something. |
+| **Keep** | A quest in your log needs it, a quest you have not done yet needs it, it belongs to a repeatable or holiday quest, it still opens something, or it is a quest reward that still does something (a sleeping bag, a torch). |
 | **Use** | It starts a quest you can still take. Right-click it to begin. |
 | **Maybe** | It could go either way: gear near your level, a quest that is grey in your quest log, a summon you might want again, or an item Bags Nasty cannot place ("Unknown quest item"). Unknown is never treated as safe to toss. |
 | **Sell** | Grey junk, an item whose quests are all done, or one only the other faction can turn in, when a vendor buys it. With Auctionator, it says "Sell on auction" when the auction house pays clearly more. |

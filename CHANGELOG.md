@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Questie's quest lines on item tooltips (quest name and progress) are hidden by default, since Bags Nasty's lines already show them. Settings > Tooltips turns this off. Questie's NPC and object tooltips are not affected.
+- Quest rewards no quest needs are no longer "Unknown quest item": the tooltip names the quest that gave it. Keep when it does something (Cozy Sleeping Bag, Night Watchman's Torch), Maybe otherwise.
+- Goblin Transponder (reward from Gnomer-gooooone!) reads Keep as a travel item.
 
 ## 1.0.2
 

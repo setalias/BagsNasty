@@ -48,6 +48,7 @@ Engine.PROTECTED = {
 	[17333] = "Aqual Quintessence",
 	[22754] = "Eternal Quintessence",
 	[17191] = "Scepter of Celebras",
+	[9173] = "Goblin Transponder", -- Gnomer-gooooone! reward, for the Booty Bay transporter
 	[12344] = "Seal of Ascension",
 	[16309] = "Drakefire Amulet",
 	[9240] = "Mallet of Zul'Farrak",
@@ -221,6 +222,8 @@ Engine.REASONS = {
 	QUEST_COMPLETED = { nil, false, "High" }, -- its action depends on the item, see below
 	VENDOR_JUNK = { "VENDOR", false, "High" },
 	UNKNOWN_USE = { "REVIEW", true, "Low" },
+	QUEST_REWARD_USE = { "KEEP", true, "Medium" }, -- a quest gave it, no quest needs it, it does something
+	QUEST_REWARD = { "REVIEW", true, "Low" }, -- a quest gave it, no quest needs it
 	CLASS_QUEST_ITEM = { "REVIEW", true, "Medium" },
 	CLASS_TOOL = { "KEEP", true, "Medium" },
 }
@@ -409,7 +412,7 @@ function Engine.Assess(item, ctx, settings)
 				Add(result, "QUEST_INDEX_PENDING")
 				result.missing[#result.missing + 1] = "quest_index"
 			else
-				Engine.NotInDB(result, item)
+				Engine.NotInDB(result, item, ctx)
 			end
 		end
 	else
@@ -454,7 +457,7 @@ function Engine.Assess(item, ctx, settings)
 			if has.OUTLEVELED then
 				Add(result, "QUEST_OUTLEVELED")
 			elseif has.NO_DATA then
-				Engine.NotInDB(result, item)
+				Engine.NotInDB(result, item, ctx)
 			elseif not ctx.available then
 				Add(result, "QUEST_DATA_UNAVAILABLE")
 				result.missing[#result.missing + 1] = "quest_data"
@@ -500,7 +503,7 @@ function Engine.Assess(item, ctx, settings)
 	-- Nothing placed it, but it looks like a one-off item (not gear, a material or an everyday
 	-- consumable). With a "Use:" line it does something, so the player decides; without one it is
 	-- marked unplaced, which shows as "no verdict yet".
-	if not result.reasons[1] and Engine.Unplaced(item) then
+	if not result.reasons[1] and Engine.Unplaced(item) and not Engine.Rewarded(result, item, ctx) then
 		if item.useText then
 			Add(result, "UNKNOWN_USE")
 			result.useText = item.useText
@@ -520,13 +523,40 @@ local ODD_CONSUMABLES = { [0] = true, [8] = true } -- devices and "Other"
 
 -- A quest item QuestieDB does not know. If it does something ("Use: Join together the map
 -- fragments"), it is most likely a piece of a quest chain: keep it and quote what it does.
-function Engine.NotInDB(result, item)
+function Engine.NotInDB(result, item, ctx)
+	if Engine.Rewarded(result, item, ctx) then
+		return
+	end
 	if item.useText then
 		Add(result, "QUEST_ITEM_USE")
 		result.useText = item.useText
 	else
 		Add(result, "QUEST_NOT_IN_DB")
 	end
+end
+
+-- No quest needs the item, but one handed it out: a reward (a sleeping bag, a torch). One that
+-- does something is kept for that; otherwise the player decides. Returns true when it was one.
+function Engine.Rewarded(result, item, ctx)
+	local questID = ctx and ctx.RewardOf and ctx.RewardOf(item.itemID)
+	if not questID then
+		return false
+	end
+	local q = ctx.Quest(questID)
+	result.quests[#result.quests + 1] = {
+		questID = questID,
+		name = q.name,
+		role = "reward",
+		state = "REWARD",
+		questLevel = Level(q.questLevel),
+		requiredLevel = Level(q.requiredLevel),
+	}
+	if item.useText then
+		Add(result, "QUEST_REWARD_USE")
+	else
+		Add(result, "QUEST_REWARD")
+	end
+	return true
 end
 
 function Engine.Unplaced(item)

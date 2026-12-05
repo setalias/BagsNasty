@@ -963,6 +963,40 @@ test("sell says auction house only when Auctionator's recent price clearly beats
 	has(ns.Assess.Explain(Verdict(ns, 3303)).why, "Grey item. Sell to vendor.")
 end)
 
+test("a quest reward no quest needs says which quest gave it, never unknown", function()
+	local state = QuestWorld()
+	state.questieData.quests[80000] = { name = "Sleep Tight", questLevel = 10 }
+	state.questieData.quests[99267] = { name = "An Unfortunate End", questLevel = 30 }
+	state.questieData.quests[2843] = { name = "Gnomer-gooooone!", questLevel = 35 }
+	state.questieData.items[211527] = { name = "Cozy Sleeping Bag", questRewards = { 80000 } }
+	state.questieData.items[280612] = { name = "Night Watchman's Torch", questRewards = { 99267 } }
+	state.questieData.items[9173] = { name = "Goblin Transponder", questRewards = { 2843 } }
+	state.questieData.items[7001] = { name = "Old Medal", questRewards = { 99267 } }
+	Mock.Put(state, 0, 1, 211527, 1, { name = "Cozy Sleeping Bag", quality = 3, sellPrice = 1717, classID = 15,
+		subclassID = 0, maxStack = 1, use = "Unfurl a sleeping bag." }, { bound = true })
+	Mock.Put(state, 0, 2, 280612, 1, { name = "Night Watchman's Torch", quality = 2, sellPrice = 0, classID = 15,
+		subclassID = 0, maxStack = 1, use = "Light the torch." }, { bound = true })
+	Mock.Put(state, 0, 3, 9173, 1, { name = "Goblin Transponder", quality = 1, sellPrice = 0, classID = 12,
+		maxStack = 1 }, { bound = true })
+	Mock.Put(state, 0, 4, 7001, 1, { name = "Old Medal", quality = 1, sellPrice = 0, classID = 15, subclassID = 0,
+		maxStack = 1 }, { bound = true })
+	local ns = Mock.Login(state)
+	local v = Verdict(ns, 211527)
+	eq(v.action, "KEEP", "a reward that does something is kept")
+	local e = ns.Assess.Explain(v)
+	has(e.why, "Reward from quest:\n|c")
+	has(e.why, "[10] Sleep Tight")
+	has(e.why, "No quest needs it. Keep it for its use.")
+	hasnt(e.why, "Unfurl", "never repeats the game's text")
+	eq(Verdict(ns, 280612).action, "KEEP")
+	has(ns.Assess.Explain(Verdict(ns, 280612)).why, "An Unfortunate End")
+	eq(Verdict(ns, 9173).action, "KEEP", "the transponder is a travel item")
+	has(ns.Assess.Explain(Verdict(ns, 9173)).why, "travel item")
+	eq(Verdict(ns, 7001).action, "REVIEW", "a reward that does nothing: your call")
+	has(ns.Assess.Explain(Verdict(ns, 7001)).why, "No quest needs it.")
+	eq(ns.Assess.Explain(Verdict(ns, 7001)).label, "Maybe")
+end)
+
 test("sell says vendor without Auctionator", function()
 	local state = QuestWorld()
 	Mock.Put(state, 0, 1, 3301, 1, { name = "Head Rag", quality = 0, sellPrice = 228 })

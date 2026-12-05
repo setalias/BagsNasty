@@ -219,6 +219,26 @@ function QuestData.LinksFor(itemID, clientStartsQuest, depth)
 	return out
 end
 
+-- The quest that hands out an item as its reward (QuestieDB ItemDB.questRewards), or nil. Used only
+-- when no quest needs the item: then it is a keepsake or a tool, not something to turn in.
+function QuestData.RewardOf(itemID)
+	if type(ItemDB) ~= "table" or not QuestData.Provider() then
+		return nil
+	end
+	local ok, v = pcall(ItemDB.GetAll, itemID, { "questRewards" })
+	local rewards = ok and type(v) == "table" and v[1]
+	if type(rewards) ~= "table" then
+		return nil
+	end
+	for _, questID in ipairs(rewards) do
+		questID = Number(questID)
+		if questID and questID ~= 0 then
+			return questID
+		end
+	end
+	return nil
+end
+
 -- What a summoning item calls up, from Bags Nasty's own list: { npc, drops } or nil.
 function QuestData.Summon(itemID)
 	local data = ns.ItemData
@@ -488,6 +508,9 @@ function QuestData.Context(snapshot)
 	end
 	function ctx.Links(itemID, clientStartsQuest)
 		return QuestData.LinksFor(itemID, clientStartsQuest)
+	end
+	function ctx.RewardOf(itemID)
+		return QuestData.RewardOf(itemID)
 	end
 	function ctx.Turnin(questID)
 		return QuestData.Turnin(questID, snapshot.character and snapshot.character.faction)

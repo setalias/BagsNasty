@@ -413,6 +413,13 @@ local SENTENCES = {
 	UNKNOWN_USE = function()
 		return Assess.UNKNOWN_TEXT
 	end,
+	QUEST_REWARD_USE = function(result)
+		return ("Reward from quest:\n%s\nNo quest needs it. Keep it for its use."):format(
+			QuestNamed(QuestIn(result, "REWARD")))
+	end,
+	QUEST_REWARD = function(result)
+		return ("Reward from quest:\n%s\nNo quest needs it."):format(QuestNamed(QuestIn(result, "REWARD")))
+	end,
 }
 
 function Assess.Sentence(code, result, item)
