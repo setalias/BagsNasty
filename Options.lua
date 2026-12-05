@@ -325,8 +325,8 @@ function Options.Create()
 			ns.Overlay.Refresh()
 		end)
 	check("Mark items you can turn in in this zone",
-		"A yellow ? on the item's slot when the NPC who takes it is in the zone you are in, and \"(you are "
-			.. "here)\" on its tooltip. Changes as you travel.",
+		"A yellow ? on the item's slot when you can hand it in right now to an NPC in the zone you are in: "
+			.. "its quest is complete in your log, or it is a delivery like a library book. Changes as you travel.",
 		function()
 			return db.zoneIcons ~= false
 		end,

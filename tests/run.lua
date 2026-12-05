@@ -2004,10 +2004,13 @@ test("Settings lists always-keep items with Remove and Clear all", function()
 	eq(rawget(rows[2], "itemID"), nil, "second row emptied")
 end)
 
-test("a yellow ? on the slot, and (you are here), when the turn-in NPC is in this zone", function()
+test("a yellow ? on the slot when a library book can be handed in here, and (you are here)", function()
 	local state = QuestWorld()
 	state.zone = "The Barrens"
+	-- As in QuestieDB's Forever data: the librarian gives and takes the book quest.
+	state.questieData.quests[78145].startedBy = { { 211022 }, { 409700 } }
 	Mock.Put(state, 0, 1, 209847, 1, BOOK, { bound = true })
+	state.items[209847].maxStack = 1
 	local ns = Mock.Login(state)
 	local v = Verdict(ns, 209847)
 	eq(v.action, "REVIEW")
@@ -2019,6 +2022,50 @@ test("a yellow ? on the slot, and (you are here), when the turn-in NPC is in thi
 	has(table.concat(ns.Assess.Explain(v, nil, true).lines, "\n"), "Undercity 73.2, 33.6 (you are here)")
 	ns.db.zoneIcons = false
 	eq(ns.Overlay.TextureFor(209847), nil, "setting off")
+end)
+
+test("no ? when the delivery quest is not certain: other giver, stacks, prerequisite, level", function()
+	local function Book(change)
+		local state = QuestWorld()
+		state.zone = "Undercity"
+		state.questieData.quests[78145].startedBy = { { 211022 } }
+		Mock.Put(state, 0, 1, 209847, 1, BOOK, { bound = true })
+		state.items[209847].maxStack = 1
+		change(state)
+		local ns = Mock.Login(state)
+		return ns.Overlay.TextureFor(209847)
+	end
+	ok(Book(function() end), "the plain case gets a mark")
+	eq(Book(function(st)
+		st.questieData.quests[78145].startedBy = { { 4046 } }
+	end), nil, "someone else gives the quest")
+	eq(Book(function(st)
+		st.items[209847].maxStack = 20
+	end), nil, "a stacking item: the count is not known")
+	eq(Book(function(st)
+		st.questieData.quests[78145].preQuestSingle = { 1001 }
+	end), nil, "a prerequisite not done")
+	eq(Book(function(st)
+		st.questieData.quests[78145].requiredLevel = 60
+	end), nil, "too low to take it")
+	eq(Book(function(st)
+		st.questieData.quests[78145].objectives = { { { 1234 } }, nil, { { 209847 } } }
+	end), nil, "the quest also wants a kill")
+end)
+
+test("a ? for an item whose quest in the log is complete, none while it is not", function()
+	local state = QuestWorld()
+	state.zone = "Undercity"
+	state.questieData.quests[1001].finishedBy = { { 211022 } }
+	state.quests = { { questID = 1001, title = "Tokens of the Past", level = 30, objectives = {
+		{ text = "Dented Token: 0/1", type = "item", finished = false, numFulfilled = 0, numRequired = 1 } } } }
+	Mock.Put(state, 0, 1, 5001, 1, TOKEN)
+	local ns = Mock.Login(state)
+	eq(Verdict(ns, 5001).action, "KEEP")
+	eq(ns.Overlay.TextureFor(5001), nil, "not complete: no mark")
+	state.quests[1].complete = true
+	ns.ScanNow("test")
+	eq(ns.Overlay.TextureFor(5001), ns.Overlay.TEXTURES.HERE, "complete: mark")
 end)
 
 print(("%d passed, %d failed"):format(passed, failed))

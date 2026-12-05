@@ -606,11 +606,16 @@ function Assess.DeliveredTo(result)
 	return t
 end
 
--- True when the item is taken to an NPC in the zone the player is in now.
-function Assess.TurninHere(result)
-	local t = Assess.DeliveredTo(result)
+-- True when the item's turn-in NPC is in the zone the player is in now.
+local function InZone(t)
 	local here = t and t.zone and ns.Compat.PlayerZone()
 	return here ~= nil and here == t.zone
+end
+
+-- True when the item can be handed in right now (Engine.ReadyTurnin) to an NPC in this zone:
+-- the bag mark. Never a guess.
+function Assess.TurninHere(result)
+	return result ~= nil and InZone(result.readyTurnin)
 end
 
 function Assess.TurninLine(result)
@@ -620,7 +625,7 @@ function Assess.TurninLine(result)
 	end
 	local who = Esc(t.name) -- no title ("Gadgetzan Water Co."): the name is enough to find them
 	local where = t.zone and (Esc(t.zone) .. Coords(t)) or nil
-	if where and Assess.TurninHere(result) then
+	if where and InZone(t) then
 		where = where .. (wording.color and " |cff66d966(you are here)|r" or " (you are here)")
 	end
 	return { who, where }

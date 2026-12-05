@@ -497,6 +497,7 @@ function Engine.Assess(item, ctx, settings)
 			end
 		end
 		result.turnin = Engine.TurninFor(result, ctx)
+		result.readyTurnin = Engine.ReadyTurnin(result, item, ctx)
 	end
 
 	if not result.reasons[1] and item.quality == QUALITY_POOR and (item.sellPrice or 0) > 0 then
@@ -635,6 +636,123 @@ end
 
 -- Who to bring the item to: the quest giver of the first quest still ahead or in the log that
 -- the item is for.
+-- -------------------------------------------------------------------- ready to turn in
+
+local function LogEntry(ctx, questID)
+	for _, q in ipairs(ctx.questLog and ctx.questLog.quests or {}) do
+		if q.questID == questID then
+			return q
+		end
+	end
+	return nil
+end
+
+local function NpcList(givers)
+	return type(givers) == "table" and type(givers[1]) == "table" and givers[1] or {}
+end
+
+local function AnyCompleted(ctx, ids)
+	for _, id in ipairs(ids) do
+		if ctx.Quest(id).completed then
+			return true
+		end
+	end
+	return false
+end
+
+-- A delivery quest not yet taken, that this item finishes on the spot: the item is its only
+-- objective (no kills, objects or anything else), the item does not stack (so one is enough),
+-- the same NPC gives and takes the quest, and nothing the character can't be sure of stands in
+-- the way (level, prerequisites, a skill or reputation). Library books are the model case.
+function Engine.DeliverNow(questID, item, ctx)
+	local q = ctx.Quest(questID)
+	if not q or item.maxStack ~= 1 then
+		return false
+	end
+	local level = ctx.character and ctx.character.level
+	if not level or (Level(q.requiredLevel) and level < q.requiredLevel) then
+		return false
+	end
+	if Nonzero(q.requiredSkill) or Nonzero(q.requiredMinRep) then
+		return false
+	end
+	local group = type(q.preQuestGroup) == "table" and q.preQuestGroup or {}
+	for _, p in ipairs(group) do
+		if not ctx.Quest(p).completed then
+			return false
+		end
+	end
+	local single = type(q.preQuestSingle) == "table" and q.preQuestSingle or {}
+	if #single > 0 and not AnyCompleted(ctx, single) then
+		return false
+	end
+	local objectives = q.objectives
+	if type(objectives) ~= "table" then
+		return false
+	end
+	for kind, list in pairs(objectives) do
+		if kind ~= 3 and type(list) == "table" and next(list) ~= nil then
+			return false
+		end
+	end
+	local items = objectives[3]
+	if type(items) ~= "table" then
+		return false
+	end
+	local count = 0
+	for _, entry in pairs(items) do
+		count = count + 1
+		local id = type(entry) == "table" and entry[1] or entry
+		if id ~= item.itemID then
+			return false
+		end
+	end
+	if count ~= 1 then
+		return false
+	end
+	local takers = {}
+	for _, npc in ipairs(NpcList(q.finishedBy)) do
+		takers[npc] = true
+	end
+	for _, npc in ipairs(NpcList(q.startedBy)) do
+		if takers[npc] then
+			return true
+		end
+	end
+	return false
+end
+
+local DELIVERED_ROLES = { objective = true, required = true, provided = true }
+
+-- The turn-in NPC when the item can be handed in right now, else nil. Two cases only, so the
+-- bag mark never sends anyone on a wasted trip: a quest in the log the game calls complete, or
+-- a delivery quest the item finishes on the spot (see DeliverNow).
+function Engine.ReadyTurnin(result, item, ctx)
+	if not ctx.Turnin then
+		return nil
+	end
+	for _, q in ipairs(result.quests) do
+		local ready = false
+		if DELIVERED_ROLES[q.role] then
+			if q.state == "ACTIVE" then
+				local entry = LogEntry(ctx, q.questID)
+				ready = entry ~= nil and entry.isComplete == true
+			elseif q.role == "objective" and (q.state == "OPEN" or q.state == "OUTLEVELED") then
+				ready = Engine.DeliverNow(q.questID, item, ctx)
+			end
+		end
+		if ready then
+			local t = ctx.Turnin(q.questID)
+			if t then
+				t.questID = q.questID
+				t.questName = q.name
+				return t
+			end
+		end
+	end
+	return nil
+end
+
 function Engine.TurninFor(result, ctx)
 	if not ctx.Turnin then
 		return nil
