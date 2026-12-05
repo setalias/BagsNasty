@@ -557,7 +557,25 @@ function Options.Create()
 		status.fs:SetText(table.concat(Options.StatusLines(), "\n"))
 	end
 
-	panel:SetScript("OnShow", refreshAll)
+	-- The settings window sizes the panel only after showing it, so on the first open of a session
+	-- the scroll frame has no size yet and the page draws blank. Lay out again on the next frame,
+	-- and whenever the scroll frame gets its size.
+	scroll:SetScript("OnSizeChanged", function(_, width)
+		if width and width > 0 then
+			content:SetWidth(width)
+		end
+		layout()
+		scroll:UpdateScrollChildRect()
+	end)
+	panel:SetScript("OnShow", function()
+		refreshAll()
+		C_Timer.After(0, function()
+			if panel:IsVisible() then
+				refreshAll()
+				scroll:UpdateScrollChildRect()
+			end
+		end)
+	end)
 	Options.refresh = function()
 		if panel:IsVisible() then
 			refreshAll()

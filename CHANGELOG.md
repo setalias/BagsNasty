@@ -6,6 +6,7 @@
 - The Status block (version, QuestieDB, Auctionator, your bags) moved to the bottom of the settings panel.
 
 ### Fixed
+- The settings panel no longer opens blank the first time in a session.
 - Turn-in and summon locations no longer trust a single map point when QuestieDB knows better:
   - NPCs who walk a path (21 turn-in NPCs, like the Centaur Pariah in Desolace) point at the middle of the path and say "(walks around)".
   - NPCs who stand in several spots (like Night Watch Guards in Duskwood) show no coordinates until you are in that zone, then the nearest spot.
