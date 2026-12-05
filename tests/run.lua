@@ -2132,7 +2132,11 @@ test("a ? for an item whose quest in the log is complete, none while it is not",
 	eq(ns.Overlay.TextureFor(5001), nil, "not complete: no mark")
 	state.quests[1].complete = true
 	ns.ScanNow("test")
-	eq(ns.Overlay.TextureFor(5001), ns.Overlay.TEXTURES.HERE, "complete: mark")
+	eq(ns.Overlay.TextureFor(5001), nil, "the game says complete but the objective still reads 0/1: no mark")
+	state.quests[1].objectives[1] = { text = "Dented Token: 1/1", type = "item", finished = true,
+		numFulfilled = 1, numRequired = 1 }
+	ns.ScanNow("test")
+	eq(ns.Overlay.TextureFor(5001), ns.Overlay.TEXTURES.HERE, "complete and every objective done: mark")
 end)
 
 print(("%d passed, %d failed"):format(passed, failed))

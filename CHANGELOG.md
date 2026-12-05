@@ -6,6 +6,7 @@
 - The Status block (version, QuestieDB, Auctionator, your bags) moved to the bottom of the settings panel.
 
 ### Fixed
+- The turn-in ? on bag slots now also needs every objective in your quest log to read done, not only the quest to say complete.
 - The settings panel no longer opens blank the first time in a session.
 - Turn-in and summon locations no longer trust a single map point when QuestieDB knows better:
   - NPCs who walk a path (21 turn-in NPCs, like the Centaur Pariah in Desolace) point at the middle of the path and say "(walks around)".

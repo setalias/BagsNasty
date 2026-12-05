@@ -735,8 +735,15 @@ function Engine.ReadyTurnin(result, item, ctx)
 		local ready = false
 		if DELIVERED_ROLES[q.role] then
 			if q.state == "ACTIVE" then
+				-- The game says complete and every objective says done: either alone has been
+				-- seen to disagree with the turn-in window.
 				local entry = LogEntry(ctx, q.questID)
 				ready = entry ~= nil and entry.isComplete == true
+				for _, o in ipairs(ready and type(entry.objectives) == "table" and entry.objectives or {}) do
+					if type(o) == "table" and o.finished ~= true then
+						ready = false
+					end
+				end
 			elseif q.role == "objective" and (q.state == "OPEN" or q.state == "OUTLEVELED") then
 				ready = Engine.DeliverNow(q.questID, item, ctx)
 			end
