@@ -287,12 +287,6 @@ function Options.Create()
 		.. "Keep, Use, Maybe, Sell or Trash, and why. Bags Nasty only suggests: it never sells, deletes, "
 		.. "or moves.")
 
-	header("Status")
-	local status = text("GameFontNormal", "")
-	status.refresh = function()
-		status.fs:SetText(table.concat(Options.StatusLines(), "\n"))
-	end
-
 	header("Tooltips")
 	check("Show verdicts on item tooltips",
 		"Adds the verdict, the reason, the quest, and who takes the item in and where, at the bottom of the tooltip.",
@@ -556,6 +550,12 @@ function Options.Create()
 		.. "/bn minimap    Show or hide the minimap button\n"
 		.. "/bn diag    What the game and your other addons report, for bug reports\n"
 		.. "/bn help    All commands in chat")
+
+	header("Status")
+	local status = text("GameFontNormal", "")
+	status.refresh = function()
+		status.fs:SetText(table.concat(Options.StatusLines(), "\n"))
+	end
 
 	panel:SetScript("OnShow", refreshAll)
 	Options.refresh = function()

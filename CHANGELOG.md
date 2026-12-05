@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Changed
+- The Status block (version, QuestieDB, Auctionator, your bags) moved to the bottom of the settings panel.
+
 ### Fixed
 - Turn-in and summon locations no longer trust a single map point when QuestieDB knows better:
   - NPCs who walk a path (21 turn-in NPCs, like the Centaur Pariah in Desolace) point at the middle of the path and say "(walks around)".
