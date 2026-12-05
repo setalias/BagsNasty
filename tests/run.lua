@@ -756,7 +756,7 @@ test("an outleveled library book reads review and says who takes it, with the re
 	local info = ns.Assess.Explain(v)
 	has(info.why, "Used for |cff808080[20] Arcanic Systems Manual|r (low).")
 	local extra = table.concat(info.lines, "\n")
-	has(extra, "Owen Thadd (Librarian), Undercity 73.2, 33.6")
+	has(extra, "Owen Thadd (Librarian)\nUndercity 73.2, 33.6")
 	has(extra, "+ 250 Undercity rep")
 	hasnt(extra, "Garion Wendell", "Horde gets the Horde librarian")
 end)
@@ -771,7 +771,7 @@ test("the same book is kept while its quest is still at your level, and Alliance
 	local v = Verdict(ns, 209847)
 	eq(v.action, "KEEP")
 	eq(v.decidedBy, "FUTURE_QUEST_REQUIRED")
-	has(ns.Assess.TurninLine(v), "Garion Wendell (Librarian), Stormwind City")
+	has(table.concat(ns.Assess.TurninLine(v), "\n"), "Garion Wendell (Librarian)\nStormwind City")
 end)
 
 test("outleveled can be turned off", function()
@@ -870,7 +870,7 @@ test("an item that starts a quest says use it, and who to bring it to", function
 	local v = Verdict(ns, 5007)
 	eq(v.action, "USE")
 	has(ns.Assess.Explain(v).why, "Starts |cffffd100[48] A Sealed Letter|r")
-	has(ns.Assess.TurninLine(v), "Gruff Courier, The Barrens 51.0, 30.2")
+	has(table.concat(ns.Assess.TurninLine(v), "\n"), "Gruff Courier\nThe Barrens 51.0, 30.2")
 end)
 
 test("without QuestieDB quest items read review and nothing is discarded", function()
@@ -998,7 +998,7 @@ test("a piece QuestieDB does not know follows the quest of what it makes (our ow
 	eq(v.action, "KEEP")
 	local info = ns.Assess.Explain(v)
 	has(info.why, "Cuergo's Gold")
-	eq(info.lines[1], "Use it to make Cuergo's Treasure Map.")
+	eq(info.lines[1], "Use it to make Cuergo's Treasure Map")
 	eq(info.lines[2], nil, "no delivery line for a piece")
 
 	state.completed = { [2882] = true }
@@ -1030,9 +1030,10 @@ test("a summoning item follows the quest of what the summoned creature drops", f
 	eq(v.action, "KEEP")
 	local info = ns.Assess.Explain(v)
 	has(info.why, "The Giant in the Den")
-	eq(info.lines[1], "Summons Witherbark Goliath (level 35 elite), Arathi Highlands 68.3, 80.7. "
-		.. "Drops Goliath's Wristguards.")
-	eq(info.lines[2], nil, "no delivery line for the mallet itself")
+	eq(info.lines[1], "Summons Witherbark Goliath (level 35 elite)")
+	eq(info.lines[2], "Arathi Highlands 68.3, 80.7")
+	eq(info.lines[3], "Drops Goliath's Wristguards")
+	eq(info.lines[4], nil, "no delivery line for the mallet itself")
 
 	state.completed = { [92707] = true }
 	ns = Mock.Login(state)
@@ -1062,9 +1063,10 @@ test("a piece of a summoning item says what the summon calls up, not what the ga
 	eq(v.action, "KEEP")
 	local info = ns.Assess.Explain(v)
 	has(info.why, "|cffffd100[50] Gahz'rilla|r")
-	eq(info.lines[1], "Mallet of Zul'Farrak summons Gahz'rilla (level 46 elite), Zul'Farrak. "
-		.. "Drops Gahz'rilla's Electrified Scale.", "no -1, -1 coordinates inside an instance")
-	eq(info.lines[2], nil)
+	eq(info.lines[1], "Mallet of Zul'Farrak summons Gahz'rilla (level 46 elite)")
+	eq(info.lines[2], "Zul'Farrak", "no -1, -1 coordinates inside an instance")
+	eq(info.lines[3], "Drops Gahz'rilla's Electrified Scale")
+	eq(info.lines[4], nil)
 	hasnt(ns.Assess.Explain(v, nil, true).why, "|c", "export has no color codes")
 
 	state.completed = { [2770] = true }
@@ -1171,7 +1173,7 @@ test("item tooltips show the verdict, why and where to deliver", function()
 	has(text, "Maybe:|r Used for |cff808080[20] Arcanic Systems Manual|r (low)")
 	hasnt(text, "Bags Nasty:")
 	has(text, "ReadyCheck-Waiting", "the icon says the verdict")
-	has(text, "Owen Thadd (Librarian), Undercity")
+	has(text, "Owen Thadd (Librarian)\nUndercity")
 	-- Not carried, but QuestieDB knows it: worked out on hover, out of combat.
 	state.items[5001] = TOKEN
 	state.completed = { [1001] = true }
@@ -1231,7 +1233,7 @@ test("a tablet kept for a later delivery quest is not trash after the quest that
 	local v = Verdict(ns, 10538)
 	eq(v.action, "KEEP")
 	eq(v.decidedBy, "FUTURE_QUEST_REQUIRED")
-	has(ns.Assess.TurninLine(v), "Magatha Grimtotem (Elder Crone), Thunder Bluff")
+	has(table.concat(ns.Assess.TurninLine(v), "\n"), "Magatha Grimtotem (Elder Crone)\nThunder Bluff")
 end)
 
 test("an item the quest handed you is kept while the quest is in your log", function()

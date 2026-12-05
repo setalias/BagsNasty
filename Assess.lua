@@ -419,38 +419,40 @@ local function Coords(t)
 	return ""
 end
 
--- "Deliver to Owen Thadd (Librarian), Undercity 73.2, 33.6", or nil.
+-- Detail lines come as lists, one fact per tooltip line.
+-- { "Owen Thadd (Librarian)", "Undercity 73.2, 33.6" }, or nil.
 function Assess.TurninLine(result)
 	local t = result.turnin
 	if not t or not t.name then
 		return nil
 	end
 	local who = Esc(t.name) .. (t.subName and (" (" .. Esc(t.subName) .. ")") or "")
-	local where = t.zone and (", " .. Esc(t.zone) .. Coords(t)) or ""
 	for _, q in ipairs(result.quests or {}) do
 		if q.questID == t.questID and (q.role == "makes" or q.role == "summons") then
 			return nil -- the item itself is not delivered; what it leads to is
 		end
 	end
-	return who .. where
+	return { who, t.zone and (Esc(t.zone) .. Coords(t)) or nil }
 end
 
--- "Summons Witherbark Goliath (level 35 elite), Arathi Highlands 68.3, 80.7. Drops Goliath's
--- Wristguards." With a subject: "Mallet of Zul'Farrak summons Gahz'rilla ...".
+-- { "Summons Witherbark Goliath (level 35 elite)", "Arathi Highlands 68.3, 80.7",
+-- "Drops Goliath's Wristguards" }. With a subject: "Mallet of Zul'Farrak summons Gahz'rilla ...".
 local function SummonText(summon, subject)
 	local who = summon.npc and ns.QuestData.Creature(summon.npc)
 	if not who then
 		return nil
 	end
 	local level = who.level and ((" (level %d%s)"):format(who.level, who.elite and " elite" or "")) or ""
-	local where = who.zone and (", " .. Esc(who.zone) .. Coords(who)) or ""
 	local verb = subject and (Esc(subject) .. " summons ") or "Summons "
-	local text = verb .. Esc(who.name) .. level .. where .. "."
+	local out = { verb .. Esc(who.name) .. level }
+	if who.zone then
+		out[#out + 1] = Esc(who.zone) .. Coords(who)
+	end
 	local drops = summon.drops and ns.QuestData.ProductName(summon.drops)
 	if drops then
-		text = text .. " Drops " .. Esc(drops) .. "."
+		out[#out + 1] = "Drops " .. Esc(drops)
 	end
-	return text
+	return out
 end
 
 -- For a piece known only through Bags Nasty's own list: what the thing it makes summons, or
@@ -471,7 +473,7 @@ function Assess.MakesLine(result)
 			if not name or (use and use:find(name, 1, true)) then
 				return nil
 			end
-			return "Use it to make " .. Esc(name) .. "."
+			return { "Use it to make " .. Esc(name) }
 		end
 	end
 	return nil
@@ -483,7 +485,7 @@ function Assess.SummonLine(result)
 	return summon and SummonText(summon) or nil
 end
 
--- "Rewards: 250 Undercity reputation", or nil.
+-- { "+ 25 Horde rep", "+ 100 Orgrimmar rep" }, or nil.
 function Assess.RewardLine(result)
 	local t = result.turnin
 	if not t then
@@ -513,7 +515,7 @@ function Assess.RewardLine(result)
 	if #parts == 0 then
 		return nil
 	end
-	return table.concat(parts, ", ")
+	return parts
 end
 
 -- Everything worth saying about a verdict: { label, why = sentence, lines = { ... } }.
@@ -533,7 +535,11 @@ function Assess.Explain(result, snapshot, plain)
 	local item = { characterLevel = snapshot and snapshot.character and snapshot.character.level }
 	local lines = {}
 	local function Line(text)
-		if text then
+		if type(text) == "table" then
+			for _, one in ipairs(text) do
+				lines[#lines + 1] = one
+			end
+		elseif text then
 			lines[#lines + 1] = text
 		end
 	end

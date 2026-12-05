@@ -8,6 +8,7 @@
 - Each tooltip verdict leads with its own icon: check for Keep, ! for Use, ? for Maybe, coin for Sell, cross for Trash.
 - Quest names show their level in the quest log's colors, e.g. [43] Storm, Earth, and Fire.
 - Sacred Mallet: says the Mallet of Zul'Farrak it makes summons Gahz'rilla, and follows the Gahz'rilla quest.
+- Tooltip details one per line: the turn-in NPC, their location, each reputation reward, and what a summon calls up, where and what it drops.
 - Factions you have not met yet are named when Bags Nasty knows them.
 
 ## 1.0.0

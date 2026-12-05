@@ -2,7 +2,8 @@
 --
 --   Maybe: ...
 --   For "Arcanic Systems Manual", a level 20 quest. You are 49: turn it in if you pass by, ...
---   Owen Thadd (Librarian), Undercity 73.2, 33.6
+--   Owen Thadd (Librarian)
+--   Undercity 73.2, 33.6
 --
 -- The lines sit at the bottom, under a blank line.
 -- Only reads what the last scan worked out, plus a lookup for items you do not carry (out of
