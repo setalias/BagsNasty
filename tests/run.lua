@@ -1062,7 +1062,23 @@ test("a quest that names the item only in its text still counts", function()
 	eq(v.action, "KEEP", "not started yet: keep")
 	has(ns.Assess.Explain(v).why, "Headhunting")
 	has(ns.Assess.Explain(Verdict(ns, 6307)).why, "Message in a Bottle")
-	ok(Verdict(ns, 235517).unplaced, "short names and other items never match by text")
+	has(ns.Assess.Explain(Verdict(ns, 235517)).why, "No quest needs it.", "short names and other items never match by text")
+end)
+
+test("supply crates follow the sealed crate to its delivery quest", function()
+	local state = QuestWorld()
+	state.questieData.quests[91900] = { name = "A Sealed Crate", questLevel = 60, questFlags = 4096,
+		objectives = { nil, nil, { { 248766 } } } }
+	Mock.Put(state, 0, 1, 248709, 1, { name = "Waylaid Crate: Expert Ingots", quality = 2, sellPrice = 0, classID = 0,
+		subclassID = 8, maxStack = 5, use = "Fill the crate with any bundle from the following list." })
+	Mock.Put(state, 0, 2, 248777, 1, { name = "Sealed Expert Crate", quality = 1, sellPrice = 0, classID = 15,
+		subclassID = 0, maxStack = 5 }, { bound = true })
+	local ns = Mock.Login(state)
+	for _, id in ipairs({ 248709, 248777 }) do
+		local v = Verdict(ns, id)
+		eq(v and v.action, "KEEP", "crate " .. id .. " is kept for the delivery")
+		has(ns.Assess.Explain(v).why, "A Sealed Crate")
+	end
 end)
 
 test("sell says vendor without Auctionator", function()
@@ -1650,36 +1666,33 @@ local TORCH = { name = "Night Watchman's Torch", quality = 2, sellPrice = 0, cla
 local POTION = { name = "Healing Potion", quality = 1, sellPrice = 100, classID = 0, subclassID = 1,
 	use = "Restores 455 to 585 health." }
 
-test("an item no quest explains is not called a quest item, even when it does something", function()
+test("a one-off item no quest needs says so, and whether it does something", function()
 	local state = QuestWorld()
 	Mock.Put(state, 0, 1, 216483, 1, MALLET)
 	local ns = Mock.Login(state)
 	local v = Verdict(ns, 216483)
-	eq(v.action, nil)
-	ok(v.unplaced, "no verdict yet")
-	eq(ns.Assess.Explain(v).why, "Not a quest item.")
+	eq(v.action, "REVIEW")
+	eq(ns.Assess.Explain(v).why, "No quest needs it.\nVendors pay nothing.\nIt has a use. Keep it if you want that.")
+	hasnt(ns.Assess.Explain(v).why, "Unknown quest item")
 end)
 
-test("an odd item nothing explains says no verdict yet, in the tooltip and the export", function()
+test("a soulbound one-off nothing explains gets a plain explanation, in the tooltip and the export", function()
 	local state = QuestWorld()
-	Mock.Put(state, 0, 1, 7777, 1, TRINKETISH)
+	Mock.Put(state, 0, 1, 7777, 1, TRINKETISH, { bound = true })
 	Mock.Put(state, 0, 2, 118, 2, POTION)
 	local ns = Mock.Login(state)
 	local v = Verdict(ns, 7777)
-	ok(v and v.unplaced, "marked unplaced")
-	eq(v.action, nil, "no verdict")
+	eq(v.action, "REVIEW")
+	eq(ns.Assess.Explain(v).why, "No quest needs it.\nSoulbound, vendors pay nothing.\nNothing else to keep it for.")
 	eq(Verdict(ns, 118), nil, "everyday consumables are not flagged")
 	local tip = FakeTooltip()
 	Mock.tooltipCalls[1].fn(tip, { id = 7777 })
-	eq(#tip.lines, 0, "nothing to add: no tooltip line")
+	has(tip:Text(), "No quest needs it.")
 	tip = FakeTooltip()
 	Mock.tooltipCalls[1].fn(tip, { id = 118 })
 	eq(#tip.lines, 0)
 	local text = ns.Export.Full(ns.snapshot)
-	has(text, "No verdict yet | Odd Little Figurine | x1 | bags")
-	has(text, "1 other items have no verdict yet")
-	SlashCmdList.BAGSNASTY("")
-	ok(chatHas("1 no verdict yet"), "summary counts it")
+	has(text, "Maybe | Odd Little Figurine | x1 | bags")
 end)
 
 test("shaman totems are kept as class tools; fish oil and campfire kits stay quiet", function()
@@ -1695,8 +1708,8 @@ test("shaman totems are kept as class tools; fish oil and campfire kits stay qui
 	eq(Verdict(ns, 17058), nil, "fish oil: ordinary")
 	eq(Verdict(ns, 279981), nil, "campfire kit: everyday consumable")
 	local torch = Verdict(ns, 280612)
-	ok(torch.unplaced, "soulbound and worthless, but no quest: not a quest item")
-	eq(ns.Assess.Explain(torch).why, "Not a quest item.")
+	eq(torch.action, "REVIEW", "soulbound and worthless, no quest: explained")
+	has(ns.Assess.Explain(torch).why, "No quest needs it.")
 end)
 
 test("export lines never end with a doubled period, and unmet factions are not shown by id", function()

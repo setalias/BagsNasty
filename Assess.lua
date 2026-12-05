@@ -449,6 +449,18 @@ local SENTENCES = {
 	HOLIDAY_ITEM = function()
 		return "Holiday item."
 	end,
+	NO_QUEST = function(result)
+		local f = result.noQuest or {}
+		local parts = { "No quest needs it." }
+		local price = f.price > 0 and "a vendor buys it." or "vendors pay nothing."
+		parts[#parts + 1] = f.bound and ("Soulbound, " .. price) or (price:gsub("^%l", string.upper))
+		if f.use then
+			parts[#parts + 1] = "It has a use. Keep it if you want that."
+		elseif f.price == 0 then
+			parts[#parts + 1] = "Nothing else to keep it for."
+		end
+		return table.concat(parts, "\n")
+	end,
 	QUEST_REWARD_USE = function(result)
 		return ("Reward from quest:\n%s\nNo quest needs it. Keep it for its use."):format(
 			QuestNamed(QuestIn(result, "REWARD")))

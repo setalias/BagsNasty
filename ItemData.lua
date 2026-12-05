@@ -2,6 +2,7 @@
 -- (build 71139, 6467 items read). Do not edit by hand; change the generator instead.
 -- makes: [piece itemID] = the item it is used to make. names: item names, for text.
 -- summons: [itemID] = { npc it summons, drops: the quest item that creature drops }.
+-- sameAs: [itemID] = an item delivered in the same quest, whose quest links it borrows.
 
 local _, ns = ...
 
@@ -122,6 +123,36 @@ ns.ItemData = {
 		[225941] = 225938, -- Torn Spell Notes
 		[229897] = 20432, -- Scroll: Create Signet of Beckoning
 		[231845] = 231789, -- Third Sigil Fragment
+		[248682] = 248765, -- Waylaid Crate: Apprentice Herbs
+		[248683] = 248765, -- Waylaid Crate: Apprentice Ore
+		[248684] = 248765, -- Waylaid Crate: Apprentice Textiles
+		[248685] = 248765, -- Waylaid Crate: Apprentice Curiosities
+		[248686] = 248766, -- Waylaid Crate: Journeyman Herbs
+		[248687] = 248766, -- Waylaid Crate: Journeyman Ore
+		[248688] = 248766, -- Waylaid Crate: Journeyman Textiles
+		[248689] = 248766, -- Waylaid Crate: Journeyman Curiosities
+		[248690] = 248767, -- Waylaid Crate: Earthly Expert Herbs
+		[248691] = 248767, -- Waylaid Crate: Flowering Expert Herbs
+		[248692] = 248767, -- Waylaid Crate: Expert Ore
+		[248693] = 248767, -- Waylaid Crate: Expert Textiles
+		[248694] = 248767, -- Waylaid Crate: Expert Curiosities
+		[248695] = 248768, -- Waylaid Crate: Earthly Artisan Herbs
+		[248696] = 248768, -- Waylaid Crate: Flowering Artisan Herbs
+		[248697] = 248768, -- Waylaid Crate: Artisan Ore
+		[248698] = 248768, -- Waylaid Crate: Artisan Textiles
+		[248699] = 248768, -- Waylaid Crate: Artisan Curiosities
+		[248702] = 248765, -- Waylaid Crate: Apprentice Fabrics
+		[248703] = 248765, -- Waylaid Crate: Apprentice Ingots
+		[248704] = 248765, -- Waylaid Crate: Apprentice Parts
+		[248705] = 248766, -- Waylaid Crate: Journeyman Fabrics
+		[248706] = 248766, -- Waylaid Crate: Journeyman Ingots
+		[248707] = 248766, -- Waylaid Crate: Journeyman Parts
+		[248708] = 248767, -- Waylaid Crate: Expert Fabrics
+		[248709] = 248767, -- Waylaid Crate: Expert Ingots
+		[248710] = 248767, -- Waylaid Crate: Expert Parts
+		[248711] = 248768, -- Waylaid Crate: Artisan Fabrics
+		[248712] = 248768, -- Waylaid Crate: Artisan Ingots
+		[248713] = 248768, -- Waylaid Crate: Artisan Parts
 	},
 	names = {
 		[8707] = "Gahz'rilla's Electrified Scale",
@@ -161,7 +192,25 @@ ns.ItemData = {
 		[221976] = "Diseased Nature Staff",
 		[225938] = "Torn Spell Notes",
 		[231789] = "Sigil of the Keeper",
+		[248765] = "Sealed Apprentice Crate",
+		[248766] = "Sealed Journeyman Crate",
+		[248767] = "Sealed Expert Crate",
+		[248768] = "Sealed Artisan Crate",
 		[253711] = "Goliath's Wristguards",
+	},
+	sameAs = {
+		[248765] = 248766, -- Sealed Apprentice Crate
+		[248767] = 248766, -- Sealed Expert Crate
+		[248768] = 248766, -- Sealed Artisan Crate
+		[248769] = 248766, -- Sealed Elite Crate
+		[248770] = 248766, -- Sealed Apprentice Crate
+		[248772] = 248766, -- Sealed Expert Crate
+		[248773] = 248766, -- Sealed Artisan Crate
+		[248774] = 248766, -- Sealed Elite Crate
+		[248775] = 248766, -- Sealed Apprentice Crate
+		[248777] = 248766, -- Sealed Expert Crate
+		[248778] = 248766, -- Sealed Artisan Crate
+		[248779] = 248766, -- Sealed Elite Crate
 	},
 	summons = {
 		[9240] = { npc = 7273, drops = 8707 }, -- Mallet of Zul'Farrak

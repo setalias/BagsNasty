@@ -227,6 +227,7 @@ Engine.REASONS = {
 	OPEN_IT = { "USE", true, "High" }, -- the game says it holds loot
 	CLASS_ITEM = { "KEEP", true, "Medium" }, -- conjured, or for one class only
 	HOLIDAY_ITEM = { "KEEP", true, "Low" },
+	NO_QUEST = { "REVIEW", true, "Low" }, -- a one-off no quest needs: the player decides
 	QUEST_REWARD_USE = { "KEEP", true, "Medium" }, -- a quest gave it, no quest needs it, it does something
 	QUEST_REWARD = { "REVIEW", true, "Low" }, -- a quest gave it, no quest needs it
 	CLASS_QUEST_ITEM = { "REVIEW", true, "Medium" },
@@ -511,10 +512,15 @@ function Engine.Assess(item, ctx, settings)
 		Engine.Describe(result, item)
 	end
 	-- Nothing placed it, but it looks like a one-off item (not gear, a material or an everyday
-	-- consumable). A quest reward says which quest gave it; anything else is not a quest item and
-	-- is marked unplaced: no tooltip line, "no verdict yet" in the list.
+	-- consumable). A quest reward says which quest gave it; anything else says plainly that no
+	-- quest needs it, whether it is soulbound and what a vendor pays.
 	if not result.reasons[1] and Engine.Unplaced(item) and not Engine.Rewarded(result, item, ctx) then
-		result.unplaced = true
+		Add(result, "NO_QUEST")
+		result.noQuest = {
+			bound = item.isBound == true,
+			price = item.sellPrice or 0,
+			use = item.useText ~= nil,
+		}
 	end
 	return Decide(result)
 end

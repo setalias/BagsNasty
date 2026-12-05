@@ -99,6 +99,31 @@ local function Deck(item)
 	return best
 end
 
+-- Forever's supply crates: a "Waylaid Crate: Expert Ore", once filled, becomes a "Sealed Expert
+-- Crate" that the trade representative takes. Lowest item ID of that name.
+local CRATE_TIERS = { "Apprentice", "Journeyman", "Expert", "Artisan", "Elite" }
+local function FirstNamed(name)
+	local best
+	for otherID, other in pairs(items) do
+		if other.name == name and (not best or otherID < best) then
+			best = otherID
+		end
+	end
+	return best
+end
+local function SealedCrate(item)
+	local name = item.name or ""
+	if not name:find("^Waylaid Crate: ") then
+		return nil
+	end
+	for _, tier in ipairs(CRATE_TIERS) do
+		if name:find(tier, 1, true) then
+			return FirstNamed("Sealed " .. tier .. " Crate")
+		end
+	end
+	return nil
+end
+
 -- The item a piece makes, from its spell name or its "Use:" text.
 local function Product(id, item)
 	if item.spellID and MANUAL[item.spellID] then
@@ -107,6 +132,10 @@ local function Product(id, item)
 	local deck = Deck(item)
 	if deck then
 		return deck, "card"
+	end
+	local crate = SealedCrate(item)
+	if crate then
+		return crate, "crate"
 	end
 	local spell = item.spell or ""
 	local found = Lookup(spell:match("^Create (.+)$")) or Lookup(spell:match("^Combine (.+)$"))
@@ -167,6 +196,18 @@ for _, summon in pairs(SUMMONS) do
 	names[summon.drops] = (items[summon.drops] and items[summon.drops].name) or summon.dropsName
 end
 
+-- Items that go to the same quest as another item QuestieDB does link: every sealed supply crate
+-- is delivered in "A Sealed Crate", but QuestieDB lists only some tiers. They follow the Journeyman
+-- crate, which it lists.
+local sameAs = {}
+local crateAnchor = FirstNamed("Sealed Journeyman Crate")
+for _, id in ipairs(ids) do
+	local name = items[id].name or ""
+	if crateAnchor and id ~= crateAnchor and name:find("^Sealed %a+ Crate$") and name ~= "Sealed Journeyman Crate" then
+		sameAs[#sameAs + 1] = { id, crateAnchor }
+	end
+end
+
 local function Quote(s)
 	return ("%q"):format(s):gsub("\\\n", "\\n")
 end
@@ -177,6 +218,7 @@ out[#out + 1] = ("-- (build %s, %d items read). Do not edit by hand; change the 
 	:format(tostring(h.build), #ids)
 out[#out + 1] = "-- makes: [piece itemID] = the item it is used to make. names: item names, for text."
 out[#out + 1] = "-- summons: [itemID] = { npc it summons, drops: the quest item that creature drops }."
+out[#out + 1] = "-- sameAs: [itemID] = an item delivered in the same quest, whose quest links it borrows."
 out[#out + 1] = ""
 out[#out + 1] = "local _, ns = ..."
 out[#out + 1] = ""
@@ -195,6 +237,11 @@ end
 table.sort(productIDs)
 for _, product in ipairs(productIDs) do
 	out[#out + 1] = ("\t\t[%d] = %s,"):format(product, Quote(names[product]))
+end
+out[#out + 1] = "\t},"
+out[#out + 1] = "\tsameAs = {"
+for _, pair in ipairs(sameAs) do
+	out[#out + 1] = ("\t\t[%d] = %d, -- %s"):format(pair[1], pair[2], items[pair[1]].name)
 end
 out[#out + 1] = "\t},"
 out[#out + 1] = "\tsummons = {"

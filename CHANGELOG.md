@@ -8,7 +8,8 @@
 - Far fewer unknowns. Items no quest needs now get the game's own answer: keys read Keep; runes, pets and mounts read "Use it to learn", or Sell / Trash once already known; lootable items read "Open it"; conjured and class-only items (soulstones, poisons) read Keep; holiday items read Keep.
 - Darkmoon cards follow their deck to the Faire turn-in.
 - Quest items QuestieDB names only in a quest's text (e.g. Shrunken Head for Headhunting) are linked to that quest.
-- "Unknown quest item" is now only used for real quest items. Other items with nothing to say get no tooltip line.
+- Forever's supply crates: a Waylaid Crate and every Sealed Crate follow the "A Sealed Crate" delivery quest.
+- "Unknown quest item" is now only used for real quest items. A soulbound one-off no quest needs says so plainly: "No quest needs it.", whether a vendor buys it, and whether it has a use.
 
 ## 1.0.2
 

@@ -269,6 +269,13 @@ function QuestData.LinksFor(itemID, clientStartsQuest, depth, name, questClass)
 			Add(link[1], "summons")
 		end
 	end
+	-- Delivered in the same quest as an item QuestieDB does link (sealed supply crates).
+	local same = #out == 0 and ns.ItemData and ns.ItemData.sameAs and ns.ItemData.sameAs[itemID]
+	if same and (depth or 0) < 3 then
+		for _, link in ipairs(QuestData.LinksFor(same, nil, (depth or 0) + 1)) do
+			Add(link[1], link[2])
+		end
+	end
 	if #out == 0 and name then
 		for _, questID in ipairs(QuestData.NamedBy(name, questClass)) do
 			Add(questID, "named")
