@@ -259,6 +259,7 @@ local function QuestIn(result, ...)
 		local state = select(i, ...)
 		for _, q in ipairs(result.quests or {}) do
 			if q.state == state then
+				wording.main = wording.main or q.questID -- the quest the sentence names
 				return q
 			end
 		end
@@ -417,7 +418,7 @@ function Assess.TurninLine(result)
 	if not t or not t.name then
 		return nil
 	end
-	local who = Esc(t.name) .. (t.subName and (" (" .. Esc(t.subName) .. ")") or "")
+	local who = Esc(t.name) -- no title ("Gadgetzan Water Co."): the name is enough to find them
 	for _, q in ipairs(result.quests or {}) do
 		if q.questID == t.questID and (q.role == "makes" or q.role == "summons") then
 			return nil -- the item itself is not delivered; what it leads to is
@@ -515,6 +516,45 @@ end
 Assess.UNKNOWN_TEXT = "Unknown quest item"
 Assess.UNPLACED_TEXT = Assess.UNKNOWN_TEXT
 
+-- What the item's other quests are, as the quest log would put it.
+local STATE_WORDS = {
+	ACTIVE = "in your log",
+	OPEN = "not started",
+	OUTLEVELED = "not started",
+	COMPLETED = "quest complete",
+	CLOSED = "closed",
+	REPEATABLE = "repeatable",
+	SEASONAL = "holiday / event",
+	NOT_FOR_YOU = "not for you",
+}
+Assess.MAX_OTHER_QUESTS = 3
+
+-- { "Also used for:", "[45] Errand for Apothecary Zinge (quest complete)", ... } for the
+-- quests the sentence does not name, or nil.
+function Assess.OtherQuestLines(result, main)
+	local out, seen, more = {}, {}, 0
+	for _, q in ipairs(result.quests or {}) do
+		local words = STATE_WORDS[q.state]
+		local key = q.name or q.questID
+		if q.questID ~= main and words and not seen[key] then
+			seen[key] = true
+			if #out < Assess.MAX_OTHER_QUESTS then
+				out[#out + 1] = ("%s (%s)"):format(QuestNamed(q), words)
+			else
+				more = more + 1
+			end
+		end
+	end
+	if #out == 0 then
+		return nil
+	end
+	if more > 0 then
+		out[#out + 1] = ("+ %d more"):format(more)
+	end
+	table.insert(out, 1, main and "Also used for:" or "Used for:")
+	return out
+end
+
 -- A multi-line sentence on one line, for /bn export: "Quest complete: [30] X. Vendor."
 function Assess.OneLine(text)
 	local out
@@ -535,6 +575,7 @@ function Assess.Explain(result, snapshot, plain)
 	snapshot = snapshot or ns.snapshot
 	wording.level = snapshot and snapshot.character and snapshot.character.level
 	wording.color = not plain
+	wording.main = nil
 	if result.unplaced then
 		return { action = nil, label = "No verdict yet", why = Assess.UNPLACED_TEXT, lines = {} }
 	end
@@ -552,14 +593,16 @@ function Assess.Explain(result, snapshot, plain)
 	if result.takeFromBank then
 		Line("In bank")
 	end
+	local why = Assess.Sentence(result.decidedBy or result.reasons[1], result, item)
 	Line(Assess.MakesLine(result))
 	Line(Assess.SummonLine(result))
 	Line(Assess.TurninLine(result))
 	Line(Assess.RewardLine(result))
+	Line(Assess.OtherQuestLines(result, wording.main or (result.turnin and result.turnin.questID)))
 	return {
 		action = result.action,
 		label = Assess.LABELS[result.action] or result.action,
-		why = Assess.Sentence(result.decidedBy or result.reasons[1], result, item),
+		why = why,
 		lines = lines,
 	}
 end
@@ -602,7 +645,7 @@ function Assess.ExportLines(snapshot)
 		local info = Assess.Explain(e.result, snapshot, true)
 		local why = Assess.OneLine(info.why)
 		for _, extra in ipairs(info.lines) do
-			why = why .. " " .. extra .. (extra:find("[%.!?]$") and "" or ".")
+			why = why .. " " .. extra .. (extra:find("[%.!?:]$") and "" or ".")
 		end
 		lines[#lines + 1] = ("%s | %s | x%s | %s | %s | %s"):format(
 			info.label,

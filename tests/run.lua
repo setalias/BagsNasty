@@ -756,7 +756,7 @@ test("an outleveled library book reads review and says who takes it, with the re
 	local info = ns.Assess.Explain(v)
 	has(info.why, "Used for low level quest:\n|cff808080[20] Arcanic Systems Manual|r")
 	local extra = table.concat(info.lines, "\n")
-	has(extra, "Owen Thadd (Librarian)\nUndercity 73.2, 33.6")
+	has(extra, "Owen Thadd\nUndercity 73.2, 33.6")
 	has(extra, "+ 250 Undercity rep")
 	hasnt(extra, "Garion Wendell", "Horde gets the Horde librarian")
 end)
@@ -771,7 +771,7 @@ test("the same book is kept while its quest is still at your level, and Alliance
 	local v = Verdict(ns, 209847)
 	eq(v.action, "KEEP")
 	eq(v.decidedBy, "FUTURE_QUEST_REQUIRED")
-	has(table.concat(ns.Assess.TurninLine(v), "\n"), "Garion Wendell (Librarian)\nStormwind City")
+	has(table.concat(ns.Assess.TurninLine(v), "\n"), "Garion Wendell\nStormwind City")
 end)
 
 test("outleveled means grey in the quest log, nothing else", function()
@@ -1205,7 +1205,7 @@ test("item tooltips show the verdict, why and where to deliver", function()
 	has(text, "Maybe:|r Used for low level quest:\n    |cff808080[20] Arcanic Systems Manual|r", "indented")
 	hasnt(text, "Bags Nasty:")
 	has(text, "ReadyCheck-Waiting", "the icon says the verdict")
-	has(text, "    Owen Thadd (Librarian)\n    Undercity")
+	has(text, "    Owen Thadd\n    Undercity")
 	for _, l in ipairs(tip.lines) do
 		if l.text:find("Owen Thadd", 1, true) or l.text:find("Undercity 73", 1, true) then
 			eq(l.wrap, false, "short details stay whole: " .. l.text)
@@ -1274,7 +1274,13 @@ test("a tablet kept for a later delivery quest is not trash after the quest that
 	local v = Verdict(ns, 10538)
 	eq(v.action, "KEEP")
 	eq(v.decidedBy, "FUTURE_QUEST_REQUIRED")
-	has(table.concat(ns.Assess.TurninLine(v), "\n"), "Magatha Grimtotem (Elder Crone)\nThunder Bluff")
+	has(table.concat(ns.Assess.TurninLine(v), "\n"), "Magatha Grimtotem\nThunder Bluff")
+	-- The quest that found it is listed too, as other addons do.
+	local extra = table.concat(ns.Assess.Explain(v).lines, "\n")
+	has(extra, "Also used for:\n|cffff8040[52] Stealing Knowledge|r (quest complete)")
+	hasnt(extra, "Delivery to Magatha", "the quest the sentence names is not repeated")
+	local plain = table.concat(ns.Assess.Explain(v, nil, true).lines, "\n")
+	has(plain, "[52] Stealing Knowledge (quest complete)")
 end)
 
 test("an item the quest handed you is kept while the quest is in your log", function()
