@@ -34,6 +34,9 @@ Bags Nasty remembers, per account, which items each quest asked for or handed yo
 ### Remembers your bank
 Seen each time you open it, per character. A bank you have never opened is "not seen", never "empty".
 
+### Settings in one place
+Game Menu > Options > AddOns > Bags Nasty, or click the minimap button. Turn tooltips, low level quests and auction suggestions on or off, and name your spec slots.
+
 ### Stays out of the way
 Reads nothing in combat, and its tooltip lines sit at the bottom of the tooltip.
 
@@ -50,6 +53,8 @@ Type `/bn` for a summary, or `/bn export` for the full list.
 | Command | What it does |
 | --- | --- |
 | `/bn` | Summary of your bags, quest log and verdicts |
+| `/bn options` | Open the settings panel |
+| `/bn minimap` | Show or hide the minimap button |
 | `/bn export` | Every verdict, then a copyable list of your bags, bank and quests |
 | `/bn tooltip on` / `off` | Verdict lines on item tooltips |
 | `/bn spec 1 resto` | Name a spec slot (`/bn spec 2 clear` forgets it) |

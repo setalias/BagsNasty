@@ -98,6 +98,9 @@ Assess.AUCTION_MARGIN = 1.5 -- times the vendor price, after the cut
 Assess.AUCTION_CUT = 0.05
 
 function Assess.MarkAuction(result, item)
+	if ns.db and ns.db.auction == false then
+		return
+	end
 	if not result or result.action ~= "VENDOR" or item.isBound == true or (item.sellPrice or 0) <= 0 then
 		return
 	end

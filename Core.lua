@@ -78,7 +78,9 @@ end
 local DEFAULTS = {
 	debug = false,
 	tooltips = true, -- verdict lines on item tooltips
-	outleveledThreshold = 10, -- a quest this many levels below you reads REVIEW; 0 turns it off
+	outleveledThreshold = 10, -- above 0: grey (low level) quests read REVIEW; 0 turns it off
+	auction = true, -- "Sell on auction" from Auctionator's prices
+	minimapHide = false,
 }
 
 -- Fills in missing settings. A database from a newer or unknown format is set aside (kept under
@@ -244,6 +246,7 @@ local RESCAN_EVENTS = {
 
 ns.On("PLAYER_LOGIN", function()
 	ns.InitDB()
+	ns.Options.Setup()
 	for _, event in ipairs(RESCAN_EVENTS) do
 		ns.On(event, function(e)
 			ns.RequestScan(e)

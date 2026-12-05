@@ -1,0 +1,418 @@
+-- Options: the settings panel (Game Menu > Options > AddOns > Bags Nasty), the minimap button
+-- and the AddOn Compartment entry, which both open it.
+--
+-- The panel is a canvas in a scroll frame. Each widget is an item with place(y), which positions
+-- it and returns the next y, and an optional refresh(), which reloads its value. Everything is
+-- refreshed when the panel opens.
+
+local _, ns = ...
+
+local Options = {}
+ns.Options = Options
+
+local X0 = 16
+local WIDE = 560
+local ICON = "Interface\\AddOns\\BagsNasty\\media\\icon"
+
+local function Settings_()
+	local S = _G.Settings
+	if type(S) == "table" and type(S.RegisterCanvasLayoutCategory) == "function"
+		and type(S.RegisterAddOnCategory) == "function" then
+		return S
+	end
+	return nil
+end
+
+-- One line per fact about what Bags Nasty can see right now.
+function Options.StatusLines()
+	local lines = { ("Version %s"):format(ns.Version()) }
+	local ok, why = ns.QuestData.Provider()
+	lines[#lines + 1] = ok and "QuestieDB: ready, quest verdicts on"
+		or ("QuestieDB: |cffff6060%s|r Quest items read Maybe until it is installed."):format(why or "missing.")
+	local auctionator = type(Auctionator) == "table" and type(Auctionator.API) == "table"
+	lines[#lines + 1] = auctionator and "Auctionator: found, prices used for Sell on auction"
+		or "Auctionator: not installed, Sell always means vendor"
+	local counts = ns.Assess.CountsText(ns.snapshot)
+	lines[#lines + 1] = "Your bags: " .. (counts or "nothing judged yet")
+	return lines
+end
+
+function Options.Create()
+	local S = Settings_()
+	if not S then
+		return false
+	end
+	local db = ns.db
+
+	local panel = CreateFrame("Frame")
+	panel.name = "Bags Nasty"
+	local scroll = CreateFrame("ScrollFrame", nil, panel, "UIPanelScrollFrameTemplate")
+	scroll:SetPoint("TOPLEFT", 4, -4)
+	scroll:SetPoint("BOTTOMRIGHT", -28, 4)
+	local content = CreateFrame("Frame", nil, scroll)
+	content:SetSize(600, 1000)
+	scroll:SetScrollChild(content)
+
+	local items = {}
+	local function add(item)
+		items[#items + 1] = item
+		return item
+	end
+	local function layout()
+		local y = -16
+		for _, it in ipairs(items) do
+			y = it.place(y)
+		end
+		content:SetHeight(-y + 24)
+	end
+	local function refreshAll()
+		for _, it in ipairs(items) do
+			if it.refresh then
+				it.refresh()
+			end
+		end
+		layout()
+	end
+
+	-- ------------------------------------------------------------- widgets
+
+	local function text(template, value)
+		local fs = content:CreateFontString(nil, "ARTWORK", template)
+		fs:SetWidth(WIDE)
+		fs:SetJustifyH("LEFT")
+		fs:SetText(value)
+		return add({
+			fs = fs,
+			place = function(y)
+				fs:ClearAllPoints()
+				fs:SetPoint("TOPLEFT", X0, y)
+				return y - fs:GetStringHeight() - 8
+			end,
+		})
+	end
+
+	local function header(label)
+		local fs = content:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+		fs:SetText(label)
+		add({
+			place = function(y)
+				fs:ClearAllPoints()
+				fs:SetPoint("TOPLEFT", X0, y - 14)
+				return y - 14 - 24
+			end,
+		})
+	end
+
+	-- A checkbox with a label and a grey line under it saying what it does.
+	local function check(label, help, get, set)
+		local cb = CreateFrame("CheckButton", nil, content, "UICheckButtonTemplate")
+		local fs = content:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+		fs:SetText(label)
+		fs:SetPoint("LEFT", cb, "RIGHT", 2, 0)
+		local hint = content:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+		hint:SetWidth(WIDE - 30)
+		hint:SetJustifyH("LEFT")
+		hint:SetText(help)
+		cb:SetScript("OnClick", function(self)
+			set(self:GetChecked() and true or false)
+		end)
+		add({
+			place = function(y)
+				cb:ClearAllPoints()
+				cb:SetPoint("TOPLEFT", X0 - 4, y)
+				hint:ClearAllPoints()
+				hint:SetPoint("TOPLEFT", X0 + 28, y - 26)
+				return y - 26 - hint:GetStringHeight() - 10
+			end,
+			refresh = function()
+				cb:SetChecked(get() and true or false)
+			end,
+		})
+	end
+
+	local function buttons(defs)
+		local row = {}
+		for _, d in ipairs(defs) do
+			local b = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
+			b:SetSize(d.width, 24)
+			b:SetText(d.label)
+			b:SetScript("OnClick", d.onClick)
+			row[#row + 1] = { b = b, x = d.x }
+		end
+		add({
+			place = function(y)
+				for _, e in ipairs(row) do
+					e.b:ClearAllPoints()
+					e.b:SetPoint("TOPLEFT", X0 + e.x, y)
+				end
+				return y - 34
+			end,
+		})
+	end
+
+	local function edit(label, get, apply)
+		local fs = content:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+		fs:SetText(label)
+		local box = CreateFrame("EditBox", nil, content, "InputBoxTemplate")
+		box:SetSize(180, 20)
+		box:SetAutoFocus(false)
+		box:SetMaxLetters(24)
+		box:SetScript("OnEnterPressed", function(self)
+			apply(self:GetText() or "")
+			self:SetText(get())
+			self:ClearFocus()
+		end)
+		box:SetScript("OnEscapePressed", function(self)
+			self:SetText(get())
+			self:ClearFocus()
+		end)
+		add({
+			place = function(y)
+				fs:ClearAllPoints()
+				fs:SetPoint("TOPLEFT", X0, y - 3)
+				box:ClearAllPoints()
+				box:SetPoint("TOPLEFT", X0 + 90, y)
+				return y - 30
+			end,
+			refresh = function()
+				if not box:HasFocus() then
+					box:SetText(get())
+				end
+			end,
+		})
+	end
+
+	-- ------------------------------------------------------------- content
+
+	local title = content:CreateFontString(nil, "ARTWORK", "GameFontNormalHuge")
+	title:SetText("Bags Nasty")
+	add({
+		place = function(y)
+			title:ClearAllPoints()
+			title:SetPoint("TOPLEFT", X0, y)
+			return y - 32
+		end,
+	})
+	text("GameFontHighlight", "Tells you which quest items to keep and which to dump. Hover an item to see "
+		.. "Keep, Use, Maybe, Sell or Trash, and why. Bags Nasty only suggests: it never sells, deletes "
+		.. "or moves anything.")
+
+	header("Status")
+	local status = text("GameFontNormal", "")
+	status.refresh = function()
+		status.fs:SetText(table.concat(Options.StatusLines(), "\n"))
+	end
+
+	header("Tooltips")
+	check("Show verdicts on item tooltips",
+		"Adds the verdict, the reason and who takes the item in, at the bottom of the tooltip.",
+		function()
+			return db.tooltips ~= false
+		end,
+		function(v)
+			db.tooltips = v
+		end)
+
+	header("Verdicts")
+	check("Low level quests read Maybe",
+		"Items for quests that are grey in your quest log read Maybe instead of Keep. Off: they stay Keep.",
+		function()
+			return (tonumber(db.outleveledThreshold) or 0) > 0
+		end,
+		function(v)
+			db.outleveledThreshold = v and 10 or 0
+			ns.RequestScan("options")
+		end)
+	check("Suggest Sell on auction",
+		"Uses Auctionator's recent prices (3 days or newer) to say \"Sell on auction\" when it pays clearly "
+			.. "more than a vendor. Off: Sell always says vendor.",
+		function()
+			return db.auction ~= false
+		end,
+		function(v)
+			db.auction = v
+			ns.RequestScan("options")
+		end)
+
+	header("Spec names")
+	text("GameFontDisableSmall", "Forever does not tell addons what your two spec slots are. Name them so "
+		.. "Bags Nasty can mention them. Press Enter to save.")
+	for slot = 1, 2 do
+		edit(("Spec %d"):format(slot),
+			function()
+				return ns.SpecName(slot, ns.snapshot) or ""
+			end,
+			function(value)
+				value = value:gsub("^%s+", ""):gsub("%s+$", "")
+				ns.Commands.Spec(("%d %s"):format(slot, value ~= "" and value or "clear"))
+			end)
+	end
+
+	header("Minimap")
+	check("Show the minimap button",
+		"Left-click opens this panel, right-click shows your verdict list. Drag it around the minimap.",
+		function()
+			return not db.minimapHide
+		end,
+		function(v)
+			db.minimapHide = not v
+			Options.UpdateMinimap()
+		end)
+
+	header("Tools")
+	buttons({
+		{ label = "Verdict list", width = 130, x = 0, onClick = function()
+			ns.Commands.Export()
+		end },
+		{ label = "Rescan bags", width = 130, x = 140, onClick = function()
+			ns.ScanNow("options")
+			refreshAll()
+		end },
+		{ label = "Diagnostics", width = 130, x = 280, onClick = function()
+			ns.Commands.Diag()
+		end },
+	})
+	text("GameFontDisableSmall", "Verdict list: every verdict with its reason, as text you can copy. "
+		.. "Diagnostics: what the game and your other addons report, for bug reports.")
+
+	header("Commands")
+	text("GameFontHighlight",
+		"/bn    Summary of your bags and quest log\n"
+		.. "/bn options    Open this panel\n"
+		.. "/bn export    The verdict list\n"
+		.. "/bn tooltip on|off    Verdicts on item tooltips\n"
+		.. "/bn spec 1 resto    Name a spec slot\n"
+		.. "/bn minimap    Show or hide the minimap button\n"
+		.. "/bn diag    Diagnostics for bug reports")
+
+	panel:SetScript("OnShow", refreshAll)
+	Options.refresh = function()
+		if panel:IsVisible() then
+			refreshAll()
+		end
+	end
+	local category = S.RegisterCanvasLayoutCategory(panel, panel.name)
+	S.RegisterAddOnCategory(category)
+	Options.category = category
+	return true
+end
+
+function Options.Open()
+	local S = _G.Settings
+	if Options.category and type(S) == "table" and type(S.OpenToCategory) == "function" then
+		local ok = pcall(S.OpenToCategory, Options.category:GetID())
+		if ok then
+			return
+		end
+	end
+	ns.Print("The options panel is not available here. Type /bn help for the commands.")
+end
+
+-- ----------------------------------------------------------------- minimap button
+
+local function Place(button)
+	local angle = math.rad(tonumber(ns.db.minimapAngle) or 200)
+	local radius = (Minimap:GetWidth() / 2) + 5
+	button:ClearAllPoints()
+	button:SetPoint("CENTER", Minimap, "CENTER", math.cos(angle) * radius, math.sin(angle) * radius)
+end
+
+function Options.UpdateMinimap()
+	local b = Options.minimapButton
+	if not b then
+		return
+	end
+	if ns.db.minimapHide then
+		b:Hide()
+	else
+		Place(b)
+		b:Show()
+	end
+end
+
+local function FillTooltip(tooltip)
+	tooltip:AddLine("Bags Nasty")
+	local counts = ns.Assess.CountsText(ns.snapshot)
+	tooltip:AddLine(counts and ("Your bags: " .. counts) or "Nothing judged yet.", 1, 1, 1, true)
+	tooltip:AddLine(" ")
+	tooltip:AddLine("Left-click: options", 0.7, 0.7, 0.7)
+	tooltip:AddLine("Right-click: verdict list", 0.7, 0.7, 0.7)
+end
+Options.FillTooltip = FillTooltip
+
+function Options.CreateMinimap()
+	if type(Minimap) ~= "table" or Options.minimapButton then
+		return
+	end
+	local b = CreateFrame("Button", "BagsNastyMinimapButton", Minimap)
+	b:SetSize(31, 31)
+	b:SetFrameStrata("MEDIUM")
+	b:SetFrameLevel(8)
+	b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	b:RegisterForDrag("LeftButton")
+	local border = b:CreateTexture(nil, "OVERLAY")
+	border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+	border:SetSize(53, 53)
+	border:SetPoint("TOPLEFT")
+	local icon = b:CreateTexture(nil, "ARTWORK")
+	icon:SetTexture(ICON)
+	icon:SetSize(20, 20)
+	icon:SetPoint("TOPLEFT", 7, -6)
+	b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+	b:SetScript("OnClick", function(_, button)
+		if button == "RightButton" then
+			ns.Commands.Export()
+		else
+			Options.Open()
+		end
+	end)
+	b:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+		FillTooltip(GameTooltip)
+		GameTooltip:Show()
+	end)
+	b:SetScript("OnLeave", function()
+		GameTooltip:Hide()
+	end)
+	b:SetScript("OnDragStart", function(self)
+		self:SetScript("OnUpdate", function()
+			local mx, my = Minimap:GetCenter()
+			local px, py = GetCursorPosition()
+			local scale = Minimap:GetEffectiveScale()
+			ns.db.minimapAngle = math.deg(math.atan2(py / scale - my, px / scale - mx))
+			Place(self)
+		end)
+	end)
+	b:SetScript("OnDragStop", function(self)
+		self:SetScript("OnUpdate", nil)
+	end)
+	Options.minimapButton = b
+	Options.UpdateMinimap()
+end
+
+-- ----------------------------------------------------------------- AddOn Compartment (TOC globals)
+
+function BagsNasty_OnCompartmentClick()
+	Options.Open()
+end
+
+function BagsNasty_OnCompartmentEnter(_, frame)
+	GameTooltip:SetOwner(frame, "ANCHOR_LEFT")
+	FillTooltip(GameTooltip)
+	GameTooltip:Show()
+end
+
+function BagsNasty_OnCompartmentLeave()
+	GameTooltip:Hide()
+end
+
+function Options.Setup()
+	local ok, err = pcall(Options.Create)
+	if not ok then
+		ns.lastError = "options: " .. tostring(err)
+	end
+	ok, err = pcall(Options.CreateMinimap)
+	if not ok then
+		ns.lastError = "minimap: " .. tostring(err)
+	end
+end

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Settings panel under Game Menu > Options > AddOns > Bags Nasty: tooltips, low level quests, Sell on auction, spec names, the minimap button, and buttons for the verdict list, a rescan and diagnostics.
+- Minimap button with the Bags Nasty icon: left-click opens the settings, right-click the verdict list, drag to move. `/bn minimap` shows or hides it.
+- The AddOn Compartment entry opens the settings too.
+- `/bn options` opens the settings.
+
 ## 1.0.1
 
 Clearer, tidier tooltips, and a few wrong verdicts fixed.

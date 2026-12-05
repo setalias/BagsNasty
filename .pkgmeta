@@ -14,7 +14,7 @@ ignore:
   - tests
   - tools
   - docs
-  - media
+  - media/logo.png
   - CONTRIBUTING.md
   - .github
   - .luacheckrc

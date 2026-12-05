@@ -123,12 +123,20 @@ function Commands.Spec(arg)
 	end
 end
 
+function Commands.Minimap()
+	ns.db.minimapHide = not ns.db.minimapHide
+	ns.Options.UpdateMinimap()
+	ns.Print("Minimap button " .. (ns.db.minimapHide and "hidden." or "shown."))
+end
+
 function Commands.Help()
 	ns.Print(("version %s. Commands:"):format(ns.Version()))
 	ns.Print("/bn - summary of your bags and quest log")
+	ns.Print("/bn options - settings (also Options > AddOns > Bags Nasty, or the minimap button)")
 	ns.Print("/bn export - verdicts plus a copyable list of your bags, bank and quests")
 	ns.Print("/bn tooltip on|off - verdict lines on item tooltips")
 	ns.Print("/bn spec 1 resto - name your spec slots (spec 1 and spec 2)")
+	ns.Print("/bn minimap - show or hide the minimap button")
 	ns.Print("/bn diag - what the game and your other addons report, for bug reports")
 	ns.Print("/bn debug on|off - extra chat messages for troubleshooting")
 end
@@ -156,6 +164,13 @@ local ROUTES = {
 	spec = Commands.Spec,
 	tooltips = Commands.Tooltip,
 	harvest = Commands.Harvest,
+	options = function()
+		ns.Options.Open()
+	end,
+	config = function()
+		ns.Options.Open()
+	end,
+	minimap = Commands.Minimap,
 	help = Commands.Help,
 }
 
@@ -176,8 +191,3 @@ SLASH_BAGSNASTY2 = "/bagsnasty"
 SlashCmdList.BAGSNASTY = Commands.Run
 
 -- Addon compartment (the addons button by the minimap) opens the export.
-function BagsNasty_OnCompartmentClick()
-	if ns.db then
-		Commands.Export()
-	end
-end

@@ -88,6 +88,18 @@ local function NewFrame(kind, name)
 	function f:CreateFontString()
 		return NewFrame("FontString")
 	end
+	function f:CreateTexture()
+		return NewFrame("Texture")
+	end
+	function f:GetStringHeight()
+		return 12
+	end
+	function f:GetWidth()
+		return 140
+	end
+	function f:IsVisible()
+		return self.shown
+	end
 	setmetatable(f, {
 		__index = function()
 			return function() end
@@ -444,6 +456,23 @@ local function Install(state)
 		end,
 	}
 	_G.GameTooltip = NewFrame("GameTooltip", "GameTooltip")
+	_G.Minimap = NewFrame("Minimap", "Minimap")
+	Mock.settings = { categories = {}, opened = nil }
+	_G.Settings = {
+		RegisterCanvasLayoutCategory = function(panel, name)
+			local category = { panel = panel, name = name }
+			function category:GetID()
+				return name
+			end
+			return category
+		end,
+		RegisterAddOnCategory = function(category)
+			Mock.settings.categories[#Mock.settings.categories + 1] = category
+		end,
+		OpenToCategory = function(id)
+			Mock.settings.opened = id
+		end,
+	}
 	if state.questieData then
 		Mock.InstallQuestie(state, state.questieData)
 	else

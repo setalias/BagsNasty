@@ -1135,6 +1135,36 @@ test("a repeatable quest for the other faction is not yours", function()
 	hasnt(table.concat(ns.Assess.Explain(v).lines, "\n"), "faction not met")
 end)
 
+test("an options panel under AddOns, a minimap button and the compartment entry all open it", function()
+	local ns = Mock.Login(QuestWorld())
+	eq(ns.lastError, nil, "options and minimap built without errors")
+	eq(#Mock.settings.categories, 1)
+	local category = Mock.settings.categories[1]
+	eq(category.name, "Bags Nasty")
+	category.panel:Show()
+	category.panel.scripts.OnShow(category.panel) -- builds every row; must not error
+	has(table.concat(ns.Options.StatusLines(), "\n"), "QuestieDB: ready")
+	local button = _G.BagsNastyMinimapButton
+	eq(button.shown, true, "minimap button shown by default")
+	button.scripts.OnClick(button, "LeftButton")
+	eq(Mock.settings.opened, "Bags Nasty", "left-click opens the panel")
+	Mock.settings.opened = nil
+	_G.BagsNasty_OnCompartmentClick()
+	eq(Mock.settings.opened, "Bags Nasty", "the compartment opens the panel too")
+	ns.Commands.Run("minimap")
+	eq(button.shown, false, "/bn minimap hides it")
+	eq(ns.db.minimapHide, true)
+end)
+
+test("turning off Sell on auction makes Sell say vendor", function()
+	local state = QuestWorld()
+	state.savedDB = { version = 1, auction = false }
+	local ns = Mock.Login(state)
+	local result = { action = "VENDOR" }
+	ns.Assess.MarkAuction(result, { itemID = 1, sellPrice = 100 })
+	eq(result.auction, nil)
+end)
+
 test("quest levels take the quest log's colors", function()
 	local ns = Mock.Login(QuestWorld())
 	local colors = ns.Assess.QUEST_COLORS
