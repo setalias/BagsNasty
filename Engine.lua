@@ -113,6 +113,10 @@ end
 
 -- -------------------------------------------------------------------- quest state
 
+-- The state of one quest for this character (see the list at the top of the file).
+-- Returns state, why: why is set for NOT_FOR_YOU ("Alliance", "Horde", "race", "class") and
+-- CLOSED ("exclusive", "breadcrumb", "expired", "maxlevel", "prereq"). depth and seen guard the
+-- prerequisite walk against long or looping chains; callers leave them out.
 function Engine.QuestState(questID, ctx, settings, depth, seen)
 	depth, seen = depth or 0, seen or {}
 	local q = ctx.Quest(questID)
@@ -544,6 +548,8 @@ local function Learnable(item)
 end
 Engine.Learnable = Learnable
 
+-- Reasons from what the game itself says about an item no quest speaks for: another class's item,
+-- a key, something to learn (or already learned), loot to open, a class item, a holiday item.
 function Engine.Describe(result, item)
 	if item.otherClass then
 		-- "Classes: Mage" on a Shaman: never theirs to use. Tradable with a price: sell it.
@@ -614,6 +620,8 @@ function Engine.Rewarded(result, item, ctx)
 	return true
 end
 
+-- True for a one-off item no rule placed and that is not an ordinary kind (gear, materials,
+-- everyday consumables): worth a NO_QUEST note rather than silence.
 function Engine.Unplaced(item)
 	if not item.loaded or Equippable(item) or item.isCraftingReagent then
 		return false
@@ -634,8 +642,6 @@ function Engine.Unplaced(item)
 	return not ORDINARY_CLASSES[item.classID or -1]
 end
 
--- Who to bring the item to: the quest giver of the first quest still ahead or in the log that
--- the item is for.
 -- -------------------------------------------------------------------- ready to turn in
 
 local function LogEntry(ctx, questID)
@@ -760,6 +766,9 @@ function Engine.ReadyTurnin(result, item, ctx)
 	return nil
 end
 
+-- Who to bring the item to: the turn-in NPC of the first linked quest in the log, still ahead,
+-- or repeatable, in that order of preference. Returns Turnin(questID) plus questID and
+-- questName, or nil.
 function Engine.TurninFor(result, ctx)
 	if not ctx.Turnin then
 		return nil

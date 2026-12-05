@@ -10,7 +10,8 @@ ns.Compat = Compat
 
 local Known, Number, String = ns.Known, ns.Number, ns.String
 
--- [name] = "modern" | "legacy" | "missing" | "error", the last path each wrapper took.
+-- [name] = "modern" | "legacy" | "missing" | "error" (BankBags: "tabs" | "legacy" | "missing"),
+-- the last path each wrapper took.
 Compat.paths = {}
 
 local function Note(name, path)
