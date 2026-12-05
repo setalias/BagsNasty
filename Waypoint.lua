@@ -169,10 +169,12 @@ end
 Waypoint.REFUSED = { ESCAPE = true, PRINTSCREEN = true, UNKNOWN = true }
 
 local listener
+local hooked = {}
 
 local function Stop()
 	if listener then
 		listener.itemID = nil
+		listener.tooltip = nil
 		listener:EnableKeyboard(false)
 		listener:UnregisterEvent("GLOBAL_MOUSE_DOWN")
 		listener:Hide()
@@ -180,13 +182,46 @@ local function Stop()
 end
 Waypoint.Stop = Stop
 
--- Called for every item tooltip. Listens for the waypoint key while it is the hover tooltip.
+-- The item a tooltip shows right now, or nil once it shows something else.
+local function ShownItem(tooltip)
+	if type(tooltip.GetItem) ~= "function" then
+		return listener and listener.itemID
+	end
+	local ok, _, link, id = pcall(tooltip.GetItem, tooltip)
+	if not ok then
+		return nil
+	end
+	id = ns.Number(id)
+	if not id and type(link) == "string" then
+		id = tonumber(link:match("item:(%d+)"))
+	end
+	return id
+end
+
+-- Called for every item tooltip, from any addon's tooltip (bag addons do not all use GameTooltip).
+-- Listens for the waypoint key while that tooltip stays up on an item.
 function Waypoint.Watch(tooltip, itemID)
 	local key = ns.db and ns.db.wayKey
-	if not key or tooltip ~= GameTooltip or InCombat() or not listener then
+	if not key or not listener or type(tooltip) ~= "table" then
 		return
 	end
+	if InCombat() or tooltip == _G.ItemRefTooltip then
+		return
+	end
+	if not hooked[tooltip] and type(tooltip.HookScript) == "function" then
+		hooked[tooltip] = true
+		tooltip:HookScript("OnHide", function(self)
+			if listener and listener.tooltip == self then
+				Stop()
+			end
+		end)
+	end
+	if listener.itemID ~= itemID then
+		ns.Debug(("Waypoint key armed for item %s (%s)."):format(tostring(itemID), Waypoint.Label(key)))
+	end
 	listener.itemID = itemID
+	listener.tooltip = tooltip
+	listener.elapsed = 0
 	listener:Show()
 	if IsClick(key) then
 		-- The click still reaches whatever is under the mouse; we only hear about it.
@@ -196,37 +231,58 @@ function Waypoint.Watch(tooltip, itemID)
 	end
 end
 
+-- Checks the hovered tooltip a few times a second: gone, in combat, or no longer an item stops.
+local CHECK_EVERY = 0.1
+
+function Waypoint.Check()
+	local tooltip = listener and listener.tooltip
+	if not tooltip or InCombat() or type(tooltip.IsShown) ~= "function" or not tooltip:IsShown() then
+		Stop()
+		return
+	end
+	local id = ShownItem(tooltip)
+	if not id then
+		Stop()
+	elseif id ~= listener.itemID then
+		listener.itemID = id
+	end
+end
+
 function Waypoint.Setup()
 	if listener or type(CreateFrame) ~= "function" then
 		return
 	end
 	listener = CreateFrame("Frame", "BagsNastyWaypointKey", UIParent)
+	-- Keys reach higher frames first; sit above bag windows so the key is heard.
+	listener:SetFrameStrata("FULLSCREEN_DIALOG")
 	listener:Hide()
 	listener:SetScript("OnKeyDown", function(self, key)
-		local hit = self.itemID and not InCombat() and Waypoint.Combo(key) == ns.db.wayKey
+		local combo = Waypoint.Combo(key)
+		local hit = self.itemID and not InCombat() and combo == ns.db.wayKey
 		if not InCombat() then
 			-- restricted-ok: only out of combat; every key but the waypoint key goes on to the game.
 			self:SetPropagateKeyboardInput(not hit)
 		end
+		ns.Debug(("Waypoint key heard %s, want %s."):format(combo, tostring(ns.db.wayKey)))
 		if hit then
 			Waypoint.ForItem(self.itemID)
 		end
 	end)
 	listener:SetScript("OnEvent", function(self, _, button)
-		if self.itemID and not InCombat() and Waypoint.ClickCombo(button) == ns.db.wayKey then
+		local combo = Waypoint.ClickCombo(button)
+		ns.Debug(("Waypoint click heard %s, want %s."):format(tostring(combo), tostring(ns.db.wayKey)))
+		if self.itemID and not InCombat() and combo == ns.db.wayKey then
 			Waypoint.ForItem(self.itemID)
 		end
 	end)
 	-- Setting a key script turns keyboard input on. Keep it off until an item is hovered.
 	Stop()
-	listener:SetScript("OnUpdate", function()
-		if not GameTooltip:IsShown() or InCombat() then
-			Stop()
+	listener:SetScript("OnUpdate", function(self, elapsed)
+		self.elapsed = (self.elapsed or 0) + (elapsed or 0)
+		if self.elapsed >= CHECK_EVERY then
+			self.elapsed = 0
+			Waypoint.Check()
 		end
 	end)
-	if type(GameTooltip) == "table" and type(GameTooltip.HookScript) == "function" then
-		GameTooltip:HookScript("OnTooltipCleared", Stop)
-		GameTooltip:HookScript("OnHide", Stop)
-	end
 	ns.On("PLAYER_REGEN_DISABLED", Stop)
 end

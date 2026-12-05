@@ -1251,6 +1251,20 @@ test("a modifier + mouse click can be the waypoint key, a bare click never", fun
 	eq(hits[1], 5001, "Alt + Left click sets the waypoint")
 	W.Stop()
 	eq(listener.events.GLOBAL_MOUSE_DOWN, nil, "stops hearing clicks when the tooltip goes")
+
+	-- A bag addon's own tooltip counts too, and the listener stops once it hides.
+	local bagTip = CreateFrame("GameTooltip", "SomeBagAddonTooltip")
+	bagTip.shown = true
+	function bagTip:GetItem()
+		return "Token", "|Hitem:5001|h", 5001
+	end
+	W.Watch(bagTip, 5001)
+	eq(listener.events.GLOBAL_MOUSE_DOWN, true, "any item tooltip arms the key")
+	W.Check()
+	eq(listener.shown, true, "still up while the tooltip shows")
+	bagTip.shown = false
+	W.Check()
+	eq(listener.events.GLOBAL_MOUSE_DOWN, nil, "tooltip gone, listener off")
 	W.ForItem = real
 end)
 
