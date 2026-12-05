@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.0.4
+
+Your bags at a glance: marks on bag slots, a turn-in alert, always keep, and a welcome tour.
 
 ### New
 - New icons for every verdict, made to read at a glance on tooltips and bag slots.
