@@ -32,6 +32,7 @@ Assess.COLORS = {
 	DISCARD = { 1, 0.4, 0.4 },
 }
 
+-- The engine settings from the saved settings.
 function Assess.Settings()
 	local db = ns.db or {}
 	local threshold = tonumber(db.outleveledThreshold)
@@ -226,6 +227,8 @@ function Assess.PayoffText(snapshot)
 	return text
 end
 
+-- Judges every group in the bags, keyring and bank and stores the result as
+-- snapshot.assessment (shape at the top of this file).
 function Assess.Run(snapshot)
 	local ctx = ContextFor(snapshot)
 	local settings = Assess.Settings()
@@ -577,6 +580,7 @@ local SENTENCES = {
 	end,
 }
 
+-- The player-facing sentence for a reason code (the code itself when it has none).
 function Assess.Sentence(code, result, item)
 	local fn = SENTENCES[code]
 	return fn and fn(result, item) or code
@@ -605,8 +609,8 @@ local function Coords(t)
 	return note
 end
 
--- Detail lines come as lists, one fact per tooltip line.
--- { "Owen Thadd", "Undercity 73.2, 33.6" }, or nil.
+-- Detail lines below come as lists, one fact per tooltip line.
+
 -- The turn-in NPC this item itself is taken to, or nil (for a piece or a summoning item, what it
 -- leads to is delivered, not the item).
 function Assess.DeliveredTo(result)
@@ -642,6 +646,7 @@ function Assess.TurninReady(result)
 	return t ~= nil and r ~= nil and r.questID == t.questID
 end
 
+-- Who takes the item and where: { "Owen Thadd", "Undercity 73.2, 33.6" }, or nil.
 function Assess.TurninLine(result)
 	local t = ns.QuestData.Here(Assess.DeliveredTo(result))
 	if not t then
@@ -735,7 +740,6 @@ function Assess.RewardLine(result)
 	return parts
 end
 
--- Everything worth saying about a verdict: { label, why = sentence, lines = { ... } }.
 -- The game's tooltip already shows the item's own text (its Use: line), so an unknown item gets
 -- this and nothing more: repeating the game's words adds nothing.
 Assess.UNKNOWN_TEXT = "Unknown quest item"
@@ -801,7 +805,8 @@ function Assess.OneLine(text)
 	return out or ""
 end
 
--- plain: no color codes (for /bn export).
+-- Everything worth saying about a verdict: { action, label, why = sentence, lines = { ... },
+-- ready }. plain: no color codes (for /bn export).
 function Assess.Explain(result, snapshot, plain)
 	snapshot = snapshot or ns.snapshot
 	wording.level = snapshot and snapshot.character and snapshot.character.level
@@ -910,7 +915,7 @@ function Assess.ExportLines(snapshot)
 	return lines
 end
 
--- "2 keep, 1 use, 3 review", or nil when nothing got a verdict.
+-- "2 keep, 1 use, 3 maybe", or nil when nothing got a verdict.
 function Assess.CountsText(snapshot)
 	local a = snapshot and snapshot.assessment
 	if not a then

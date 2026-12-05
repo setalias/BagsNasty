@@ -14,6 +14,10 @@
 --   provided   QuestDB.sourceItemId           handed out when the quest is accepted
 --   starts     QuestDB.startedBy[3], ItemDB.startQuest, and the client's own slot flag
 --   related    ItemDB.relatedQuests
+--   makes      Bags Nasty's own list (ItemData.lua): a piece used to make the quest's item
+--   summons    Bags Nasty's own list: an item that calls up the quest's creature
+--   reward     ItemDB.questRewards (QuestData.RewardOf), added by the engine only when no quest
+--              needs the item
 --
 -- Quest-chain rules are adapted from KW Quest Trash by Krool (MIT); see THIRD_PARTY_NOTICES.md.
 
