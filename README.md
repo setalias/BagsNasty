@@ -37,6 +37,9 @@ Seen each time you open it, per character. A bank you have never opened is "not 
 ### Settings in one place
 Game Menu > Options > AddOns > Bags Nasty, or click the minimap button. Turn tooltips, low level quests and auction suggestions on or off, and name your spec slots.
 
+### Waypoint to the turn-in
+Pick a key in the settings, then press it while hovering a quest item to set a waypoint on the NPC who takes it (or the creature it summons). Uses TomTom when installed, otherwise the game's own map pin.
+
 ### Stays out of the way
 Reads nothing in combat, and its tooltip lines sit at the bottom of the tooltip.
 
@@ -56,6 +59,7 @@ Type `/bn` for a summary, or `/bn export` for the full list.
 | `/bn options` | Open the settings panel |
 | `/bn minimap` | Show or hide the minimap button |
 | `/bn list` | Table of every verdict, most urgent first (or right-click the minimap button) |
+| `/bn way` | Waypoint for the last item you hovered |
 | `/bn export` | Every verdict, then a copyable list of your bags, bank and quests |
 | `/bn tooltip on` / `off` | Verdict lines on item tooltips |
 | `/bn spec 1 resto` | Name a spec slot (`/bn spec 2 clear` forgets it) |

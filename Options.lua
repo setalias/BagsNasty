@@ -182,6 +182,84 @@ function Options.Create()
 		})
 	end
 
+	-- The waypoint key picker. Left-click, then press a key (or a combo like Alt + W, or a
+	-- modifier on its own). Escape cancels, right-click clears. Mouse buttons are never keys.
+	local function keyPicker(help)
+		local W = ns.Waypoint
+		local b = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
+		b:SetSize(220, 24)
+		b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+		local hint = content:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+		hint:SetWidth(WIDE - 30)
+		hint:SetJustifyH("LEFT")
+		hint:SetText(help)
+		local capturing, modifier = false, nil
+		local function show()
+			if capturing then
+				b:SetText(modifier and (W.Label(modifier) .. " + ...") or "Press a key...")
+			else
+				b:SetText("Waypoint key: " .. W.Label(db.wayKey))
+			end
+		end
+		local function stop()
+			capturing, modifier = false, nil
+			b:EnableKeyboard(false)
+			show()
+		end
+		local function save(combo)
+			db.wayKey = combo
+			stop()
+			ns.Print("Waypoint key: " .. W.Label(combo) .. ". Hover an item and press it.")
+		end
+		b:SetScript("OnClick", function(_, button)
+			if button == "RightButton" then
+				db.wayKey = nil
+				stop()
+				return
+			end
+			if InCombatLockdown() then
+				ns.Print("Set the waypoint key after combat.")
+				return
+			end
+			capturing, modifier = true, nil
+			b:EnableKeyboard(true)
+			-- The key pressed next is for this picker, not the game.
+			-- restricted-ok: out of combat (checked above), from the player's click.
+			b:SetPropagateKeyboardInput(false)
+			show()
+		end)
+		b:SetScript("OnKeyDown", function(_, key)
+			if not capturing then
+				return
+			end
+			if key == "ESCAPE" then
+				stop()
+			elseif W.MODIFIERS[key] then
+				modifier = W.MODIFIERS[key]
+				show()
+			elseif not W.REFUSED[key] then
+				save(W.Combo(key))
+			end
+		end)
+		-- A modifier pressed and let go on its own is the key itself ("Alt").
+		b:SetScript("OnKeyUp", function(_, key)
+			if capturing and modifier and W.MODIFIERS[key] == modifier then
+				save(modifier)
+			end
+		end)
+		b:SetScript("OnHide", stop)
+		add({
+			place = function(y)
+				b:ClearAllPoints()
+				b:SetPoint("TOPLEFT", X0, y)
+				hint:ClearAllPoints()
+				hint:SetPoint("TOPLEFT", X0 + 4, y - 28)
+				return y - 28 - hint:GetStringHeight() - 10
+			end,
+			refresh = show,
+		})
+	end
+
 	-- ------------------------------------------------------------- content
 
 	local title = content:CreateFontString(nil, "ARTWORK", "GameFontNormalHuge")
@@ -194,7 +272,7 @@ function Options.Create()
 		end,
 	})
 	text("GameFontHighlight", "Tells you which quest items to keep and which to dump. Hover an item to see "
-		.. "Keep, Use, Maybe, Sell or Trash, and why. Bags Nasty only suggests: it never sells, deletes "
+		.. "Keep, Use, Maybe, Sell or Trash, and why. Bags Nasty only suggests: it never sells, deletes, "
 		.. "or moves anything.")
 
 	header("Status")
@@ -233,6 +311,13 @@ function Options.Create()
 			db.auction = v
 			ns.RequestScan("options")
 		end)
+
+	header("Waypoint")
+	keyPicker("Hover an item and press this key to set a waypoint to the NPC who takes it in (or the "
+		.. "creature it summons). Uses TomTom's arrow if you have TomTom, otherwise a pin on your map.\n"
+		.. "The key only does this while an item tooltip is showing, out of combat. The rest of the time "
+		.. "it does its normal job, so even W is safe to use.\n"
+		.. "Left-click to set it, then press a key or a combination like Alt + W. Right-click to clear it.")
 
 	header("Spec names")
 	text("GameFontDisableSmall", "Forever does not tell addons what your two spec slots are. Name them so "
@@ -288,6 +373,7 @@ function Options.Create()
 		.. "/bn tooltip on|off    Verdicts on item tooltips\n"
 		.. "/bn spec 1 resto    Name a spec slot\n"
 		.. "/bn minimap    Show or hide the minimap button\n"
+		.. "/bn way    Waypoint to the NPC of the last item you hovered (for macros)\n"
 		.. "/bn diag    Diagnostics for bug reports")
 
 	panel:SetScript("OnShow", refreshAll)

@@ -12,6 +12,7 @@ globals = {
 	"BagsNasty_OnCompartmentClick",
 	"BagsNasty_OnCompartmentEnter",
 	"BagsNasty_OnCompartmentLeave",
+	"BagsNasty_Waypoint",
 }
 
 -- Game API the addon reads.
@@ -26,7 +27,11 @@ read_globals = {
 	"GameTooltip",
 	"GetCursorPosition",
 	"Auctionator",
+	"UiMapPoint",
+	"C_SuperTrack",
 	"IsControlKeyDown",
+	"IsAltKeyDown",
+	"IsShiftKeyDown",
 	"ButtonFrameTemplate_HidePortrait",
 	"GetBuildInfo",
 	"UnitLevel",

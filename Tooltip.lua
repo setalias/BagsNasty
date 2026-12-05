@@ -97,6 +97,10 @@ local function Add(tooltip, itemID)
 	if type(tooltip.IsForbidden) == "function" and tooltip:IsForbidden() then
 		return
 	end
+	Tooltip.lastItemID = itemID -- for the waypoint key and /bn way
+	if ns.Waypoint then
+		ns.Waypoint.Watch(tooltip, itemID)
+	end
 	local lines = Tooltip.LinesFor(itemID)
 	if not lines then
 		return

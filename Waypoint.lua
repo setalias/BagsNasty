@@ -1,0 +1,197 @@
+-- Waypoint: points you at the NPC (or the summoned creature) the hovered item's tooltip names.
+--   The waypoint key (Settings > Waypoint): press it while an item tooltip is showing. It only
+--   listens while you hover an item, out of combat; the rest of the time the key does its usual
+--   job, because every other key press is passed on to the game.
+--   /bn way: the same for the last item you hovered (works in a macro).
+-- Uses TomTom's arrow when TomTom is installed, otherwise the game's own map pin.
+
+local _, ns = ...
+
+local Waypoint = {}
+ns.Waypoint = Waypoint
+
+
+local function InCombat()
+	return type(InCombatLockdown) == "function" and InCombatLockdown() == true
+end
+
+-- Where the item's tooltip points: { title, zone, zoneID, x, y } or nil, plus why not.
+function Waypoint.Target(itemID)
+	local result = itemID and ns.Assess.ForItem(itemID)
+	if not result or not result.action then
+		return nil, "Bags Nasty has no location for that item."
+	end
+	-- Who takes it in, unless the item only leads to the quest (a piece or a summoning item).
+	local t = result.turnin
+	if t and t.name and ns.Assess.TurninLine(result) then
+		if not (t.x and t.zoneID) then
+			return nil, ("%s has no map location (inside an instance?)."):format(t.name)
+		end
+		return { title = t.name, zone = t.zone, zoneID = t.zoneID, x = t.x, y = t.y }
+	end
+	-- What it summons, or what the item it makes summons.
+	local QD = ns.QuestData
+	local summon = QD.Summon(itemID) or QD.Summon(QD.Product(itemID) or 0)
+	local who = summon and summon.npc and QD.Creature(summon.npc)
+	if who then
+		if not (who.x and who.zoneID) then
+			return nil, ("%s has no map location (inside an instance?)."):format(who.name)
+		end
+		return { title = who.name, zone = who.zone, zoneID = who.zoneID, x = who.x, y = who.y }
+	end
+	return nil, "Bags Nasty has no location for that item."
+end
+
+local function Native(mapID, x, y)
+	local M, S, P = C_Map, C_SuperTrack, UiMapPoint
+	if type(M) ~= "table" or type(M.SetUserWaypoint) ~= "function" or type(P) ~= "table" then
+		return false
+	end
+	if type(M.CanSetUserWaypointOnMap) == "function" and not M.CanSetUserWaypointOnMap(mapID) then
+		return false
+	end
+	local ok = pcall(function()
+		M.SetUserWaypoint(P.CreateFromCoordinates(mapID, x / 100, y / 100))
+		if type(S) == "table" and type(S.SetSuperTrackedUserWaypoint) == "function" then
+			S.SetSuperTrackedUserWaypoint(true)
+		end
+	end)
+	return ok
+end
+
+local function WithTomTom(mapID, x, y, title)
+	local tt = _G.TomTom
+	if type(tt) ~= "table" or type(tt.AddWaypoint) ~= "function" then
+		return false
+	end
+	return (pcall(tt.AddWaypoint, tt, mapID, x / 100, y / 100, { title = title, from = "Bags Nasty" }))
+end
+
+-- Set a waypoint for an item. Returns true when one was set; says what happened in chat.
+function Waypoint.ForItem(itemID)
+	if InCombat() then
+		ns.Print("Waypoints wait until combat ends.")
+		return false
+	end
+	if not itemID then
+		ns.Print("Hover an item first.")
+		return false
+	end
+	local target, why = Waypoint.Target(itemID)
+	if not target then
+		ns.Print(why)
+		return false
+	end
+	local mapID = ns.QuestData.UiMapID(target.zoneID)
+	local place = ("%s, %s %.1f, %.1f"):format(target.title, target.zone or "?", target.x, target.y)
+	if not mapID then
+		ns.Print(("No map for %s. Head there yourself."):format(ns.EscapeText(place)))
+		return false
+	end
+	local how = WithTomTom(mapID, target.x, target.y, target.title) and "TomTom"
+		or Native(mapID, target.x, target.y) and "map pin"
+	if not how then
+		ns.Print(("The game would not take a waypoint for %s."):format(ns.EscapeText(place)))
+		return false
+	end
+	ns.Print(("Waypoint set (%s): %s"):format(how, ns.EscapeText(place)))
+	return true
+end
+
+-- /bn way: the item under the mouse, or the last one hovered.
+function BagsNasty_Waypoint()
+	Waypoint.ForItem(ns.Tooltip and ns.Tooltip.lastItemID)
+end
+
+-- ----------------------------------------------------------------- the waypoint key
+
+local MODIFIERS = { LALT = "ALT", RALT = "ALT", LCTRL = "CTRL", RCTRL = "CTRL", LSHIFT = "SHIFT", RSHIFT = "SHIFT" }
+local NAMES = { ALT = "Alt", CTRL = "Ctrl", SHIFT = "Shift" }
+Waypoint.MODIFIERS = MODIFIERS
+
+local function Down(fn)
+	return type(fn) == "function" and fn() == true
+end
+
+-- A key press as one name: "W", "ALT-W", "CTRL-SHIFT-Q", or a modifier on its own ("ALT").
+function Waypoint.Combo(key)
+	if MODIFIERS[key] then
+		return MODIFIERS[key]
+	end
+	local prefix = ""
+	if Down(IsAltKeyDown) then
+		prefix = prefix .. "ALT-"
+	end
+	if Down(IsControlKeyDown) then
+		prefix = prefix .. "CTRL-"
+	end
+	if Down(IsShiftKeyDown) then
+		prefix = prefix .. "SHIFT-"
+	end
+	return prefix .. key
+end
+
+-- "Alt + W" for people; "Not set" when there is no key.
+function Waypoint.Label(combo)
+	if type(combo) ~= "string" or combo == "" then
+		return "Not set"
+	end
+	local parts = {}
+	for part in combo:gmatch("[^-]+") do
+		parts[#parts + 1] = NAMES[part] or part
+	end
+	return table.concat(parts, " + ")
+end
+
+-- Keys that cannot be the waypoint key: Escape closes things, and the rest are not real keys.
+Waypoint.REFUSED = { ESCAPE = true, PRINTSCREEN = true, UNKNOWN = true }
+
+local listener
+
+local function Stop()
+	if listener then
+		listener.itemID = nil
+		listener:EnableKeyboard(false)
+		listener:Hide()
+	end
+end
+Waypoint.Stop = Stop
+
+-- Called for every item tooltip. Listens for the waypoint key while it is the hover tooltip.
+function Waypoint.Watch(tooltip, itemID)
+	local key = ns.db and ns.db.wayKey
+	if not key or tooltip ~= GameTooltip or InCombat() or not listener then
+		return
+	end
+	listener.itemID = itemID
+	listener:Show()
+	listener:EnableKeyboard(true)
+end
+
+function Waypoint.Setup()
+	if listener or type(CreateFrame) ~= "function" then
+		return
+	end
+	listener = CreateFrame("Frame", "BagsNastyWaypointKey", UIParent)
+	listener:Hide()
+	listener:SetScript("OnKeyDown", function(self, key)
+		local hit = self.itemID and not InCombat() and Waypoint.Combo(key) == ns.db.wayKey
+		if not InCombat() then
+			-- restricted-ok: only out of combat; every key but the waypoint key goes on to the game.
+			self:SetPropagateKeyboardInput(not hit)
+		end
+		if hit then
+			Waypoint.ForItem(self.itemID)
+		end
+	end)
+	listener:SetScript("OnUpdate", function()
+		if not GameTooltip:IsShown() or InCombat() then
+			Stop()
+		end
+	end)
+	if type(GameTooltip) == "table" and type(GameTooltip.HookScript) == "function" then
+		GameTooltip:HookScript("OnTooltipCleared", Stop)
+		GameTooltip:HookScript("OnHide", Stop)
+	end
+	ns.On("PLAYER_REGEN_DISABLED", Stop)
+end

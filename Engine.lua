@@ -128,11 +128,11 @@ function Engine.QuestState(questID, ctx, settings, depth, seen)
 	local char = ctx.character or {}
 	local raceMask = not UNVERIFIED_RACES[char.raceID or 0] and ctx.RaceMask and ctx.RaceMask() or nil
 	if raceMask and Nonzero(q.requiredRaces) and not HasBit(q.requiredRaces, raceMask) then
-		return "NOT_FOR_YOU"
+		return "NOT_FOR_YOU", ctx.FactionOnly and ctx.FactionOnly(q.requiredRaces) or "race"
 	end
 	local classMask = ctx.ClassMask and ctx.ClassMask() or nil
 	if classMask and Nonzero(q.requiredClasses) and not HasBit(q.requiredClasses, classMask) then
-		return "NOT_FOR_YOU"
+		return "NOT_FOR_YOU", "class"
 	end
 	if q.clientRepeatable or HasBit(q.specialFlags, SPECIAL_REPEATABLE) or HasBit(q.questFlags, FLAG_DAILY)
 		or HasBit(q.questFlags, FLAG_WEEKLY) or HasBit(q.questFlags, FLAG_MONTHLY) then
@@ -479,7 +479,11 @@ function Engine.Assess(item, ctx, settings)
 				end
 				Add(result, "QUEST_COMPLETED", AfterQuests(result, item, ctx, settings))
 			elseif has.NOT_FOR_YOU then
-				Add(result, "QUEST_NOT_FOR_YOU")
+				-- Only someone else can turn it in (Troll Tribal Necklaces drop for everyone, but
+				-- only the Alliance takes them). Tradable with a vendor price: sell it. Soulbound:
+				-- the player decides, in case the race or class data is wrong.
+				local tradable = item.isBound ~= true and (item.sellPrice or 0) > 0
+				Add(result, "QUEST_NOT_FOR_YOU", tradable and "VENDOR" or nil)
 			end
 		end
 		result.turnin = Engine.TurninFor(result, ctx)

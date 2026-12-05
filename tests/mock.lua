@@ -526,6 +526,7 @@ function Mock.InstallQuestie(state, data)
 		end,
 		Enum = {
 			raceMaskById = data.raceMaskById or { [2] = 2, [5] = 16, [1] = 1 },
+			factionRaceMasks = data.factionRaceMasks or { Alliance = 77, Horde = 178 },
 			classKeys = data.classKeys or { SHAMAN = 64, WARRIOR = 1, MAGE = 128 },
 		},
 	}

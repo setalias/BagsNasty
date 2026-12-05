@@ -270,6 +270,14 @@ local function QuestIn(result, ...)
 	return nil
 end
 
+-- Who can take a quest the player cannot, by why the engine ruled it out.
+local NOT_FOR_YOU_WHO = {
+	Alliance = "Alliance-only quest:",
+	Horde = "Horde-only quest:",
+	race = "Quest for other races:",
+	class = "Quest for another class:",
+}
+
 local WHY = {
 	exclusive = "You took another quest that rules it out.",
 	breadcrumb = "You already went past it.",
@@ -355,8 +363,13 @@ local SENTENCES = {
 		return ("%s low level quest:\n%s"):format(verb, QuestNamed(q))
 	end,
 	QUEST_NOT_FOR_YOU = function(result)
-		return ("Used for a quest your race or class cannot take:\n%s"):format(
-			QuestNamed(QuestIn(result, "NOT_FOR_YOU")))
+		local q = QuestIn(result, "NOT_FOR_YOU")
+		local who = q and NOT_FOR_YOU_WHO[q.why] or "Quest your race or class cannot take:"
+		local text = who .. "\n" .. QuestNamed(q)
+		if result.action == "VENDOR" then
+			text = text .. "\n" .. (result.auction and "Sell on auction." or "Sell to vendor.")
+		end
+		return text
 	end,
 	QUEST_COMPLETED = function(result)
 		local q = QuestIn(result, "COMPLETED")

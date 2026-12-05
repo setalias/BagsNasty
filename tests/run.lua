@@ -1065,7 +1065,7 @@ test("a summoning item follows the quest of what the summoned creature drops", f
 	ns = Mock.Login(MalletWorld({ "Human", "Human", 1 }))
 	v = Verdict(ns, 216483)
 	eq(v.action, "REVIEW", "Alliance: the quest is Horde only")
-	has(ns.Assess.Explain(v).why, "your race or class cannot take")
+	has(ns.Assess.Explain(v).why, "Horde-only quest:")
 end)
 
 test("a piece of a summoning item says what the summon calls up, not what the game already says", function()
@@ -1132,7 +1132,17 @@ test("a repeatable quest for the other faction is not yours", function()
 	local ns = Mock.Login(state)
 	local v = Verdict(ns, 9259)
 	eq(v.decidedBy, "QUEST_NOT_FOR_YOU", "Alliance-only bounty, Horde character")
+	eq(v.action, "REVIEW", "no vendor price in this test: the player decides")
+	has(ns.Assess.Explain(v).why, "Alliance-only quest:")
 	hasnt(table.concat(ns.Assess.Explain(v).lines, "\n"), "faction not met")
+	-- With a vendor price, as in the game: sell it.
+	state.items[9259] = nil
+	Mock.Put(state, 0, 1, 9259, 8, { name = "Troll Tribal Necklace", quality = 1, sellPrice = 64, classID = 12 })
+	ns = Mock.Login(state)
+	v = Verdict(ns, 9259)
+	eq(v.action, "VENDOR", "tradable, someone else's quest: sell it")
+	has(ns.Assess.Explain(v).why, "Alliance-only quest:\n")
+	has(ns.Assess.Explain(v).why, "Sell to vendor.")
 end)
 
 test("an options panel under AddOns, a minimap button and the compartment entry all open it", function()
@@ -1184,6 +1194,14 @@ test("the verdict window lists the most urgent verdicts first, in plain words", 
 	has(data.counts, "1 Trash")
 	ns.Verdicts.Show() -- builds the frames; must not error
 	eq(_G.BagsNastyVerdicts.shown, true)
+	eq(ns.Verdicts.Collapsed().KEEP, true, "Keep starts folded")
+	local shown = ns.Verdicts.Render(data)
+	eq(shown, 4, "two headings and two items")
+	ns.Verdicts.Toggle("DISCARD")
+	eq(ns.Verdicts.Render(data), 3, "folded Trash shows only its heading")
+	eq(ns.db.collapsed.DISCARD, true, "remembered between sessions")
+	ns.Verdicts.Toggle("DISCARD")
+	eq(ns.Verdicts.Render(data), 4)
 end)
 
 test("quest levels take the quest log's colors", function()

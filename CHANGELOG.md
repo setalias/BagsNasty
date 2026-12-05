@@ -7,6 +7,9 @@
 - Minimap button with the Bags Nasty icon: left-click opens the settings, right-click the verdict window, drag to move. `/bn minimap` shows or hides it.
 - The AddOn Compartment entry opens the settings too.
 - `/bn options` opens the settings.
+- Waypoint key: pick any key or modifier in Settings > Waypoint (left-click, then press it; right-click clears). Press it while hovering a quest item to set a waypoint on its turn-in NPC or summoned creature, through TomTom or the game's map pin. `/bn way` does the same for the last item hovered.
+- Verdict window sections fold: click a heading to collapse or expand it. Keep starts folded, and your choice is remembered.
+- Items for a quest only the other faction can take now read Sell instead of Maybe when they can be sold, e.g. Troll Tribal Necklace on a Horde character, and say "Alliance-only quest:" or "Horde-only quest:".
 
 ## 1.0.1
 

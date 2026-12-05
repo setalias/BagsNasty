@@ -231,23 +231,41 @@ local function RowFrame(i)
 	row:SetScript("OnLeave", function()
 		GameTooltip:Hide()
 	end)
+	row:SetScript("OnClick", function(self)
+		if self.action then
+			Verdicts.Toggle(self.action)
+		end
+	end)
 	frame.rows[i] = row
 	return row
 end
 
+-- Which sections are folded shut. Keep starts folded: it is the long, safe list.
+function Verdicts.Collapsed()
+	local db = ns.db or {}
+	if type(db.collapsed) ~= "table" then
+		db.collapsed = { KEEP = true }
+	end
+	return db.collapsed
+end
+
 local function Heading(row, section)
 	row.itemID = nil
+	row.action = section.action
 	row.icon:Hide()
 	row.name:SetText("")
 	row.count:SetText("")
 	row.where:SetText("")
 	row.why:SetText("")
-	row.heading:SetText(("%s%s|r  |cff999999(%d)|r"):format(Hex(section.color), section.label, #section.rows))
+	local sign = Verdicts.Collapsed()[section.action] and "+" or "-"
+	row.heading:SetText(("|cff999999[%s]|r %s%s|r  |cff999999(%d)|r"):format(sign, Hex(section.color), section.label,
+		#section.rows))
 	row:Show()
 end
 
 local function Line(row, item)
 	row.itemID = item.itemID
+	row.action = nil
 	row.heading:SetText("")
 	row.icon:SetTexture(item.icon)
 	row.icon:Show()
@@ -258,28 +276,48 @@ local function Line(row, item)
 	row:Show()
 end
 
+-- Lays out the rows of the last build. Folded sections show only their heading.
+function Verdicts.Render(data)
+	local collapsed = Verdicts.Collapsed()
+	local i = 0
+	for _, section in ipairs(data.sections) do
+		i = i + 1
+		Heading(RowFrame(i), section)
+		if not collapsed[section.action] then
+			for _, item in ipairs(section.rows) do
+				i = i + 1
+				Line(RowFrame(i), item)
+			end
+		end
+	end
+	for j = i + 1, #frame.rows do
+		frame.rows[j]:Hide()
+		frame.rows[j].itemID = nil
+		frame.rows[j].action = nil
+	end
+	frame.content:SetHeight(math.max(i * ROW, 10))
+	return i
+end
+
+-- Clicking a heading folds or unfolds its section, without rescanning the bags.
+function Verdicts.Toggle(action)
+	local collapsed = Verdicts.Collapsed()
+	collapsed[action] = not collapsed[action]
+	if frame and frame.data then
+		Verdicts.Render(frame.data)
+	end
+end
+
 function Verdicts.Show()
 	local snap = ns.ScanNow("verdicts") or ns.snapshot
 	if not frame then
 		BuildFrame()
 	end
 	local data = Verdicts.Build(snap)
+	frame.data = data
 	frame.counts:SetText(data.empty or data.counts)
-	frame.note:SetText(data.note or "Hover a row for the item's full tooltip.")
-	local i = 0
-	for _, section in ipairs(data.sections) do
-		i = i + 1
-		Heading(RowFrame(i), section)
-		for _, item in ipairs(section.rows) do
-			i = i + 1
-			Line(RowFrame(i), item)
-		end
-	end
-	for j = i + 1, #frame.rows do
-		frame.rows[j]:Hide()
-		frame.rows[j].itemID = nil
-	end
-	frame.content:SetHeight(math.max(i * ROW, 10))
+	frame.note:SetText(data.note or "Click a heading to fold it. Hover a row for the item's full tooltip.")
+	Verdicts.Render(data)
 	frame.scroll:SetVerticalScroll(0)
 	frame:Show()
 end

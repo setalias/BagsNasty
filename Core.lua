@@ -247,6 +247,7 @@ local RESCAN_EVENTS = {
 ns.On("PLAYER_LOGIN", function()
 	ns.InitDB()
 	ns.Options.Setup()
+	ns.Waypoint.Setup()
 	for _, event in ipairs(RESCAN_EVENTS) do
 		ns.On(event, function(e)
 			ns.RequestScan(e)
