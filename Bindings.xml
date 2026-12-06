@@ -1,0 +1,5 @@
+<Bindings>
+	<Binding name="BAGSNASTY_PACKCONFIRM" header="BAGSNASTY" category="ADDONS">
+		BagsNasty_PackConfirm()
+	</Binding>
+</Bindings>

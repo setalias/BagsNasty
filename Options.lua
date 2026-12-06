@@ -218,6 +218,57 @@ function Options.Create()
 		})
 	end
 
+	-- A dropdown of choices: list() returns { { value, label } }, get() the current value.
+	-- Falls back to a grey line when the client has no dropdown template.
+	local function dropdown(label, list, get, set, emptyText)
+		local fs = page.content:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+		fs:SetText(label)
+		local ok, dd = pcall(CreateFrame, "DropdownButton", nil, page.content, "WowStyle1DropdownTemplate")
+		if not ok or not dd or type(dd.SetupMenu) ~= "function" then
+			dd = nil
+		end
+		local none = page.content:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+		none:SetWidth(WIDE - 30)
+		none:SetJustifyH("LEFT")
+		local function setup()
+			local entries = list()
+			none:SetText(#entries == 0 and emptyText or "")
+			if not dd then
+				return
+			end
+			dd:SetWidth(240)
+			dd:SetupMenu(function(_, root)
+				for _, e in ipairs(entries) do
+					root:CreateRadio(e[2], function()
+						return get() == e[1]
+					end, function()
+						set(e[1])
+					end)
+				end
+			end)
+			if dd.GenerateMenu then
+				dd:GenerateMenu()
+			end
+		end
+		page.add({
+			dropdown = dd, list = list, set = set, -- for tests
+			place = function(y)
+				fs:ClearAllPoints()
+				fs:SetPoint("TOPLEFT", X0, y - 6)
+				local x = X0 + 170
+				if dd then
+					dd:ClearAllPoints()
+					dd:SetPoint("TOPLEFT", x, y)
+				end
+				none:ClearAllPoints()
+				none:SetPoint("TOPLEFT", X0 + 4, y - 30)
+				local extra = none:GetText() ~= "" and (none:GetStringHeight() + 6) or 0
+				return y - 32 - extra
+			end,
+			refresh = setup,
+		})
+	end
+
 	local function buttons(defs)
 		local row = {}
 		for _, d in ipairs(defs) do
@@ -704,6 +755,58 @@ function Options.Create()
 		function(v)
 			db.packTradeGoods = v
 		end)
+	check("Also when a quest reward, mail or purchase won't fit",
+		"The same window opens to free one bag slot. Nothing is picked up afterwards: try again once the "
+			.. "slot is free.",
+		function()
+			return db.packMakeRoom ~= false
+		end,
+		function(v)
+			db.packMakeRoom = v
+		end)
+	text("GameFontDisableSmall", "Materials that still give skill points in your professions are never offered. "
+		.. "Open each profession window once so Bags Nasty can read which recipes are not grey yet. Loot a "
+		.. "quest needs, or a gear upgrade, always gets a choice picked for it.")
+
+	header("Gear upgrades (Pawn)")
+	check("Mark gear upgrades",
+		"When the loot is an upgrade on your Pawn scales, the window says so and picks a choice even if it "
+			.. "is worth more than the loot.",
+		function()
+			return db.packUpgrades ~= false
+		end,
+		function(v)
+			db.packUpgrades = v
+		end)
+	local function scaleList(optional)
+		return function()
+			local out = {}
+			local scales = ns.Pack.PawnScales()
+			if #scales == 0 then
+				return out
+			end
+			out[1] = { "", optional and "None" or "Pawn's visible scales" }
+			for _, sc in ipairs(scales) do
+				out[#out + 1] = { sc.name, sc.label }
+			end
+			return out
+		end
+	end
+	local NO_PAWN = "Pawn is not loaded, so gear upgrades are not marked."
+	dropdown("Scale 1", scaleList(false), function()
+		return db.packPawn1 or ""
+	end, function(v)
+		db.packPawn1 = v ~= "" and v or nil
+	end, NO_PAWN)
+	dropdown("Scale 2 (optional)", scaleList(true), function()
+		return db.packPawn2 or ""
+	end, function(v)
+		db.packPawn2 = v ~= "" and v or nil
+	end, "")
+	text("GameFontDisableSmall", "Pick the scales you play with, for example one per spec. Any scale in Pawn "
+		.. "can be picked, even hidden ones.")
+
+	header("Window")
 	slider("Window size", 50, 150, 5,
 		function()
 			return math.floor(ns.Pack.Scale() * 100 + 0.5)
@@ -720,7 +823,8 @@ function Options.Create()
 		end },
 	})
 	text("GameFontDisableSmall", "The preview uses your own bags and deletes nothing. You can also hold Ctrl "
-		.. "and scroll the mouse wheel over the window to resize it.")
+		.. "and scroll the mouse wheel over the window to resize it. To press Delete & Loot with a key, set "
+		.. "one in the game's Key Bindings, under AddOns > Bags Nasty.")
 	Options.neverRows = itemList({ -- for tests
 		map = ns.Pack.Never,
 		name = function(id, name)

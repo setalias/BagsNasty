@@ -16,10 +16,14 @@ const fs = require("fs");
 const path = require("path");
 
 const api = JSON.parse(fs.readFileSync(path.join(__dirname, "forever-api.json"), "utf8"));
-const fns = new Set(api.functions);
+// extra-api.json: functions Blizzard's own Forever UI calls that the generated docs leave out
+// (each with where it was seen), so they pass as known.
+const extraPath = path.join(__dirname, "extra-api.json");
+const extra = fs.existsSync(extraPath) ? JSON.parse(fs.readFileSync(extraPath, "utf8")) : { functions: {} };
+const fns = new Set([...api.functions, ...Object.keys(extra.functions || {})]);
 const evs = new Set(api.events);
 const ens = new Set(api.enums);
-const namespaces = new Set(api.functions.map((f) => f.split(".")[0]));
+const namespaces = new Set([...fns].map((f) => f.split(".")[0]));
 const restricted = new Set(api.restricted || []);
 // Bare names (globals and widget methods): matched as a global reference or a method call.
 const restrictedBare = [...restricted]
