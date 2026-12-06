@@ -130,29 +130,90 @@ function Options.Create()
 		})
 	end
 
-	-- A checkbox with a label and a grey line under it saying what it does.
+	-- An on/off switch with a label and a grey line under it saying what it does. The knob slides
+	-- right and the track turns green when it is on.
 	local function check(label, help, get, set)
-		local cb = CreateFrame("CheckButton", nil, page.content, "UICheckButtonTemplate")
+		local sw = CreateFrame("Button", nil, page.content)
+		sw:SetSize(38, 18)
+		sw.track = sw:CreateTexture(nil, "BACKGROUND")
+		sw.track:SetAllPoints()
+		sw.border = sw:CreateTexture(nil, "BORDER")
+		sw.border:SetPoint("TOPLEFT", -1, 1)
+		sw.border:SetPoint("BOTTOMRIGHT", 1, -1)
+		sw.border:SetColorTexture(0, 0, 0, 0.9)
+		sw.border:SetDrawLayer("BACKGROUND", -1)
+		sw.knob = sw:CreateTexture(nil, "ARTWORK")
+		sw.knob:SetSize(14, 14)
+		sw.knob:SetColorTexture(0.95, 0.95, 0.95, 1)
+		sw:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
 		local fs = page.content:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 		fs:SetText(label)
-		fs:SetPoint("LEFT", cb, "RIGHT", 2, 0)
+		fs:SetPoint("LEFT", sw, "RIGHT", 8, 0)
 		local hint = page.content:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-		hint:SetWidth(WIDE - 30)
+		hint:SetWidth(WIDE - 50)
 		hint:SetJustifyH("LEFT")
 		hint:SetText(help)
-		cb:SetScript("OnClick", function(self)
-			set(self:GetChecked() and true or false)
+		local function show(on)
+			sw.on = on
+			sw.knob:ClearAllPoints()
+			if on then
+				sw.track:SetColorTexture(0.2, 0.65, 0.25, 1)
+				sw.knob:SetPoint("RIGHT", -2, 0)
+			else
+				sw.track:SetColorTexture(0.25, 0.25, 0.25, 1)
+				sw.knob:SetPoint("LEFT", 2, 0)
+			end
+		end
+		sw:SetScript("OnClick", function(self)
+			local on = not self.on
+			set(on)
+			show(on)
 		end)
 		page.add({
+			switch = sw, -- for tests
 			place = function(y)
-				cb:ClearAllPoints()
-				cb:SetPoint("TOPLEFT", X0 - 4, y)
+				sw:ClearAllPoints()
+				sw:SetPoint("TOPLEFT", X0, y - 3)
 				hint:ClearAllPoints()
-				hint:SetPoint("TOPLEFT", X0 + 28, y - 26)
-				return y - 26 - hint:GetStringHeight() - 10
+				hint:SetPoint("TOPLEFT", X0 + 46, y - 24)
+				return y - 24 - hint:GetStringHeight() - 12
 			end,
 			refresh = function()
-				cb:SetChecked(get() and true or false)
+				show(get() and true or false)
+			end,
+		})
+	end
+
+	-- A slider from min to max in steps, with a label showing the value (format(value)).
+	local function slider(label, min, max, step, get, set, format)
+		local fs = page.content:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+		local sl = CreateFrame("Slider", nil, page.content, "UISliderTemplate")
+		sl:SetSize(220, 16)
+		sl:SetMinMaxValues(min, max)
+		sl:SetValueStep(step)
+		sl:SetObeyStepOnDrag(true)
+		local quiet = false
+		sl:SetScript("OnValueChanged", function(_, value)
+			value = math.floor(value / step + 0.5) * step
+			fs:SetText(label .. ": " .. format(value))
+			if not quiet then
+				set(value)
+			end
+		end)
+		page.add({
+			slider = sl, -- for tests
+			place = function(y)
+				fs:ClearAllPoints()
+				fs:SetPoint("TOPLEFT", X0, y)
+				sl:ClearAllPoints()
+				sl:SetPoint("TOPLEFT", X0 + 4, y - 20)
+				return y - 46
+			end,
+			refresh = function()
+				quiet = true
+				sl:SetValue(get())
+				fs:SetText(label .. ": " .. format(get()))
+				quiet = false
 			end,
 		})
 	end
@@ -616,7 +677,7 @@ function Options.Create()
 	Options.category = category
 
 	-- Pack Yer Bags gets its own page under Bags Nasty in the AddOns list.
-	page = NewPage(ns.Pack.NAME)
+	page = NewPage("PackYerBags")
 	title(ns.Pack.NAME)
 	text("GameFontDisableSmall", "When your bags are full and you try to loot, a window shows the loot and the "
 		.. "three cheapest junk items in your bags. The cheapest is picked when it is worth less than "
@@ -643,6 +704,23 @@ function Options.Create()
 		function(v)
 			db.packTradeGoods = v
 		end)
+	slider("Window size", 50, 150, 5,
+		function()
+			return math.floor(ns.Pack.Scale() * 100 + 0.5)
+		end,
+		function(v)
+			ns.Pack.SetScale(v / 100)
+		end,
+		function(v)
+			return v .. "%"
+		end)
+	buttons({
+		{ label = "Preview the window", width = 170, x = 0, onClick = function()
+			ns.Pack.Preview()
+		end },
+	})
+	text("GameFontDisableSmall", "The preview uses your own bags and deletes nothing. You can also hold Ctrl "
+		.. "and scroll the mouse wheel over the window to resize it.")
 	Options.neverRows = itemList({ -- for tests
 		map = ns.Pack.Never,
 		name = function(id, name)

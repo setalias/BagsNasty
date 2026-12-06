@@ -2223,6 +2223,26 @@ test("Pack Yer Bags never offers gear, gems, locked, always-keep or trade goods 
 	ok(not ns.Pack.Eligible(ns.Compat.SlotItem(0, 6), ns.Compat.ItemFacts(816), nil, true), "no vendor price never")
 end)
 
+test("Pack Yer Bags never offers materials or consumables Bags Nasty says to Sell, unless trade goods are on", function()
+	local state = Mock.DefaultState()
+	Mock.Put(state, 0, 1, 830, 4, { name = "Firefin Snapper", quality = 1, sellPrice = 62, classID = 7 })
+	Mock.Put(state, 0, 2, 831, 1, { name = "Healing Draught", quality = 1, sellPrice = 50, classID = 0 })
+	local ns = FullBags(state, 900, BILL)
+	local sell = { action = "VENDOR" }
+	ok(not ns.Pack.Eligible(ns.Compat.SlotItem(0, 1), ns.Compat.ItemFacts(830), sell, false), "fish: no")
+	ok(ns.Pack.Eligible(ns.Compat.SlotItem(0, 1), ns.Compat.ItemFacts(830), sell, true), "fish: with trade goods on")
+	ok(not ns.Pack.Eligible(ns.Compat.SlotItem(0, 2), ns.Compat.ItemFacts(831), sell, true), "potion: never")
+end)
+
+test("Pack Yer Bags shows the price per item for stacks", function()
+	local state = Mock.DefaultState()
+	Mock.Put(state, 0, 1, 802, 4, SCALE)
+	local ns = FullBags(state, 900, BILL)
+	has(ns.Pack.Money(28), "28")
+	local row = _G.BagsNastyPackYerBags.rows[1]
+	has(row.value.text, "each)")
+end)
+
 test("Pack Yer Bags offers a finished quest leftover Bags Nasty says to Trash", function()
 	local state = QuestWorld()
 	state.completed = { [1001] = true }
@@ -2290,7 +2310,7 @@ test("Pack Yer Bags: right-click Never offer swaps in the next cheapest", functi
 	eq(ChoiceIDs(ns), "804,803,801", "next one in")
 	eq(ns.db.packNever[802], "Shiny Fish Scales", "saved")
 	local sub = Mock.settings.subcategories[1]
-	eq(sub.name, "Pack Yer Bags", "its own page")
+	eq(sub.name, "PackYerBags", "its own page")
 	eq(sub.parent, ns.Options.category, "under Bags Nasty")
 	sub.panel.scripts.OnShow(sub.panel)
 	eq(ns.Options.neverRows[1].itemID, 802, "listed in Settings")
@@ -2350,6 +2370,41 @@ test("Pack Yer Bags values with recent auction prices only", function()
 	Mock.Put(state, 0, 2, 803, 1, FUR)
 	local ns = FullBags(state, 900, BILL)
 	eq(ChoiceIDs(ns), "803,804", "the claw sells for 9s 50c on auction now; the old fur price is ignored")
+end)
+
+test("Settings: on/off switches and the Pack Yer Bags window size slider", function()
+	local state = Mock.DefaultState()
+	Mock.Put(state, 0, 1, 801, 1, HIDE)
+	Mock.Put(state, 0, 2, 802, 1, SCALE)
+	local ns = Mock.Login(state)
+	eq(ns.db.pack, true, "on by default")
+	eq(ns.db.packTradeGoods, false, "trade goods off by default")
+	local sub = Mock.settings.subcategories[1]
+	sub.panel.scripts.OnShow(sub.panel)
+	local page = ns.Options.pages[2]
+	local switch, slider
+	for _, it in ipairs(page.items) do
+		switch = switch or it.switch
+		slider = slider or it.slider
+	end
+	ok(switch and slider, "a switch and a slider")
+	eq(rawget(switch, "on"), true, "shows on")
+	switch.scripts.OnClick(switch)
+	eq(ns.db.pack, false, "switched off")
+	eq(rawget(switch, "on"), false)
+	slider.scripts.OnValueChanged(slider, 102)
+	eq(ns.db.packScale, 1, "snapped to 100%")
+	ns.Pack.Preview()
+	ok(ns.Pack.IsShown(), "preview open")
+	eq(ns.Pack.state.loot.itemID, 801, "most valuable item stands in for the loot")
+	has(_G.BagsNastyPackYerBags.note.text, "Preview")
+	ns.Pack.state.selected = 1
+	ns.Pack.Confirm()
+	eq(#Mock.deleted, 0, "preview never deletes")
+	state.held = { ctrl = true }
+	_G.IsControlKeyDown = function() return true end
+	_G.BagsNastyPackYerBags.scripts.OnMouseWheel(_G.BagsNastyPackYerBags, -1)
+	eq(ns.db.packScale, 0.95, "Ctrl + wheel shrinks it")
 end)
 
 print(("%d passed, %d failed"):format(passed, failed))
