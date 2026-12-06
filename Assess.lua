@@ -344,12 +344,13 @@ function Assess.QuestColor(questLevel, level)
 	return Assess.QUEST_COLORS.grey
 end
 
--- Set by Explain for the sentence it is building: the character's level, and whether to color.
-local wording = { level = nil, color = true }
+-- Each Explain call builds its sentence with its own state table w:
+--   w.level  the character's level (for quest colors), w.color  false for plain text,
+--   w.main   set by QuestIn to the quest the sentence names (left out of "Also used for:").
 
 -- "[43] Storm, Earth, and Fire" in the quest's difficulty color, or "Name" in quotes when the
 -- quest level is unknown.
-local function QuestNamed(q)
+local function QuestNamed(q, w)
 	if not q then
 		return "a quest"
 	end
@@ -360,19 +361,19 @@ local function QuestNamed(q)
 		return "\"" .. Esc(q.name) .. "\""
 	end
 	local text = ("[%d] %s"):format(q.questLevel, Esc(q.name))
-	if wording.color and wording.level then
-		return Assess.QuestColor(q.questLevel, wording.level) .. text .. "|r"
+	if w and w.color and w.level then
+		return Assess.QuestColor(q.questLevel, w.level) .. text .. "|r"
 	end
 	return text
 end
 
 -- The first linked quest in one of the given states.
-local function QuestIn(result, ...)
+local function QuestIn(result, w, ...)
 	for i = 1, select("#", ...) do
 		local state = select(i, ...)
 		for _, q in ipairs(result.quests or {}) do
 			if q.state == state then
-				wording.main = wording.main or q.questID -- the quest the sentence names
+				w.main = w.main or q.questID -- the quest the sentence names
 				return q
 			end
 		end
@@ -424,7 +425,7 @@ local SENTENCES = {
 	CLASS_TOOL = function()
 		return "A class tool or spell reagent, soulbound to you. Never delete."
 	end,
-	QUEST_LOG_OBJECTIVE = function(result)
+	QUEST_LOG_OBJECTIVE = function(result, w)
 		local logged = result.logQuest
 		local progress = ""
 		if logged and logged.have and logged.need then
@@ -434,24 +435,24 @@ local SENTENCES = {
 		if not title then
 			return "A quest in your log asks for it" .. progress .. "."
 		end
-		local q = QuestIn(result, "ACTIVE")
-		local named = q and q.name == title and QuestNamed(q) or ("\"" .. Esc(title) .. "\"")
+		local q = QuestIn(result, w, "ACTIVE")
+		local named = q and q.name == title and QuestNamed(q, w) or ("\"" .. Esc(title) .. "\"")
 		return "A quest in your log asks for it:\n" .. named .. progress
 	end,
-	ACTIVE_QUEST_REQUIRED = function(result)
-		return ("A quest in your log asks for it:\n%s"):format(QuestNamed(QuestIn(result, "ACTIVE")))
+	ACTIVE_QUEST_REQUIRED = function(result, w)
+		return ("A quest in your log asks for it:\n%s"):format(QuestNamed(QuestIn(result, w, "ACTIVE"), w))
 	end,
-	REPEATABLE_QUEST = function(result)
-		return ("Used by repeatable quest:\n%s"):format(QuestNamed(QuestIn(result, "REPEATABLE")))
+	REPEATABLE_QUEST = function(result, w)
+		return ("Used by repeatable quest:\n%s"):format(QuestNamed(QuestIn(result, w, "REPEATABLE"), w))
 	end,
-	SEASONAL_QUEST = function(result)
-		return ("Used by holiday / event quest:\n%s"):format(QuestNamed(QuestIn(result, "SEASONAL")))
+	SEASONAL_QUEST = function(result, w)
+		return ("Used by holiday / event quest:\n%s"):format(QuestNamed(QuestIn(result, w, "SEASONAL"), w))
 	end,
-	QUEST_STARTER = function(result)
-		return ("Starts quest:\n%s\nRight-click it to begin."):format(QuestNamed(QuestIn(result, "OPEN")))
+	QUEST_STARTER = function(result, w)
+		return ("Starts quest:\n%s\nRight-click it to begin."):format(QuestNamed(QuestIn(result, w, "OPEN"), w))
 	end,
-	FUTURE_QUEST_REQUIRED = function(result)
-		return ("Needed for unstarted quest:\n%s"):format(QuestNamed(QuestIn(result, "OPEN")))
+	FUTURE_QUEST_REQUIRED = function(result, w)
+		return ("Needed for unstarted quest:\n%s"):format(QuestNamed(QuestIn(result, w, "OPEN"), w))
 	end,
 	QUEST_KEY = function()
 		return "Key, quest complete but may still open something."
@@ -485,37 +486,37 @@ local SENTENCES = {
 			or (result.auction and "Sell on auction." or "Sell to vendor.")
 		return "No quest uses it anymore.\n" .. verb
 	end,
-	QUEST_OUTLEVELED = function(result)
-		local q = QuestIn(result, "OUTLEVELED")
+	QUEST_OUTLEVELED = function(result, w)
+		local q = QuestIn(result, w, "OUTLEVELED")
 		local verb = q and q.role == "starts" and "Starts" or "Used for"
-		return ("%s low level quest:\n%s"):format(verb, QuestNamed(q))
+		return ("%s low level quest:\n%s"):format(verb, QuestNamed(q, w))
 	end,
-	QUEST_NOT_FOR_YOU = function(result)
-		local q = QuestIn(result, "NOT_FOR_YOU")
+	QUEST_NOT_FOR_YOU = function(result, w)
+		local q = QuestIn(result, w, "NOT_FOR_YOU")
 		local who = q and NOT_FOR_YOU_WHO[q.why] or "Quest your race or class cannot take:"
-		local text = who .. "\n" .. QuestNamed(q)
+		local text = who .. "\n" .. QuestNamed(q, w)
 		if result.action == "VENDOR" then
 			text = text .. "\n" .. (result.auction and "Sell on auction." or "Sell to vendor.")
 		end
 		return text
 	end,
-	QUEST_COMPLETED = function(result)
-		local q = QuestIn(result, "COMPLETED")
+	QUEST_COMPLETED = function(result, w)
+		local q = QuestIn(result, w, "COMPLETED")
 		if q and result.afterWhy == "summon" then
 			return ("Used for summon during completed quest:\n%s\nKeep if you want to summon again."):format(
-				QuestNamed(q))
+				QuestNamed(q, w))
 		end
 		if q and result.afterWhy == "gear" then
-			return ("Quest complete:\n%s"):format(QuestNamed(q))
+			return ("Quest complete:\n%s"):format(QuestNamed(q, w))
 		end
 		local first
 		local sep = "\n"
 		if q then
-			first = ("Quest complete:\n%s"):format(QuestNamed(q))
+			first = ("Quest complete:\n%s"):format(QuestNamed(q, w))
 		else
 			sep = " " -- the action goes after the reason, on its line
-			q = QuestIn(result, "CLOSED")
-			first = ("Cannot complete quest:\n%s\n%s"):format(QuestNamed(q), WHY[q and q.why] or "It is closed.")
+			q = QuestIn(result, w, "CLOSED")
+			first = ("Cannot complete quest:\n%s\n%s"):format(QuestNamed(q, w), WHY[q and q.why] or "It is closed.")
 		end
 		if result.afterWhy == "oldgear" then
 			local verb = result.action == "VENDOR" and "Vendor." or "Throw away."
@@ -576,19 +577,19 @@ local SENTENCES = {
 		end
 		return table.concat(parts, "\n")
 	end,
-	QUEST_REWARD_USE = function(result)
+	QUEST_REWARD_USE = function(result, w)
 		return ("Reward from quest:\n%s\nNo quest needs it. Keep it for its use."):format(
-			QuestNamed(QuestIn(result, "REWARD")))
+			QuestNamed(QuestIn(result, w, "REWARD"), w))
 	end,
-	QUEST_REWARD = function(result)
-		return ("Reward from quest:\n%s\nNo quest needs it."):format(QuestNamed(QuestIn(result, "REWARD")))
+	QUEST_REWARD = function(result, w)
+		return ("Reward from quest:\n%s\nNo quest needs it."):format(QuestNamed(QuestIn(result, w, "REWARD"), w))
 	end,
 }
 
 -- The player-facing sentence for a reason code (the code itself when it has none).
-function Assess.Sentence(code, result, item)
+function Assess.Sentence(code, result, w)
 	local fn = SENTENCES[code]
-	return fn and fn(result, item) or code
+	return fn and fn(result, w or {}) or code
 end
 
 local function Coords(t)
@@ -763,7 +764,7 @@ Assess.MAX_OTHER_QUESTS = 3
 
 -- { "Also used for:", "[45] Errand for Apothecary Zinge (quest complete)", ... } for the
 -- quests the sentence does not name, or nil.
-function Assess.OtherQuestLines(result, main)
+function Assess.OtherQuestLines(result, main, w)
 	local out, seen, more = {}, {}, 0
 	-- Quests your race or class cannot take are left out (they have no state word), and so is
 	-- any quest sharing the main quest's name: the same quest for another race or faction.
@@ -778,7 +779,7 @@ function Assess.OtherQuestLines(result, main)
 		if q.questID ~= main and words and not seen[key] then
 			seen[key] = true
 			if #out < Assess.MAX_OTHER_QUESTS then
-				out[#out + 1] = ("%s (%s)"):format(QuestNamed(q), words)
+				out[#out + 1] = ("%s (%s)"):format(QuestNamed(q, w), words)
 			else
 				more = more + 1
 			end
@@ -813,10 +814,7 @@ end
 -- ready }. plain: no color codes (for /bn export).
 function Assess.Explain(result, snapshot, plain)
 	snapshot = snapshot or ns.snapshot
-	wording.level = snapshot and snapshot.character and snapshot.character.level
-	wording.color = not plain
-	wording.main = nil
-	local item = { characterLevel = snapshot and snapshot.character and snapshot.character.level }
+	local w = { level = snapshot and snapshot.character and snapshot.character.level, color = not plain }
 	local lines = {}
 	local function Line(text)
 		if type(text) == "table" then
@@ -830,7 +828,7 @@ function Assess.Explain(result, snapshot, plain)
 	if result.takeFromBank then
 		Line("In bank")
 	end
-	local why = Assess.Sentence(result.decidedBy or result.reasons[1], result, item)
+	local why = Assess.Sentence(result.decidedBy or result.reasons[1], result, w)
 	Line(Assess.MakesLine(result))
 	Line(Assess.SummonLine(result))
 	local first = #lines + 1
@@ -843,7 +841,7 @@ function Assess.Explain(result, snapshot, plain)
 		end
 	end
 	Line(Assess.RewardLine(result))
-	Line(Assess.OtherQuestLines(result, wording.main or (result.turnin and result.turnin.questID)))
+	Line(Assess.OtherQuestLines(result, w.main or (result.turnin and result.turnin.questID), w))
 	return {
 		action = result.action,
 		label = Assess.LABELS[result.action] or result.action,
