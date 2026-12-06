@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- Installed the standalone PackYerBags too? Its pages show in BagsNasty's window and BagsNasty's minimap button covers both, so there is only one icon.
+
 ## 2.0.1
 
 Settings get their own window, PackYerBags gets a power button, and a swap window fix.
@@ -8,7 +13,6 @@ Settings get their own window, PackYerBags gets a power button, and a swap windo
 - Settings have their own window, laid out like EllesmereUI: the BagsNasty banner and a menu on the left (BagsNasty and PackYerBags pages), the page you picked on the right. Short one-line notes, clean checkboxes, dropdowns, and sliders you can type a value into. Drag it by the top, resize it from the corner, Escape closes it. It opens where you left it, on the page you last used. Left-click the minimap button, type `/bn options`, or use Options > AddOns > BagsNasty > Open settings.
 - PackYerBags has a power button on its menu heading. Off turns it off completely (no swap window, no loot window dragging) and greys out its pages. `/bn pack on|off` still works.
 - Pack Yer Bags is now called PackYerBags. It is its own project now and stays bundled in BagsNasty, with the same window and your settings.
-- Installed the standalone PackYerBags too? Its pages show in BagsNasty's window and BagsNasty's minimap button covers both, so there is only one icon.
 - Preview the swap window from the Swap window page in settings.
 - Setting the waypoint key no longer posts a chat line. The button shows the key.
 
