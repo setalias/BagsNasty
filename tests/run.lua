@@ -1476,6 +1476,30 @@ test("the settings window: every page builds, and the minimap, compartment and A
 	eq(ns.db.minimapHide, true)
 end)
 
+test("the waypoint key is Alt + Right click by default; turning it off sticks", function()
+	local state = QuestWorld()
+	local ns = Mock.Login(state)
+	eq(ns.db.wayKey, "ALT-BUTTON2", "on out of the box")
+	eq(ns.Waypoint.Label(ns.db.wayKey), "Alt + Right click")
+	ns.Settings.Open("waypoint")
+	local picker
+	for _, it in ipairs(ns.Settings.pages.waypoint.items) do
+		local c = rawget(it, "control")
+		picker = picker or (c and rawget(c, "label") and c)
+	end
+	ok(picker, "the key button")
+	eq(picker.label.text, "Alt + Right click", "shows the key")
+	picker.scripts.OnClick(picker, "RightButton")
+	eq(ns.db.wayKey, false, "turned off, not forgotten")
+	eq(picker.label.text, "Off")
+	state.savedDB = ns.db
+	ns = Mock.Login(state)
+	eq(ns.db.wayKey, false, "stays off after a reload")
+	state.savedDB = { version = ns.DB_VERSION, wayKey = "ALT-W" }
+	ns = Mock.Login(state)
+	eq(ns.db.wayKey, "ALT-W", "a key picked before stays")
+end)
+
 test("turning off Sell on auction makes Sell say vendor", function()
 	local state = QuestWorld()
 	state.savedDB = { version = 1, auction = false }

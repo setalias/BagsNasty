@@ -189,6 +189,7 @@ local DEFAULTS = {
 	bagIcons = true, -- coin / cross on the bag slot of Sell and Trash items
 	zoneIcons = true, -- "?" on the bag slot when the item's turn-in NPC is in this zone
 	openAtVendor = true, -- open the verdict list beside a vendor when there is something to sell
+	wayKey = "ALT-BUTTON2", -- waypoint key: Alt + Right click on a hovered item; false = turned off
 }
 
 ns.DEFAULTS = DEFAULTS

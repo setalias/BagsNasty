@@ -175,10 +175,10 @@ function Waypoint.Combo(key)
 	return prefix .. key
 end
 
--- "Alt + W" for people; "Not set" when there is no key.
+-- "Alt + W" for people; "Off" when there is no key.
 function Waypoint.Label(combo)
 	if type(combo) ~= "string" or combo == "" then
-		return "Not set"
+		return "Off"
 	end
 	local parts = {}
 	for part in combo:gmatch("[^-]+") do

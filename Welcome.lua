@@ -27,8 +27,8 @@ Welcome.POINTS = {
 		"Right-click the minimap button for the verdict list: everything judged, most urgent first, and "
 			.. "how many slots you can free. It opens on its own at vendors." },
 	{ "Interface\\Icons\\INV_Misc_Map_01",
-		"Pick a waypoint key in Settings, then press it while hovering a quest item to get a waypoint to "
-			.. "whoever takes it in." },
+		"Alt + right-click a quest item to get a waypoint to whoever takes it in. Change the key in "
+			.. "Settings." },
 	{ ns.MEDIA .. "maybe",
 		"Disagree? Right-click the item in the list to always keep it. /bn report makes a short bug report "
 			.. "to paste on GitHub." },
