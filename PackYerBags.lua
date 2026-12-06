@@ -323,10 +323,13 @@ end
 
 -- -------------------------------------------------------------------- money text
 
+-- Money with the game's coin icons where the client offers them, else "1g 2s 3c".
 local function Money(copper)
-	if type(GetCoinTextureString) == "function" then
-		local ok, text = pcall(GetCoinTextureString, copper)
-		if ok and type(text) == "string" then
+	local C = C_CurrencyInfo
+	local fn = (type(C) == "table" and C.GetCoinTextureString) or GetCoinTextureString
+	if type(fn) == "function" then
+		local ok, text = pcall(fn, copper)
+		if ok and type(text) == "string" and text ~= "" then
 			return text
 		end
 	end
