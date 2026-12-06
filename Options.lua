@@ -844,8 +844,7 @@ local function AddPackWindow(page)
 			ns.Pack.Preview()
 		end },
 	})
-	page:Text("GameFontDisableSmall", "Ctrl + mouse wheel on the window also resizes it. Key binding: Key Bindings > "
-		.. "AddOns > BagsNasty.")
+	page:Text("GameFontDisableSmall", "Key binding: Key Bindings > AddOns > BagsNasty.")
 	Options.neverRows = page:ItemList({ -- for tests
 		map = ns.Pack.Never,
 		name = function(id, name)

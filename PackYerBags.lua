@@ -569,7 +569,7 @@ Pack.state = state -- for tests
 
 local Render -- forward
 
--- The window's size as a scale, 0.5 to 1.5 (Settings slider, or Ctrl + mouse wheel on it).
+-- The window's size as a scale, 0.5 to 1.5 (the Settings slider).
 function Pack.Scale()
 	local v = tonumber(ns.db and ns.db.packScale) or 1
 	return math.max(Pack.SCALE_MIN, math.min(Pack.SCALE_MAX, v))
@@ -686,7 +686,7 @@ local function ChoiceRow(i)
 end
 
 -- Creates the window: the loot line, the choice rows, the note and the Delete & Loot and Cancel
--- buttons. Movable, remembers where it was, Ctrl + mouse wheel resizes it.
+-- buttons. Movable, remembers where it was.
 local function BuildFrame()
 	local NAME = "BagsNastyPackYerBags"
 	frame = CreateFrame("Frame", NAME, UIParent, "BackdropTemplate")
@@ -797,15 +797,6 @@ local function BuildFrame()
 		end
 	end)
 	frame:SetScale(Pack.Scale())
-	frame:EnableMouseWheel(true)
-	frame:SetScript("OnMouseWheel", function(_, delta)
-		if IsControlKeyDown() then
-			Pack.SetScale(Pack.Scale() + delta * 0.05)
-			if ns.Options and ns.Options.refresh then
-				ns.Options.refresh()
-			end
-		end
-	end)
 	RestorePosition()
 end
 
