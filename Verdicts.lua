@@ -35,7 +35,7 @@ end
 -- The table's content, worked out without any frames (tested on its own):
 -- { counts = "...", note, sections = { { action, label, color,
 --   rows = { { itemID, name, count, where, why, icon, quality } } } } }
--- carriedOnly: the vendor view, without bank items or items marked to always keep.
+-- Items marked to always keep never show. carriedOnly: the vendor view, without bank items.
 function Verdicts.Build(snapshot, carriedOnly)
 	local a = snapshot and snapshot.assessment
 	local out = { sections = {} }
@@ -44,9 +44,12 @@ function Verdicts.Build(snapshot, carriedOnly)
 		return out
 	end
 	local byAction = {}
-	-- The vendor view: only what you carry, and nothing you marked to always keep.
+	-- Never anything you marked to always keep; at a vendor, only what you carry.
 	local function Shown(e)
-		return not (carriedOnly and (e.location == "bank" or (e.result and e.result.marked)))
+		if e.result and e.result.marked then
+			return false
+		end
+		return not (carriedOnly and e.location == "bank")
 	end
 	local function Add(e)
 		local list = byAction[e.result.action] or {}
@@ -61,7 +64,6 @@ function Verdicts.Build(snapshot, carriedOnly)
 			icon = IconFor(e),
 			quality = e.group.item and e.group.item.quality,
 			result = e.result,
-			marked = e.result.marked ~= nil,
 			sellPrice = e.group.item and e.group.item.sellPrice,
 		}
 	end
@@ -249,9 +251,6 @@ local function RowFrame(i)
 		if self.itemID then
 			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 			GameTooltip:SetItemByID(self.itemID)
-			local sell = Verdicts.SellOffer(self.itemID, self.sellPrice)
-			GameTooltip:AddLine(sell and "Right-click: sell, always keep or report" or "Right-click: always keep or report",
-				0.6, 0.6, 0.6)
 			GameTooltip:Show()
 		end
 	end)
@@ -301,9 +300,6 @@ local function NameText(item)
 	end
 	if item.where and item.where ~= WHERE.bags then
 		extra = extra .. " |cff999999(" .. item.where:lower() .. ")|r"
-	end
-	if item.marked then
-		extra = extra .. " |cff66d966(always keep)|r"
 	end
 	return ns.Compat.QualityCode(item.quality) .. ns.EscapeText(item.name) .. "|r" .. extra
 end
