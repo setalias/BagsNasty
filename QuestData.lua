@@ -233,6 +233,11 @@ end
 -- Every quest linked to an item: { {questID, role}, ... }. Adds the quest the client says the
 -- item starts, when given. name and questClass (optional) let a quest that only names the item in
 -- its text count, as a last resort.
+-- [itemID] = { questID, role }: links QuestieDB misses, each checked by hand.
+QuestData.HAND_LINKS = {
+	[13536] = { 5321, "use" }, -- Horn of Awakening (Kerlonian's Chest): The Sleeper Has Awakened
+}
+
 function QuestData.LinksFor(itemID, clientStartsQuest, depth, name, questClass)
 	local out = {}
 	local seen = {}
@@ -284,6 +289,11 @@ function QuestData.LinksFor(itemID, clientStartsQuest, depth, name, questClass)
 		for _, link in ipairs(QuestData.LinksFor(same, nil, (depth or 0) + 1)) do
 			Add(link[1], link[2])
 		end
+	end
+	-- Checked by hand: items QuestieDB does not link to the quest that uses them.
+	local hand = #out == 0 and QuestData.HAND_LINKS[itemID]
+	if hand then
+		Add(hand[1], hand[2])
 	end
 	-- Season of Discovery mission papers: "Nightmare Incursions: Duskwood Mission IV" starts the quest
 	-- "Duskwood Mission IV: Ogre Intelligence"; "Deputization Authorization: ..." shares it.

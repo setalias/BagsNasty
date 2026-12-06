@@ -1155,6 +1155,17 @@ test("hand-checked quest items say what they are for", function()
 	eq(ns.Assess.Explain(v).why, "Piece of a Zul'Gurub class trinket.\nCombine with a Punctured Voodoo Doll.")
 	v = Verdict(ns, 191550)
 	eq(v.action, "DISCARD", "Season of Mastery book: no Forever quest")
+	eq(ns.QuestData.LinksFor(13536)[1][1], 5321, "Horn of Awakening: The Sleeper Has Awakened")
+end)
+
+test("a hand-checked item to sell says so with the vendor line", function()
+	local state = QuestWorld()
+	Mock.Put(state, 0, 1, 20541, 3, { name = "Decoded Twilight Text", quality = 1, sellPrice = 500, classID = 12 },
+		{ bound = false })
+	local ns = Mock.Login(state)
+	local v = Verdict(ns, 20541)
+	eq(v.action, "VENDOR")
+	eq(ns.Assess.Explain(v).why, "Twilight's Hammer newsletter to read. No quest uses it.\nSell to vendor.")
 end)
 
 test("a Crest of Beckoning follows the Abyssal Crest quest of the Templar it summons", function()
