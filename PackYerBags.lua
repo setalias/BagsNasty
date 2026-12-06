@@ -541,8 +541,7 @@ Render = function()
 	end
 	local pick = state.choices[state.selected]
 	if pick then
-		frame.note:SetText(("Deletes %s for good, then loots %s (%s more)."):format(
-			Label(pick), Label(loot), Money(loot.value - pick.value)))
+		frame.note:SetText(("Deletes %s  <->  Picks up %s"):format(Label(pick), Label(loot)))
 		frame.ok:Enable()
 	end
 end
