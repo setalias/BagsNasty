@@ -2661,6 +2661,36 @@ test("the quest rewards, mail and purchases option is switched back on once afte
 	eq(ns.db.packMakeRoom, false, "only once: a later choice sticks")
 end)
 
+test("the game's loot window can be dragged and opens where it was left", function()
+	local state = Mock.DefaultState()
+	local hooks = {}
+	_G.hooksecurefunc = function(t, name, fn)
+		hooks[name] = fn
+	end
+	local ns = Mock.Login(state)
+	local lf = CreateFrame("Frame", "LootFrame")
+	rawset(lf, "Open", function() end)
+	rawset(lf, "HookScript", function(self, script, fn)
+		self.scripts[script] = fn
+	end)
+	_G.LootFrame = lf
+	ns.Pack.SetupLootWindow()
+	ok(hooks.Open, "follows the window's Open")
+	lf.GetPoint = function()
+		return "TOPLEFT", UIParent, "BOTTOMLEFT", 300, 700
+	end
+	lf.scripts.OnDragStop(lf)
+	eq(ns.db.lootPoint[3], 300, "saved where it was dropped")
+	rawset(lf, "anchors", {})
+	hooks.Open(lf)
+	eq(rawget(lf, "anchors")[1][4], 300, "opens there")
+	ns.db.lootMove = false
+	rawset(lf, "anchors", {})
+	hooks.Open(lf)
+	eq(#rawget(lf, "anchors"), 0, "turned off: the game places it")
+	_G.LootFrame, _G.hooksecurefunc = nil, nil
+end)
+
 test("Pack Yer Bags: the window is a plain panel with no title bar or close button", function()
 	local state = Mock.DefaultState()
 	Mock.Put(state, 0, 1, 802, 1, SCALE)
