@@ -60,10 +60,16 @@ ns.ItemData = {
 		[19283] = 19277, -- Seven of Portals
 		[19284] = 19277, -- Eight of Portals
 		[20518] = 20416, -- Scroll: Create Crest of Beckoning
+		[20526] = 20418, -- Scroll: Create Crest of Beckoning
+		[20527] = 20419, -- Scroll: Create Crest of Beckoning
 		[20528] = 20420, -- Scroll: Create Crest of Beckoning
 		[20531] = 20432, -- Scroll: Create Signet of Beckoning
+		[20532] = 20433, -- Scroll: Create Signet of Beckoning
+		[20533] = 20435, -- Scroll: Create Signet of Beckoning
 		[20535] = 20436, -- Scroll: Create Signet of Beckoning
 		[20540] = 20447, -- Scroll: Create Scepter of Beckoning
+		[20542] = 20448, -- Scroll: Create Scepter of Beckoning
+		[20543] = 20449, -- Scroll: Create Scepter of Beckoning
 		[20544] = 20450, -- Scroll: Create Scepter of Beckoning
 		[21540] = 21536, -- Elune's Lantern
 		[21813] = 21816, -- Bag of Candies
@@ -169,11 +175,20 @@ ns.ItemData = {
 		[19267] = "Elementals Deck",
 		[19277] = "Portals Deck",
 		[20416] = "Crest of Beckoning: Fire",
+		[20418] = "Crest of Beckoning: Thunder",
+		[20419] = "Crest of Beckoning: Stone",
 		[20420] = "Crest of Beckoning: Water",
 		[20432] = "Signet of Beckoning: Fire",
+		[20433] = "Signet of Beckoning: Thunder",
+		[20435] = "Signet of Beckoning: Stone",
 		[20436] = "Signet of Beckoning: Water",
 		[20447] = "Scepter of Beckoning: Fire",
+		[20448] = "Scepter of Beckoning: Thunder",
+		[20449] = "Scepter of Beckoning: Stone",
 		[20450] = "Scepter of Beckoning: Water",
+		[20513] = "Abyssal Crest",
+		[20514] = "Abyssal Signet",
+		[20515] = "Abyssal Scepter",
 		[21536] = "Elune Stone",
 		[21816] = "Heart Candy",
 		[22131] = "Stormwind Gift Collection",
@@ -214,10 +229,34 @@ ns.ItemData = {
 	},
 	summons = {
 		[9240] = { npc = 7273, drops = 8707 }, -- Mallet of Zul'Farrak
+		[20416] = { npc = 15209, drops = 20513 }, -- Crest of Beckoning: Fire
+		[20418] = { npc = 15212, drops = 20513 }, -- Crest of Beckoning: Thunder
+		[20419] = { npc = 15307, drops = 20513 }, -- Crest of Beckoning: Stone
+		[20420] = { npc = 15211, drops = 20513 }, -- Crest of Beckoning: Water
+		[20432] = { npc = 15206, drops = 20514 }, -- Signet of Beckoning: Fire
+		[20433] = { npc = 15220, drops = 20514 }, -- Signet of Beckoning: Thunder
+		[20435] = { npc = 15208, drops = 20514 }, -- Signet of Beckoning: Stone
+		[20436] = { npc = 15207, drops = 20514 }, -- Signet of Beckoning: Water
+		[20447] = { npc = 15203, drops = 20515 }, -- Scepter of Beckoning: Fire
+		[20448] = { npc = 15204, drops = 20515 }, -- Scepter of Beckoning: Thunder
+		[20449] = { npc = 15205, drops = 20515 }, -- Scepter of Beckoning: Stone
+		[20450] = { npc = 15305, drops = 20515 }, -- Scepter of Beckoning: Water
 		[216483] = { npc = 218032, drops = 253711 }, -- Witherbark Mallet
 	},
 	npcNames = {
 		[7273] = "Gahz'rilla",
+		[15209] = "Crimson Templar",
+		[15212] = "Hoary Templar",
+		[15307] = "Earthen Templar",
+		[15211] = "Azure Templar",
+		[15206] = "The Duke of Cynders",
+		[15220] = "The Duke of Zephyrs",
+		[15208] = "The Duke of Shards",
+		[15207] = "The Duke of Fathoms",
+		[15203] = "Prince Skaldrenox",
+		[15204] = "High Marshal Whirlaxis",
+		[15205] = "Baron Kazum",
+		[15305] = "Lord Skwol",
 		[218032] = "Witherbark Goliath",
 	},
 }

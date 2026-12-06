@@ -480,6 +480,15 @@ local SENTENCES = {
 	QUEST_ITEM_USE = function()
 		return Assess.UNKNOWN_TEXT
 	end,
+	HAND_NOTE = function(result)
+		local text = result.handNote or ""
+		if result.action == "VENDOR" then
+			return text .. "\n" .. (result.auction and "Sell on auction." or "Sell to vendor.")
+		elseif result.action == "DISCARD" then
+			return text .. "\nThrow away."
+		end
+		return text
+	end,
 	RETIRED_QUEST_ITEM = function(result)
 		local verb = result.action ~= "VENDOR" and "Throw away."
 			or (result.auction and "Sell on auction." or "Sell to vendor.")

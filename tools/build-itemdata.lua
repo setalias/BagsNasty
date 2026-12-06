@@ -30,6 +30,21 @@ local SUMMONS = {
 	-- "Gong Zul'Farrak Gong": the Mallet of Zul'Farrak (made from the Sacred Mallet) rings the
 	-- gong in Zul'Farrak and calls up Gahz'rilla, whose Electrified Scale is for quest Gahz'rilla.
 	[9240] = { npc = 7273, npcName = "Gahz'rilla", drops = 8707, dropsName = "Gahz'rilla's Electrified Scale" },
+	-- Silithus, the Abyssal Council: a Crest, Signet or Scepter of Beckoning is used at a wind stone
+	-- to summon a Templar, Duke or Lord, who drops an Abyssal Crest, Signet or Scepter for Bor
+	-- Wildmane's quests in Cenarion Hold (Abyssal Crests/Signets/Scepters).
+	[20416] = { npc = 15209, npcName = "Crimson Templar", drops = 20513, dropsName = "Abyssal Crest" }, -- Crest of Beckoning: Fire
+	[20418] = { npc = 15212, npcName = "Hoary Templar", drops = 20513, dropsName = "Abyssal Crest" }, -- Crest of Beckoning: Thunder
+	[20419] = { npc = 15307, npcName = "Earthen Templar", drops = 20513, dropsName = "Abyssal Crest" }, -- Crest of Beckoning: Stone
+	[20420] = { npc = 15211, npcName = "Azure Templar", drops = 20513, dropsName = "Abyssal Crest" }, -- Crest of Beckoning: Water
+	[20432] = { npc = 15206, npcName = "The Duke of Cynders", drops = 20514, dropsName = "Abyssal Signet" }, -- Signet of Beckoning: Fire
+	[20433] = { npc = 15220, npcName = "The Duke of Zephyrs", drops = 20514, dropsName = "Abyssal Signet" }, -- Signet of Beckoning: Thunder
+	[20435] = { npc = 15208, npcName = "The Duke of Shards", drops = 20514, dropsName = "Abyssal Signet" }, -- Signet of Beckoning: Stone
+	[20436] = { npc = 15207, npcName = "The Duke of Fathoms", drops = 20514, dropsName = "Abyssal Signet" }, -- Signet of Beckoning: Water
+	[20447] = { npc = 15203, npcName = "Prince Skaldrenox", drops = 20515, dropsName = "Abyssal Scepter" }, -- Scepter of Beckoning: Fire
+	[20448] = { npc = 15204, npcName = "High Marshal Whirlaxis", drops = 20515, dropsName = "Abyssal Scepter" }, -- Scepter of Beckoning: Thunder
+	[20449] = { npc = 15205, npcName = "Baron Kazum", drops = 20515, dropsName = "Abyssal Scepter" }, -- Scepter of Beckoning: Stone
+	[20450] = { npc = 15305, npcName = "Lord Skwol", drops = 20515, dropsName = "Abyssal Scepter" }, -- Scepter of Beckoning: Water
 }
 
 local function UseLine(item)
@@ -137,7 +152,8 @@ local function Product(id, item)
 	if crate then
 		return crate, "crate"
 	end
-	local spell = item.spell or ""
+	-- The Beckoning scrolls say Air and Earth; the items they make are Thunder and Stone.
+	local spell = (item.spell or ""):gsub("(of Beckoning): Air$", "%1: Thunder"):gsub("(of Beckoning): Earth$", "%1: Stone")
 	local found = Lookup(spell:match("^Create (.+)$")) or Lookup(spell:match("^Combine (.+)$"))
 	if found then
 		return found, "spell"

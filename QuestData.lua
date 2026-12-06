@@ -36,6 +36,7 @@ local index = {
 	byItem = {}, -- [itemID] = { {questID, role}, ... }
 	text = {}, -- [questID] = lowercased name and objective text, for items QuestieDB names only there
 	titles = {}, -- [lowercased quest name] = questID
+	missions = {}, -- [lowercased "duskwood mission iv"] = questID, from "Duskwood Mission IV: Ogre Intelligence"
 	position = 0,
 	total = 0,
 }
@@ -102,6 +103,10 @@ local function IndexQuest(questID)
 		end
 		index.text[questID] = table.concat(parts, " | "):lower()
 		index.titles[name:lower()] = index.titles[name:lower()] or questID
+		local mission = name:lower():match("^(.- mission [ivxl]+):")
+		if mission then
+			index.missions[mission] = index.missions[mission] or questID
+		end
 	end
 	if type(objectives) == "table" then
 		for _, o in ipairs(objectives[3] or {}) do
@@ -278,6 +283,18 @@ function QuestData.LinksFor(itemID, clientStartsQuest, depth, name, questClass)
 	if same and (depth or 0) < 3 then
 		for _, link in ipairs(QuestData.LinksFor(same, nil, (depth or 0) + 1)) do
 			Add(link[1], link[2])
+		end
+	end
+	-- Season of Discovery mission papers: "Nightmare Incursions: Duskwood Mission IV" starts the quest
+	-- "Duskwood Mission IV: Ogre Intelligence"; "Deputization Authorization: ..." shares it.
+	if #out == 0 and type(name) == "string" then
+		local lower = name:lower()
+		local mission, role = lower:match("^nightmare incursions: (.- mission [ivxl]+)$"), "starts"
+		if not mission then
+			mission, role = lower:match("^deputization authorization: (.- mission [ivxl]+)$"), "use"
+		end
+		if mission and index.missions[mission] then
+			Add(index.missions[mission], role)
 		end
 	end
 	if #out == 0 and name then
