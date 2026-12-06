@@ -168,7 +168,6 @@ function Assess.ApplyMark(result, itemID)
 	out.marked = { action = result.action, decidedBy = result.decidedBy or (result.reasons and result.reasons[1]) }
 	out.action = "KEEP"
 	out.decidedBy = "USER_PROTECTED"
-	out.unplaced = nil
 	out.auction = nil
 	out.confidence = "High"
 	return out
@@ -235,8 +234,7 @@ function Assess.Run(snapshot)
 	local settings = Assess.Settings()
 	local out = {
 		entries = {},
-		unplaced = {}, -- no verdict, and not an ordinary item: worth a look
-		counts = { none = 0, unplaced = 0 },
+		counts = { none = 0 },
 		byItem = {},
 		quest = {
 			state = ns.QuestData.index.state,
@@ -251,11 +249,7 @@ function Assess.Run(snapshot)
 			local result = ns.Engine.Assess(item, ctx, settings)
 			Assess.MarkAuction(result, item)
 			result = Assess.ApplyMark(result, group.itemID)
-			if result.unplaced then
-				out.unplaced[#out.unplaced + 1] = { group = group, location = item.location, result = result }
-				out.byItem[group.itemID] = out.byItem[group.itemID] or result
-				out.counts.unplaced = (out.counts.unplaced or 0) + 1
-			elseif result.action then
+			if result.action then
 				out.entries[#out.entries + 1] = { group = group, location = item.location, result = result }
 				out.counts[result.action] = (out.counts[result.action] or 0) + 1
 				if not out.byItem[group.itemID] or out.byItem[group.itemID].location == "bank" then
@@ -317,7 +311,7 @@ function Assess.ForItem(itemID)
 	WithTooltip(item)
 	local result = ns.Engine.Assess(item, current.ctx, Assess.Settings())
 	Assess.MarkAuction(result, item)
-	if not result.action and not result.unplaced then
+	if not result.action then
 		result = false
 	end
 	current.extra[itemID] = result
@@ -758,7 +752,6 @@ end
 -- The game's tooltip already shows the item's own text (its Use: line), so an unknown item gets
 -- this and nothing more: repeating the game's words adds nothing.
 Assess.UNKNOWN_TEXT = "Unknown quest item"
-Assess.UNPLACED_TEXT = "Not a quest item."
 
 -- What the item's other quests are, as the quest log would put it.
 local STATE_WORDS = {
@@ -827,9 +820,6 @@ function Assess.Explain(result, snapshot, plain)
 	wording.level = snapshot and snapshot.character and snapshot.character.level
 	wording.color = not plain
 	wording.main = nil
-	if result.unplaced then
-		return { action = nil, label = "No verdict yet", why = Assess.UNPLACED_TEXT, lines = {} }
-	end
 	local item = { characterLevel = snapshot and snapshot.character and snapshot.character.level }
 	local lines = {}
 	local function Line(text)
@@ -916,14 +906,6 @@ function Assess.ExportLines(snapshot)
 			why
 		)
 	end
-	for _, e in ipairs(a.unplaced or {}) do
-		lines[#lines + 1] = ("No verdict yet | %s | x%s | %s | - | %s"):format(
-			Esc(Name(e)),
-			e.group.countUnknown and "?" or tostring(e.group.count),
-			e.location or "bags",
-			Assess.UNPLACED_TEXT
-		)
-	end
 	lines[#lines + 1] = ("%d other items have no verdict yet: gear, consumables and materials come later."):format(
 		a.counts.none or 0
 	)
@@ -942,9 +924,6 @@ function Assess.CountsText(snapshot)
 		if n and n > 0 then
 			parts[#parts + 1] = ("%d %s"):format(n, Assess.LABELS[action]:lower())
 		end
-	end
-	if (a.counts.unplaced or 0) > 0 then
-		parts[#parts + 1] = ("%d no verdict yet"):format(a.counts.unplaced)
 	end
 	return #parts > 0 and table.concat(parts, ", ") or nil
 end

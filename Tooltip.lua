@@ -58,9 +58,6 @@ function Tooltip.LinesFor(itemID)
 		return nil
 	end
 	local info = ns.Assess.Explain(result)
-	if result.unplaced then
-		return nil -- not a quest item, and nothing to add
-	end
 	if not result.action then
 		return nil
 	end
