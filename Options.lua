@@ -472,7 +472,7 @@ function Options.Create()
 
 	header(ns.Pack.NAME)
 	text("GameFontDisableSmall", "When your bags are full and you try to loot, a window offers the cheapest "
-		.. "junk in your bags that is worth less than the loot. Pick one and press Delete + loot, or Cancel to "
+		.. "junk in your bags that is worth less than the loot. Pick one and press Delete & Loot, or Cancel to "
 		.. "leave the loot. Nothing is ever deleted without that button. Values are the vendor price or a "
 		.. "recent Auctionator price, whichever is higher.")
 	check("Offer a swap when your bags are full",

@@ -1,6 +1,6 @@
 -- Pack Yer Bags: when your bags are full and you try to loot something, a small window offers
 -- the cheapest things in your bags that are worth less than the loot. Pick one and press
--- Delete + loot: that one item is deleted and the loot is picked up. Cancel leaves the loot.
+-- Delete & Loot: that one item is deleted and the loot is picked up. Cancel leaves the loot.
 --
 -- Nothing is ever deleted without that button press. Only these can be offered:
 --   * grey (junk) items, except quest items Bags Nasty has not judged Trash or Sell
@@ -496,8 +496,8 @@ local function BuildFrame()
 
 	local ok = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
 	ok:SetSize(140, 24)
-	ok:SetPoint("BOTTOMRIGHT", -124, 12)
-	ok:SetText("Delete + loot")
+	ok:SetPoint("BOTTOM", 0, 12)
+	ok:SetText("Delete & Loot")
 	ok:SetScript("OnClick", function()
 		Pack.Confirm()
 	end)
@@ -618,7 +618,7 @@ local function Fail(message)
 	end
 end
 
--- The Delete + loot button. Checks once more that the bag slot still holds the same item and
+-- The Delete & Loot button. Checks once more that the bag slot still holds the same item and
 -- the loot is still there, deletes that exact item (by its unique id, so a bag that shifted can
 -- never cost a different item), then loots once the game confirms the delete.
 function Pack.Confirm()
@@ -647,7 +647,7 @@ function Pack.Confirm()
 	end
 	state.pending = { guid = guid, pick = pick, loot = loot, started = GetTime() }
 	-- If the game blocks the delete (in combat, say), ADDON_ACTION_BLOCKED or the timeout reports it.
-	-- restricted-ok: only ever runs from the Delete + loot button, the player's own click.
+	-- restricted-ok: only ever runs from the Delete & Loot button, the player's own click.
 	local ok, err = pcall(C.DeleteItem, guid)
 	if not ok then
 		Fail("the game refused the delete (" .. tostring(err) .. "). Nothing was deleted.")

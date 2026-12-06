@@ -2,7 +2,7 @@
 
 A WoW: Forever addon that tells you which quest items to keep and which to dump. Hover an item and it says Keep, Use, Maybe, Sell or Trash, and why.
 
-Bags Nasty never sells or moves your items, and deletes one only when you press Delete + loot in Pack Yer Bags.
+Bags Nasty never sells or moves your items, and deletes one only when you press Delete & Loot in Pack Yer Bags.
 
 ## The five verdicts
 
@@ -40,7 +40,7 @@ When you talk to a vendor and have something to sell, the list opens beside the 
 Disagree with a verdict? Right-click the item in the verdict list, or hover it and type `/bn keep`, to always keep it. Do the same again to undo, or remove it from the list in Settings > Always keep, which shows every marked item (even ones you no longer carry) with Remove and Clear all. Bags Nasty remembers what it said before, so a report shows where it was wrong.
 
 ### Pack Yer Bags
-Bags full and something good on the corpse? A small window shows what you are trying to loot and the three cheapest junk items in your bags worth less than it, with their values (vendor price or a recent Auctionator price, whichever is higher). The cheapest is picked for you. Press Delete + loot to delete it and pick up the loot, pick another one first, or press Cancel to leave the loot. Drag the window anywhere, in or out of combat.
+Bags full and something good on the corpse? A small window shows what you are trying to loot and the three cheapest junk items in your bags worth less than it, with their values (vendor price or a recent Auctionator price, whichever is higher). The cheapest is picked for you. Press Delete & Loot to delete it and pick up the loot, pick another one first, or press Cancel to leave the loot. Drag the window anywhere, in or out of combat.
 
 Only grey items and items Bags Nasty says to Sell or Trash are offered, plus white trade goods if you turn that on. Never gear (unless grey), bags, gems, recipes, keys, or anything Bags Nasty says to Keep, Use or Maybe, or that you marked to always keep. Right-click an item in the window to never offer it again; the next one takes its place. Herb and other profession bags are understood: only slots the loot can actually use are offered. Turn it off in Settings or with `/bn pack off`.
 
@@ -99,7 +99,7 @@ Type `/bn` for a summary, or `/bn list` for the verdict list.
 ## FAQ
 
 **Does it delete or sell anything?**
-It never sells or moves anything. It deletes one item only when your bags are full while looting and you press Delete + loot in the Pack Yer Bags window, and only the item you picked. Turn Pack Yer Bags off and it never deletes at all.
+It never sells or moves anything. It deletes one item only when your bags are full while looting and you press Delete & Loot in the Pack Yer Bags window, and only the item you picked. Turn Pack Yer Bags off and it never deletes at all.
 
 **Does it need other addons?**
 [QuestieDB](https://github.com/Questie/QuestieDB), which the CurseForge app installs for you. Installed by hand without it, Bags Nasty still works from your quest log, and quest items it cannot place read Maybe instead of being guessed at. TomTom and Auctionator are optional.

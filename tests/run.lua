@@ -2233,7 +2233,7 @@ test("Pack Yer Bags offers a finished quest leftover Bags Nasty says to Trash", 
 	eq(ChoiceIDs(ns), "5001,804", "the dead quest item first (no vendor value)")
 end)
 
-test("Pack Yer Bags: Delete + loot deletes exactly the picked item, then loots", function()
+test("Pack Yer Bags: Delete & Loot deletes exactly the picked item, then loots", function()
 	local state = Mock.DefaultState()
 	Mock.Put(state, 0, 1, 802, 1, SCALE)
 	Mock.Put(state, 0, 2, 804, 1, CLAW)
