@@ -18,7 +18,7 @@ local function Build()
 	frame = CreateFrame("Frame", NAME, UIParent, "ButtonFrameTemplate")
 	frame:SetSize(WIDTH, HEIGHT)
 	frame:SetPoint("CENTER")
-	frame:SetFrameStrata("DIALOG") -- the settings window's strata: opened from it, raised above it
+	frame:SetFrameStrata("FULLSCREEN_DIALOG") -- above the settings window (DIALOG)
 	frame:SetToplevel(true)
 	frame:SetMovable(true)
 	frame:EnableMouse(true)

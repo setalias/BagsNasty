@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.1.4
+
+Windows open on top of settings.
+
+### Fixed
+- Every window opened from the settings window (verdict list, welcome tour, export, diagnostics, completed quests, item report, PackYerBags' swap preview and log) now opens on top of it instead of behind it.
+
 ## 2.1.3
 
 Fewer unknown quest items.

@@ -129,7 +129,7 @@ local function BuildFrame()
 		frame:SetBackdropColor(0.05, 0.05, 0.05, 0.92)
 		frame:SetBackdropBorderColor(0.5, 0.5, 0.5, 1)
 	end
-	frame:SetFrameStrata("DIALOG") -- the settings window's strata: opened from it, raised above it
+	frame:SetFrameStrata("FULLSCREEN_DIALOG") -- above the settings window (DIALOG)
 	frame:SetToplevel(true)
 	frame:SetMovable(true)
 	frame:EnableMouse(true)
