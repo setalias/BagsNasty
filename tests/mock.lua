@@ -119,6 +119,12 @@ local function NewFrame(kind, name)
 	function f:IsVisible()
 		return self.shown
 	end
+	function f:SetEnabled(on)
+		self.enabled = on and true or false
+	end
+	function f:IsEnabled()
+		return rawget(self, "enabled") ~= false
+	end
 	function f:SetChecked(v)
 		self.checked = v and true or false
 	end

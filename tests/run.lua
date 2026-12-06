@@ -1423,25 +1423,52 @@ test("a repeatable quest for the other faction is not yours", function()
 	has(ns.Assess.Explain(v).why, "Sell to vendor.")
 end)
 
-test("an options panel under AddOns, a minimap button and the compartment entry all open it", function()
+test("the settings window: every page builds, and the minimap, compartment and AddOns page open it", function()
 	local ns = Mock.Login(QuestWorld())
 	eq(ns.lastError, nil, "options and minimap built without errors")
-	eq(#Mock.settings.categories, 1)
+	eq(#Mock.settings.categories, 1, "one entry under AddOns")
+	eq(Mock.settings.subcategories, nil, "no Pack Yer Bags subpage any more")
 	local category = Mock.settings.categories[1]
 	eq(category.name, "BagsNasty")
-	category.panel:Show()
-	category.panel.scripts.OnShow(category.panel) -- builds every row; must not error
+	ns.Options.openButton.scripts.OnClick(ns.Options.openButton)
+	ok(ns.Settings.IsShown(), "Open settings opens the window")
+	eq(ns.db.settingsPage, "overview", "first page")
+	local found = false
+	for _, name in ipairs(UISpecialFrames) do
+		found = found or name == "BagsNastySettings"
+	end
+	ok(found, "Escape closes it")
+	for _, key in ipairs({ "overview", "tooltips", "verdicts", "keep", "waypoint", "commands", "swap", "offer",
+		"never" }) do
+		ns.Settings.Open(key)
+		eq(ns.lastError, nil, key .. " builds without errors")
+		eq(ns.Settings.pages[key].scroll.shown, true, key .. " shown")
+	end
+	Mock.RunTimers()
+	eq(ns.db.settingsPage, "never", "remembers the last page")
+	eq(ns.Settings.pages.offer.scroll.shown, false, "one page at a time")
 	has(table.concat(ns.Options.StatusLines(), "\n"), "QuestieDB: ready")
 	has(ns.Options.StatusLines()[1], "QuestieDB", "QuestieDB first")
 	local status = ns.Options.StatusLines()
 	has(status[#status], "Version", "version last")
+	-- A setting that depends on another greys out with it.
+	ns.Settings.Open("tooltips")
+	local tooltips, hide = ns.Settings.pages.tooltips.items[2], ns.Settings.pages.tooltips.items[3]
+	tooltips.check.scripts.OnClick(tooltips.check)
+	eq(ns.db.tooltips, false, "tooltips off")
+	eq(hide.check.enabled, false, "Questie line setting greyed out")
+	ns.Settings.frame:Hide()
 	local button = _G.BagsNastyMinimapButton
 	eq(button.shown, true, "minimap button shown by default")
 	button.scripts.OnClick(button, "LeftButton")
-	eq(Mock.settings.opened, "BagsNasty", "left-click opens the panel")
-	Mock.settings.opened = nil
+	ok(ns.Settings.IsShown(), "left-click opens the window")
+	eq(ns.db.settingsPage, "tooltips", "on the last page")
+	ns.Settings.frame:Hide()
 	_G.BagsNasty_OnCompartmentClick()
-	eq(Mock.settings.opened, "BagsNasty", "the compartment opens the panel too")
+	ok(ns.Settings.IsShown(), "the compartment opens it too")
+	ns.Settings.frame:Hide()
+	ns.Commands.Run("options")
+	ok(ns.Settings.IsShown(), "/bn options opens it")
 	button.scripts.OnClick(button, "RightButton")
 	eq(_G.BagsNastyVerdicts and _G.BagsNastyVerdicts.shown, true, "right-click opens the verdict window")
 	ns.Commands.Run("minimap")
@@ -2243,9 +2270,8 @@ test("Settings lists always-keep items with Remove and Clear all", function()
 	local ns = Mock.Login(state)
 	ns.Verdicts.ToggleMark(5001, Verdict(ns, 5001), "Dented Token")
 	ns.Verdicts.ToggleMark(5002, Verdict(ns, 5002), "Tusk Trophy")
-	local panel = Mock.settings.categories[1].panel
-	panel.scripts.OnShow(panel)
-	local rows = ns.Options.markRows
+	ns.Settings.Open("keep")
+	local rows = ns.Settings.markRows
 	eq(rows[1].itemID, 5001, "sorted by name")
 	eq(rows[2].itemID, 5002)
 	has(rows[1].was.text, "BagsNasty said Trash")
@@ -2474,16 +2500,14 @@ end)
 test("Settings: the gear quality row saves each quality", function()
 	local state = Mock.DefaultState()
 	local ns = Mock.Login(state)
-	local sub = Mock.settings.subcategories[1]
-	sub.panel.scripts.OnShow(sub.panel)
+	ns.Settings.Open("offer")
 	local row
-	for _, it in ipairs(ns.Options.pages[2].items) do
+	for _, it in ipairs(ns.Settings.pages.offer.items) do
 		row = row or rawget(it, "checks")
 	end
 	ok(row and #row == 4, "grey, white, green, blue")
-	eq(row[1].check:GetChecked(), true, "grey on")
-	eq(row[3].check:GetChecked(), false, "green off")
-	row[3].check:SetChecked(true)
+	eq(row[1].check.get(), true, "grey on")
+	eq(row[3].check.get(), false, "green off")
 	row[3].check.scripts.OnClick(row[3].check)
 	eq(ns.db.packGear2, true, "green turned on")
 end)
@@ -2593,12 +2617,9 @@ test("Pack Yer Bags: right-click Never offer swaps in the next cheapest", functi
 	ns.Pack.NeverOffer(802, "Shiny Fish Scales")
 	eq(ChoiceIDs(ns), "804,803,801", "next one in")
 	eq(ns.db.packNever[802], "Shiny Fish Scales", "saved")
-	local sub = Mock.settings.subcategories[1]
-	eq(sub.name, "PackYerBags", "its own page")
-	eq(sub.parent, ns.Options.category, "under BagsNasty")
-	sub.panel.scripts.OnShow(sub.panel)
-	eq(ns.Options.neverRows[1].itemID, 802, "listed in Settings")
-	ns.Options.neverRows[1].remove.scripts.OnClick(ns.Options.neverRows[1].remove)
+	ns.Settings.Open("never")
+	eq(ns.Settings.neverRows[1].itemID, 802, "listed in Settings")
+	ns.Settings.neverRows[1].remove.scripts.OnClick(ns.Settings.neverRows[1].remove)
 	eq(ns.db.packNever[802], nil, "removed from Settings")
 end)
 
@@ -2664,17 +2685,15 @@ test("Settings: checkboxes and the Pack Yer Bags window size slider", function()
 	eq(ns.db.pack, true, "on by default")
 	eq(ns.db.packTradeGoods, true, "trade goods on by default")
 	eq(ns.db.packGear2, false, "green gear off by default")
-	local sub = Mock.settings.subcategories[1]
-	sub.panel.scripts.OnShow(sub.panel)
-	local page = ns.Options.pages[2]
+	ns.Settings.Open("swap")
+	local page = ns.Settings.pages.swap
 	local switch, slider
 	for _, it in ipairs(page.items) do
-		switch = switch or it.check
-		slider = slider or it.slider
+		switch = switch or rawget(it, "check")
+		slider = slider or rawget(it, "slider")
 	end
 	ok(switch and slider, "a checkbox and a slider")
-	eq(switch:GetChecked(), true, "shows on")
-	switch:SetChecked(false) -- the click toggles it, then OnClick runs
+	eq(switch.get(), true, "shows on")
 	switch.scripts.OnClick(switch)
 	eq(ns.db.pack, false, "turned off")
 	slider.scripts.OnValueChanged(slider, 102)
@@ -2870,11 +2889,10 @@ test("Pack Yer Bags: Pawn upgrades on the chosen scales get a pick; the scale li
 	ns.Pack.Refresh()
 	eq(ns.Pack.state.loot.priority, nil, "switched off")
 	-- Settings dropdowns list Pawn's scales, hidden ones too.
-	local sub = Mock.settings.subcategories[1]
-	sub.panel.scripts.OnShow(sub.panel)
+	ns.Settings.Open("never")
 	local lists = {}
-	for _, it in ipairs(ns.Options.pages[2].items) do
-		if it.list then
+	for _, it in ipairs(ns.Settings.pages.never.items) do
+		if rawget(it, "list") then
 			lists[#lists + 1] = it
 		end
 	end

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- Settings have their own window: a left menu with BagsNasty and Pack Yer Bags pages, short one-line notes, clean checkboxes, real dropdowns and sliders you can type in. Drag it by the top, resize it from the corner, Escape closes it. It opens where you left it, on the page you last used. Left-click the minimap button, type `/bn options`, or use Options > AddOns > BagsNasty > Open settings.
+- The waypoint key is set without a chat line; the button shows the key.
+
 ## 2.0.0
 
 Pack Yer Bags: full bags while looting? Swap your cheapest junk for the loot. Plus selling from the verdict list at a vendor, and a cleaner, resizable verdict list.
