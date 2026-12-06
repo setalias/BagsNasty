@@ -3,7 +3,7 @@
 
 Crops to the bag and the name and makes the near-black background clear (by brightness, so the
 green swirls and the art stay), softens every edge along a cosine curve so nothing ends in a
-hard line, and scales it into the top-left corner of a 512x256 texture.
+hard line, and scales it into the top-left corner of a 1024x512 texture.
 The size it uses is printed for Settings.lua (BANNER_W, BANNER_H).
 
 Usage: python3 tools/make-banner.py  (needs Pillow)
@@ -12,9 +12,9 @@ import math
 
 from PIL import Image
 
-CROP = (15, 55, 1895, 665)  # left, top, right, bottom in banner.png
+CROP = (20, 10, 2160, 714)  # left, top, right, bottom in banner.png
 FEATHER_X, FEATHER_Y = 0.10, 0.10  # share of the width / height that fades out at each edge
-DARK, BRIGHT = 0.04, 0.30  # brightness that is fully clear / fully solid
+DARK, BRIGHT = 0.09, 0.35  # brightness that is fully clear / fully solid
 
 im = Image.open("media/banner.png").convert("RGBA").crop(CROP)
 w, h = im.size
@@ -43,10 +43,10 @@ alpha = Image.new("L", (w, h))
 alpha.putdata([int(255 * solid(px[y * w + x]) * rows[y] * cols[x]) for y in range(h) for x in range(w)])
 im.putalpha(alpha)
 
-out_w = 512
+out_w = 1024
 out_h = round(h * out_w / w)
 small = im.resize((out_w, out_h), Image.LANCZOS)
-canvas = Image.new("RGBA", (512, 256), (0, 0, 0, 0))
+canvas = Image.new("RGBA", (1024, 512), (0, 0, 0, 0))
 canvas.paste(small, (0, 0))
 canvas.save("media/banner.tga")
-print("banner uses %dx%d of 512x256" % (out_w, out_h))
+print("banner uses %dx%d of 1024x512" % (out_w, out_h))
