@@ -628,6 +628,44 @@ function QuestData.StaticQuest(questID)
 	return facts or nil
 end
 
+-- QuestSort ids (negative zoneOrSort) and the heading the completed quests list files them under.
+local SORT_NAMES = {
+	[-1] = "Epic", [-22] = "Seasonal", [-24] = "Herbalism", [-61] = "Warlock", [-81] = "Warrior",
+	[-82] = "Shaman", [-101] = "Fishing", [-121] = "Blacksmithing", [-141] = "Paladin", [-161] = "Mage",
+	[-162] = "Rogue", [-181] = "Alchemy", [-182] = "Leatherworking", [-201] = "Engineering",
+	[-261] = "Hunter", [-262] = "Priest", [-263] = "Druid", [-264] = "Tailoring", [-284] = "Special",
+	[-304] = "Cooking", [-324] = "First Aid", [-344] = "Legendary", [-364] = "Darkmoon Faire",
+	[-365] = "Ahn'Qiraj War", [-366] = "Lunar Festival", [-367] = "Reputation", [-368] = "Invasion",
+	[-369] = "Midsummer", [-370] = "Brewfest", [-666] = "Camping",
+}
+
+-- Every quest the character has turned in, for /bn quests: a list of { questID, name, level,
+-- heading } (name and level nil when neither QuestieDB nor the game knows the quest; heading is
+-- the zone or quest category, nil when not known), or nil when the client will not say.
+function QuestData.Completed()
+	local ids = ns.Compat.CompletedQuestIDs()
+	if not ids then
+		return nil
+	end
+	local list = {}
+	for _, questID in ipairs(ids) do
+		local static = QuestData.StaticQuest(questID)
+		local q = { questID = questID }
+		if static then
+			q.name, q.level = static.name, static.questLevel
+			local zone = static.zoneOrSort
+			if type(zone) == "number" and zone > 0 then
+				q.heading = AreaName(zone) or ("Zone " .. zone)
+			elseif type(zone) == "number" and zone < 0 then
+				q.heading = SORT_NAMES[zone] or "Other"
+			end
+		end
+		q.name = q.name or ns.Compat.QuestTitle(questID) or (ns.Learn and ns.Learn.QuestName(questID))
+		list[#list + 1] = q
+	end
+	return list
+end
+
 -- Everything the engine needs about one quest, static and live, or nil when QuestieDB does not
 -- know it (the engine then reads it as NO_DATA, but active and completed still come from the
 -- client).

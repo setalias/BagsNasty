@@ -73,6 +73,12 @@ function Commands.Export()
 	ns.Window.Show("BagsNasty: Export", ns.Export.Full(snap))
 end
 
+-- /bn quests: every quest the character has turned in, by zone, in the copyable window.
+function Commands.Quests()
+	local snap = Snapshot() or ns.snapshot or {}
+	ns.Window.Show("BagsNasty: Completed quests", ns.Export.Completed(snap, ns.QuestData.Completed()))
+end
+
 -- /bn diag: what the client and the optional addons answered, in the copyable window.
 function Commands.Diag()
 	-- Diagnostics still open in combat, from the last scan.
@@ -178,6 +184,7 @@ function Commands.Help()
 	ns.Print("/bn options - settings window (also the minimap button)")
 	ns.Print("/bn list - the verdict list (also right-click the minimap button)")
 	ns.Print("/bn export - every verdict, then your bags, bank and quests, as text you can copy")
+	ns.Print("/bn quests - every quest you have completed, by zone, as text you can copy")
 	ns.Print("/bn way - waypoint for the last item you hovered (or set a key in Settings > Waypoint)")
 	ns.Print("/bn keep - always keep the last item you hovered (again to undo)")
 	ns.Print("/bn report - a short report on the last item you hovered, to paste into a bug report")
@@ -220,6 +227,8 @@ end
 local ROUTES = {
 	[""] = Commands.Summary,
 	export = Commands.Export,
+	quests = Commands.Quests,
+	completed = Commands.Quests,
 	diag = Commands.Diag,
 	log = Commands.Log,
 	diagnostics = Commands.Diag,

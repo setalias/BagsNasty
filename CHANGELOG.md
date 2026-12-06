@@ -6,7 +6,7 @@
 - Waypoints work out of the box: hover a quest item and Alt + right-click it for a waypoint to whoever takes it in (or the creature it summons). Change the key or turn it off in Settings > Waypoint & minimap. A key you already picked stays.
 
 ### Fixed
-- Belamoore's Research Journal no longer reads "Unknown quest item". It is a journal to read and no quest uses it, so it says Throw away.
+- Belamoore's Research Journal no longer reads "Unknown quest item". It is a journal to read whose quest never made it into the game, so it says Throw away.
 
 ## 2.1.0
 

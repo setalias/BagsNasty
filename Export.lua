@@ -166,6 +166,66 @@ function Export.Quests(snapshot)
 	return table.concat(lines, "\n")
 end
 
+-- The completed quests list for /bn quests: grouped under zone or category headings (A to Z),
+-- each quest as "[level] name (id)" by level then name. Quests with a name but no heading go
+-- under "Zone not known"; ids with no name at all (mostly hidden flags the game sets) come last.
+-- quests is QuestData.Completed()'s list, or nil when the client would not say.
+function Export.Completed(snapshot, quests)
+	local lines = Export.Header(snapshot, "completed quests")
+	lines[#lines + 1] = ""
+	if not quests then
+		lines[#lines + 1] = "The game did not give the list of completed quests."
+		return table.concat(lines, "\n")
+	end
+	local groups, headings, unnamed, named = {}, {}, {}, 0
+	for _, q in ipairs(quests) do
+		if q.name then
+			named = named + 1
+			local heading = q.heading or "Zone not known"
+			if not groups[heading] then
+				groups[heading] = {}
+				headings[#headings + 1] = heading
+			end
+			table.insert(groups[heading], q)
+		else
+			unnamed[#unnamed + 1] = q.questID
+		end
+	end
+	lines[#lines + 1] = ("%d completed quests with a name, plus %d unnamed ids."):format(named, #unnamed)
+	table.sort(headings, function(a, b)
+		if (a == "Zone not known") ~= (b == "Zone not known") then
+			return b == "Zone not known"
+		end
+		return a < b
+	end)
+	for _, heading in ipairs(headings) do
+		local group = groups[heading]
+		table.sort(group, function(a, b)
+			if (a.level or 0) ~= (b.level or 0) then
+				return (a.level or 0) < (b.level or 0)
+			end
+			if a.name ~= b.name then
+				return a.name < b.name
+			end
+			return a.questID < b.questID
+		end)
+		lines[#lines + 1] = ""
+		lines[#lines + 1] = ("== %s (%d) =="):format(heading, #group)
+		for _, q in ipairs(group) do
+			lines[#lines + 1] = ("[%s] %s (%d)"):format(q.level and tostring(q.level) or "?", q.name, q.questID)
+		end
+	end
+	if #unnamed > 0 then
+		table.sort(unnamed)
+		lines[#lines + 1] = ""
+		lines[#lines + 1] = ("== No name: hidden flags the game sets (%d) =="):format(#unnamed)
+		for i = 1, #unnamed, 12 do
+			lines[#lines + 1] = table.concat(unnamed, ", ", i, math.min(i + 11, #unnamed))
+		end
+	end
+	return table.concat(lines, "\n")
+end
+
 -- Bags, bank and quest log together, the default for /bn export.
 function Export.Full(snapshot)
 	local lines = Export.Header(snapshot, "bags, bank and quest log")

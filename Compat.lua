@@ -400,6 +400,28 @@ function Compat.QuestCompleted(questID)
 	return Ask(Fn("C_QuestLog", "IsQuestFlaggedCompleted"), questID) == true
 end
 
+-- Every quest the character has turned in, as a list of quest ids (the game's hidden flags
+-- included), or nil when the client will not say. Takes a list or an id -> true map.
+function Compat.CompletedQuestIDs()
+	local all = Ask(Fn("C_QuestLog", "GetAllCompletedQuestIDs")) or Ask(Global("GetQuestsCompleted"))
+	if type(all) ~= "table" then
+		return nil
+	end
+	local ids = {}
+	if #all > 0 then
+		for _, questID in ipairs(all) do
+			ids[#ids + 1] = Number(questID)
+		end
+	else
+		for questID, done in pairs(all) do
+			if done then
+				ids[#ids + 1] = Number(questID)
+			end
+		end
+	end
+	return ids
+end
+
 -- True when the quest is in the quest log.
 function Compat.QuestActive(questID)
 	return Number(Ask(Fn("C_QuestLog", "GetLogIndexForQuestID"), questID)) ~= nil

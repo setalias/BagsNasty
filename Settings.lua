@@ -132,9 +132,13 @@ local function BuildOverview(page)
 		{ "Export as text", 130, function()
 			ns.Commands.Export()
 		end },
+		{ "Completed quests", 140, function()
+			ns.Commands.Quests()
+		end },
 	})
 	page:Text("Report an item: the last item you hovered, for when a verdict is wrong. "
-		.. "Diagnostics and Export: text to paste into a bug report.")
+		.. "Diagnostics and Export: text to paste into a bug report. "
+		.. "Completed quests: every quest you turned in, by zone.")
 end
 
 -- Tooltips and bags: tooltip lines, bag slot marks, the verdict list at vendors.
@@ -242,6 +246,7 @@ local function BuildCommands(page)
 		{ "/bn spec 1 resto", "Name a spec slot" },
 		false,
 		{ "/bn export", "Every verdict, then your bags, bank and quests, as text" },
+		{ "/bn quests", "Every quest you have completed, by zone" },
 		{ "/bn diag", "What the game and your other addons report" },
 		{ "/bn log", "Swaps, sales and errors" },
 		{ "/bn welcome", "The welcome tour again" },
