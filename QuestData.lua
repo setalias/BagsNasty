@@ -650,6 +650,13 @@ local SORT_NAMES = {
 	[-369] = "Midsummer", [-370] = "Brewfest", [-666] = "Camping",
 }
 
+-- Leftover names on quests that never shipped ("<UNUSED>", "REUSE ME", "[DEPRECATED] ...").
+local function Placeholder(name)
+	local upper = name:upper()
+	return name:find("^%s*<") ~= nil or upper:find("UNUSED", 1, true) ~= nil or upper:find("REUSE", 1, true) ~= nil
+		or upper:find("DEPRECATED", 1, true) ~= nil or upper:find("^%s*ZZ") ~= nil
+end
+
 -- Every quest the character has turned in, for /bn quests: a list of { questID, name, level,
 -- heading } (name and level nil when neither QuestieDB nor the game knows the quest; heading is
 -- the zone or quest category, nil when not known), or nil when the client will not say.
@@ -672,6 +679,9 @@ function QuestData.Completed()
 			end
 		end
 		q.name = q.name or ns.Compat.QuestTitle(questID) or (ns.Learn and ns.Learn.QuestName(questID))
+		if q.name and Placeholder(q.name) then
+			q.name, q.level, q.heading = nil, nil, nil -- a hidden flag with a leftover name
+		end
 		list[#list + 1] = q
 	end
 	return list

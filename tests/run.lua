@@ -2577,22 +2577,23 @@ test("/bn quests lists completed quests by zone, then level and name, unnamed id
 	state.questieData.quests[1002].zoneOrSort = 17
 	state.questieData.quests[1002].questLevel = 25
 	state.questieData.quests[1010].zoneOrSort = -82
-	state.completed = { [1001] = true, [1002] = true, [1010] = true, [635] = true, [99999] = true }
+	state.questieData.quests[7069] = { name = "<UNUSED>", questLevel = 1 }
+	state.completed = { [1001] = true, [1002] = true, [1010] = true, [635] = true, [99999] = true, [7069] = true }
 	local ns = Mock.Login(state)
 	local list = ns.QuestData.Completed()
-	eq(#list, 5, "every completed id")
+	eq(#list, 6, "every completed id")
 	local text = ns.Export.Completed(ns.snapshot, list)
-	ok(text:find("4 completed quests with a name, plus 1 unnamed ids.", 1, true), "counts")
+	ok(text:find("4 completed quests with a name, plus 2 unnamed ids.", 1, true), "counts, placeholder names count as unnamed")
 	local barrens = text:find("== The Barrens (2) ==", 1, true)
 	local shaman = text:find("== Shaman (1) ==", 1, true)
 	local unknown = text:find("== Zone not known (1) ==", 1, true)
-	local unnamed = text:find("== No name: hidden flags the game sets (1) ==", 1, true)
+	local unnamed = text:find("== No name: hidden flags the game sets (2) ==", 1, true)
 	ok(shaman and barrens and unknown and unnamed, "headings")
 	ok(shaman < barrens and barrens < unknown and unknown < unnamed, "A to Z, zone not known and unnamed last")
 	local old, tokens = text:find("[25] Old Trophies (1002)", 1, true), text:find("[30] Tokens of the Past (1001)", 1, true)
 	ok(old and tokens and old < tokens, "by level inside a zone")
 	ok(text:find("[30] Shaman Calling (1010)", 1, true), "category heading")
-	ok(text:find("\n99999$"), "unnamed id listed")
+	ok(text:find("\n7069, 99999$"), "unnamed ids listed")
 	ns.Commands.Run("quests")
 	ok(ns.Window.IsShown(), "window open")
 end)
