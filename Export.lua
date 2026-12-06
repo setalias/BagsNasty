@@ -101,7 +101,7 @@ end
 -- When the bank was seen, as words.
 function Export.BankStatus(bank)
 	if not bank or bank.status == "unseen" then
-		return "Bank: not seen yet. Open your bank once and Bags Nasty will remember it."
+		return "Bank: not seen yet. Open your bank once and BagsNasty will remember it."
 	end
 	local cap = bank.capacity
 	local size = cap and (" %d slots, %d used, %d free."):format(cap.total, cap.used, cap.free) or ""

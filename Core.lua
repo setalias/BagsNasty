@@ -4,7 +4,7 @@
 local ADDON, ns = ...
 
 ns.ADDON = ADDON
-ns.TITLE = "Bags Nasty"
+ns.TITLE = "BagsNasty"
 ns.DB_VERSION = 1
 
 -- -------------------------------------------------------------------- helpers
@@ -61,7 +61,7 @@ end
 
 -- -------------------------------------------------------------------- chat
 
-local PREFIX = "|cff9acd32Bags Nasty:|r "
+local PREFIX = "|cff9acd32BagsNasty:|r "
 
 function ns.Print(message)
 	DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. message)
@@ -69,7 +69,7 @@ end
 
 function ns.Debug(message)
 	if ns.db and ns.db.debug then
-		DEFAULT_CHAT_FRAME:AddMessage("|cff808080Bags Nasty debug:|r " .. message)
+		DEFAULT_CHAT_FRAME:AddMessage("|cff808080BagsNasty debug:|r " .. message)
 	end
 end
 

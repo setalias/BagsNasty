@@ -19,7 +19,7 @@ end
 function Waypoint.Target(itemID)
 	local result = itemID and ns.Assess.ForItem(itemID)
 	if not result or not result.action then
-		return nil, "Bags Nasty has no location for that item."
+		return nil, "BagsNasty has no location for that item."
 	end
 	-- Who takes it in, unless the item only leads to the quest (a piece or a summoning item).
 	local t = ns.QuestData.Here(result.turnin)
@@ -39,7 +39,7 @@ function Waypoint.Target(itemID)
 		end
 		return { title = who.name, zone = who.zone, zoneID = who.zoneID, x = who.x, y = who.y, place = who }
 	end
-	return nil, "Bags Nasty has no location for that item."
+	return nil, "BagsNasty has no location for that item."
 end
 
 local function Native(mapID, x, y)
@@ -64,7 +64,7 @@ local function WithTomTom(mapID, x, y, title)
 	if type(tt) ~= "table" or type(tt.AddWaypoint) ~= "function" then
 		return false
 	end
-	return (pcall(tt.AddWaypoint, tt, mapID, x / 100, y / 100, { title = title, from = "Bags Nasty" }))
+	return (pcall(tt.AddWaypoint, tt, mapID, x / 100, y / 100, { title = title, from = "BagsNasty" }))
 end
 
 -- What to know about the point, after the chat line: it walks, it stands in several spots or

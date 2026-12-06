@@ -15,7 +15,7 @@ local DELAY = 6 -- seconds after login
 -- { icon, text }: the things worth knowing on day one.
 Welcome.POINTS = {
 	{ "Interface\\AddOns\\BagsNasty\\media\\keep",
-		"Hover any quest item. Bags Nasty says |cff66d966Keep|r, |cff59bfffUse|r, |cffffd100Maybe|r, "
+		"Hover any quest item. BagsNasty says |cff66d966Keep|r, |cff59bfffUse|r, |cffffd100Maybe|r, "
 			.. "|cffd9a666Sell|r or |cffff6666Trash|r, and why: the quest, who takes it in and where." },
 	{ "Interface\\AddOns\\BagsNasty\\media\\sell",
 		"Sell and Trash items get a coin or a red X right on their bag slot, and a yellow ? shows what you "
@@ -33,7 +33,7 @@ Welcome.POINTS = {
 		"Disagree? Right-click the item in the list to always keep it. /bn report makes a short bug report "
 			.. "to paste on GitHub." },
 }
-Welcome.FOOTER = "Bags Nasty never moves your items. It sells or deletes only when you press the button."
+Welcome.FOOTER = "BagsNasty never moves your items. It sells or deletes only when you press the button."
 
 local frame
 
@@ -55,7 +55,7 @@ local function Build()
 		pcall(ButtonFrameTemplate_HidePortrait, frame)
 	end
 	if frame.SetTitle then
-		frame:SetTitle("Welcome to Bags Nasty")
+		frame:SetTitle("Welcome to BagsNasty")
 	end
 
 	local logo = frame:CreateTexture(nil, "ARTWORK")

@@ -1,5 +1,5 @@
 ## Interface: 16001
-## Title: Bags Nasty
+## Title: BagsNasty
 ## Notes: Tells you which quest items to keep and which to dump, and why. Sells only what you pick at a vendor, deletes only when you press Delete & Loot in Pack Yer Bags. /bn
 ## Author: setalias
 ## Version: @project-version@
