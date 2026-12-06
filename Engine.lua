@@ -44,6 +44,12 @@ local QUALITY_POOR = 0
 
 -- Items worth keeping whatever the quest data says: attunements, keys and portals whose quests
 -- are long done but which still open doors.
+-- Quest items no quest uses anymore: Blizzard removed the objective, so QuestieDB links them to
+-- nothing. Each one checked by hand. [itemID] = the quest it used to be for.
+Engine.RETIRED = {
+	[10450] = "A Meeting with the Master", -- Undamaged Hippogryph Feather: objective removed in 1.7.0
+}
+
 Engine.PROTECTED = {
 	[17333] = "Aqual Quintessence",
 	[22754] = "Eternal Quintessence",
@@ -237,6 +243,7 @@ Engine.REASONS = {
 	QUEST_REWARD = { "REVIEW", true, "Low" }, -- a quest gave it, no quest needs it
 	CLASS_QUEST_ITEM = { "REVIEW", true, "Medium" },
 	CLASS_TOOL = { "KEEP", true, "Medium" },
+	RETIRED_QUEST_ITEM = { nil, false, "High" }, -- no quest uses it anymore: sell it or throw it away
 }
 
 local CONFIDENCE_RANK = { High = 1, Medium = 2, Low = 3, Unknown = 4 }
@@ -585,6 +592,11 @@ local ODD_CONSUMABLES = { [0] = true, [8] = true } -- devices and "Other"
 -- A quest item QuestieDB does not know. If it does something ("Use: Join together the map
 -- fragments"), it is most likely a piece of a quest chain: keep it and quote what it does.
 function Engine.NotInDB(result, item, ctx)
+	if Engine.RETIRED[item.itemID] then
+		local sellable = item.isBound ~= true and (item.sellPrice or 0) > 0
+		Add(result, "RETIRED_QUEST_ITEM", sellable and "VENDOR" or "DISCARD")
+		return
+	end
 	if Engine.Rewarded(result, item, ctx) then
 		return
 	end
