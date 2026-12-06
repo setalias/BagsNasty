@@ -41,6 +41,7 @@ local NEVER_CLASS = {
 local CLASS_TRADE_GOODS = 7
 local CLASS_CONSUMABLE = 0
 local CLASS_QUEST = 12
+local CLASS_MISC = 15
 
 -- Bags Nasty verdicts that mean "get rid of it".
 local DUMP = { DISCARD = true, VENDOR = true }
@@ -107,8 +108,11 @@ function Pack.Eligible(slot, facts, verdict, tradeGoods)
 		return true
 	end
 	-- Materials (cloth, herbs, meat, fish...) only with the trade goods option, whatever Bags Nasty
-	-- says: a finished quest does not make a crafting material junk.
-	if facts.classID == CLASS_TRADE_GOODS or facts.isCraftingReagent == true then
+	-- says: a finished quest does not make a crafting material junk. On Forever many cooking
+	-- ingredients (Stringy Wolf Meat, Meaty Bat Wing) are filed as white stackable Miscellaneous
+	-- junk, so those count as materials too.
+	local misc = facts.classID == CLASS_MISC and (facts.subclassID or 0) == 0 and (facts.maxStack or 1) > 1
+	if facts.classID == CLASS_TRADE_GOODS or facts.isCraftingReagent == true or misc then
 		if not tradeGoods or quality ~= 1 or slot.isBound then
 			return false, "trade goods"
 		end

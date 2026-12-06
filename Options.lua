@@ -792,7 +792,7 @@ local function AddPackSwap(page)
 			end
 		end)
 	page:Toggle("packTradeGoods", "Include white trade goods",
-		"Cloth, herbs, ore, leather. Never ones that still give you skill points.")
+		"Cloth, herbs, ore, leather, cooking meat. Never ones that still give you skill points.")
 	page:Toggle("packMakeRoom", "Also for quest rewards, mail and purchases",
 		"Frees one slot, then you try again.")
 end
