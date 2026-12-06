@@ -152,7 +152,7 @@ end
 function Commands.Help()
 	ns.Print(("version %s. Commands:"):format(ns.Version()))
 	ns.Print("/bn - summary of your bags, quest log and verdicts")
-	ns.Print("/bn options - settings (also the minimap button, or Options > AddOns > Bags Nasty)")
+	ns.Print("/bn options - settings (also the minimap button, or Options > AddOns > BagsNasty)")
 	ns.Print("/bn list - the verdict list (also right-click the minimap button)")
 	ns.Print("/bn export - every verdict, then your bags, bank and quests, as text you can copy")
 	ns.Print("/bn way - waypoint for the last item you hovered (or set a key in Settings > Waypoint)")

@@ -1,4 +1,4 @@
--- Options: the settings panel (Game Menu > Options > AddOns > Bags Nasty), the minimap button
+-- Options: the settings panel (Game Menu > Options > AddOns > BagsNasty), the minimap button
 -- and the AddOn Compartment entry, which both open it.
 --
 -- The panel is a canvas in a scroll frame. Each widget is an item with place(y), which positions
@@ -99,7 +99,7 @@ function Options.Create()
 		pages[#pages + 1] = pg
 		return pg
 	end
-	local page = NewPage("Bags Nasty")
+	local page = NewPage("BagsNasty")
 
 	-- ------------------------------------------------------------- widgets
 
