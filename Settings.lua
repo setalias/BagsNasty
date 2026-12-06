@@ -269,13 +269,13 @@ local PAGES = {
 
 local win -- the kit window, made on first use
 
--- The window: BagsNasty's pages, then the running PackYerBags' heading and pages, and its
--- Preview swap button in the footer (off while PackYerBags is off).
+-- The window: BagsNasty's pages, then the running PackYerBags' heading and pages (its Swap
+-- window page has the Preview swap button).
 local function Window()
 	if win then
 		return win
 	end
-	local defs, footer = {}, {}
+	local defs = {}
 	for _, def in ipairs(PAGES) do
 		defs[#defs + 1] = def
 	end
@@ -285,9 +285,6 @@ local function Window()
 		for _, def in ipairs(P.PAGES) do
 			defs[#defs + 1] = def
 		end
-		footer[1] = { "Preview swap", 120, function()
-			P.Preview()
-		end, group = P.GROUP }
 		-- A PackYerBags setting changed elsewhere (its own window, /pyb): reload this page too.
 		P.watchers[#P.watchers + 1] = function()
 			Settings.Refresh()
@@ -301,7 +298,6 @@ local function Window()
 		header = { texture = ns.MEDIA .. "banner", width = BANNER_W, height = BANNER_H, texWidth = 1024,
 			texHeight = 512, margin = 4, x = 8 },
 		pages = defs,
-		footer = footer,
 		onError = ns.Fault,
 	})
 	Settings.pages = win.pages -- for tests

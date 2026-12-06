@@ -2460,12 +2460,11 @@ test("Settings: PackYerBags pages under a PackYerBags heading with a power butto
 	local S = ns.Settings.Window()
 	local power = S.powerButtons[ns.PYB.GROUP]
 	ok(power, "power button on the heading")
-	eq(ns.Settings.frame.footerButtons[1].label.text, "Preview swap")
+	eq(#ns.Settings.frame.footerButtons, 0, "only Close in the footer")
 	power.scripts.OnClick(power)
 	eq(ns.PYB.db.enabled, false, "PackYerBags off")
 	eq(S.pages.never.blocker.shown, true, "its page takes no clicks")
 	has(ns.Settings.frame.subtitle.text, "PackYerBags is off")
-	eq(ns.Settings.frame.footerButtons[1].enabled, false, "Preview swap off")
 	Mock.Fire("UI_ERROR_MESSAGE", 3, ERR_INV_FULL)
 	ok(not ns.PYB.IsShown(), "no swap window while off")
 	ns.Settings.Open("overview")
