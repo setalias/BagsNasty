@@ -793,6 +793,8 @@ local function AddPackSwap(page)
 		end)
 	page:Toggle("packTradeGoods", "Include white trade goods",
 		"Cloth, herbs, ore, leather, cooking meat. Never ones that still give you skill points.")
+	page:Toggle("lootMove", "Drag the game's loot window",
+		"Drag it by its title. It opens where you left it, even with loot at mouse on.")
 	page:Toggle("packMakeRoom", "Also for quest rewards, mail and purchases",
 		"Frees one slot, then you try again.")
 end

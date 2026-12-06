@@ -1184,11 +1184,50 @@ function Pack.OnBagsChanged()
 	Pack.Close()
 end
 
+-- -------------------------------------------------------------------- the game's loot window
+
+-- The game's loot window (LootFrame, "Items"): drag it by its title or edges and it opens there
+-- every time after, also with "Open loot window at mouse" on. Settings > PackYerBags turns it
+-- off; then the game places it again (Edit Mode or at the mouse).
+function Pack.SetupLootWindow()
+	local lf = _G.LootFrame
+	if type(lf) ~= "table" or type(lf.HookScript) ~= "function" or type(hooksecurefunc) ~= "function" then
+		return
+	end
+	local function On()
+		return ns.db and ns.db.lootMove ~= false
+	end
+	lf:SetMovable(true)
+	lf:RegisterForDrag("LeftButton")
+	lf:HookScript("OnDragStart", function(self)
+		if On() then
+			self:StartMoving()
+		end
+	end)
+	lf:HookScript("OnDragStop", function(self)
+		self:StopMovingOrSizing()
+		if self.SetUserPlaced then
+			self:SetUserPlaced(false) -- our saved spot, not the game's layout cache
+		end
+		if On() then
+			ns.SavePoint(self, "lootPoint")
+		end
+	end)
+	if type(lf.Open) == "function" then
+		hooksecurefunc(lf, "Open", function(self)
+			if On() then
+				ns.RestorePoint(self, "lootPoint")
+			end
+		end)
+	end
+end
+
 -- -------------------------------------------------------------------- events
 
 -- At login: remembers which loot slot was clicked, and offers the window when the game says
 -- the bags are full.
 function Pack.Setup()
+	pcall(Pack.SetupLootWindow)
 	if type(hooksecurefunc) == "function" and type(LootSlot) == "function" then
 		hooksecurefunc("LootSlot", function(slot)
 			lastLootSlot = slot

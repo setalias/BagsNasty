@@ -194,6 +194,7 @@ local DEFAULTS = {
 	packScale = 1, -- Pack Yer Bags window size (0.5 to 1.5)
 	packUpgrades = true, -- Pack Yer Bags marks Pawn gear upgrades (scales in packPawn1/packPawn2)
 	packMakeRoom = true, -- Pack Yer Bags also opens when a quest reward, mail or purchase won't fit
+	lootMove = true, -- the game's loot window can be dragged and opens where it was left
 }
 
 ns.DEFAULTS = DEFAULTS
