@@ -50,6 +50,16 @@ local function chatHas(part)
 	return false
 end
 
+-- True when a line of the BagsNasty log (/bn log) contains part.
+local function logHas(ns, part)
+	for _, line in ipairs(ns.db.log or {}) do
+		if line:find(part, 1, true) then
+			return true
+		end
+	end
+	return false
+end
+
 local LINEN = { name = "Linen Cloth", quality = 1, sellPrice = 13, typeName = "Trade Goods", subtypeName = "Cloth", reagent = true }
 local FANG = { name = "Broken Fang", quality = 0, sellPrice = 5, typeName = "Miscellaneous", subtypeName = "Junk" }
 local SCROLL = { name = "Dusty Scroll", quality = 1, sellPrice = 0, classID = 12, typeName = "Quest", subtypeName = "Quest" }
@@ -1885,14 +1895,15 @@ end)
 
 local CUSTOM_TOKEN = { name = "Forever Token", quality = 1, sellPrice = 0, classID = 12 }
 
-test("without QuestieDB: a login notice, and a learned item whose quest is done reads your call", function()
+test("without QuestieDB: a logged notice, and a learned item whose quest is done reads your call", function()
 	local state = Mock.DefaultState()
 	state.quests = { { questID = 90050, title = "A Forever Errand", level = 48, objectives = {
 		{ text = "Forever Token: 0/1", type = "item", finished = false },
 	} } }
 	Mock.Put(state, 0, 1, 90501, 1, CUSTOM_TOKEN)
 	local ns = Mock.Login(state)
-	ok(chatHas("QuestieDB is not installed."), "login notice")
+	ok(logHas(ns, "QuestieDB is not installed."), "logged notice")
+	ok(not chatHas("QuestieDB is not installed."), "not in chat")
 	eq(Verdict(ns, 90501).action, "KEEP", "in the log: keep")
 	eq(ns.db.learned.items[90501][90050], "objective", "learned")
 	eq(ns.db.learned.quests[90050], "A Forever Errand")
@@ -2441,7 +2452,8 @@ test("Pack Yer Bags: Delete & Loot deletes exactly the picked item, then loots",
 	eq(Mock.looted[1], 1, "looted slot 1")
 	ok(not ns.Pack.IsShown(), "closed")
 	ok(state.bags[0].slots[1], "the scales are untouched")
-	ok(chatHas("deleted"), "says what happened")
+	ok(logHas(ns, "deleted [Chipped Claw]"), "logged, link as plain [name]")
+	ok(not chatHas("deleted"), "nothing in chat")
 end)
 
 test("Pack Yer Bags: no delete when the bag slot changed or the loot is gone", function()
@@ -2467,7 +2479,8 @@ test("Pack Yer Bags: a delete the game ignores is reported and nothing is looted
 	Mock.Fire("BAG_UPDATE_DELAYED")
 	eq(#Mock.looted, 0, "still in bags: no loot")
 	Mock.RunTimers()
-	ok(chatHas("did not delete"), "reported")
+	ok(logHas(ns, "did not delete"), "logged")
+	ok(not chatHas("did not delete"), "not in chat")
 	eq(ns.Pack.state.pending, nil)
 	ok(state.bags[0].slots[1], "item still there")
 end)
@@ -2756,7 +2769,25 @@ test("Pack Yer Bags: the Delete & Loot key binding presses the button", function
 	ok(ns.Pack.IsShown())
 end)
 
+test("the log keeps the last 500 lines, once per repeat, and /bn log shows it", function()
+	local ns = Mock.Login(Mock.DefaultState())
+	for i = 1, 520 do
+		ns.Log("line " .. i)
+	end
+	ns.Log("line 520")
+	eq(#ns.db.log, 500, "capped")
+	ok(ns.db.log[1]:find("line 21", 1, true), "oldest dropped first")
+	ok(ns.db.log[500]:find("line 520", 1, true), "a repeat is kept once")
+	ns.Log("|cffffffff|Hitem:1:0|h[Thing]|h|r for |cffffd100x|r")
+	ok(ns.db.log[500]:find("[Thing] for x", 1, true), "plain text")
+	ns.Commands.Run("log")
+	ok(ns.Window.IsShown(), "log window open")
+	ns.Commands.Run("log clear")
+	eq(#ns.db.log, 0, "cleared")
+end)
+
 print(("%d passed, %d failed"):format(passed, failed))
 if failed > 0 then
 	os.exit(1)
 end
+

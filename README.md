@@ -65,7 +65,7 @@ Seen each time you open it, per character. A bank you have never opened is "not 
 A short tour pops up the first time you log in. `/bn welcome` shows it again.
 
 ### Stays out of the way
-Reads nothing in combat, and its tooltip lines sit at the bottom of the tooltip.
+Reads nothing in combat, and its tooltip lines sit at the bottom of the tooltip. Chat stays quiet: swaps, sales and errors go to a log you can open with `/bn log`.
 
 ## Getting started
 
@@ -93,6 +93,7 @@ Type `/bn` for a summary, or `/bn list` for the verdict list.
 | `/bn spec 1 resto` | Name a spec slot (`/bn spec 2 clear` forgets it) |
 | `/bn minimap` | Show or hide the minimap button |
 | `/bn diag` | What the game and your other addons report, for bug reports |
+| `/bn log` | Swaps, sales and errors (the last 500 lines), as text you can copy |
 | `/bn debug on` / `off` | Extra chat messages for troubleshooting |
 | `/bn help` | List of commands |
 

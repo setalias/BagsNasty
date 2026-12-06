@@ -16,6 +16,7 @@ BagsNasty can now delete one item, only when you press Delete & Loot in the Pack
 - The verdict list is a compact panel like Pack Yer Bags: counts and payoff on top, one line per item (name, count, where if not your bags, why), Export and Close. It updates itself as your bags change. Items you marked to always keep leave the list. At a vendor it shows only what you carry, not your bank, with Sell open and Keep and Maybe folded. It opens where you last dragged it, at a vendor too, and the corner grip sizes it (the reason starts right after the longest name and wraps only when it runs out of room; size remembered).
 - When you can hand an item in now, the turn-in NPC and location lines on its tooltip turn green. Otherwise they stay grey.
 - Settings: an Open verdict list button at the top, the commands as a tidy table, and the Status block (version, QuestieDB, Auctionator, your bags) at the bottom.
+- Quiet chat: swaps, sales, always-keep changes and errors go to a log instead of chat. `/bn log` (or Settings > Tools > Log) shows the last 500 lines as text you can copy. Chat only answers commands you type.
 - Code cleanup with no change to verdicts: shared helpers in one place, long functions split up, comments on every function. The release zip no longer includes the item harvest tool, which only the author uses.
 
 ### Fixed

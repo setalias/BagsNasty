@@ -720,6 +720,9 @@ local function AddTools(page)
 		{ label = "Report an item", width = 130, x = 140, onClick = function()
 			ns.Report.Show()
 		end },
+		{ label = "Log", width = 130, x = 280, onClick = function()
+			ns.Commands.Log()
+		end },
 	})
 	page:Buttons({
 		{ label = "Rescan bags", width = 130, x = 0, onClick = function()
@@ -736,7 +739,8 @@ local function AddTools(page)
 	page:Text("GameFontDisableSmall", "Report an item: a short report on the last item you hovered, to paste "
 		.. "into a GitHub issue when a verdict is wrong. "
 		.. "Export as text: every verdict, then your bags, bank and quests, as text you can copy. "
-		.. "Diagnostics: what the game and your other addons report, for bug reports.")
+		.. "Diagnostics: what the game and your other addons report, for bug reports. "
+		.. "Log: swaps, sales and errors (the last 500 lines), kept out of chat.")
 end
 
 -- Every slash command, for reference.
@@ -758,6 +762,7 @@ local function AddCommands(page)
 		false,
 		{ "/bn export", "Every verdict, then your bags, bank and quests, as text you can copy" },
 		{ "/bn diag", "What the game and your other addons report, for bug reports" },
+		{ "/bn log", "Swaps, sales and errors, as text you can copy" },
 		{ "/bn welcome", "The welcome tour again" },
 		{ "/bn help", "All commands in chat" },
 	})
@@ -1038,10 +1043,10 @@ end
 function Options.Setup()
 	local ok, err = pcall(Options.Create)
 	if not ok then
-		ns.lastError = "options: " .. tostring(err)
+		ns.Fault("options: " .. tostring(err))
 	end
 	ok, err = pcall(Options.CreateMinimap)
 	if not ok then
-		ns.lastError = "minimap: " .. tostring(err)
+		ns.Fault("minimap: " .. tostring(err))
 	end
 end

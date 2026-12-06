@@ -133,6 +133,42 @@ function ns.Print(message)
 	DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. message)
 end
 
+-- Plain text for the log: links become their [name], colors and icons go.
+function ns.PlainText(text)
+	text = tostring(text):gsub("|H.-|h(.-)|h", "%1"):gsub("|T.-|t", "")
+	return ns.StripColors(text)
+end
+
+ns.LOG_MAX = 500
+
+-- Adds a line to the log (/bn log), newest last, at most LOG_MAX lines, account-wide. Swaps,
+-- sales and errors go here instead of chat. The same line twice in a row is kept once.
+function ns.Log(message)
+	local db = ns.db
+	if not db then
+		return
+	end
+	local text = ns.PlainText(message)
+	if db.logLast == text then
+		return
+	end
+	db.logLast = text
+	local log = type(db.log) == "table" and db.log or {}
+	db.log = log
+	local stamp = type(date) == "function" and date("%Y-%m-%d %H:%M:%S") or "?"
+	log[#log + 1] = stamp .. "  " .. text
+	while #log > ns.LOG_MAX do
+		table.remove(log, 1)
+	end
+end
+
+-- Records an error: the last one shows in /bn diag, every one goes to the log.
+function ns.Fault(text)
+	ns.lastError = text
+	ns.Log("Error: " .. text)
+	ns.Debug(text)
+end
+
 -- A grey chat line, only with /bn debug on.
 function ns.Debug(message)
 	if ns.db and ns.db.debug then
@@ -236,8 +272,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
 	for _, handler in ipairs(list) do
 		local ok, err = pcall(handler, event, ...)
 		if not ok then
-			ns.lastError = event .. ": " .. tostring(err)
-			ns.Debug(ns.lastError)
+			ns.Fault(event .. ": " .. tostring(err))
 		end
 	end
 end)
@@ -256,8 +291,7 @@ function ns.Notify(message, ...)
 	for _, fn in ipairs(listeners[message] or {}) do
 		local ok, err = pcall(fn, ...)
 		if not ok then
-			ns.lastError = message .. ": " .. tostring(err)
-			ns.Debug(ns.lastError)
+			ns.Fault(message .. ": " .. tostring(err))
 		end
 	end
 end
@@ -280,8 +314,7 @@ function ns.ScanNow(reason)
 	if ns.Assess then
 		local ok, err = pcall(ns.Assess.Run, snapshot)
 		if not ok then
-			ns.lastError = "assessment: " .. tostring(err)
-			ns.Debug(ns.lastError)
+			ns.Fault("assessment: " .. tostring(err))
 		end
 	end
 	ns.snapshot = snapshot
@@ -328,7 +361,7 @@ ns.On("PLAYER_LOGIN", function()
 	for _, module in ipairs({ ns.Overlay, ns.Verdicts, ns.Welcome, ns.Pack }) do
 		local ok, err = pcall(module.Setup)
 		if not ok then
-			ns.lastError = "setup: " .. tostring(err)
+			ns.Fault("setup: " .. tostring(err))
 		end
 	end
 	for _, event in ipairs(RESCAN_EVENTS) do
