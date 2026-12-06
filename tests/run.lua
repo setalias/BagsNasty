@@ -2407,6 +2407,156 @@ test("Settings: on/off switches and the Pack Yer Bags window size slider", funct
 	eq(ns.db.packScale, 0.95, "Ctrl + wheel shrinks it")
 end)
 
+test("Pack Yer Bags: the window is a plain panel with no title bar or close button", function()
+	local state = Mock.DefaultState()
+	Mock.Put(state, 0, 1, 802, 1, SCALE)
+	FullBags(state, 900, BILL)
+	local f = _G.BagsNastyPackYerBags
+	eq(rawget(f, "template"), "BackdropTemplate", "no ButtonFrameTemplate (title, portrait, X)")
+	eq(rawget(f, "lootLabel"), nil, "no 'Trying to loot' label")
+	has(f.lootName.text, "Curved Yellow Bill")
+	has(f.lootValue.text, "3")
+	eq(f.ok.text, "Delete & Loot")
+end)
+
+test("Pack Yer Bags: loot a quest needs gets a pick even when everything is worth more", function()
+	local state = Mock.DefaultState()
+	Mock.Put(state, 0, 1, 801, 1, HIDE)
+	state.items[903] = { name = "Gnoll Paw", quality = 1, sellPrice = 0, classID = 12 }
+	state.loot = { { itemID = 903, count = 1, quest = 4242 } }
+	local ns = Mock.Login(state)
+	_G.C_QuestLog.GetTitleForQuestID = function(id)
+		return id == 4242 and "Paws for Thought" or nil
+	end
+	Mock.Fire("LOOT_OPENED")
+	Mock.Fire("UI_ERROR_MESSAGE", 3, ERR_INV_FULL)
+	ok(ns.Pack.IsShown(), "window open")
+	has(ns.Pack.state.loot.priority, "Needed for")
+	has(ns.Pack.state.loot.priority, "Paws for Thought")
+	eq(ns.Pack.state.selected, 1, "picked although the hide is worth more")
+	eq(_G.BagsNastyPackYerBags.warn.text, "", "no worth-more warning for quest loot")
+end)
+
+test("Pack Yer Bags: Pawn upgrades on the chosen scales get a pick; the scale list fills the dropdowns", function()
+	local state = Mock.DefaultState()
+	Mock.Put(state, 0, 1, 801, 1, HIDE)
+	local HELM = { name = "Sturdy Helm", quality = 2, sellPrice = 40, classID = 4, equipLoc = "INVTYPE_HEAD" }
+	_G.PawnIsReady = function() return true end
+	_G.PawnGetAllScalesEx = function()
+		return {
+			{ Name = "Pawn default", LocalizedName = "Default", IsVisible = true },
+			{ Name = "\"Robot\":RESTO", LocalizedName = "Robot Resto", IsVisible = false },
+		}
+	end
+	_G.PawnGetItemData = function(link)
+		return { Link = link, InvType = link:find("item:904") and "INVTYPE_HEAD" or "INVTYPE_CLOAK" }
+	end
+	_G.PawnGetItemDataForInventorySlot = function(slot)
+		return slot == 1 and { worn = true } or nil
+	end
+	_G.PawnGetSingleValueFromItem = function(item, scale)
+		if item.worn then
+			return 100
+		end
+		return scale == "\"Robot\":RESTO" and 125 or 90
+	end
+	local ns = FullBags(state, 904, HELM)
+	eq(ns.Pack.state.loot.priority, nil, "Pawn's visible default scale says no upgrade")
+	ns.db.packPawn1 = "\"Robot\":RESTO"
+	ns.Pack.Refresh()
+	has(ns.Pack.state.loot.priority, "Upgrade: +25% Robot Resto")
+	eq(ns.Pack.state.selected, 1, "picked for an upgrade")
+	ns.db.packUpgrades = false
+	ns.Pack.Refresh()
+	eq(ns.Pack.state.loot.priority, nil, "switched off")
+	-- Settings dropdowns list Pawn's scales, hidden ones too.
+	local sub = Mock.settings.subcategories[1]
+	sub.panel.scripts.OnShow(sub.panel)
+	local lists = {}
+	for _, it in ipairs(ns.Options.pages[2].items) do
+		if it.list then
+			lists[#lists + 1] = it
+		end
+	end
+	eq(#lists, 2, "two scale dropdowns")
+	local entries = lists[2].list()
+	eq(entries[1][2], "None", "the second is optional")
+	eq(entries[3][2], "Robot Resto")
+	lists[2].set("")
+	eq(ns.db.packPawn2, nil, "None clears it")
+	for _, name in ipairs({ "PawnIsReady", "PawnGetAllScalesEx", "PawnGetItemData",
+		"PawnGetItemDataForInventorySlot", "PawnGetSingleValueFromItem" }) do
+		_G[name] = nil
+	end
+end)
+
+test("Pack Yer Bags keeps materials that still give skill-ups, even with trade goods on", function()
+	local state = Mock.DefaultState()
+	state.skills = { [197] = 120 } -- Tailoring
+	local WOOL = { name = "Wool Cloth", quality = 1, sellPrice = 33, classID = 7, subclassID = 5 }
+	local COPPER = { name = "Copper Ore", quality = 1, sellPrice = 5, classID = 7, subclassID = 7 }
+	Mock.Put(state, 0, 1, 840, 1, WOOL)
+	Mock.Put(state, 0, 2, 841, 1, COPPER)
+	local ns = FullBags(state, 900, BILL)
+	ns.db.packTradeGoods = true
+	ns.Pack.Refresh()
+	eq(ChoiceIDs(ns), "841", "cloth kept for a tailor before the profession window was read")
+	-- Opening the profession window: wool is only used by grey recipes now.
+	_G.C_TradeSkillUI = {
+		GetBaseProfessionInfo = function() return { professionID = 197 } end,
+		GetAllRecipeIDs = function() return { 1, 2 } end,
+		GetRecipeInfo = function(id)
+			return { learned = true, relativeDifficulty = id == 1 and 3 or 1 }
+		end,
+		GetRecipeSchematic = function(id)
+			return { reagentSlotSchematics = { { reagents = { { itemID = id == 1 and 840 or 2996 } } } } }
+		end,
+	}
+	Mock.Fire("TRADE_SKILL_SHOW")
+	ns.Pack.Refresh()
+	eq(ChoiceIDs(ns), "841,840", "wool offered: no recipe that still gives points uses it")
+	ok(ns.Pack.SkillMaterial(2996, ns.Compat.ItemFacts(2996)), "bolts still give points")
+	_G.C_TradeSkillUI = nil
+end)
+
+test("Pack Yer Bags: bags full outside looting offers to free a slot; nothing is looted after", function()
+	local state = Mock.DefaultState()
+	Mock.Put(state, 0, 1, 802, 1, SCALE)
+	Mock.Put(state, 0, 2, 804, 1, CLAW)
+	local ns = Mock.Login(state)
+	Mock.Fire("UI_ERROR_MESSAGE", 3, ERR_INV_FULL)
+	ok(ns.Pack.IsShown(), "window open without a loot window")
+	ok(ns.Pack.state.loot.makeRoom, "make-room mode")
+	eq(ns.Pack.state.selected, 1, "cheapest picked")
+	local f = _G.BagsNastyPackYerBags
+	eq(f.ok.text, "Delete")
+	has(f.note.text, "to free a slot")
+	ns.Pack.Confirm()
+	eq(#Mock.deleted, 1, "deleted")
+	Mock.Fire("BAG_UPDATE_DELAYED")
+	eq(#Mock.looted, 0, "nothing looted")
+	ok(not ns.Pack.IsShown(), "closed")
+	ns.db.packMakeRoom = false
+	Mock.Fire("UI_ERROR_MESSAGE", 3, ERR_INV_FULL)
+	ok(not ns.Pack.IsShown(), "turned off")
+end)
+
+test("Pack Yer Bags: the Delete & Loot key binding presses the button", function()
+	local f = io.open("Bindings.xml")
+	ok(f, "Bindings.xml ships")
+	local xml = f:read("*a")
+	f:close()
+	has(xml, "BAGSNASTY_PACKCONFIRM")
+	has(xml, "BagsNasty_PackConfirm()")
+	local state = Mock.DefaultState()
+	Mock.Put(state, 0, 1, 802, 1, SCALE)
+	local ns = FullBags(state, 900, BILL)
+	ok(_G.BINDING_NAME_BAGSNASTY_PACKCONFIRM, "named in Key Bindings")
+	_G.BagsNasty_PackConfirm()
+	eq(#Mock.deleted, 1, "deleted the picked item")
+	ok(ns.Pack.IsShown())
+end)
+
 print(("%d passed, %d failed"):format(passed, failed))
 if failed > 0 then
 	os.exit(1)

@@ -87,7 +87,9 @@ local DEFAULTS = {
 	openAtVendor = true, -- open the verdict list beside a vendor when there is something to sell
 	pack = true, -- Pack Yer Bags: offer a swap when bags are full while looting
 	packTradeGoods = false, -- Pack Yer Bags may also offer white trade goods
-	packScale = 0.8, -- Pack Yer Bags window size (0.5 to 1.5)
+	packScale = 1, -- Pack Yer Bags window size (0.5 to 1.5)
+	packUpgrades = true, -- Pack Yer Bags marks Pawn gear upgrades (scales in packPawn1/packPawn2)
+	packMakeRoom = true, -- Pack Yer Bags also opens when a quest reward, mail or purchase won't fit
 }
 
 -- Fills in missing settings. A database from a newer or unknown format is set aside (kept under

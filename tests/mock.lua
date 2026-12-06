@@ -184,8 +184,10 @@ local function Install(state)
 			Mock.chat[#Mock.chat + 1] = msg
 		end,
 	}
-	_G.CreateFrame = function(kind, name)
-		return NewFrame(kind, name)
+	_G.CreateFrame = function(kind, name, _, template)
+		local f = NewFrame(kind, name)
+		f.template = template
+		return f
 	end
 	_G.UIParent = NewFrame("Frame", "UIParent")
 	_G.UISpecialFrames = {}
@@ -442,7 +444,7 @@ local function Install(state)
 		if not l then
 			return nil
 		end
-		return 134400, item and item.name, l.count or 1, nil, item and item.quality
+		return 134400, item and item.name, l.count or 1, nil, item and item.quality, false, l.quest ~= nil, l.quest
 	end
 	_G.LootSlot = function(slot)
 		Mock.looted[#Mock.looted + 1] = slot

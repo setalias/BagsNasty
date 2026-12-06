@@ -13,11 +13,15 @@ globals = {
 	"BagsNasty_OnCompartmentEnter",
 	"BagsNasty_OnCompartmentLeave",
 	"BagsNasty_Waypoint",
+	"BagsNasty_PackConfirm",
+	"BINDING_HEADER_BAGSNASTY",
+	"BINDING_NAME_BAGSNASTY_PACKCONFIRM",
 }
 
 -- Game API the addon reads.
 read_globals = {
 	"issecretvalue",
+	"C_TradeSkillUI",
 	"CreateFrame",
 	"UIParent",
 	"UISpecialFrames",

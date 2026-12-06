@@ -1,0 +1,6 @@
+{
+  "functions": {
+    "C_TradeSkillUI.GetAllRecipeIDs": "Called by Blizzard's Forever profession UI; confirmed working in game (TransmuteReminder, 2026-12-05).",
+    "C_TradeSkillUI.GetFilteredRecipeIDs": "Called by Blizzard's Forever profession UI (Blizzard_Professions)."
+  }
+}

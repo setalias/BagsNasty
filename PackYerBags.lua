@@ -21,7 +21,7 @@ local _, ns = ...
 local Pack = {}
 ns.Pack = Pack
 
-Pack.NAME = "Pack Yer Bags"
+Pack.NAME = "PackYerBags"
 Pack.CHOICES = 3 -- how many bag items the window offers
 Pack.AUCTION_DAYS = 7 -- Auctionator prices older than this are ignored
 Pack.AUCTION_CUT = 0.95 -- what an auction pays after the house's cut
@@ -114,10 +114,13 @@ function Pack.Eligible(slot, facts, verdict, tradeGoods)
 	-- Materials (cloth, herbs, meat, fish...) only with the trade goods option, whatever Bags Nasty
 	-- says: a finished quest does not make a crafting material junk.
 	if facts.classID == CLASS_TRADE_GOODS or facts.isCraftingReagent == true then
-		if tradeGoods and quality == 1 and not slot.isBound then
-			return true
+		if not tradeGoods or quality ~= 1 or slot.isBound then
+			return false, "trade goods"
 		end
-		return false, "trade goods"
+		if Pack.SkillMaterial(itemID, facts) then
+			return false, "still gives skill points"
+		end
+		return true
 	end
 	-- Potions, food, scrolls: useful whatever their quest status.
 	if facts.classID == CLASS_CONSUMABLE then
@@ -197,6 +200,205 @@ local function GUIDInBags(guid)
 	return nil
 end
 
+-- -------------------------------------------------------------------- skill-up materials
+
+-- Materials that still give profession skill points are never offered, even with trade goods on.
+-- Opening a profession window records the reagents of every learned recipe that is not grey yet
+-- (per character, per profession). Until a profession's window has been opened, every material of
+-- its kind is kept instead: herbs for Alchemy, cloth for Tailoring, and so on.
+local MATERIAL_KINDS = { -- skill line -> trade goods subclasses it uses
+	[171] = { [9] = true, [10] = true }, -- Alchemy: herbs, elemental
+	[164] = { [7] = true, [10] = true }, -- Blacksmithing: metal and stone, elemental
+	[202] = { [1] = true, [7] = true, [10] = true }, -- Engineering: parts, metal and stone, elemental
+	[197] = { [5] = true, [10] = true }, -- Tailoring: cloth, elemental
+	[165] = { [6] = true, [10] = true }, -- Leatherworking: leather, elemental
+	[333] = { [12] = true, [10] = true }, -- Enchanting
+	[185] = { [8] = true }, -- Cooking: meat and fish
+	[129] = { [5] = true }, -- First Aid: cloth
+}
+
+local function SkillRecord()
+	local record = ns.CharRecord(ns.Compat.CharacterKey and ns.Compat.CharacterKey() or nil)
+	if not record then
+		return nil
+	end
+	record.skillMats = type(record.skillMats) == "table" and record.skillMats or {}
+	return record.skillMats
+end
+
+-- Does this material still give skill points in one of the character's professions?
+function Pack.SkillMaterial(itemID, facts)
+	local mats = SkillRecord() or {}
+	for skillLine in pairs(ns.Compat.Skills()) do
+		local scanned = mats[skillLine]
+		if type(scanned) == "table" then
+			if scanned[itemID] then
+				return true
+			end
+		else
+			local kinds = MATERIAL_KINDS[skillLine]
+			if kinds and facts and facts.classID == CLASS_TRADE_GOODS and kinds[facts.subclassID] then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- Records the reagents of learned, not yet grey recipes in the open profession window.
+function Pack.ScanProfession()
+	local T = C_TradeSkillUI
+	if type(T) ~= "table" or InCombatLockdown() then
+		return
+	end
+	for _, name in ipairs({ "IsTradeSkillLinked", "IsTradeSkillGuild", "IsNPCCrafting" }) do
+		if type(T[name]) == "function" and T[name]() then
+			return -- someone else's profession
+		end
+	end
+	local base = type(T.GetBaseProfessionInfo) == "function" and T.GetBaseProfessionInfo()
+	local skillLine = type(base) == "table" and Number(base.professionID)
+	local ids = (type(T.GetAllRecipeIDs) == "function" and T.GetAllRecipeIDs())
+		or (type(T.GetFilteredRecipeIDs) == "function" and T.GetFilteredRecipeIDs())
+	if not skillLine or type(ids) ~= "table" or #ids == 0 then
+		return
+	end
+	local found = {}
+	for _, id in ipairs(ids) do
+		local info = T.GetRecipeInfo(id)
+		local difficulty = type(info) == "table" and Number(info.relativeDifficulty)
+		if info and info.learned ~= false and difficulty and difficulty < 3 then -- 3 = trivial (grey)
+			local schematic = T.GetRecipeSchematic(id, false)
+			for _, reagentSlot in ipairs(type(schematic) == "table" and schematic.reagentSlotSchematics or {}) do
+				for _, reagent in ipairs(reagentSlot.reagents or {}) do
+					local itemID = Number(reagent.itemID)
+					if itemID then
+						found[itemID] = true
+					end
+				end
+			end
+		end
+	end
+	local mats = SkillRecord()
+	if mats then
+		mats[skillLine] = found
+	end
+end
+
+-- -------------------------------------------------------------------- gear upgrades (Pawn)
+
+-- Inventory slots an item can go in, by its equip location.
+local SLOTS = {
+	INVTYPE_HEAD = { 1 }, INVTYPE_NECK = { 2 }, INVTYPE_SHOULDER = { 3 }, INVTYPE_CHEST = { 5 },
+	INVTYPE_ROBE = { 5 }, INVTYPE_WAIST = { 6 }, INVTYPE_LEGS = { 7 }, INVTYPE_FEET = { 8 },
+	INVTYPE_WRIST = { 9 }, INVTYPE_HAND = { 10 }, INVTYPE_FINGER = { 11, 12 }, INVTYPE_TRINKET = { 13, 14 },
+	INVTYPE_CLOAK = { 15 }, INVTYPE_WEAPON = { 16, 17 }, INVTYPE_2HWEAPON = { 16 },
+	INVTYPE_WEAPONMAINHAND = { 16 }, INVTYPE_WEAPONOFFHAND = { 17 }, INVTYPE_SHIELD = { 17 },
+	INVTYPE_HOLDABLE = { 17 }, INVTYPE_RANGED = { 18 }, INVTYPE_RANGEDRIGHT = { 18 }, INVTYPE_THROWN = { 18 },
+	INVTYPE_RELIC = { 18 },
+}
+
+local function PawnReady()
+	local ready = _G.PawnIsReady
+	if type(ready) ~= "function" then
+		return false
+	end
+	local ok, yes = pcall(ready)
+	return ok and yes == true and type(_G.PawnGetAllScalesEx) == "function"
+		and type(_G.PawnGetItemData) == "function" and type(_G.PawnGetSingleValueFromItem) == "function"
+end
+Pack.PawnReady = PawnReady
+
+-- Pawn's scales as { { name, label } }, visible ones first, or an empty list without Pawn.
+function Pack.PawnScales()
+	local out = {}
+	if not PawnReady() then
+		return out
+	end
+	local ok, list = pcall(_G.PawnGetAllScalesEx)
+	for _, s in ipairs(ok and type(list) == "table" and list or {}) do
+		out[#out + 1] = { name = s.Name, label = s.LocalizedName or s.Name, visible = s.IsVisible }
+	end
+	return out
+end
+
+local function ScaleLabel(name)
+	for _, s in ipairs(Pack.PawnScales()) do
+		if s.name == name then
+			return s.label
+		end
+	end
+	return name
+end
+Pack.ScaleLabel = ScaleLabel
+
+-- The scales to judge loot with: the one or two picked in Settings, else Pawn's visible scales.
+function Pack.UpgradeScales()
+	local picked = {}
+	for _, key in ipairs({ "packPawn1", "packPawn2" }) do
+		local name = ns.db and ns.db[key]
+		if type(name) == "string" and name ~= "" then
+			picked[#picked + 1] = name
+		end
+	end
+	if #picked > 0 then
+		return picked
+	end
+	for _, s in ipairs(Pack.PawnScales()) do
+		if s.visible then
+			picked[#picked + 1] = s.name
+		end
+	end
+	return picked
+end
+
+-- Is this item an upgrade over what the character wears, on one of the chosen Pawn scales?
+-- Returns { scale = label, percent = 0.08 } for the best scale, or nil.
+function Pack.UpgradeFor(link)
+	if not link or not PawnReady() or not (ns.db and ns.db.packUpgrades ~= false) then
+		return nil
+	end
+	local ok, item = pcall(_G.PawnGetItemData, link)
+	if not ok or type(item) ~= "table" then
+		return nil
+	end
+	local slots = SLOTS[item.InvType or ""]
+	if not slots then
+		return nil
+	end
+	if type(_G.PawnIsArmorBestTypeForPlayer) == "function" and not _G.PawnIsArmorBestTypeForPlayer(item) then
+		return nil
+	end
+	local best
+	for _, scale in ipairs(Pack.UpgradeScales()) do
+		local okNew, new = pcall(_G.PawnGetSingleValueFromItem, item, scale)
+		new = okNew and Number(new) or 0
+		if new > 0 then
+			local current
+			for _, slot in ipairs(slots) do
+				local worn = type(_G.PawnGetItemDataForInventorySlot) == "function"
+					and select(2, pcall(_G.PawnGetItemDataForInventorySlot, slot)) or nil
+				local value = 0
+				if type(worn) == "table" then
+					local okOld, old = pcall(_G.PawnGetSingleValueFromItem, worn, scale)
+					value = okOld and Number(old) or 0
+				end
+				if current == nil or value < current then
+					current = value -- two slots (rings, trinkets): beat the weaker one
+				end
+			end
+			current = current or 0
+			if new > current then
+				local percent = current > 0 and (new - current) / current or 1
+				if not best or percent > best.percent then
+					best = { scale = ScaleLabel(scale), percent = percent }
+				end
+			end
+		end
+	end
+	return best
+end
+
 local function VerdictFor(itemID)
 	local a = ns.snapshot and ns.snapshot.assessment
 	return a and a.byItem and a.byItem[itemID] or nil
@@ -263,8 +465,9 @@ function Pack.Choices(loot)
 end
 
 -- The first choice is picked for the player only when it is worth less than the loot.
+-- Loot needed for a quest, a gear upgrade, or "make room" (no loot) picks the cheapest anyway.
 function Pack.DefaultPick(loot, choices)
-	if choices[1] and choices[1].value < loot.value then
+	if choices[1] and (loot.priority or loot.makeRoom or choices[1].value < loot.value) then
 		return 1
 	end
 	return nil
@@ -288,13 +491,13 @@ function Pack.LootItem(slot)
 	if not itemID then
 		return nil
 	end
-	local icon, name, count = GetLootSlotInfo(slot)
+	local icon, name, count, _, _, _, isQuestItem, questID = GetLootSlotInfo(slot)
 	local facts = ns.Compat.ItemFacts(itemID)
 	local value = facts and Pack.Value(itemID, Number(count), facts, facts.bindType == 1)
 	if not value then
 		return nil
 	end
-	return {
+	local loot = {
 		slot = slot,
 		itemID = itemID,
 		link = link,
@@ -304,6 +507,20 @@ function Pack.LootItem(slot)
 		value = value,
 		family = ItemFamily(itemID),
 	}
+	-- A quest in the log wants it: worth taking whatever its price.
+	if ns.Known(isQuestItem) == true then
+		questID = Number(questID)
+		local title = questID and C_QuestLog and type(C_QuestLog.GetTitleForQuestID) == "function"
+			and String(C_QuestLog.GetTitleForQuestID(questID))
+		loot.priority = "Needed for " .. (title and ("|cffffd100" .. ns.EscapeText(title) .. "|r") or "a quest")
+	else
+		local upgrade = Pack.UpgradeFor(link)
+		if upgrade then
+			loot.priority = ("|cff40ff40Upgrade: +%d%% %s|r"):format(math.floor(upgrade.percent * 100 + 0.5),
+				ns.EscapeText(upgrade.scale))
+		end
+	end
+	return loot
 end
 
 -- The loot slot the player just tried to take: the one clicked last if it still holds an item,
@@ -364,12 +581,12 @@ local Render -- forward
 
 -- The window's size as a scale, 0.5 to 1.5 (Settings slider, or Ctrl + mouse wheel on it).
 function Pack.Scale()
-	local v = tonumber(ns.db and ns.db.packScale) or 0.8
+	local v = tonumber(ns.db and ns.db.packScale) or 1
 	return math.max(Pack.SCALE_MIN, math.min(Pack.SCALE_MAX, v))
 end
 
 function Pack.SetScale(value)
-	value = math.floor((tonumber(value) or 0.8) * 20 + 0.5) / 20 -- steps of 5%
+	value = math.floor((tonumber(value) or 1) * 20 + 0.5) / 20 -- steps of 5%
 	ns.db.packScale = math.max(Pack.SCALE_MIN, math.min(Pack.SCALE_MAX, value))
 	if frame then
 		frame:SetScale(Pack.Scale())
@@ -424,7 +641,27 @@ local function ChoiceMenu(row)
 	end)
 end
 
-local ROW_W, ROW_H = 250, 38
+-- A plain, compact panel: the loot on top, the three choices under it, the note and two buttons.
+-- No title bar or close button: Cancel (or Esc) closes it.
+local PAD, WIDTH = 8, 330
+local ROW_W, ROW_H = WIDTH - PAD * 2, 30
+local ROWS_TOP = 50 -- below the loot row and its divider
+
+-- Icon, name (left) and value (right) on one line; used for the loot and for each choice.
+local function ItemLine(parent, size)
+	local icon = parent:CreateTexture(nil, "ARTWORK")
+	icon:SetSize(size, size)
+	icon:SetPoint("LEFT", 2, 0)
+	local value = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	value:SetPoint("RIGHT", -4, 0)
+	value:SetJustifyH("RIGHT")
+	local name = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	name:SetPoint("LEFT", icon, "RIGHT", 6, 0)
+	name:SetPoint("RIGHT", value, "LEFT", -6, 0)
+	name:SetJustifyH("LEFT")
+	name:SetWordWrap(false)
+	return icon, name, value
+end
 
 local function ChoiceRow(i)
 	local row = frame.rows[i]
@@ -433,21 +670,11 @@ local function ChoiceRow(i)
 	end
 	row = CreateFrame("Button", nil, frame)
 	row:SetSize(ROW_W, ROW_H)
-	row:SetPoint("TOPLEFT", 196, -60 - (i - 1) * (ROW_H + 4))
+	row:SetPoint("TOPLEFT", PAD, -ROWS_TOP - (i - 1) * (ROW_H + 2))
 	row.selected = row:CreateTexture(nil, "BACKGROUND")
 	row.selected:SetAllPoints()
 	row.selected:SetColorTexture(1, 0.82, 0, 0.22)
-	row.icon = row:CreateTexture(nil, "ARTWORK")
-	row.icon:SetSize(32, 32)
-	row.icon:SetPoint("LEFT", 3, 0)
-	row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	row.name:SetPoint("TOPLEFT", 42, -4)
-	row.name:SetWidth(ROW_W - 46)
-	row.name:SetJustifyH("LEFT")
-	row.name:SetWordWrap(false)
-	row.value = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	row.value:SetPoint("BOTTOMLEFT", 42, 5)
-	row.value:SetJustifyH("LEFT")
+	row.icon, row.name, row.value = ItemLine(row, 26)
 	row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
 	row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	row:SetScript("OnClick", function(self, button)
@@ -476,8 +703,18 @@ end
 
 local function BuildFrame()
 	local NAME = "BagsNastyPackYerBags"
-	frame = CreateFrame("Frame", NAME, UIParent, "ButtonFrameTemplate")
-	frame:SetSize(470, 272)
+	frame = CreateFrame("Frame", NAME, UIParent, "BackdropTemplate")
+	frame:SetSize(WIDTH, 214)
+	if frame.SetBackdrop then
+		frame:SetBackdrop({
+			bgFile = "Interface\\Buttons\\WHITE8X8",
+			edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+			edgeSize = 12,
+			insets = { left = 3, right = 3, top = 3, bottom = 3 },
+		})
+		frame:SetBackdropColor(0.05, 0.05, 0.05, 0.92)
+		frame:SetBackdropBorderColor(0.5, 0.5, 0.5, 1)
+	end
 	frame:SetFrameStrata("DIALOG")
 	frame:SetToplevel(true)
 	frame:SetMovable(true)
@@ -491,26 +728,24 @@ local function BuildFrame()
 	frame:SetClampedToScreen(true)
 	frame:Hide()
 	table.insert(UISpecialFrames, NAME)
-	if type(ButtonFrameTemplate_HidePortrait) == "function" then
-		pcall(ButtonFrameTemplate_HidePortrait, frame)
-	end
-	if frame.SetTitle then
-		frame:SetTitle(Pack.NAME .. ": bags full")
-	end
 	frame.rows = {}
 
-	-- Left: the loot.
-	local lootLabel = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-	lootLabel:SetPoint("TOPLEFT", 18, -36)
-	lootLabel:SetText("Trying to loot")
-	local lootButton = CreateFrame("Button", nil, frame)
-	lootButton:SetSize(44, 44)
-	lootButton:SetPoint("TOPLEFT", 18, -56)
-	lootButton.icon = lootButton:CreateTexture(nil, "ARTWORK")
-	lootButton.icon:SetAllPoints()
-	lootButton:SetScript("OnEnter", function(self)
+	-- Top: the loot. Hover for its tooltip.
+	local lootRow = CreateFrame("Button", nil, frame)
+	lootRow:SetSize(ROW_W, 36)
+	lootRow:SetPoint("TOPLEFT", PAD, -PAD)
+	lootRow.icon, lootRow.name, lootRow.value = ItemLine(lootRow, 32)
+	lootRow.name:ClearAllPoints()
+	lootRow.name:SetPoint("TOPLEFT", lootRow.icon, "TOPRIGHT", 6, -2)
+	lootRow.name:SetPoint("RIGHT", lootRow.value, "LEFT", -6, 0)
+	local why = lootRow:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	why:SetPoint("BOTTOMLEFT", lootRow.icon, "BOTTOMRIGHT", 6, 2)
+	why:SetPoint("RIGHT", -4, 0)
+	why:SetJustifyH("LEFT")
+	why:SetWordWrap(false)
+	lootRow:SetScript("OnEnter", function(self)
 		local loot = state.loot
-		if loot then
+		if loot and not loot.makeRoom then
 			GameTooltip:SetOwner(self, "ANCHOR_LEFT")
 			if loot.slot then
 				GameTooltip:SetLootItem(loot.slot)
@@ -520,29 +755,22 @@ local function BuildFrame()
 			GameTooltip:Show()
 		end
 	end)
-	lootButton:SetScript("OnLeave", function()
+	lootRow:SetScript("OnLeave", function()
 		GameTooltip:Hide()
 	end)
-	frame.lootButton = lootButton
-	local lootName = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	lootName:SetPoint("TOPLEFT", 18, -106)
-	lootName:SetWidth(160)
-	lootName:SetJustifyH("LEFT")
-	frame.lootName = lootName
-	local lootValue = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	lootValue:SetPoint("TOPLEFT", lootName, "BOTTOMLEFT", 0, -4)
-	lootValue:SetJustifyH("LEFT")
-	frame.lootValue = lootValue
+	frame.lootButton = lootRow
+	frame.lootName, frame.lootValue, frame.lootWhy = lootRow.name, lootRow.value, why
 
-	-- Right: what to delete for it.
-	local bagLabel = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-	bagLabel:SetPoint("TOPLEFT", 196, -36)
-	bagLabel:SetText("Delete one of these for it")
+	local divider = frame:CreateTexture(nil, "ARTWORK")
+	divider:SetColorTexture(1, 1, 1, 0.15)
+	divider:SetHeight(1)
+	divider:SetPoint("TOPLEFT", PAD, -ROWS_TOP + 4)
+	divider:SetPoint("TOPRIGHT", -PAD, -ROWS_TOP + 4)
 
 	-- Shown in place of the choices when nothing can be offered.
 	local empty = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	empty:SetPoint("TOPLEFT", 196, -62)
-	empty:SetWidth(250)
+	empty:SetPoint("TOPLEFT", PAD + 4, -ROWS_TOP - 6)
+	empty:SetWidth(ROW_W - 8)
 	empty:SetJustifyH("LEFT")
 	empty:SetText("Nothing in your bags can be deleted for it. Only grey items, and items Bags Nasty "
 		.. "says to Sell or Trash, are ever offered.")
@@ -550,29 +778,30 @@ local function BuildFrame()
 
 	-- A warning when everything on offer is worth more than the loot.
 	local warn = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-	warn:SetPoint("BOTTOMLEFT", 18, 66)
-	warn:SetPoint("RIGHT", -18, 0)
+	warn:SetPoint("BOTTOMLEFT", PAD, 54)
+	warn:SetPoint("RIGHT", -PAD, 0)
 	warn:SetJustifyH("CENTER")
 	warn:SetTextColor(1, 0.4, 0.4)
 	frame.warn = warn
 
-	local note = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-	note:SetPoint("BOTTOMLEFT", 18, 44)
-	note:SetPoint("RIGHT", -18, 0)
+	local note = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	note:SetPoint("BOTTOMLEFT", PAD, 36)
+	note:SetPoint("RIGHT", -PAD, 0)
 	note:SetJustifyH("CENTER")
+	note:SetWordWrap(false)
 	frame.note = note
 
 	local ok = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-	ok:SetSize(140, 24)
-	ok:SetPoint("BOTTOM", 0, 12)
+	ok:SetSize(120, 22)
+	ok:SetPoint("BOTTOM", 0, PAD + 2)
 	ok:SetText("Delete & Loot")
 	ok:SetScript("OnClick", function()
 		Pack.Confirm()
 	end)
 	frame.ok = ok
 	local cancel = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-	cancel:SetSize(100, 24)
-	cancel:SetPoint("BOTTOMRIGHT", -16, 12)
+	cancel:SetSize(70, 22)
+	cancel:SetPoint("BOTTOMRIGHT", -PAD - 2, PAD + 2)
 	cancel:SetText("Cancel")
 	cancel:SetScript("OnClick", function()
 		Pack.Close()
@@ -597,16 +826,21 @@ end
 
 Render = function()
 	local loot = state.loot
+	local room = loot.makeRoom
+	frame.ok:SetText(room and "Delete" or "Delete & Loot")
 	frame.lootButton.icon:SetTexture(loot.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
-	frame.lootName:SetText(Label(loot))
-	frame.lootValue:SetText("Worth " .. Worth(loot))
+	frame.lootName:SetText(room and "No room in your bags" or Label(loot))
+	frame.lootValue:SetText(room and "" or Worth(loot))
+	frame.lootWhy:SetText(room and "A quest reward, mail or purchase did not fit. Free a slot:"
+		or loot.priority or "")
 	for i, c in ipairs(state.choices) do
 		local row = ChoiceRow(i)
 		row.index, row.choice = i, c
 		row.icon:SetTexture(c.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
 		row.name:SetText(Label(c))
 		-- Red when deleting it would lose money.
-		row.value:SetText(c.value >= loot.value and ("|cffff6060" .. Worth(c) .. "|r") or Worth(c))
+		local losing = not room and not loot.priority and c.value >= loot.value
+		row.value:SetText(losing and ("|cffff6060" .. Worth(c) .. "|r") or Worth(c))
 		if i == state.selected then
 			row.selected:Show()
 		else
@@ -624,8 +858,8 @@ Render = function()
 	else
 		frame.empty:Hide()
 	end
-	if n > 0 and state.choices[1].value >= loot.value then
-		frame.warn:SetText("Everything here is worth more than the loot. Click one only if you still want the swap.")
+	if n > 0 and not room and not loot.priority and state.choices[1].value >= loot.value then
+		frame.warn:SetText("All worth more than the loot. Pick one only if you mean it.")
 	else
 		frame.warn:SetText("")
 	end
@@ -633,6 +867,9 @@ Render = function()
 	if state.preview then
 		frame.note:SetText("Preview: nothing is deleted. Close it with Cancel.")
 		frame.ok:Disable()
+	elseif pick and room then
+		frame.note:SetText(("Deletes %s to free a slot"):format(Label(pick)))
+		frame.ok:Enable()
 	elseif pick then
 		frame.note:SetText(("Deletes %s  <->  Picks up %s"):format(Label(pick), Label(loot)))
 		frame.ok:Enable()
@@ -648,7 +885,10 @@ function Pack.Refresh()
 	if state.preview then
 		return
 	end
-	local loot = state.loot and Pack.LootItem(state.loot.slot)
+	local loot = state.loot
+	if loot and not loot.makeRoom then
+		loot = Pack.LootItem(loot.slot)
+	end
 	if not loot or loot.link ~= state.loot.link then
 		Pack.Close()
 		return
@@ -681,6 +921,20 @@ function Pack.Offer(slot)
 	Render()
 	frame:Show()
 	return true
+end
+
+-- Bags full outside a loot window (quest reward, mail, purchase, craft): offer to delete the
+-- cheapest junk to free one normal bag slot. Nothing is looted afterwards; the player tries again.
+function Pack.MakeRoom()
+	local room = { makeRoom = true, value = 0, family = 0, icon = "Interface\\Icons\\INV_Misc_Bag_08" }
+	if not frame then
+		BuildFrame()
+	end
+	state.preview = false
+	state.loot, state.choices = room, Pack.Choices(room)
+	state.selected = Pack.DefaultPick(room, state.choices)
+	Render()
+	frame:Show()
 end
 
 -- Shows the window as it would look, using the most valuable item in your bags as the loot.
@@ -743,11 +997,13 @@ function Pack.Confirm()
 	if state.pending or state.preview or not loot or not pick then
 		return
 	end
-	local now = Pack.LootItem(loot.slot)
-	if not now or now.link ~= loot.link then
-		Pack.Close()
-		Fail("the loot is gone, nothing was deleted.")
-		return
+	if not loot.makeRoom then
+		local now = Pack.LootItem(loot.slot)
+		if not now or now.link ~= loot.link then
+			Pack.Close()
+			Fail("the loot is gone, nothing was deleted.")
+			return
+		end
 	end
 	local slot = ns.Compat.SlotItem(pick.bag, pick.slot)
 	local guid = ItemGUID(pick.bag, pick.slot)
@@ -799,6 +1055,12 @@ function Pack.OnBagsChanged()
 		return
 	end
 	state.pending = nil
+	if p.loot.makeRoom then
+		ns.Print(("%s: deleted %s (%s). One slot free: try again."):format(Pack.NAME, Label(p.pick),
+			ns.Export.Money(p.pick.value)))
+		Pack.Close()
+		return
+	end
 	local stillThere = Pack.LootItem(p.loot.slot)
 	if stillThere and stillThere.link == p.loot.link then
 		LootSlot(p.loot.slot)
@@ -829,7 +1091,13 @@ function Pack.Setup()
 		end
 	end)
 	ns.On("UI_ERROR_MESSAGE", function(_, _, message)
-		if not lootOpen or not Pack.Enabled() or state.pending or message ~= ERR_INV_FULL then
+		if not Pack.Enabled() or state.pending or message ~= ERR_INV_FULL then
+			return
+		end
+		if not lootOpen then
+			if ns.db.packMakeRoom ~= false and not Pack.IsShown() then
+				Pack.MakeRoom()
+			end
 			return
 		end
 		local slot = Pack.StuckSlot()
@@ -840,6 +1108,11 @@ function Pack.Setup()
 	ns.On("BAG_UPDATE_DELAYED", function()
 		Pack.OnBagsChanged()
 	end)
+	for _, event in ipairs({ "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE" }) do
+		ns.On(event, function()
+			pcall(Pack.ScanProfession)
+		end)
+	end
 	ns.On("ADDON_ACTION_BLOCKED", function(_, addon, what)
 		if addon == ns.ADDON and state.pending then
 			Fail(("the game blocked the delete (%s). Nothing was deleted."):format(tostring(what)))
@@ -850,4 +1123,14 @@ function Pack.Setup()
 			Fail(("the game blocked the delete (%s). Nothing was deleted."):format(tostring(what)))
 		end
 	end)
+end
+
+-- Key Bindings > AddOns > Bags Nasty: "PackYerBags: Delete & Loot" (Bindings.xml). A key press
+-- counts as the player's own action, like the button.
+BINDING_HEADER_BAGSNASTY = "Bags Nasty"
+BINDING_NAME_BAGSNASTY_PACKCONFIRM = "PackYerBags: Delete & Loot"
+function BagsNasty_PackConfirm()
+	if Pack.IsShown() then
+		Pack.Confirm()
+	end
 end

@@ -44,6 +44,8 @@ Bags full and something good on the corpse? A small window shows what you are tr
 
 Only grey items and items Bags Nasty says to Sell or Trash are offered, plus white trade goods if you turn that on. Never gear (unless grey), bags, gems, recipes, keys, or anything Bags Nasty says to Keep, Use or Maybe, or that you marked to always keep. Right-click an item in the window to never offer it again; the next one takes its place. Herb and other profession bags are understood: only slots the loot can actually use are offered. Its settings have their own page, PackYerBags under BagsNasty in Options > AddOns, with a window size slider and a preview (or hold Ctrl and scroll over the window). Turn it off there or with `/bn pack off`.
 
+Loot a quest needs, or a gear upgrade on your Pawn scales (pick one or two in its settings, custom scales included), always gets a choice picked for it. Materials that still give skill points in your professions are never offered. The same window opens when a quest reward, mail or purchase won't fit, to free one slot. Set a key for Delete & Loot in Key Bindings > AddOns > Bags Nasty.
+
 ### Easy bug reports
 `/bn report` (or right-click an item in the list, Report a wrong verdict) gives a short report on one item: what Bags Nasty read and why it decided, plus your always-keep marks. Paste it into a [GitHub issue](https://github.com/setalias/BagsNasty/issues/new). Addons can't send anything from the game, so this is how your fixes reach everyone.
 
@@ -99,7 +101,7 @@ Type `/bn` for a summary, or `/bn list` for the verdict list.
 ## FAQ
 
 **Does it delete or sell anything?**
-It never sells or moves anything. It deletes one item only when your bags are full while looting and you press Delete & Loot in the Pack Yer Bags window, and only the item you picked. Turn Pack Yer Bags off and it never deletes at all.
+It never sells or moves anything. It deletes one item only when your bags are full and you press Delete & Loot (or Delete) in the Pack Yer Bags window, and only the item you picked. Turn Pack Yer Bags off and it never deletes at all.
 
 **Does it need other addons?**
 [QuestieDB](https://github.com/Questie/QuestieDB), which the CurseForge app installs for you. Installed by hand without it, Bags Nasty still works from your quest log, and quest items it cannot place read Maybe instead of being guessed at. TomTom and Auctionator are optional.
