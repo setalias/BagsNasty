@@ -318,6 +318,7 @@ local function HasBit(mask, bit)
 end
 Engine.HasBit = HasBit
 
+-- True for a number other than 0 (QuestieDB writes 0 for "none").
 local function Nonzero(v)
 	return type(v) == "number" and v ~= 0
 end
@@ -495,6 +496,7 @@ local CONFIDENCE_RANK = { High = 1, Medium = 2, Low = 3, Unknown = 4 }
 
 -- -------------------------------------------------------------------- assessment
 
+-- An empty result for an item, filled in by Add and closed by Decide.
 local function NewResult(item)
 	return {
 		itemID = item.itemID,
@@ -506,6 +508,7 @@ local function NewResult(item)
 	}
 end
 
+-- Fires a reason: records the code, its proposed action (or the one passed in) and its veto.
 local function Add(result, code, action)
 	local spec = Engine.REASONS[code]
 	result.reasons[#result.reasons + 1] = code
@@ -518,6 +521,8 @@ local function Add(result, code, action)
 	end
 end
 
+-- Picks the verdict: vetoes remove VENDOR and DISCARD, then the most protective action left
+-- wins (ORDER). Puts the deciding reason first and sets the confidence.
 local function Decide(result)
 	local best
 	for action in pairs(result.proposals) do
@@ -558,6 +563,7 @@ end
 local CLASS_TRADE_GOODS = 7
 local EVERYDAY_CONSUMABLES = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true, [6] = true, [7] = true }
 
+-- Trade goods, crafting reagents and everyday consumables (food, potions, bandages...).
 local function Material(item)
 	if item.classID == CLASS_QUEST then
 		return false
@@ -566,10 +572,12 @@ local function Material(item)
 		or (item.classID == 0 and EVERYDAY_CONSUMABLES[item.subclassID or -1] == true)
 end
 
+-- True for anything that can be worn or wielded.
 local function Equippable(item)
 	local loc = item.equipLoc
 	return type(loc) == "string" and loc ~= "" and loc ~= "INVTYPE_NON_EQUIP" and loc ~= "INVTYPE_NON_EQUIP_IGNORE"
 end
+Engine.Equippable = Equippable
 
 -- What happens to an item whose quests are all over. This is the case Bags Nasty exists for:
 -- items the game does not file as quest items but that only mattered for a quest. Anything that
@@ -610,6 +618,7 @@ local function AfterQuests(result, item, ctx, settings)
 	return "DISCARD"
 end
 
+-- The quest log entry whose objective names this item, or nil.
 local function NameMatch(ctx, item)
 	local log = ctx.questLog and ctx.questLog.objectiveItems
 	if type(log) ~= "table" or type(item.name) ~= "string" then
@@ -955,6 +964,7 @@ end
 
 -- -------------------------------------------------------------------- ready to turn in
 
+-- A quest's entry in the quest log, or nil.
 local function LogEntry(ctx, questID)
 	for _, q in ipairs(ctx.questLog and ctx.questLog.quests or {}) do
 		if q.questID == questID then
@@ -964,10 +974,12 @@ local function LogEntry(ctx, questID)
 	return nil
 end
 
+-- The NPC IDs from a QuestieDB startedBy / finishedBy field.
 local function NpcList(givers)
 	return type(givers) == "table" and type(givers[1]) == "table" and givers[1] or {}
 end
 
+-- True when any of the quests is done.
 local function AnyCompleted(ctx, ids)
 	for _, id in ipairs(ids) do
 		if ctx.Quest(id).completed then

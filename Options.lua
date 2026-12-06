@@ -541,12 +541,14 @@ local function ItemName(id, name)
 	return name or (facts and facts.name) or ("item " .. id)
 end
 
+-- Main page, top: title and one line on what BagsNasty does.
 local function AddIntro(page)
 	page:Title("BagsNasty")
 	page:Text("GameFontHighlight", "Which quest items to keep, which to dump. Hover over an item to see details "
 		.. "and turn in information.")
 end
 
+-- Tooltip settings.
 local function AddTooltips(page)
 	page:Header("Tooltips")
 	page:Toggle("tooltips", "Show verdicts on item tooltips",
@@ -556,6 +558,7 @@ local function AddTooltips(page)
 			.. "Questie's NPC and object tooltips are not affected. Only applies while verdicts show on tooltips.")
 end
 
+-- Bag slot marks and the verdict list at vendors.
 local function AddBags(page)
 	local function Repaint()
 		ns.Overlay.Refresh()
@@ -595,6 +598,7 @@ local function AddAlwaysKeep(page)
 	})
 end
 
+-- Settings that change verdicts (low level quests, auction prices).
 local function AddVerdicts(page)
 	page:Header("Verdicts")
 	page:Check("Low level quests read Maybe",
@@ -614,6 +618,7 @@ local function AddVerdicts(page)
 		end)
 end
 
+-- The waypoint key.
 local function AddWaypoint(page)
 	page:Header("Waypoint")
 	page:KeyPicker("Hover a quest item and press this key to set a waypoint on the NPC who takes it in (or the "
@@ -626,6 +631,7 @@ local function AddWaypoint(page)
 		.. "the safest modifier for clicks.")
 end
 
+-- Names for the two spec slots.
 local function AddSpecNames(page)
 	page:Header("Spec names")
 	page:Text("GameFontDisableSmall", "Forever does not tell addons what your two spec slots are. Name them so "
@@ -642,6 +648,7 @@ local function AddSpecNames(page)
 	end
 end
 
+-- Minimap button on or off.
 local function AddMinimap(page)
 	page:Header("Minimap")
 	page:Check("Show the minimap button",
@@ -655,6 +662,7 @@ local function AddMinimap(page)
 		end)
 end
 
+-- Buttons for the other windows.
 local function AddTools(page)
 	page:Header("Tools")
 	page:Buttons({
@@ -687,6 +695,7 @@ local function AddTools(page)
 		.. "Diagnostics: what the game and your other addons report, for bug reports.")
 end
 
+-- Every slash command, for reference.
 local function AddCommands(page)
 	page:Header("Commands")
 	page:Text("GameFontHighlight",
@@ -706,6 +715,7 @@ local function AddCommands(page)
 		.. "/bn help    All commands in chat")
 end
 
+-- What BagsNasty can see right now (Options.StatusLines).
 local function AddStatus(page)
 	page:Header("Status")
 	local status = page:Text("GameFontNormal", "")
@@ -716,6 +726,7 @@ end
 
 -- Pack Yer Bags page.
 
+-- Pack Yer Bags page, top: when the swap window is offered.
 local function AddPackSwap(page)
 	page:Title(ns.Pack.NAME)
 	page:Text("GameFontDisableSmall", "Bags full? Swap your cheapest junk for the loot. Nothing is deleted until you "
@@ -759,6 +770,7 @@ local function ScaleMenu(page, label, key, optional, emptyText)
 	end, emptyText)
 end
 
+-- Pawn upgrade marks and which scales to use.
 local function AddPackUpgrades(page)
 	page:Header("Gear upgrades (Pawn)")
 	page:Toggle("packUpgrades", "Mark gear upgrades", "Upgrades on your scales always get a swap picked.")
@@ -766,6 +778,7 @@ local function AddPackUpgrades(page)
 	ScaleMenu(page, "Scale 2 (optional)", "packPawn2", true, "")
 end
 
+-- Window size, preview and the never-offer list.
 local function AddPackWindow(page)
 	page:Header("Window")
 	page:Slider("Window size", 50, 150, 5,
@@ -848,6 +861,7 @@ function Options.AfterUnmark()
 	end
 end
 
+-- Opens the BagsNasty settings page (or says how to get help without it).
 function Options.Open()
 	local S = _G.Settings
 	if Options.category and type(S) == "table" and type(S.OpenToCategory) == "function" then
@@ -861,6 +875,7 @@ end
 
 -- ----------------------------------------------------------------- minimap button
 
+-- Puts the minimap button at its saved angle around the minimap.
 local function Place(button)
 	local angle = math.rad(tonumber(ns.db.minimapAngle) or 200)
 	local radius = (Minimap:GetWidth() / 2) + 5
@@ -868,6 +883,7 @@ local function Place(button)
 	button:SetPoint("CENTER", Minimap, "CENTER", math.cos(angle) * radius, math.sin(angle) * radius)
 end
 
+-- Shows or hides the minimap button per the setting.
 function Options.UpdateMinimap()
 	local b = Options.minimapButton
 	if not b then
@@ -881,6 +897,7 @@ function Options.UpdateMinimap()
 	end
 end
 
+-- The minimap and AddOn Compartment tooltip: counts, payoff and what each click does.
 local function FillTooltip(tooltip)
 	tooltip:AddLine("BagsNasty")
 	local counts = ns.Assess.CountsText(ns.snapshot)
@@ -895,6 +912,7 @@ local function FillTooltip(tooltip)
 end
 Options.FillTooltip = FillTooltip
 
+-- Creates the minimap button: left-click settings, right-click the verdict list, drag to move.
 function Options.CreateMinimap()
 	if type(Minimap) ~= "table" or Options.minimapButton then
 		return
@@ -956,16 +974,20 @@ function BagsNasty_OnCompartmentClick(_, button)
 	end
 end
 
+-- AddOn Compartment hover (named in the TOC).
 function BagsNasty_OnCompartmentEnter(_, frame)
 	GameTooltip:SetOwner(frame, "ANCHOR_LEFT")
 	FillTooltip(GameTooltip)
 	GameTooltip:Show()
 end
 
+-- AddOn Compartment hover ends (named in the TOC).
 function BagsNasty_OnCompartmentLeave()
 	GameTooltip:Hide()
 end
 
+-- At login: the settings pages and the minimap button. A failure is recorded for /bn diag,
+-- never thrown.
 function Options.Setup()
 	local ok, err = pcall(Options.Create)
 	if not ok then

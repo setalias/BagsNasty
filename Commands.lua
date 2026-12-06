@@ -15,14 +15,17 @@ local _, ns = ...
 local Commands = {}
 ns.Commands = Commands
 
+-- A fresh scan, or the last one while in combat (nil before the first).
 local function Snapshot()
 	return ns.ScanNow("command") or ns.snapshot
 end
 
+-- Says the bags will be read after combat.
 local function CombatNotice()
 	ns.Print("Waiting for combat to end before reading your bags.")
 end
 
+-- /bn: bag space, quest log, verdict counts and the payoff, in chat.
 function Commands.Summary()
 	local snap = Snapshot()
 	if not snap then
@@ -59,6 +62,7 @@ function Commands.Summary()
 	end
 end
 
+-- /bn export: every verdict, then bags, bank and quests, in the copyable window.
 function Commands.Export()
 	local snap = Snapshot()
 	if not snap then
@@ -68,12 +72,14 @@ function Commands.Export()
 	ns.Window.Show("BagsNasty: Export", ns.Export.Full(snap))
 end
 
+-- /bn diag: what the client and the optional addons answered, in the copyable window.
 function Commands.Diag()
 	-- Diagnostics still open in combat, from the last scan.
 	local snap = ns.ScanNow("diagnostics") or ns.snapshot
 	ns.Window.Show("BagsNasty: Diagnostics", ns.Diagnostics.Report(snap))
 end
 
+-- /bn debug on|off: extra chat lines for troubleshooting (toggles without an argument).
 function Commands.Debug(arg)
 	if arg == "on" then
 		ns.db.debug = true
@@ -85,6 +91,7 @@ function Commands.Debug(arg)
 	ns.Print("Debug messages " .. (ns.db.debug and "on." or "off."))
 end
 
+-- /bn tooltip on|off: verdict lines on item tooltips (toggles without an argument).
 function Commands.Tooltip(arg)
 	if arg == "on" then
 		ns.db.tooltips = true
@@ -143,12 +150,14 @@ function Commands.Keep()
 	ns.Verdicts.ToggleMark(itemID, ns.Assess.ForItem(itemID), facts and facts.name)
 end
 
+-- /bn minimap: shows or hides the minimap button.
 function Commands.Minimap()
 	ns.db.minimapHide = not ns.db.minimapHide
 	ns.Options.UpdateMinimap()
 	ns.Print("Minimap button " .. (ns.db.minimapHide and "hidden." or "shown."))
 end
 
+-- /bn help: every command, in chat.
 function Commands.Help()
 	ns.Print(("version %s. Commands:"):format(ns.Version()))
 	ns.Print("/bn - summary of your bags, quest log and verdicts")
@@ -215,6 +224,7 @@ local ROUTES = {
 	help = Commands.Help,
 }
 
+-- Runs a /bn command line: the first word picks the command, the rest is its argument.
 function Commands.Run(input)
 	local command, rest = (input or ""):match("^%s*(%S*)%s*(.-)%s*$")
 	command = (command or ""):lower()

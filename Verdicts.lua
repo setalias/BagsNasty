@@ -23,6 +23,7 @@ local WHERE = { bags = "Bags", bank = "Bank", keyring = "Keyring" }
 
 local frame
 
+-- The icon for a row: the stack's own, else the item's.
 local function IconFor(e)
 	local first = e.group.stacks and e.group.stacks[1]
 	if first and first.icon then
@@ -100,6 +101,7 @@ end
 
 -- ----------------------------------------------------------------- frames
 
+-- A one-line font string in a row, at x and width wide.
 local function Text(parent, template, x, width, justify)
 	local fs = parent:CreateFontString(nil, "OVERLAY", template)
 	fs:SetPoint("LEFT", x, 0)
@@ -109,6 +111,8 @@ local function Text(parent, template, x, width, justify)
 	return fs
 end
 
+-- Creates the window: backdrop, scroll list, the corner size grip and the Export and Close
+-- buttons.
 local function BuildFrame()
 	frame = CreateFrame("Frame", NAME, UIParent, "BackdropTemplate")
 	frame:SetSize(WIDTH, 200)
@@ -274,6 +278,7 @@ function Verdicts.Collapsed()
 	return db.collapsed
 end
 
+-- Turns a row into a section heading ("- Sell 4"), clickable to fold.
 local function Heading(row, section)
 	row.itemID = nil
 	row.result = nil
@@ -303,6 +308,7 @@ local function NameText(item)
 	return ns.Compat.QualityCode(item.quality) .. ns.EscapeText(item.name) .. "|r" .. extra
 end
 
+-- Turns a row into an item line: icon, name, count, where and why.
 local function Line(row, item)
 	row.itemID = item.itemID
 	row.action = nil
@@ -551,6 +557,7 @@ function Verdicts.Show(keepPlace)
 	return data
 end
 
+-- True while the list is open.
 function Verdicts.IsShown()
 	return frame ~= nil and frame:IsShown()
 end
@@ -589,6 +596,7 @@ function Verdicts.OnMerchantShow()
 	Verdicts.Show(true)
 end
 
+-- Closes the list with the vendor when the vendor opened it.
 function Verdicts.OnMerchantClosed()
 	Verdicts.merchantOpen = nil
 	if frame and frame.openedByVendor then
@@ -597,6 +605,7 @@ function Verdicts.OnMerchantClosed()
 	end
 end
 
+-- At login: vendor events, and a refresh of the open list after every scan.
 function Verdicts.Setup()
 	ns.On("MERCHANT_SHOW", Verdicts.OnMerchantShow)
 	ns.On("MERCHANT_CLOSED", Verdicts.OnMerchantClosed)
@@ -608,6 +617,7 @@ function Verdicts.Setup()
 	end)
 end
 
+-- Closes the list.
 function Verdicts.Hide()
 	if frame then
 		frame:Hide()

@@ -49,6 +49,7 @@ local HOLD = { KEEP = true, USE = true, REVIEW = true }
 
 -- -------------------------------------------------------------------- settings
 
+-- True when the swap window may be offered (the setting is on).
 function Pack.Enabled()
 	return ns.db ~= nil and ns.db.pack ~= false
 end
@@ -67,13 +68,7 @@ end
 
 -- -------------------------------------------------------------------- rules
 
-local function IsGear(facts)
-	local loc = facts.equipLoc
-	if not loc or loc == "" or loc:find("NON_EQUIP", 1, true) then
-		return false
-	end
-	return true
-end
+local IsGear = ns.Engine.Equippable -- loaded before this file
 
 -- May this bag item be offered for deletion? `slot` is Compat.SlotItem's answer, `facts`
 -- Compat.ItemFacts', `verdict` Bags Nasty's result for the item (or nil). Returns true, or
@@ -167,6 +162,7 @@ function Pack.Fits(bagFamily, itemFamily)
 	return band ~= nil and band(bagFamily, itemFamily) ~= 0
 end
 
+-- The unique ID of the item in a bag slot, so a delete can check it is still the same item.
 local function ItemGUID(bag, slot)
 	local C = C_Item
 	if type(ItemLocation) ~= "table" or type(C) ~= "table" or type(C.GetItemGUID) ~= "function" then
@@ -178,6 +174,7 @@ local function ItemGUID(bag, slot)
 	return ok and String(guid) or nil
 end
 
+-- True when that exact item is still in the bags, false when gone, nil when the game will not say.
 local function GUIDInBags(guid)
 	local C = C_Item
 	if type(C) == "table" and type(C.IsItemGUIDInInventory) == "function" then
@@ -206,6 +203,7 @@ local MATERIAL_KINDS = { -- skill line -> trade goods subclasses it uses
 	[129] = { [5] = true }, -- First Aid: cloth
 }
 
+-- This character's saved list of trade goods that still give skill points.
 local function SkillRecord()
 	local record = ns.CharRecord(ns.Compat.CharacterKey and ns.Compat.CharacterKey() or nil)
 	if not record then
@@ -287,6 +285,7 @@ local SLOTS = {
 	INVTYPE_RELIC = { 18 },
 }
 
+-- True when Pawn is loaded and ready to compare gear.
 local function PawnReady()
 	local ready = _G.PawnIsReady
 	if type(ready) ~= "function" then
@@ -311,6 +310,7 @@ function Pack.PawnScales()
 	return out
 end
 
+-- A Pawn scale's display name.
 local function ScaleLabel(name)
 	for _, s in ipairs(Pack.PawnScales()) do
 		if s.name == name then
@@ -388,6 +388,7 @@ function Pack.UpgradeFor(link)
 	return best
 end
 
+-- BagsNasty's verdict for an item from the last scan, or nil.
 local function VerdictFor(itemID)
 	local a = ns.snapshot and ns.snapshot.assessment
 	return a and a.byItem and a.byItem[itemID] or nil
@@ -551,6 +552,7 @@ local function Worth(item)
 	return text
 end
 
+-- An item's link (or escaped name), with " x5" for a stack.
 local function Label(item)
 	local text = item.link or ns.EscapeText(item.name or ("item " .. item.itemID))
 	if (item.count or 1) > 1 then
@@ -573,6 +575,7 @@ function Pack.Scale()
 	return math.max(Pack.SCALE_MIN, math.min(Pack.SCALE_MAX, v))
 end
 
+-- Saves the window size (steps of 5%, within SCALE_MIN and SCALE_MAX) and applies it.
 function Pack.SetScale(value)
 	value = math.floor((tonumber(value) or 1) * 20 + 0.5) / 20 -- steps of 5%
 	ns.db.packScale = math.max(Pack.SCALE_MIN, math.min(Pack.SCALE_MAX, value))
@@ -602,6 +605,7 @@ function Pack.NeverOffer(itemID, name)
 	end
 end
 
+-- Right-click menu on a choice: never offer this item again.
 local function ChoiceMenu(row)
 	local c = row.choice
 	if not c then
@@ -642,6 +646,7 @@ local function ItemLine(parent, size)
 	return icon, name, value
 end
 
+-- The i-th choice row, created on first use.
 local function ChoiceRow(i)
 	local row = frame.rows[i]
 	if row then
@@ -680,6 +685,8 @@ local function ChoiceRow(i)
 	return row
 end
 
+-- Creates the window: the loot line, the choice rows, the note and the Delete & Loot and Cancel
+-- buttons. Movable, remembers where it was, Ctrl + mouse wheel resizes it.
 local function BuildFrame()
 	local NAME = "BagsNastyPackYerBags"
 	frame = CreateFrame("Frame", NAME, UIParent, "BackdropTemplate")
@@ -945,6 +952,7 @@ function Pack.Preview()
 	frame:Show()
 end
 
+-- Closes the window and forgets the loot it was for.
 function Pack.Close()
 	state.preview = false
 	state.loot = nil
@@ -953,12 +961,14 @@ function Pack.Close()
 	end
 end
 
+-- True while the window is open.
 function Pack.IsShown()
 	return frame ~= nil and frame:IsShown()
 end
 
 -- -------------------------------------------------------------------- delete, then loot
 
+-- Reports why a swap did not happen and shows the window's current state again.
 local function Fail(message)
 	state.pending = nil
 	ns.Print(("%s: |cffff6060%s|r"):format(Pack.NAME, message))
@@ -1053,6 +1063,8 @@ end
 
 -- -------------------------------------------------------------------- events
 
+-- At login: remembers which loot slot was clicked, and offers the window when the game says
+-- the bags are full.
 function Pack.Setup()
 	if type(hooksecurefunc) == "function" and type(LootSlot) == "function" then
 		hooksecurefunc("LootSlot", function(slot)
@@ -1107,6 +1119,7 @@ end
 -- counts as the player's own action, like the button.
 BINDING_HEADER_BAGSNASTY = "BagsNasty"
 BINDING_NAME_BAGSNASTY_PACKCONFIRM = "PackYerBags: Delete & Loot"
+-- The key binding in Bindings.xml: press Delete & Loot.
 function BagsNasty_PackConfirm()
 	if Pack.IsShown() then
 		Pack.Confirm()

@@ -39,6 +39,7 @@ Diagnostics.APIS = {
 	"C_Timer.After",
 }
 
+-- True when a dotted name ("C_Item.GetItemInfo") is a function in this client.
 local function HasFunction(path)
 	local t = _G
 	for part in path:gmatch("[^%.]+") do
@@ -50,6 +51,7 @@ local function HasFunction(path)
 	return type(t) == "function"
 end
 
+-- One line per game function BagsNasty uses, marking the ones this client lacks.
 function Diagnostics.ApiLines()
 	local lines, missing = {}, 0
 	for _, path in ipairs(Diagnostics.APIS) do
@@ -122,6 +124,8 @@ function Diagnostics.IntegrationLines()
 	return lines
 end
 
+-- The full /bn diag text: client, APIs, optional addons, which paths Compat took, scan
+-- results, spec slots and the last error.
 function Diagnostics.Report(snapshot)
 	snapshot = snapshot or {}
 	local lines = ns.Export.Header(snapshot, "diagnostics")

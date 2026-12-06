@@ -49,6 +49,7 @@ local Number, String = ns.Number, ns.String
 
 -- -------------------------------------------------------------------- provider
 
+-- LibQuestieDB when it is installed and new enough, else nil and why (shown to the player).
 function QuestData.Provider()
 	local lib = LibQuestieDB
 	if type(lib) ~= "table" then
@@ -69,6 +70,7 @@ end
 
 -- -------------------------------------------------------------------- index
 
+-- Adds an item-to-quest link to the index (one per quest; the first role found wins).
 local function AddLink(itemID, questID, role)
 	itemID, questID = Number(itemID), Number(questID)
 	if not itemID or itemID == 0 or not questID or questID == 0 then
@@ -89,6 +91,8 @@ end
 
 local INDEX_FIELDS = { "objectives", "requiredSourceItems", "sourceItemId", "startedBy", "name", "objectivesText" }
 
+-- Indexes one quest: every item it asks for, uses, needs, hands out or is started by, plus
+-- its name and objective text for name searches.
 local function IndexQuest(questID)
 	local ok, v = pcall(QuestDB.GetAll, questID, INDEX_FIELDS)
 	if not ok or type(v) ~= "table" then
@@ -133,6 +137,7 @@ local function IndexQuest(questID)
 	end
 end
 
+-- Indexes the next slice of quests, then reschedules itself until done. Waits out combat.
 local function Step()
 	if index.state ~= "building" then
 		return
@@ -179,6 +184,7 @@ function QuestData.Start()
 	C_Timer.After(0, Step)
 end
 
+-- True once the index is complete.
 function QuestData.IsReady()
 	return index.state == "ready"
 end
@@ -348,6 +354,7 @@ end
 --   zone the player is in (QuestData.Here).
 local SPREAD = 1.5
 
+-- The usable {x, y} points of a QuestieDB spawn list (it writes -1, -1 inside instances).
 local function Valid(points)
 	local out = {}
 	for _, pt in ipairs(type(points) == "table" and points or {}) do
@@ -359,6 +366,7 @@ local function Valid(points)
 	return out
 end
 
+-- How far apart the points are (the larger of width and height) and their centre x, y.
 local function Span(points)
 	local minX, maxX, minY, maxY = math.huge, -math.huge, math.huge, -math.huge
 	for _, pt in ipairs(points) do
@@ -368,6 +376,7 @@ local function Span(points)
 	return math.max(maxX - minX, maxY - minY), (minX + maxX) / 2, (minY + maxY) / 2
 end
 
+-- The point nearest to x, y.
 local function Nearest(points, x, y)
 	local best, bx, by
 	for _, pt in ipairs(points) do
@@ -439,6 +448,7 @@ local function Place(spawns, waypoints, zoneID)
 	return zoneID, spot.x, spot.y, spot.patrols, spot.spots, count > 1 and zones or nil
 end
 
+-- A zone's name in the client's language, or nil.
 local function AreaName(zoneID)
 	if zoneID and zoneID ~= 0 and type(C_Map) == "table" and type(C_Map.GetAreaInfo) == "function" then
 		local ok, name = pcall(C_Map.GetAreaInfo, zoneID)

@@ -80,6 +80,7 @@ function Tooltip.LinesFor(itemID)
 	return lines
 end
 
+-- True for the side-by-side comparison tooltips, which get no lines.
 local function IsCompare(tooltip)
 	return tooltip == _G.ShoppingTooltip1 or tooltip == _G.ShoppingTooltip2
 end
@@ -108,6 +109,7 @@ local function Add(tooltip, itemID)
 	end
 end
 
+-- The item ID in an item link, or nil.
 local function ItemIDFromLink(link)
 	link = ns.String(link)
 	local id = link and link:match("item:(%d+)")
@@ -123,6 +125,8 @@ function Tooltip.HideQuestieItems()
 	return db ~= nil and db.hideQuestieItems ~= false and db.tooltips ~= false
 end
 
+-- Wraps Questie's item tooltip lookup so its item lines are left out while the setting is on.
+-- Returns true when hooked (or already hooked).
 function Tooltip.HookQuestie()
 	if Tooltip.questieHooked then
 		return true
@@ -146,6 +150,8 @@ function Tooltip.HookQuestie()
 	return true
 end
 
+-- Registers the tooltip hook (TooltipDataProcessor, or OnTooltipSetItem on older clients) and
+-- the Questie filter. Runs once, SETUP_DELAY seconds after login.
 function Tooltip.Setup()
 	pcall(Tooltip.HookQuestie)
 	if Tooltip.ready then

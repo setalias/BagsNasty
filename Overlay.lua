@@ -23,10 +23,12 @@ local painted = setmetatable({}, { __mode = "k" })
 -- button -> our texture.
 local textures = setmetatable({}, { __mode = "k" })
 
+-- True when Sell and Trash marks are on.
 function Overlay.Enabled()
 	return ns.db ~= nil and ns.db.bagIcons ~= false
 end
 
+-- True when turn-in "?" marks are on.
 function Overlay.ZoneEnabled()
 	return ns.db ~= nil and ns.db.zoneIcons ~= false
 end
@@ -49,6 +51,8 @@ function Overlay.TextureFor(itemID)
 	return path
 end
 
+-- Shows or hides a slot's icon for the item in it, and remembers the pair for Refresh.
+-- Returns true when an icon shows.
 local function Paint(texture, itemID)
 	painted[texture] = itemID or false
 	local path = Overlay.TextureFor(itemID)
@@ -61,6 +65,7 @@ local function Paint(texture, itemID)
 	return path ~= nil
 end
 
+-- The icon texture on a bag button, created on first use (top right corner).
 local function TextureOn(button, parent)
 	local texture = textures[button]
 	if not texture then
@@ -82,6 +87,7 @@ end
 
 -- ----------------------------------------------------------------- the game's bags
 
+-- Paints one slot of the game's own bag window.
 local function PaintBlizzardButton(frame, button)
 	if not button or not button.IsShown or not button:IsShown() then
 		return
@@ -91,6 +97,7 @@ local function PaintBlizzardButton(frame, button)
 	Paint(TextureOn(button), ns.Compat.ItemIDAt(bag, slot))
 end
 
+-- Paints every slot of one of the game's bag windows.
 local function PaintBlizzardFrame(frame)
 	if not frame then
 		return
@@ -109,6 +116,7 @@ local function PaintBlizzardFrame(frame)
 	end
 end
 
+-- Repaints the game's bag windows whenever they update. Returns true when hooked.
 local function HookBlizzard()
 	if type(hooksecurefunc) ~= "function" then
 		return false
@@ -174,6 +182,7 @@ end
 
 -- ----------------------------------------------------------------- setup
 
+-- At login: hooks every bag addon found, and repaints after each scan and on zone changes.
 function Overlay.Setup()
 	Overlay.hooks = {
 		blizzard = HookBlizzard(),

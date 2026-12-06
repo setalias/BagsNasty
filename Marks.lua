@@ -21,6 +21,7 @@ function Assess.Marks()
 	return db.keep
 end
 
+-- True when the player marked the item to always keep.
 function Assess.Marked(itemID)
 	return itemID ~= nil and Assess.Marks()[itemID] ~= nil
 end

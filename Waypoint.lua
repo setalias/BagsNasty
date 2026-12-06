@@ -38,6 +38,7 @@ function Waypoint.Target(itemID)
 	return nil, "BagsNasty has no location for that item."
 end
 
+-- Sets the game's own map pin and tracks it. Returns true when it worked.
 local function Native(mapID, x, y)
 	local M, S, P = C_Map, C_SuperTrack, UiMapPoint
 	if type(M) ~= "table" or type(M.SetUserWaypoint) ~= "function" or type(P) ~= "table" then
@@ -55,6 +56,7 @@ local function Native(mapID, x, y)
 	return ok
 end
 
+-- Sets a TomTom waypoint. Returns true when it worked.
 local function WithTomTom(mapID, x, y, title)
 	local tt = _G.TomTom
 	if type(tt) ~= "table" or type(tt.AddWaypoint) ~= "function" then
@@ -145,10 +147,12 @@ function Waypoint.ClickCombo(button)
 	return combo
 end
 
+-- True for a mouse combo ("ALT-BUTTON1").
 local function IsClick(combo)
 	return type(combo) == "string" and combo:find("BUTTON%d$") ~= nil
 end
 
+-- True when a modifier check (IsAltKeyDown...) says the key is held.
 local function Down(fn)
 	return type(fn) == "function" and fn() == true
 end
@@ -189,6 +193,7 @@ Waypoint.REFUSED = { ESCAPE = true, PRINTSCREEN = true, UNKNOWN = true }
 local listener
 local hooked = {}
 
+-- Stops listening for the key: the tooltip is gone.
 local function Stop()
 	if listener then
 		listener.itemID = nil
@@ -252,6 +257,7 @@ end
 -- Checks the hovered tooltip a few times a second: gone, in combat, or no longer an item stops.
 local CHECK_EVERY = 0.1
 
+-- Keeps listening only while an item tooltip is up and out of combat.
 function Waypoint.Check()
 	local tooltip = listener and listener.tooltip
 	if not tooltip or ns.InCombat() or type(tooltip.IsShown) ~= "function" or not tooltip:IsShown() then
@@ -266,6 +272,7 @@ function Waypoint.Check()
 	end
 end
 
+-- At login: the hidden frame that hears the waypoint key while a tooltip is up.
 function Waypoint.Setup()
 	if listener or type(CreateFrame) ~= "function" then
 		return

@@ -42,6 +42,7 @@ function Assess.Settings()
 	return { outleveledThreshold = threshold }
 end
 
+-- true when any stack is soulbound, false when all known ones are not, nil when unknown.
 local function FirstBound(stacks)
 	local known
 	for _, stack in ipairs(stacks or {}) do
@@ -68,6 +69,7 @@ local function WithTooltip(item)
 	return item
 end
 
+-- true when the game says a stack holds loot (a lockbox, a bag of coins), else nil.
 local function AnyLoot(stacks)
 	for _, stack in ipairs(stacks or {}) do
 		if stack.hasLoot == true then
@@ -105,6 +107,7 @@ end
 -- One assessment context per snapshot, reused by tooltips until the next scan.
 local current = { generation = nil, ctx = nil, extra = {} }
 
+-- The quest context for this snapshot, built once per scan; also clears the per-item cache.
 local function ContextFor(snapshot)
 	if current.generation ~= snapshot.generation or not current.ctx then
 		current.generation = snapshot.generation

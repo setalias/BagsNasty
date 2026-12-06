@@ -37,6 +37,7 @@ Welcome.FOOTER = "BagsNasty never moves your items. It sells or deletes only whe
 
 local frame
 
+-- Creates the welcome window: logo, one line per verdict, and the first steps.
 local function Build()
 	frame = CreateFrame("Frame", NAME, UIParent, "ButtonFrameTemplate")
 	frame:SetWidth(WIDTH)
@@ -114,6 +115,7 @@ local function Build()
 	frame:SetHeight(-y + 44)
 end
 
+-- Shows the tour and marks this version of it as seen.
 function Welcome.Show()
 	if not frame then
 		Build()
@@ -124,6 +126,7 @@ function Welcome.Show()
 	frame:Show()
 end
 
+-- True when this version of the tour has not been shown yet (the setting is account-wide).
 function Welcome.Due()
 	return ns.db ~= nil and (tonumber(ns.db.welcomed) or 0) < Welcome.VERSION
 end

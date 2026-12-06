@@ -12,6 +12,7 @@ Report.ISSUES = "https://github.com/setalias/BagsNasty/issues/new"
 
 local Text = ns.TextOrUnknown
 
+-- What the player reads for an action ("Sell"), or "none".
 local function Label(action)
 	return action and (ns.Assess.LABELS[action] or action) or "none"
 end

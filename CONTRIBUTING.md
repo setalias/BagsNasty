@@ -38,9 +38,23 @@ Rules the code keeps:
 - Nothing reads bags or quests in combat.
 - Every value from the game passes through `ns.Known` / `ns.Number` / `ns.String`, which turn
   secret values into `nil`. Unknown stays unknown: never fill in a guessed default.
-- Only `Compat.lua` calls bag, item and quest APIs, and it records which path it used for
-  `/bn diag`.
+- Only `Compat.lua` reads bag, item and quest APIs, and it records which path it used for
+  `/bn diag`. The exceptions are actions (Pack Yer Bags deleting an item, the verdict list
+  selling one) and the dev-only `Harvest.lua`.
 - Bags Nasty never bundles QuestieDB data. It reads QuestieDB through its public API at runtime.
+
+## Conventions
+
+- Every function gets a comment above it saying what it does or returns. File headers say what
+  the file is for.
+- Functions and locals that hold functions are Capitalized (`local function Paint`), values are
+  lowercase (`local frame`). Constants are UPPER_CASE.
+- Before writing a small helper, look in `Core.lua` (`ns.InCombat`, `ns.MEDIA`, `ns.ColorCode`,
+  `ns.GroupName`, `ns.StripColors`, `ns.TextOrUnknown`, `ns.Count`, `ns.Now`, `ns.SavePoint`,
+  `ns.RestorePoint`) and `Compat.lua`. Setting defaults live only in `Core.lua` (`ns.DEFAULTS`).
+- Settings widgets are `Page` methods in `Options.lua` (`page:Toggle` for a plain on/off
+  setting). Each settings heading is its own `Add<Section>(page)` function.
+- No em dashes in player-facing text or docs.
 
 ## Checks
 
