@@ -2197,6 +2197,8 @@ test("Pack Yer Bags offers the three cheapest junk items worth less than the loo
 	eq(ChoiceIDs(ns), "802,804,803", "cheapest three")
 	eq(ns.Pack.state.selected, 1, "cheapest preselected")
 	eq(ns.Pack.state.loot.value, 300)
+	has(_G.BagsNastyPackYerBags.note.text, "Deletes |cffffffff|Hitem:802")
+	has(_G.BagsNastyPackYerBags.note.text, "<->  Picks up |cff9d9d9d|Hitem:900")
 end)
 
 test("Pack Yer Bags never offers gear, gems, locked, always-keep or trade goods (unless turned on)", function()
