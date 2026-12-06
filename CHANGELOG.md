@@ -1,12 +1,18 @@
 # Changelog
 
-## Unreleased
+## 2.0.1
+
+Settings get their own window, PackYerBags gets a power button, and a swap window fix.
 
 ### Changed
-- Pack Yer Bags is now PackYerBags, also available as its own addon on CurseForge. BagsNasty still includes it, with the same window and settings (moved over automatically). If you install the standalone PackYerBags too, only that one runs and your settings come with it.
-- Settings have their own window, with the BagsNasty banner on top: a left menu with BagsNasty and Pack Yer Bags pages, short one-line notes, clean checkboxes, real dropdowns and sliders you can type in. Drag it by the top, resize it from the corner, Escape closes it. It opens where you left it, on the page you last used. Left-click the minimap button, type `/bn options`, or use Options > AddOns > BagsNasty > Open settings.
-- PackYerBags has a power button on its heading in the settings menu. Off turns Pack Yer Bags off completely (no swap window, no loot window dragging) and greys out its pages.
-- The waypoint key is set without a chat line; the button shows the key.
+- Settings have their own window, laid out like EllesmereUI: the BagsNasty banner and a menu on the left (BagsNasty and PackYerBags pages), the page you picked on the right. Short one-line notes, clean checkboxes, dropdowns, and sliders you can type a value into. Drag it by the top, resize it from the corner, Escape closes it. It opens where you left it, on the page you last used. Left-click the minimap button, type `/bn options`, or use Options > AddOns > BagsNasty > Open settings.
+- PackYerBags has a power button on its menu heading. Off turns it off completely (no swap window, no loot window dragging) and greys out its pages. `/bn pack on|off` still works.
+- Pack Yer Bags is now called PackYerBags. It is its own project now and stays bundled in BagsNasty, with the same window and your settings.
+- Preview the swap window from the Swap window page in settings.
+- Setting the waypoint key no longer posts a chat line. The button shows the key.
+
+### Fixed
+- Swap window: the values under the two icons no longer overlap (totals only, the rows show the price each).
 
 ## 2.0.0
 
