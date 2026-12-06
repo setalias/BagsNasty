@@ -7,6 +7,7 @@
 
 ### Fixed
 - Belamoore's Research Journal no longer reads "Unknown quest item". It is a journal to read whose quest never made it into the game, so it says Throw away.
+- Fishing bait and lures (Nightcrawlers, Shiny Bauble) and other stackable things vendors sell no longer count as quest items when a quest happens to use them, even another faction's quest. They get no verdict.
 
 ## 2.1.0
 

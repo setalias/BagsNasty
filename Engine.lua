@@ -565,13 +565,21 @@ end
 local CLASS_TRADE_GOODS = 7
 local EVERYDAY_CONSUMABLES = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true, [6] = true, [7] = true }
 
--- Trade goods, crafting reagents and everyday consumables (food, potions, bandages...).
+-- Fishing bait and lures, by their use text ("Attach to your fishing pole", "fishing skill").
+local function FishingItem(item)
+	return type(item.useText) == "string" and item.useText:lower():find("fishing", 1, true) ~= nil
+end
+
+-- Trade goods, crafting reagents, everyday consumables (food, potions, bandages...), fishing
+-- bait and lures, and stackable things vendors sell (anyone can buy more).
 local function Material(item)
 	if item.classID == CLASS_QUEST then
 		return false
 	end
 	return item.classID == CLASS_TRADE_GOODS or item.isCraftingReagent == true
 		or (item.classID == 0 and EVERYDAY_CONSUMABLES[item.subclassID or -1] == true)
+		or FishingItem(item)
+		or (item.soldByVendor == true and (item.maxStack or 1) > 1)
 end
 
 -- True for anything that can be worn or wielded.
