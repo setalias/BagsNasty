@@ -2162,6 +2162,25 @@ test("the verdict list opens where it was dragged, at a vendor too, across sessi
 	ok(placed, "at the saved place, not the center")
 end)
 
+test("the verdict list can be sized with its grip, within limits, and keeps the size", function()
+	local state = QuestWorld()
+	state.completed = { [1002] = true }
+	Mock.Put(state, 0, 1, 5002, 1, TROPHY, { bound = false })
+	local ns = Mock.Login(state)
+	ns.Verdicts.Show()
+	local f = _G.BagsNastyVerdicts
+	f.GetWidth = function()
+		return 520
+	end
+	f.GetHeight = function()
+		return 300
+	end
+	ns.Verdicts.SaveSize()
+	eq(ns.db.verdictsSize[1], 520)
+	eq(ns.db.verdictsSize[2], 300)
+	eq(ns.Verdicts.Render(f.data) > 0, true, "renders at the new size")
+end)
+
 test("the verdict list stays shut at a vendor when nothing sells", function()
 	local state = QuestWorld()
 	Mock.Put(state, 0, 1, 209847, 1, { name = "Arcanic Systems Manual", quality = 1, sellPrice = 0, classID = 12,

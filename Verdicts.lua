@@ -16,7 +16,8 @@ local ROW = 20
 local TOP = 30 -- below the counts line and its divider
 local BOTTOM = 34 -- the buttons
 local MAX_ROWS = 18 -- taller lists scroll
-local COLUMNS = { icon = 4, name = 24, why = 230 }
+local MIN_W, MIN_H, MAX_W, MAX_H = 360, 180, 1200, 1000 -- drag-resize limits
+local COLUMNS = { icon = 4, name = 24 } -- the why column starts where the name column ends
 Verdicts.ORDER = { "DISCARD", "VENDOR", "REVIEW", "USE", "KEEP" }
 local WHERE = { bags = "Bags", bank = "Bank", keyring = "Keyring" }
 
@@ -191,6 +192,14 @@ local function BuildFrame()
 	frame:SetClampedToScreen(true)
 	frame:Hide()
 	table.insert(UISpecialFrames, NAME)
+	frame:SetResizable(true)
+	if frame.SetResizeBounds then
+		frame:SetResizeBounds(MIN_W, MIN_H, MAX_W, MAX_H)
+	end
+	local size = ns.db and ns.db.verdictsSize
+	if type(size) == "table" and size[1] then
+		frame:SetSize(math.max(size[1], MIN_W), math.max(size[2], MIN_H))
+	end
 
 	-- Top: "1 Sell  1 Maybe  29 Keep" on the left, what clearing it gives on the right.
 	local payoff = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -224,8 +233,29 @@ local function BuildFrame()
 	note:SetPoint("BOTTOMLEFT", PAD, BOTTOM - 2)
 	note:SetPoint("RIGHT", -PAD, 0)
 	note:SetJustifyH("CENTER")
-	note:SetWordWrap(false)
 	frame.note = note
+
+	-- Bottom-right grip: drag to size the window; the size is remembered.
+	local grip = CreateFrame("Button", nil, frame)
+	grip:SetSize(16, 16)
+	grip:SetPoint("BOTTOMRIGHT", -3, 3)
+	grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+	grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+	grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+	grip:SetScript("OnMouseDown", function()
+		frame.sizing = true
+		frame:StartSizing("BOTTOMRIGHT")
+	end)
+	grip:SetScript("OnMouseUp", function()
+		frame:StopMovingOrSizing()
+		frame.sizing = nil
+		Verdicts.SaveSize()
+	end)
+	frame:SetScript("OnSizeChanged", function()
+		if frame.data then
+			Verdicts.Render(frame.data)
+		end
+	end)
 
 	local export = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
 	export:SetSize(70, 22)
@@ -236,7 +266,7 @@ local function BuildFrame()
 	end)
 	local close = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
 	close:SetSize(70, 22)
-	close:SetPoint("BOTTOMRIGHT", -PAD - 2, PAD + 2)
+	close:SetPoint("BOTTOMRIGHT", -PAD - 18, PAD + 2)
 	close:SetText("Close")
 	close:SetScript("OnClick", function()
 		frame:Hide()
@@ -251,12 +281,15 @@ local function RowFrame(i)
 	end
 	row = CreateFrame("Button", nil, frame.content)
 	row:SetSize(WIDTH - PAD * 2 - 24, ROW)
-	row:SetPoint("TOPLEFT", 0, -(i - 1) * ROW)
 	row.icon = row:CreateTexture(nil, "ARTWORK")
 	row.icon:SetSize(ROW - 4, ROW - 4)
-	row.icon:SetPoint("LEFT", COLUMNS.icon, 0)
-	row.name = Text(row, "GameFontHighlightSmall", COLUMNS.name, COLUMNS.why - COLUMNS.name - 6)
-	row.why = Text(row, "GameFontDisableSmall", COLUMNS.why, WIDTH - PAD * 2 - 24 - COLUMNS.why - 4)
+	row.icon:SetPoint("TOPLEFT", COLUMNS.icon, -2)
+	-- Name and why wrap onto more lines when the window is narrow; the row grows to fit.
+	row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	row.name:SetPoint("TOPLEFT", COLUMNS.name, -4)
+	row.name:SetJustifyH("LEFT")
+	row.why = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+	row.why:SetJustifyH("LEFT")
 	row.heading = Text(row, "GameFontNormal", 4, WIDTH - PAD * 2 - 32)
 	row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
 	row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -332,16 +365,43 @@ local function Line(row, item)
 end
 
 -- Lays out the rows of the last build. Folded sections show only their heading.
+-- Widths for the current window size: the list, the name column and the why column.
+local function Widths()
+	local list = math.max((frame:GetWidth() or WIDTH) - PAD * 2 - 24, 100)
+	local name = math.floor(math.min(math.max(list * 0.42, 140), 300))
+	return list, name, list - COLUMNS.name - name - 10
+end
+
+-- Lays out the rows of the last build. Folded sections show only their heading. Item rows are as
+-- tall as their wrapped text.
 function Verdicts.Render(data)
 	local collapsed = Verdicts.Collapsed()
-	local i = 0
+	local list, nameW, whyW = Widths()
+	local i, y = 0, 0
+	local function Place(row, height)
+		row:SetWidth(list)
+		row.heading:SetWidth(list - 8)
+		row:SetHeight(height)
+		row:ClearAllPoints()
+		row:SetPoint("TOPLEFT", 0, -y)
+		y = y + height
+	end
 	for _, section in ipairs(data.sections) do
 		i = i + 1
-		Heading(RowFrame(i), section)
+		local row = RowFrame(i)
+		Heading(row, section)
+		Place(row, ROW)
 		if not collapsed[section.action] then
 			for _, item in ipairs(section.rows) do
 				i = i + 1
-				Line(RowFrame(i), item)
+				row = RowFrame(i)
+				row.name:SetWidth(nameW)
+				row.why:SetWidth(whyW)
+				row.why:ClearAllPoints()
+				row.why:SetPoint("TOPLEFT", COLUMNS.name + nameW + 10, -4)
+				Line(row, item)
+				local text = math.max(row.name:GetStringHeight() or 0, row.why:GetStringHeight() or 0)
+				Place(row, math.max(ROW, math.ceil(text) + 8))
 			end
 		end
 	end
@@ -350,9 +410,12 @@ function Verdicts.Render(data)
 		frame.rows[j].itemID = nil
 		frame.rows[j].action = nil
 	end
-	frame.content:SetHeight(math.max(i * ROW, 10))
-	-- As tall as the list, up to MAX_ROWS rows; longer lists scroll.
-	frame:SetHeight(TOP + math.max(math.min(i, MAX_ROWS), 2) * ROW + BOTTOM + 20)
+	frame.content:SetWidth(list)
+	frame.content:SetHeight(math.max(y, 10))
+	-- Until the player sizes it: as tall as the list, up to MAX_ROWS rows; longer lists scroll.
+	if not (ns.db and ns.db.verdictsSize) and not frame.sizing then
+		frame:SetHeight(TOP + math.max(math.min(y, MAX_ROWS * ROW), 2 * ROW) + BOTTOM + 20)
+	end
 	return i
 end
 
@@ -493,6 +556,18 @@ local function Fill(snap, keepPlace)
 	Verdicts.Render(data)
 	frame.scroll:SetVerticalScroll(keepPlace and offset or 0)
 	return data
+end
+
+-- The size and place after a drag of the grip, remembered across sessions.
+function Verdicts.SaveSize()
+	if not frame or not ns.db then
+		return
+	end
+	ns.db.verdictsSize = { math.floor(frame:GetWidth() + 0.5), math.floor(frame:GetHeight() + 0.5) }
+	local point, _, relativePoint, x, y = frame:GetPoint(1)
+	if point then
+		ns.db.verdictsPoint = { point, relativePoint, x, y }
+	end
 end
 
 -- Where the player last dragged it; true when there was a saved place.
