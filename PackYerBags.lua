@@ -248,7 +248,7 @@ end
 -- Records the reagents of learned, not yet grey recipes in the open profession window.
 function Pack.ScanProfession()
 	local T = C_TradeSkillUI
-	if type(T) ~= "table" or InCombatLockdown() then
+	if type(T) ~= "table" or ns.InCombat() then
 		return
 	end
 	for _, name in ipairs({ "IsTradeSkillLinked", "IsTradeSkillGuild", "IsNPCCrafting" }) do

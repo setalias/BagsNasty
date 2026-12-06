@@ -11,10 +11,6 @@ local Waypoint = {}
 ns.Waypoint = Waypoint
 
 
-local function InCombat()
-	return type(InCombatLockdown) == "function" and InCombatLockdown() == true
-end
-
 -- Where the item's tooltip points: { title, zone, zoneID, x, y } or nil, plus why not.
 function Waypoint.Target(itemID)
 	local result = itemID and ns.Assess.ForItem(itemID)
@@ -91,7 +87,7 @@ end
 
 -- Set a waypoint for an item. Returns true when one was set; says what happened in chat.
 function Waypoint.ForItem(itemID)
-	if InCombat() then
+	if ns.InCombat() then
 		ns.Print("Waypoints wait until combat ends.")
 		return false
 	end
@@ -227,7 +223,7 @@ function Waypoint.Watch(tooltip, itemID)
 	if not key or not listener or type(tooltip) ~= "table" then
 		return
 	end
-	if InCombat() or tooltip == _G.ItemRefTooltip then
+	if ns.InCombat() or tooltip == _G.ItemRefTooltip then
 		return
 	end
 	if not hooked[tooltip] and type(tooltip.HookScript) == "function" then
@@ -258,7 +254,7 @@ local CHECK_EVERY = 0.1
 
 function Waypoint.Check()
 	local tooltip = listener and listener.tooltip
-	if not tooltip or InCombat() or type(tooltip.IsShown) ~= "function" or not tooltip:IsShown() then
+	if not tooltip or ns.InCombat() or type(tooltip.IsShown) ~= "function" or not tooltip:IsShown() then
 		Stop()
 		return
 	end
@@ -280,8 +276,8 @@ function Waypoint.Setup()
 	listener:Hide()
 	listener:SetScript("OnKeyDown", function(self, key)
 		local combo = Waypoint.Combo(key)
-		local hit = self.itemID and not InCombat() and combo == ns.db.wayKey
-		if not InCombat() then
+		local hit = self.itemID and not ns.InCombat() and combo == ns.db.wayKey
+		if not ns.InCombat() then
 			-- restricted-ok: only out of combat; every key but the waypoint key goes on to the game.
 			self:SetPropagateKeyboardInput(not hit)
 		end
@@ -293,7 +289,7 @@ function Waypoint.Setup()
 	listener:SetScript("OnEvent", function(self, _, button)
 		local combo = Waypoint.ClickCombo(button)
 		ns.Debug(("Waypoint click heard %s, want %s."):format(tostring(combo), tostring(ns.db.wayKey)))
-		if self.itemID and not InCombat() and combo == ns.db.wayKey then
+		if self.itemID and not ns.InCombat() and combo == ns.db.wayKey then
 			Waypoint.ForItem(self.itemID)
 		end
 	end)

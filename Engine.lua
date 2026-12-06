@@ -33,8 +33,15 @@ for i, action in ipairs(Engine.ORDER) do
 	RANK[action] = i
 end
 
+-- An action's place in ORDER (1 = most protective), or nil for an unknown action.
+function Engine.Rank(action)
+	return RANK[action]
+end
+
+-- From the saved settings' defaults (Core.lua), so the two never disagree. outleveledThreshold:
+-- 0 turns off outleveled quests; also how far below you bound quest gear is old.
 Engine.DEFAULTS = {
-	outleveledThreshold = 10, -- 0 turns off outleveled quests; also how far below you bound quest gear is old
+	outleveledThreshold = ns.DEFAULTS.outleveledThreshold,
 }
 
 local CLASS_QUEST = 12

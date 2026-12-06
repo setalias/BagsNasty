@@ -133,15 +133,11 @@ local function IndexQuest(questID)
 	end
 end
 
-local function InCombat()
-	return type(InCombatLockdown) == "function" and InCombatLockdown() == true
-end
-
 local function Step()
 	if index.state ~= "building" then
 		return
 	end
-	if InCombat() then
+	if ns.InCombat() then
 		C_Timer.After(1, Step) -- combat first: wait
 		return
 	end

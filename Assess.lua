@@ -266,10 +266,6 @@ function Assess.Run(snapshot)
 	return out
 end
 
-local function InCombat()
-	return type(InCombatLockdown) == "function" and InCombatLockdown() == true
-end
-
 -- The verdict for any item id: from the last scan when the player has it, otherwise worked out
 -- now (out of combat only) for items seen elsewhere, such as loot or a quest reward. nil when
 -- there is nothing to say.
@@ -287,7 +283,7 @@ function Assess.ForItem(itemID)
 	if cached ~= nil then
 		return Assess.ApplyMark(cached or nil, itemID)
 	end
-	if InCombat() then
+	if ns.InCombat() then
 		return nil -- combat first: no new reads
 	end
 	local facts = ns.Compat.ItemFacts(itemID)
@@ -872,19 +868,15 @@ function Assess.ExportLines(snapshot)
 	elseif q.state == "unavailable" then
 		lines[#lines + 1] = "Quest data not available: " .. (q.reason or "unknown") .. " Quest items read Maybe."
 	end
-	local rank = {}
-	for i, action in ipairs(ns.Engine.ORDER) do
-		rank[action] = i
-	end
 	local entries = {}
 	for _, e in ipairs(a.entries) do
 		entries[#entries + 1] = e
 	end
 	local function Name(e)
-		return (e.group.item and e.group.item.name) or ("item " .. e.group.itemID)
+		return ns.GroupName(e.group)
 	end
 	table.sort(entries, function(x, y)
-		local rx, ry = rank[x.result.action] or 9, rank[y.result.action] or 9
+		local rx, ry = ns.Engine.Rank(x.result.action) or 9, ns.Engine.Rank(y.result.action) or 9
 		if rx ~= ry then
 			return rx < ry
 		end

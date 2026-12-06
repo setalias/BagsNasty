@@ -10,7 +10,7 @@ local _, ns = ...
 local Overlay = {}
 ns.Overlay = Overlay
 
-local MEDIA = "Interface\\AddOns\\BagsNasty\\media\\"
+local MEDIA = ns.MEDIA
 Overlay.TEXTURES = {
 	VENDOR = MEDIA .. "sell", -- gold coin
 	DISCARD = MEDIA .. "trash", -- red X

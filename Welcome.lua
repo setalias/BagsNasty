@@ -14,13 +14,13 @@ local DELAY = 6 -- seconds after login
 
 -- { icon, text }: the things worth knowing on day one.
 Welcome.POINTS = {
-	{ "Interface\\AddOns\\BagsNasty\\media\\keep",
+	{ ns.MEDIA .. "keep",
 		"Hover any quest item. BagsNasty says |cff66d966Keep|r, |cff59bfffUse|r, |cffffd100Maybe|r, "
 			.. "|cffd9a666Sell|r or |cffff6666Trash|r, and why: the quest, who takes it in and where." },
-	{ "Interface\\AddOns\\BagsNasty\\media\\sell",
+	{ ns.MEDIA .. "sell",
 		"Sell and Trash items get a coin or a red X right on their bag slot, and a yellow ? shows what you "
 			.. "can hand in nearby, so you can spot them without hovering." },
-	{ "Interface\\AddOns\\BagsNasty\\media\\use",
+	{ ns.MEDIA .. "use",
 		"It catches what the game misses: soulbound leftovers from finished quests, outgrown quest gear, "
 			.. "letters that start quests." },
 	{ "Interface\\Icons\\INV_Misc_Bag_08",
@@ -29,7 +29,7 @@ Welcome.POINTS = {
 	{ "Interface\\Icons\\INV_Misc_Map_01",
 		"Pick a waypoint key in Settings, then press it while hovering a quest item to get a waypoint to "
 			.. "whoever takes it in." },
-	{ "Interface\\AddOns\\BagsNasty\\media\\maybe",
+	{ ns.MEDIA .. "maybe",
 		"Disagree? Right-click the item in the list to always keep it. /bn report makes a short bug report "
 			.. "to paste on GitHub." },
 }
@@ -59,7 +59,7 @@ local function Build()
 	end
 
 	local logo = frame:CreateTexture(nil, "ARTWORK")
-	logo:SetTexture("Interface\\AddOns\\BagsNasty\\media\\icon")
+	logo:SetTexture(ns.MEDIA .. "icon")
 	logo:SetSize(48, 48)
 	logo:SetPoint("TOPLEFT", 18, -32)
 	local intro = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
@@ -137,7 +137,7 @@ function Welcome.Setup()
 		if not Welcome.Due() then
 			return
 		end
-		if type(InCombatLockdown) == "function" and InCombatLockdown() then
+		if ns.InCombat() then
 			ns.On("PLAYER_REGEN_ENABLED", function()
 				if Welcome.Due() then
 					Welcome.Show()
