@@ -18,12 +18,12 @@ ns.Settings = Settings
 
 local MEDIA = ns.MEDIA
 local W, H = 760, 570
-local MIN_W, MIN_H, MAX_W, MAX_H = 640, 500, 1200, 900
+local MIN_W, MIN_H, MAX_W, MAX_H = 640, 520, 1200, 900
 local HEADER_H, NAV_W, FOOTER_H = 92, 180, 48
 local ROW_H, PAD = 34, 20
 local BANNER_W, BANNER_H = 1024, 332 -- the part of media/banner (1024x512) the picture uses
 
--- Colors, from the logo: dark leather, gold trim, toxic green.
+-- Colors, from the logo: dark leather, gold trim, and a calm green that does not shout.
 local C = {
 	bg = { 0.075, 0.058, 0.043, 0.97 },
 	panel = { 0.11, 0.085, 0.06, 1 },
@@ -32,7 +32,7 @@ local C = {
 	line = { 1, 0.9, 0.7, 0.08 },
 	border = { 0.36, 0.28, 0.18, 1 },
 	gold = { 0.95, 0.76, 0.35, 1 },
-	accent = { 0.40, 0.85, 0.25, 1 },
+	accent = { 0.36, 0.62, 0.30, 1 },
 	text = { 0.93, 0.90, 0.85, 1 },
 	dim = { 0.62, 0.57, 0.50, 1 },
 }
@@ -132,7 +132,7 @@ local function FlatButton(parent, label, width, onClick)
 	return b
 end
 
--- A clean square checkbox: dark box, green fill and a dark check when on. enabled() (optional)
+-- A clean square checkbox: dark box, green fill and a white check when on. enabled() (optional)
 -- greys it out when it returns false. b.get() reads the setting.
 local function Checkbox(parent, get, set, enabled)
 	local b = CreateFrame("Button", nil, parent)
@@ -143,7 +143,6 @@ local function Checkbox(parent, get, set, enabled)
 	fill:SetPoint("BOTTOMRIGHT", -1, 1)
 	local mark = b:CreateTexture(nil, "OVERLAY")
 	mark:SetTexture(MEDIA .. "check")
-	mark:SetVertexColor(0.06, 0.05, 0.03)
 	mark:SetPoint("TOPLEFT", 1, -1)
 	mark:SetPoint("BOTTOMRIGHT", -1, 1)
 	local paint = Outline(b, C.border)
@@ -1146,13 +1145,13 @@ end
 -- One nav button at y (pixels from the top of the nav).
 local function NavButton(nav, def, y)
 	local b = CreateFrame("Button", nil, nav)
-	b:SetHeight(30)
+	b:SetHeight(36)
 	b:SetPoint("TOPLEFT", 0, -y)
 	b:SetPoint("TOPRIGHT", -1, -y)
-	local sel = Fade(b, { C.accent[1], C.accent[2], C.accent[3], 0.32 })
+	local sel = Fade(b, { C.accent[1], C.accent[2], C.accent[3], 0.45 })
 	sel:SetPoint("TOPLEFT")
 	sel:SetPoint("BOTTOMLEFT")
-	local bar = Tex(b, C.accent, "ARTWORK")
+	local bar = Tex(b, C.gold, "ARTWORK")
 	bar:SetWidth(3)
 	bar:SetPoint("TOPLEFT")
 	bar:SetPoint("BOTTOMLEFT")
@@ -1168,10 +1167,10 @@ local function NavButton(nav, def, y)
 	end
 	Fit()
 	b:SetScript("OnSizeChanged", Fit)
-	local label = Text(b, 13, C.text)
+	local label = Text(b, 14, C.text)
 	label:SetPoint("LEFT", 18, 0)
 	label:SetText(def.label)
-	-- Selected: green fade, bar and gold text. A page whose group is off reads dim.
+	-- Selected: green fade, gold bar and gold text. A page whose group is off reads dim.
 	b.SetSelected = function(on)
 		sel:SetShown(on)
 		bar:SetShown(on)
@@ -1205,13 +1204,13 @@ local function CreateHeader()
 		win:StopMovingOrSizing()
 		ns.SavePoint(win, "settingsPoint")
 	end)
-	-- 60% on the left (so the banner stays readable), fading to solid a third of the way across.
+	-- 20% on the left, fading to solid a third of the way across.
 	local p = C.panel
 	local fade = Tex(header, { 1, 1, 1, 1 })
 	fade:SetPoint("TOPLEFT")
 	fade:SetPoint("BOTTOMLEFT")
 	if fade.SetGradient and _G.CreateColor then
-		fade:SetGradient("HORIZONTAL", _G.CreateColor(p[1], p[2], p[3], 0.6), _G.CreateColor(p[1], p[2], p[3], 1))
+		fade:SetGradient("HORIZONTAL", _G.CreateColor(p[1], p[2], p[3], 0.2), _G.CreateColor(p[1], p[2], p[3], 1))
 	else
 		fade:SetColorTexture(p[1], p[2], p[3], 0.6)
 	end
@@ -1297,14 +1296,14 @@ local function CreateNav()
 	line:SetWidth(1)
 	line:SetPoint("TOPRIGHT")
 	line:SetPoint("BOTTOMRIGHT")
-	local y = 6
+	local y = 8
 	for _, def in ipairs(PAGES) do
 		if def.group then
 			GroupLabel(nav, def, y)
 			y = y + 34
 		else
 			NavButton(nav, def, y)
-			y = y + 31
+			y = y + 38
 		end
 	end
 end
