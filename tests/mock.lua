@@ -514,6 +514,16 @@ local function Install(state)
 		IsQuestFlaggedCompleted = function(questID)
 			return state.completed[questID] == true
 		end,
+		GetAllCompletedQuestIDs = function()
+			local ids = {}
+			for questID, done in pairs(state.completed) do
+				if done then
+					ids[#ids + 1] = questID
+				end
+			end
+			table.sort(ids)
+			return ids
+		end,
 		GetLogIndexForQuestID = function(questID)
 			for i, q in ipairs(state.quests) do
 				if q.questID == questID then

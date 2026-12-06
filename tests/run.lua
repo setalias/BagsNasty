@@ -1185,7 +1185,7 @@ test("Belamoore's Research Journal is a book to read, not an unknown quest item"
 	local ns = Mock.Login(state)
 	local v = Verdict(ns, 3711)
 	eq(v.action, "DISCARD", "no vendor price: throw away")
-	eq(ns.Assess.Explain(v).why, "A journal to read. No quest uses it.\nThrow away.")
+	eq(ns.Assess.Explain(v).why, "A journal to read. Its quest never made it into the game.\nThrow away.")
 end)
 
 test("a Crest of Beckoning follows the Abyssal Crest quest of the Templar it summons", function()
@@ -2552,6 +2552,39 @@ test("the log keeps the last 500 lines, once per repeat, and /bn log shows it", 
 	ok(ns.Window.IsShown(), "log window open")
 	ns.Commands.Run("log clear")
 	eq(#ns.db.log, 0, "cleared")
+end)
+
+test("/bn quests lists completed quests by zone, then level and name, unnamed ids last", function()
+	local state = QuestWorld()
+	state.questieData.quests[1001].zoneOrSort = 17
+	state.questieData.quests[1002].zoneOrSort = 17
+	state.questieData.quests[1002].questLevel = 25
+	state.questieData.quests[1010].zoneOrSort = -82
+	state.completed = { [1001] = true, [1002] = true, [1010] = true, [635] = true, [99999] = true }
+	local ns = Mock.Login(state)
+	local list = ns.QuestData.Completed()
+	eq(#list, 5, "every completed id")
+	local text = ns.Export.Completed(ns.snapshot, list)
+	ok(text:find("4 completed quests with a name, plus 1 unnamed ids.", 1, true), "counts")
+	local barrens = text:find("== The Barrens (2) ==", 1, true)
+	local shaman = text:find("== Shaman (1) ==", 1, true)
+	local unknown = text:find("== Zone not known (1) ==", 1, true)
+	local unnamed = text:find("== No name: hidden flags the game sets (1) ==", 1, true)
+	ok(shaman and barrens and unknown and unnamed, "headings")
+	ok(shaman < barrens and barrens < unknown and unknown < unnamed, "A to Z, zone not known and unnamed last")
+	local old, tokens = text:find("[25] Old Trophies (1002)", 1, true), text:find("[30] Tokens of the Past (1001)", 1, true)
+	ok(old and tokens and old < tokens, "by level inside a zone")
+	ok(text:find("[30] Shaman Calling (1010)", 1, true), "category heading")
+	ok(text:find("\n99999$"), "unnamed id listed")
+	ns.Commands.Run("quests")
+	ok(ns.Window.IsShown(), "window open")
+end)
+
+test("/bn quests says so when the game gives no completed list", function()
+	local ns = Mock.Login(Mock.DefaultState())
+	C_QuestLog.GetAllCompletedQuestIDs = nil
+	eq(ns.QuestData.Completed(), nil, "no list")
+	ok(ns.Export.Completed(ns.snapshot, nil):find("did not give the list", 1, true), "plain notice")
 end)
 
 print(("%d passed, %d failed"):format(passed, failed))
