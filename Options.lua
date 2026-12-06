@@ -1,9 +1,11 @@
 -- Options: the settings panel (Game Menu > Options > AddOns > BagsNasty), the minimap button
 -- and the AddOn Compartment entry, which both open it.
 --
--- The panel is a canvas in a scroll frame. Each widget is an item with place(y), which positions
--- it and returns the next y, and an optional refresh(), which reloads its value. Everything is
--- refreshed when the panel opens.
+-- Each page is a canvas in a scroll frame (NewPage). Widgets are added with Page methods
+-- (page:Check, page:Toggle, page:Header...). Each widget is an item with place(y), which
+-- positions it and returns the next y, and an optional refresh(), which reloads its value.
+-- Every widget on a page is refreshed when the page opens. The page content is built by one
+-- small Add<Section>(page) function per heading.
 
 local _, ns = ...
 
@@ -14,7 +16,10 @@ local X0 = 16
 local WIDE = 560
 local ICON = ns.MEDIA .. "icon"
 
-local function Settings_()
+local pages = {} -- every settings page, for Options.refresh
+
+-- The game's Settings API, or nil on a client without canvas categories.
+local function SettingsAPI()
 	local S = _G.Settings
 	if type(S) == "table" and type(S.RegisterCanvasLayoutCategory) == "function"
 		and type(S.RegisterAddOnCategory) == "function" then
@@ -23,7 +28,7 @@ local function Settings_()
 	return nil
 end
 
--- One line per fact about what Bags Nasty can see right now.
+-- One line per fact about what BagsNasty can see right now.
 function Options.StatusLines()
 	local lines = {}
 	local ok, why = ns.QuestData.Provider()
@@ -38,543 +43,540 @@ function Options.StatusLines()
 	return lines
 end
 
-function Options.Create()
-	local S = Settings_()
-	if not S then
-		return false
-	end
-	local db = ns.db
+-- ----------------------------------------------------------------- pages and widgets
 
-	local pages = {}
-	-- One settings page: a canvas in a scroll frame. Widgets go on the current `page`.
-	local function NewPage(name)
-		local pg = { items = {} }
-		local panel = CreateFrame("Frame")
-		panel.name = name
-		local scroll = CreateFrame("ScrollFrame", nil, panel, "UIPanelScrollFrameTemplate")
-		scroll:SetPoint("TOPLEFT", 4, -4)
-		scroll:SetPoint("BOTTOMRIGHT", -28, 4)
-		local content = CreateFrame("Frame", nil, scroll)
-		content:SetSize(600, 1000)
-		scroll:SetScrollChild(content)
-		pg.panel, pg.content = panel, content
-		function pg.add(item)
-			pg.items[#pg.items + 1] = item
-			return item
+local Page = {}
+Page.__index = Page
+
+-- Adds a widget item ({ place = fn(y) -> next y, refresh = fn or nil }) and returns it.
+function Page:Add(item)
+	self.items[#self.items + 1] = item
+	return item
+end
+
+-- Positions every widget top to bottom and sizes the canvas to fit.
+function Page:Layout()
+	local y = -16
+	for _, it in ipairs(self.items) do
+		y = it.place(y)
+	end
+	self.content:SetHeight(-y + 24)
+end
+
+-- Reloads every widget's value, then lays the page out again.
+function Page:RefreshAll()
+	for _, it in ipairs(self.items) do
+		if it.refresh then
+			it.refresh()
 		end
-		function pg.layout()
-			local y = -16
-			for _, it in ipairs(pg.items) do
-				y = it.place(y)
-			end
-			content:SetHeight(-y + 24)
+	end
+	self:Layout()
+end
+
+-- A checkbox for an on/off saved setting (on unless set to false). onChange(value) runs after
+-- the setting is saved.
+function Page:Toggle(key, label, help, onChange)
+	return self:Check(label, help, function()
+		return ns.db[key] ~= false
+	end, function(v)
+		ns.db[key] = v
+		if onChange then
+			onChange(v)
 		end
-		function pg.refreshAll()
-			for _, it in ipairs(pg.items) do
-				if it.refresh then
-					it.refresh()
-				end
-			end
-			pg.layout()
+	end)
+end
+
+-- A new settings page: a canvas in a scroll frame. Widgets are added with its Page methods.
+local function NewPage(name)
+	local pg = setmetatable({ items = {} }, Page)
+	local panel = CreateFrame("Frame")
+	panel.name = name
+	local scroll = CreateFrame("ScrollFrame", nil, panel, "UIPanelScrollFrameTemplate")
+	scroll:SetPoint("TOPLEFT", 4, -4)
+	scroll:SetPoint("BOTTOMRIGHT", -28, 4)
+	local content = CreateFrame("Frame", nil, scroll)
+	content:SetSize(600, 1000)
+	scroll:SetScrollChild(content)
+	pg.panel, pg.content, pg.scroll = panel, content, scroll
+	-- The settings window sizes the panel only after showing it, so on the first open of a
+	-- session the scroll frame has no size yet and the page draws blank. Lay out again on the
+	-- next frame, and whenever the scroll frame gets its size.
+	scroll:SetScript("OnSizeChanged", function(_, width)
+		if width and width > 0 then
+			content:SetWidth(width)
 		end
-		-- The settings window sizes the panel only after showing it, so on the first open of a
-		-- session the scroll frame has no size yet and the page draws blank. Lay out again on the
-		-- next frame, and whenever the scroll frame gets its size.
-		scroll:SetScript("OnSizeChanged", function(_, width)
-			if width and width > 0 then
-				content:SetWidth(width)
-			end
-			pg.layout()
-			scroll:UpdateScrollChildRect()
-		end)
-		panel:SetScript("OnShow", function()
-			pg.refreshAll()
-			C_Timer.After(0, function()
-				if panel:IsVisible() then
-					pg.refreshAll()
-					scroll:UpdateScrollChildRect()
-				end
-			end)
-		end)
-		pages[#pages + 1] = pg
-		return pg
-	end
-	local page = NewPage("BagsNasty")
-
-	-- ------------------------------------------------------------- widgets
-
-	local function text(template, value)
-		local fs = page.content:CreateFontString(nil, "ARTWORK", template)
-		fs:SetWidth(WIDE)
-		fs:SetJustifyH("LEFT")
-		fs:SetText(value)
-		return page.add({
-			fs = fs,
-			place = function(y)
-				fs:ClearAllPoints()
-				fs:SetPoint("TOPLEFT", X0, y)
-				return y - fs:GetStringHeight() - 8
-			end,
-		})
-	end
-
-	local function header(label)
-		local fs = page.content:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
-		fs:SetText(label)
-		page.add({
-			place = function(y)
-				fs:ClearAllPoints()
-				fs:SetPoint("TOPLEFT", X0, y - 14)
-				return y - 14 - 24
-			end,
-		})
-	end
-
-	-- A checkbox with a label and a grey line under it saying what it does.
-	local function check(label, help, get, set)
-		local cb = CreateFrame("CheckButton", nil, page.content, "UICheckButtonTemplate")
-		local fs = page.content:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-		fs:SetText(label)
-		fs:SetPoint("LEFT", cb, "RIGHT", 2, 0)
-		local hint = page.content:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-		hint:SetWidth(WIDE - 30)
-		hint:SetJustifyH("LEFT")
-		hint:SetText(help)
-		cb:SetScript("OnClick", function(self)
-			set(self:GetChecked() and true or false)
-		end)
-		page.add({
-			check = cb, -- for tests
-			place = function(y)
-				cb:ClearAllPoints()
-				cb:SetPoint("TOPLEFT", X0 - 4, y)
-				hint:ClearAllPoints()
-				hint:SetPoint("TOPLEFT", X0 + 28, y - 26)
-				return y - 26 - hint:GetStringHeight() - 10
-			end,
-			refresh = function()
-				cb:SetChecked(get() and true or false)
-			end,
-		})
-	end
-
-	-- A slider from min to max in steps, with a label showing the value (format(value)).
-	local function slider(label, min, max, step, get, set, format)
-		local fs = page.content:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-		local sl = CreateFrame("Slider", nil, page.content, "UISliderTemplate")
-		sl:SetSize(220, 16)
-		sl:SetMinMaxValues(min, max)
-		sl:SetValueStep(step)
-		sl:SetObeyStepOnDrag(true)
-		local quiet = false
-		sl:SetScript("OnValueChanged", function(_, value)
-			value = math.floor(value / step + 0.5) * step
-			fs:SetText(label .. ": " .. format(value))
-			if not quiet then
-				set(value)
+		pg:Layout()
+		scroll:UpdateScrollChildRect()
+	end)
+	panel:SetScript("OnShow", function()
+		pg:RefreshAll()
+		C_Timer.After(0, function()
+			if panel:IsVisible() then
+				pg:RefreshAll()
+				scroll:UpdateScrollChildRect()
 			end
 		end)
-		page.add({
-			slider = sl, -- for tests
-			place = function(y)
-				fs:ClearAllPoints()
-				fs:SetPoint("TOPLEFT", X0, y)
-				sl:ClearAllPoints()
-				sl:SetPoint("TOPLEFT", X0 + 4, y - 20)
-				return y - 46
-			end,
-			refresh = function()
-				quiet = true
-				sl:SetValue(get())
-				fs:SetText(label .. ": " .. format(get()))
-				quiet = false
-			end,
-		})
-	end
+	end)
+	pages[#pages + 1] = pg
+	return pg
+end
 
-	-- A dropdown of choices: list() returns { { value, label } }, get() the current value.
-	-- Falls back to a grey line when the client has no dropdown template.
-	local function dropdown(label, list, get, set, emptyText)
-		local fs = page.content:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-		fs:SetText(label)
-		local ok, dd = pcall(CreateFrame, "DropdownButton", nil, page.content, "WowStyle1DropdownTemplate")
-		if not ok or not dd or type(dd.SetupMenu) ~= "function" then
-			dd = nil
-		end
-		local none = page.content:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-		none:SetWidth(WIDE - 30)
-		none:SetJustifyH("LEFT")
-		local function setup()
-			local entries = list()
-			none:SetText(#entries == 0 and emptyText or "")
-			if not dd then
-				return
-			end
-			dd:SetWidth(240)
-			-- The list is read again each time the menu opens (Pawn may finish loading later), and
-			-- a long list scrolls instead of filling the screen.
-			dd:SetupMenu(function(_, root)
-				if root.SetScrollMode then
-					root:SetScrollMode(300)
-				end
-				for _, e in ipairs(list()) do
-					root:CreateRadio(e[2], function()
-						return get() == e[1]
-					end, function()
-						set(e[1])
-					end)
-				end
-			end)
-			if dd.GenerateMenu then
-				dd:GenerateMenu()
-			end
-		end
-		page.add({
-			dropdown = dd, list = list, set = set, -- for tests
-			place = function(y)
-				fs:ClearAllPoints()
-				fs:SetPoint("TOPLEFT", X0, y - 6)
-				local x = X0 + 170
-				if dd then
-					dd:ClearAllPoints()
-					dd:SetPoint("TOPLEFT", x, y)
-				end
-				none:ClearAllPoints()
-				none:SetPoint("TOPLEFT", X0 + 4, y - 30)
-				local extra = none:GetText() ~= "" and (none:GetStringHeight() + 6) or 0
-				return y - 32 - extra
-			end,
-			refresh = setup,
-		})
-	end
-
-	local function buttons(defs)
-		local row = {}
-		for _, d in ipairs(defs) do
-			local b = CreateFrame("Button", nil, page.content, "UIPanelButtonTemplate")
-			b:SetSize(d.width, 24)
-			b:SetText(d.label)
-			b:SetScript("OnClick", d.onClick)
-			row[#row + 1] = { b = b, x = d.x }
-		end
-		page.add({
-			place = function(y)
-				for _, e in ipairs(row) do
-					e.b:ClearAllPoints()
-					e.b:SetPoint("TOPLEFT", X0 + e.x, y)
-				end
-				return y - 34
-			end,
-		})
-	end
-
-	local function edit(label, get, apply)
-		local fs = page.content:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-		fs:SetText(label)
-		local box = CreateFrame("EditBox", nil, page.content, "InputBoxTemplate")
-		box:SetSize(180, 20)
-		box:SetAutoFocus(false)
-		box:SetMaxLetters(24)
-		box:SetScript("OnEnterPressed", function(self)
-			apply(self:GetText() or "")
-			self:SetText(get())
-			self:ClearFocus()
-		end)
-		box:SetScript("OnEscapePressed", function(self)
-			self:SetText(get())
-			self:ClearFocus()
-		end)
-		page.add({
-			place = function(y)
-				fs:ClearAllPoints()
-				fs:SetPoint("TOPLEFT", X0, y - 3)
-				box:ClearAllPoints()
-				box:SetPoint("TOPLEFT", X0 + 90, y)
-				return y - 30
-			end,
-			refresh = function()
-				if not box:HasFocus() then
-					box:SetText(get())
-				end
-			end,
-		})
-	end
-
-	-- The waypoint key picker. Left-click, then press a key (or a combo like Alt + W, or a
-	-- modifier on its own, or a modifier + mouse click). Escape cancels, a bare right-click clears.
-	local function keyPicker(help)
-		local W = ns.Waypoint
-		local b = CreateFrame("Button", nil, page.content, "UIPanelButtonTemplate")
-		b:SetSize(220, 24)
-		b:RegisterForClicks("LeftButtonUp", "RightButtonUp", "MiddleButtonUp")
-		local hint = page.content:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-		hint:SetWidth(WIDE - 30)
-		hint:SetJustifyH("LEFT")
-		hint:SetText(help)
-		local capturing, modifier = false, nil
-		local function show()
-			if capturing then
-				b:SetText(modifier and (W.Label(modifier) .. " + ...") or "Press a key...")
-			else
-				b:SetText("Waypoint key: " .. W.Label(db.wayKey))
-			end
-		end
-		local function stop()
-			capturing, modifier = false, nil
-			b:EnableKeyboard(false)
-			show()
-		end
-		local function save(combo)
-			db.wayKey = combo
-			stop()
-			ns.Print("Waypoint key: " .. W.Label(combo) .. ". Hover an item and press it.")
-		end
-		b:SetScript("OnClick", function(_, button)
-			-- While capturing, a click with a modifier held is the key ("Alt + Left click").
-			local click = capturing and W.ClickCombo(button)
-			if click then
-				save(click)
-				return
-			end
-			if button == "RightButton" then
-				db.wayKey = nil
-				stop()
-				return
-			end
-			if capturing or button ~= "LeftButton" then
-				return
-			end
-			if ns.InCombat() then
-				ns.Print("Set the waypoint key after combat.")
-				return
-			end
-			capturing, modifier = true, nil
-			b:EnableKeyboard(true)
-			-- The key pressed next is for this picker, not the game.
-			-- restricted-ok: out of combat (checked above), from the player's click.
-			b:SetPropagateKeyboardInput(false)
-			show()
-		end)
-		b:SetScript("OnKeyDown", function(_, key)
-			if not capturing then
-				return
-			end
-			if key == "ESCAPE" then
-				stop()
-			elseif W.MODIFIERS[key] then
-				modifier = W.MODIFIERS[key]
-				show()
-			elseif not W.REFUSED[key] then
-				save(W.Combo(key))
-			end
-		end)
-		-- A modifier pressed and let go on its own is the key itself ("Alt").
-		b:SetScript("OnKeyUp", function(_, key)
-			if capturing and modifier and W.MODIFIERS[key] == modifier then
-				save(modifier)
-			end
-		end)
-		b:SetScript("OnHide", stop)
-		-- Setting a key script turns keyboard input on, and a frame that takes keys without passing
-		-- them on blocks the whole keyboard. The picker only listens after a click.
-		stop()
-		page.add({
-			place = function(y)
-				b:ClearAllPoints()
-				b:SetPoint("TOPLEFT", X0, y)
-				hint:ClearAllPoints()
-				hint:SetPoint("TOPLEFT", X0 + 4, y - 28)
-				return y - 28 - hint:GetStringHeight() - 10
-			end,
-			refresh = show,
-		})
-	end
-
-	-- ------------------------------------------------------------- content
-
-	local function title(label)
-		local fs = page.content:CreateFontString(nil, "ARTWORK", "GameFontNormalHuge")
-		fs:SetText(label)
-		page.add({
-			place = function(y)
-				fs:ClearAllPoints()
-				fs:SetPoint("TOPLEFT", X0, y)
-				return y - 32
-			end,
-		})
-	end
-
-	title("BagsNasty")
-	text("GameFontHighlight", "Which quest items to keep, which to dump. Hover over an item to see details "
-		.. "and turn in information.")
-
-	header("Tooltips")
-	check("Show verdicts on item tooltips",
-		"Adds the verdict, the reason, the quest, and who takes the item in and where, at the bottom of the tooltip.",
-		function()
-			return db.tooltips ~= false
+-- A line or paragraph of text in a font template. Returns the item; item.fs is the font string.
+function Page:Text(template, value)
+	local fs = self.content:CreateFontString(nil, "ARTWORK", template)
+	fs:SetWidth(WIDE)
+	fs:SetJustifyH("LEFT")
+	fs:SetText(value)
+	return self:Add({
+		fs = fs,
+		place = function(y)
+			fs:ClearAllPoints()
+			fs:SetPoint("TOPLEFT", X0, y)
+			return y - fs:GetStringHeight() - 8
 		end,
-		function(v)
-			db.tooltips = v
-		end)
+	})
+end
 
-	check("Hide Questie's quest lines on item tooltips",
-		"Questie adds the quest name and progress to item tooltips, which repeats BagsNasty's lines. "
-			.. "Questie's NPC and object tooltips are not affected. Only applies while verdicts show on tooltips.",
-		function()
-			return db.hideQuestieItems ~= false
+-- A section heading.
+function Page:Header(label)
+	local fs = self.content:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+	fs:SetText(label)
+	self:Add({
+		place = function(y)
+			fs:ClearAllPoints()
+			fs:SetPoint("TOPLEFT", X0, y - 14)
+			return y - 14 - 24
 		end,
-		function(v)
-			db.hideQuestieItems = v
-		end)
+	})
+end
 
-	header("Bags")
-	check("Mark Sell and Trash items on their bag slot",
-		"A small coin (Sell) or red X (Trash) on the item's slot, in the game's bags, EllesmereUI Bags "
-			.. "and Baganator. Keep, Use and Maybe get no mark.",
-		function()
-			return db.bagIcons ~= false
+-- The page title.
+function Page:Title(label)
+	local fs = self.content:CreateFontString(nil, "ARTWORK", "GameFontNormalHuge")
+	fs:SetText(label)
+	self:Add({
+		place = function(y)
+			fs:ClearAllPoints()
+			fs:SetPoint("TOPLEFT", X0, y)
+			return y - 32
 		end,
-		function(v)
-			db.bagIcons = v
-			ns.Overlay.Refresh()
-		end)
-	check("Mark items you can turn in in this zone",
-		"A yellow ? on the item's slot when you can hand it in right now to an NPC in the zone you are in: "
-			.. "its quest is complete in your log, or it is a delivery like a library book. Changes as you travel.",
-		function()
-			return db.zoneIcons ~= false
-		end,
-		function(v)
-			db.zoneIcons = v
-			ns.Overlay.Refresh()
-		end)
-	check("Open the verdict list at vendors",
-		"When you talk to a vendor and have something to sell, the verdict list opens beside it. "
-			.. "Right-click a Sell row to sell it.",
-		function()
-			return db.openAtVendor ~= false
-		end,
-		function(v)
-			db.openAtVendor = v
-		end)
+	})
+end
 
-	-- A list of items with a Remove button each and a Clear all button (two clicks within a few
-	-- seconds, so one stray click cannot wipe the list). opts: map() -> { [itemID] = entry },
-	-- name(id, entry), note(entry) -> grey text or nil, summary(n) -> text, changed().
-	local function itemList(opts)
-		local p = page
-		local summary = text("GameFontHighlight", "")
-		local rows, ids = {}, {}
-		local function row(i)
-			local r = rows[i]
-			if r then
-				return r
+-- A checkbox with a label and a grey line under it saying what it does.
+function Page:Check(label, help, get, set)
+	local cb = CreateFrame("CheckButton", nil, self.content, "UICheckButtonTemplate")
+	local fs = self.content:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+	fs:SetText(label)
+	fs:SetPoint("LEFT", cb, "RIGHT", 2, 0)
+	local hint = self.content:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+	hint:SetWidth(WIDE - 30)
+	hint:SetJustifyH("LEFT")
+	hint:SetText(help)
+	cb:SetScript("OnClick", function(button)
+		set(button:GetChecked() and true or false)
+	end)
+	self:Add({
+		check = cb, -- for tests
+		place = function(y)
+			cb:ClearAllPoints()
+			cb:SetPoint("TOPLEFT", X0 - 4, y)
+			hint:ClearAllPoints()
+			hint:SetPoint("TOPLEFT", X0 + 28, y - 26)
+			return y - 26 - hint:GetStringHeight() - 10
+		end,
+		refresh = function()
+			cb:SetChecked(get() and true or false)
+		end,
+	})
+end
+
+-- A slider from min to max in steps, with a label showing the value (format(value)).
+function Page:Slider(label, min, max, step, get, set, format)
+	local fs = self.content:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+	local sl = CreateFrame("Slider", nil, self.content, "UISliderTemplate")
+	sl:SetSize(220, 16)
+	sl:SetMinMaxValues(min, max)
+	sl:SetValueStep(step)
+	sl:SetObeyStepOnDrag(true)
+	local quiet = false
+	sl:SetScript("OnValueChanged", function(_, value)
+		value = math.floor(value / step + 0.5) * step
+		fs:SetText(label .. ": " .. format(value))
+		if not quiet then
+			set(value)
+		end
+	end)
+	self:Add({
+		slider = sl, -- for tests
+		place = function(y)
+			fs:ClearAllPoints()
+			fs:SetPoint("TOPLEFT", X0, y)
+			sl:ClearAllPoints()
+			sl:SetPoint("TOPLEFT", X0 + 4, y - 20)
+			return y - 46
+		end,
+		refresh = function()
+			quiet = true
+			sl:SetValue(get())
+			fs:SetText(label .. ": " .. format(get()))
+			quiet = false
+		end,
+	})
+end
+
+-- A dropdown of choices: list() returns { { value, label } }, get() the current value.
+-- Falls back to a grey line when the client has no dropdown template.
+function Page:Dropdown(label, list, get, set, emptyText)
+	local fs = self.content:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+	fs:SetText(label)
+	local ok, dd = pcall(CreateFrame, "DropdownButton", nil, self.content, "WowStyle1DropdownTemplate")
+	if not ok or not dd or type(dd.SetupMenu) ~= "function" then
+		dd = nil
+	end
+	local none = self.content:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+	none:SetWidth(WIDE - 30)
+	none:SetJustifyH("LEFT")
+	local function Setup()
+		local entries = list()
+		none:SetText(#entries == 0 and emptyText or "")
+		if not dd then
+			return
+		end
+		dd:SetWidth(240)
+		-- The list is read again each time the menu opens (Pawn may finish loading later), and
+		-- a long list scrolls instead of filling the screen.
+		dd:SetupMenu(function(_, root)
+			if root.SetScrollMode then
+				root:SetScrollMode(300)
 			end
-			r = CreateFrame("Frame", nil, p.content)
-			r:SetSize(WIDE, 22)
-			r.icon = r:CreateTexture(nil, "ARTWORK")
-			r.icon:SetSize(18, 18)
-			r.icon:SetPoint("LEFT", 0, 0)
-			r.name = r:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-			r.name:SetPoint("LEFT", 24, 0)
-			r.name:SetWidth(260)
-			r.name:SetJustifyH("LEFT")
-			r.name:SetWordWrap(false)
-			r.was = r:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-			r.was:SetPoint("LEFT", 290, 0)
-			r.was:SetWidth(150)
-			r.was:SetJustifyH("LEFT")
-			r.remove = CreateFrame("Button", nil, r, "UIPanelButtonTemplate")
-			r.remove:SetSize(80, 20)
-			r.remove:SetPoint("LEFT", 450, 0)
-			r.remove:SetText("Remove")
-			r.remove:SetScript("OnClick", function()
-				local id = r.itemID
-				if id then
-					opts.map()[id] = nil
-					opts.changed()
-					p.refreshAll()
-				end
-			end)
-			rows[i] = r
+			for _, e in ipairs(list()) do
+				root:CreateRadio(e[2], function()
+					return get() == e[1]
+				end, function()
+					set(e[1])
+				end)
+			end
+		end)
+		if dd.GenerateMenu then
+			dd:GenerateMenu()
+		end
+	end
+	self:Add({
+		dropdown = dd, list = list, set = set, -- for tests
+		place = function(y)
+			fs:ClearAllPoints()
+			fs:SetPoint("TOPLEFT", X0, y - 6)
+			local x = X0 + 170
+			if dd then
+				dd:ClearAllPoints()
+				dd:SetPoint("TOPLEFT", x, y)
+			end
+			none:ClearAllPoints()
+			none:SetPoint("TOPLEFT", X0 + 4, y - 30)
+			local extra = none:GetText() ~= "" and (none:GetStringHeight() + 6) or 0
+			return y - 32 - extra
+		end,
+		refresh = Setup,
+	})
+end
+
+-- A row of buttons: defs = { { label, width, x, onClick }, ... }.
+function Page:Buttons(defs)
+	local row = {}
+	for _, d in ipairs(defs) do
+		local b = CreateFrame("Button", nil, self.content, "UIPanelButtonTemplate")
+		b:SetSize(d.width, 24)
+		b:SetText(d.label)
+		b:SetScript("OnClick", d.onClick)
+		row[#row + 1] = { b = b, x = d.x }
+	end
+	self:Add({
+		place = function(y)
+			for _, e in ipairs(row) do
+				e.b:ClearAllPoints()
+				e.b:SetPoint("TOPLEFT", X0 + e.x, y)
+			end
+			return y - 34
+		end,
+	})
+end
+
+-- A one-line text box. Enter calls apply(text), Escape puts back get().
+function Page:Edit(label, get, apply)
+	local fs = self.content:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+	fs:SetText(label)
+	local box = CreateFrame("EditBox", nil, self.content, "InputBoxTemplate")
+	box:SetSize(180, 20)
+	box:SetAutoFocus(false)
+	box:SetMaxLetters(24)
+	box:SetScript("OnEnterPressed", function(editBox)
+		apply(editBox:GetText() or "")
+		editBox:SetText(get())
+		editBox:ClearFocus()
+	end)
+	box:SetScript("OnEscapePressed", function(editBox)
+		editBox:SetText(get())
+		editBox:ClearFocus()
+	end)
+	self:Add({
+		place = function(y)
+			fs:ClearAllPoints()
+			fs:SetPoint("TOPLEFT", X0, y - 3)
+			box:ClearAllPoints()
+			box:SetPoint("TOPLEFT", X0 + 90, y)
+			return y - 30
+		end,
+		refresh = function()
+			if not box:HasFocus() then
+				box:SetText(get())
+			end
+		end,
+	})
+end
+
+-- The waypoint key picker. Left-click, then press a key (or a combo like Alt + W, or a
+-- modifier on its own, or a modifier + mouse click). Escape cancels, a bare right-click clears.
+function Page:KeyPicker(help)
+	local W = ns.Waypoint
+	local b = CreateFrame("Button", nil, self.content, "UIPanelButtonTemplate")
+	b:SetSize(220, 24)
+	b:RegisterForClicks("LeftButtonUp", "RightButtonUp", "MiddleButtonUp")
+	local hint = self.content:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+	hint:SetWidth(WIDE - 30)
+	hint:SetJustifyH("LEFT")
+	hint:SetText(help)
+	local capturing, modifier = false, nil
+	local function Show()
+		if capturing then
+			b:SetText(modifier and (W.Label(modifier) .. " + ...") or "Press a key...")
+		else
+			b:SetText("Waypoint key: " .. W.Label(ns.db.wayKey))
+		end
+	end
+	local function Stop()
+		capturing, modifier = false, nil
+		b:EnableKeyboard(false)
+		Show()
+	end
+	local function Save(combo)
+		ns.db.wayKey = combo
+		Stop()
+		ns.Print("Waypoint key: " .. W.Label(combo) .. ". Hover an item and press it.")
+	end
+	b:SetScript("OnClick", function(_, button)
+		-- While capturing, a click with a modifier held is the key ("Alt + Left click").
+		local click = capturing and W.ClickCombo(button)
+		if click then
+			Save(click)
+			return
+		end
+		if button == "RightButton" then
+			ns.db.wayKey = nil
+			Stop()
+			return
+		end
+		if capturing or button ~= "LeftButton" then
+			return
+		end
+		if ns.InCombat() then
+			ns.Print("Set the waypoint key after combat.")
+			return
+		end
+		capturing, modifier = true, nil
+		b:EnableKeyboard(true)
+		-- The key pressed next is for this picker, not the game.
+		-- restricted-ok: out of combat (checked above), from the player's click.
+		b:SetPropagateKeyboardInput(false)
+		Show()
+	end)
+	b:SetScript("OnKeyDown", function(_, key)
+		if not capturing then
+			return
+		end
+		if key == "ESCAPE" then
+			Stop()
+		elseif W.MODIFIERS[key] then
+			modifier = W.MODIFIERS[key]
+			Show()
+		elseif not W.REFUSED[key] then
+			Save(W.Combo(key))
+		end
+	end)
+	-- A modifier pressed and let go on its own is the key itself ("Alt").
+	b:SetScript("OnKeyUp", function(_, key)
+		if capturing and modifier and W.MODIFIERS[key] == modifier then
+			Save(modifier)
+		end
+	end)
+	b:SetScript("OnHide", Stop)
+	-- Setting a key script turns keyboard input on, and a frame that takes keys without passing
+	-- them on blocks the whole keyboard. The picker only listens after a click.
+	Stop()
+	self:Add({
+		place = function(y)
+			b:ClearAllPoints()
+			b:SetPoint("TOPLEFT", X0, y)
+			hint:ClearAllPoints()
+			hint:SetPoint("TOPLEFT", X0 + 4, y - 28)
+			return y - 28 - hint:GetStringHeight() - 10
+		end,
+		refresh = Show,
+	})
+end
+
+-- A list of items with a Remove button each and a Clear all button (two clicks within a few
+-- seconds, so one stray click cannot wipe the list). opts: map() -> { [itemID] = entry },
+-- name(id, entry), note(entry) -> grey text or nil, summary(n) -> text, changed().
+function Page:ItemList(opts)
+	local p = self
+	local summary = p:Text("GameFontHighlight", "")
+	local rows, ids = {}, {}
+	local function Row(i)
+		local r = rows[i]
+		if r then
 			return r
 		end
-		local clearAll = CreateFrame("Button", nil, p.content, "UIPanelButtonTemplate")
-		clearAll:SetSize(110, 22)
-		clearAll:SetText("Clear all")
-		clearAll:SetScript("OnClick", function(self)
-			if not self.armed then
-				self.armed = true
-				self:SetText("Click again")
-				C_Timer.After(3, function()
-					self.armed = nil
-					self:SetText("Clear all")
-				end)
-				return
+		r = CreateFrame("Frame", nil, p.content)
+		r:SetSize(WIDE, 22)
+		r.icon = r:CreateTexture(nil, "ARTWORK")
+		r.icon:SetSize(18, 18)
+		r.icon:SetPoint("LEFT", 0, 0)
+		r.name = r:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+		r.name:SetPoint("LEFT", 24, 0)
+		r.name:SetWidth(260)
+		r.name:SetJustifyH("LEFT")
+		r.name:SetWordWrap(false)
+		r.was = r:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+		r.was:SetPoint("LEFT", 290, 0)
+		r.was:SetWidth(150)
+		r.was:SetJustifyH("LEFT")
+		r.remove = CreateFrame("Button", nil, r, "UIPanelButtonTemplate")
+		r.remove:SetSize(80, 20)
+		r.remove:SetPoint("LEFT", 450, 0)
+		r.remove:SetText("Remove")
+		r.remove:SetScript("OnClick", function()
+			local id = r.itemID
+			if id then
+				opts.map()[id] = nil
+				opts.changed()
+				p:RefreshAll()
 			end
-			self.armed = nil
-			self:SetText("Clear all")
-			wipe(opts.map())
-			opts.changed()
-			p.refreshAll()
 		end)
-		p.add({
-			refresh = function()
-				local map = opts.map()
-				wipe(ids)
-				for id in pairs(map) do
-					ids[#ids + 1] = id
-				end
-				table.sort(ids, function(a, b)
-					return opts.name(a, map[a]) < opts.name(b, map[b])
-				end)
-				summary.fs:SetText(opts.summary(#ids))
-				for i, id in ipairs(ids) do
-					local r = row(i)
-					r.itemID = id
-					r.name:SetText(ns.EscapeText(opts.name(id, map[id])))
-					local C = C_Item
-					local icon = type(C) == "table" and type(C.GetItemIconByID) == "function"
-						and select(2, pcall(C.GetItemIconByID, id))
-					r.icon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
-					r.was:SetText(opts.note and opts.note(map[id]) or "")
-				end
-				for i = #ids + 1, #rows do
-					rows[i]:Hide()
-					rows[i].itemID = nil
-				end
-			end,
-			place = function(y)
-				for i = 1, #ids do
-					local r = rows[i]
-					r:ClearAllPoints()
-					r:SetPoint("TOPLEFT", X0 + 4, y)
-					r:Show()
-					y = y - 24
-				end
-				if #ids > 0 then
-					clearAll:ClearAllPoints()
-					clearAll:SetPoint("TOPLEFT", X0, y - 4)
-					clearAll:Show()
-					y = y - 34
-				else
-					clearAll:Hide()
-				end
-				return y
-			end,
-		})
-		return rows
+		rows[i] = r
+		return r
 	end
+	local clearAll = CreateFrame("Button", nil, p.content, "UIPanelButtonTemplate")
+	clearAll:SetSize(110, 22)
+	clearAll:SetText("Clear all")
+	clearAll:SetScript("OnClick", function(button)
+		if not button.armed then
+			button.armed = true
+			button:SetText("Click again")
+			C_Timer.After(3, function()
+				button.armed = nil
+				button:SetText("Clear all")
+			end)
+			return
+		end
+		button.armed = nil
+		button:SetText("Clear all")
+		wipe(opts.map())
+		opts.changed()
+		p:RefreshAll()
+	end)
+	p:Add({
+		refresh = function()
+			local map = opts.map()
+			wipe(ids)
+			for id in pairs(map) do
+				ids[#ids + 1] = id
+			end
+			table.sort(ids, function(a, b)
+				return opts.name(a, map[a]) < opts.name(b, map[b])
+			end)
+			summary.fs:SetText(opts.summary(#ids))
+			for i, id in ipairs(ids) do
+				local r = Row(i)
+				r.itemID = id
+				r.name:SetText(ns.EscapeText(opts.name(id, map[id])))
+				local C = C_Item
+				local icon = type(C) == "table" and type(C.GetItemIconByID) == "function"
+					and select(2, pcall(C.GetItemIconByID, id))
+				r.icon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+				r.was:SetText(opts.note and opts.note(map[id]) or "")
+			end
+			for i = #ids + 1, #rows do
+				rows[i]:Hide()
+				rows[i].itemID = nil
+			end
+		end,
+		place = function(y)
+			for i = 1, #ids do
+				local r = rows[i]
+				r:ClearAllPoints()
+				r:SetPoint("TOPLEFT", X0 + 4, y)
+				r:Show()
+				y = y - 24
+			end
+			if #ids > 0 then
+				clearAll:ClearAllPoints()
+				clearAll:SetPoint("TOPLEFT", X0, y - 4)
+				clearAll:Show()
+				y = y - 34
+			else
+				clearAll:Hide()
+			end
+			return y
+		end,
+	})
+	return rows
+end
 
-	local function ItemName(id, name)
-		local facts = not name and ns.Compat.ItemFacts(id)
-		return name or (facts and facts.name) or ("item " .. id)
+-- ----------------------------------------------------------------- page content
+
+-- An item's name: the one given, else the client's, else "item 12345".
+local function ItemName(id, name)
+	local facts = not name and ns.Compat.ItemFacts(id)
+	return name or (facts and facts.name) or ("item " .. id)
+end
+
+local function AddIntro(page)
+	page:Title("BagsNasty")
+	page:Text("GameFontHighlight", "Which quest items to keep, which to dump. Hover over an item to see details "
+		.. "and turn in information.")
+end
+
+local function AddTooltips(page)
+	page:Header("Tooltips")
+	page:Toggle("tooltips", "Show verdicts on item tooltips",
+		"Adds the verdict, the reason, the quest, and who takes the item in and where, at the bottom of the tooltip.")
+	page:Toggle("hideQuestieItems", "Hide Questie's quest lines on item tooltips",
+		"Questie adds the quest name and progress to item tooltips, which repeats BagsNasty's lines. "
+			.. "Questie's NPC and object tooltips are not affected. Only applies while verdicts show on tooltips.")
+end
+
+local function AddBags(page)
+	local function Repaint()
+		ns.Overlay.Refresh()
 	end
+	page:Header("Bags")
+	page:Toggle("bagIcons", "Mark Sell and Trash items on their bag slot",
+		"A small coin (Sell) or red X (Trash) on the item's slot, in the game's bags, EllesmereUI Bags "
+			.. "and Baganator. Keep, Use and Maybe get no mark.", Repaint)
+	page:Toggle("zoneIcons", "Mark items you can turn in in this zone",
+		"A yellow ? on the item's slot when you can hand it in right now to an NPC in the zone you are in: "
+			.. "its quest is complete in your log, or it is a delivery like a library book. Changes as you travel.",
+		Repaint)
+	page:Toggle("openAtVendor", "Open the verdict list at vendors",
+		"When you talk to a vendor and have something to sell, the verdict list opens beside it. "
+			.. "Right-click a Sell row to sell it.")
+end
 
-	header("Always keep")
-	-- One row per marked item: icon, name, what Bags Nasty said before, and a Remove button.
-	Options.markRows = itemList({ -- for tests
+-- One row per marked item: icon, name, what BagsNasty said before, and a Remove button.
+local function AddAlwaysKeep(page)
+	page:Header("Always keep")
+	Options.markRows = page:ItemList({ -- for tests
 		map = ns.Assess.Marks,
 		name = function(id, m)
 			return ItemName(id, m.name)
@@ -591,30 +593,30 @@ function Options.Create()
 		end,
 		changed = Options.AfterUnmark,
 	})
+end
 
-	header("Verdicts")
-	check("Low level quests read Maybe",
+local function AddVerdicts(page)
+	page:Header("Verdicts")
+	page:Check("Low level quests read Maybe",
 		"Items for quests that are grey in your quest log read Maybe instead of Keep. Off: they stay Keep.",
 		function()
-			return (tonumber(db.outleveledThreshold) or 0) > 0
+			return (tonumber(ns.db.outleveledThreshold) or 0) > 0
 		end,
 		function(v)
-			db.outleveledThreshold = v and 10 or 0
+			ns.db.outleveledThreshold = v and ns.DEFAULTS.outleveledThreshold or 0
 			ns.RequestScan("options")
 		end)
-	check("Suggest Sell on auction",
+	page:Toggle("auction", "Suggest Sell on auction",
 		"Uses Auctionator's recent prices (3 days or newer) to say \"Sell on auction\" when it pays clearly "
 			.. "more than a vendor. Off: Sell always says vendor.",
 		function()
-			return db.auction ~= false
-		end,
-		function(v)
-			db.auction = v
 			ns.RequestScan("options")
 		end)
+end
 
-	header("Waypoint")
-	keyPicker("Hover a quest item and press this key to set a waypoint on the NPC who takes it in (or the "
+local function AddWaypoint(page)
+	page:Header("Waypoint")
+	page:KeyPicker("Hover a quest item and press this key to set a waypoint on the NPC who takes it in (or the "
 		.. "creature it summons). Uses TomTom if you have it, otherwise the game's map pin.\n"
 		.. "The key only does this while an item tooltip is showing, out of combat. The rest of the time "
 		.. "it does its normal job, so even W is safe to use.\n"
@@ -622,12 +624,14 @@ function Options.Create()
 		.. "click like Alt + Left click. Escape cancels. Right-click to clear it.\n"
 		.. "A click still does its usual job too (Shift + Left click links the item in chat), so Alt is "
 		.. "the safest modifier for clicks.")
+end
 
-	header("Spec names")
-	text("GameFontDisableSmall", "Forever does not tell addons what your two spec slots are. Name them so "
+local function AddSpecNames(page)
+	page:Header("Spec names")
+	page:Text("GameFontDisableSmall", "Forever does not tell addons what your two spec slots are. Name them so "
 		.. "BagsNasty can mention them. Press Enter to save.")
 	for slot = 1, 2 do
-		edit(("Spec %d"):format(slot),
+		page:Edit(("Spec %d"):format(slot),
 			function()
 				return ns.SpecName(slot, ns.snapshot) or ""
 			end,
@@ -636,20 +640,24 @@ function Options.Create()
 				ns.Commands.Spec(("%d %s"):format(slot, value ~= "" and value or "clear"))
 			end)
 	end
+end
 
-	header("Minimap")
-	check("Show the minimap button",
+local function AddMinimap(page)
+	page:Header("Minimap")
+	page:Check("Show the minimap button",
 		"Left-click opens this panel, right-click shows your verdict list. Drag it around the minimap.",
 		function()
-			return not db.minimapHide
+			return not ns.db.minimapHide
 		end,
 		function(v)
-			db.minimapHide = not v
+			ns.db.minimapHide = not v
 			Options.UpdateMinimap()
 		end)
+end
 
-	header("Tools")
-	buttons({
+local function AddTools(page)
+	page:Header("Tools")
+	page:Buttons({
 		{ label = "Welcome tour", width = 130, x = 0, onClick = function()
 			ns.Welcome.Show()
 		end },
@@ -657,13 +665,13 @@ function Options.Create()
 			ns.Report.Show()
 		end },
 	})
-	buttons({
+	page:Buttons({
 		{ label = "Verdict list", width = 130, x = 0, onClick = function()
 			ns.Verdicts.Show()
 		end },
 		{ label = "Rescan bags", width = 130, x = 140, onClick = function()
 			ns.ScanNow("options")
-			page.refreshAll()
+			page:RefreshAll()
 		end },
 		{ label = "Diagnostics", width = 130, x = 280, onClick = function()
 			ns.Commands.Diag()
@@ -672,14 +680,16 @@ function Options.Create()
 			ns.Commands.Export()
 		end },
 	})
-	text("GameFontDisableSmall", "Report an item: a short report on the last item you hovered, to paste "
+	page:Text("GameFontDisableSmall", "Report an item: a short report on the last item you hovered, to paste "
 		.. "into a GitHub issue when a verdict is wrong. "
 		.. "Verdict list: a table of every item BagsNasty judged, most urgent first. "
 		.. "Export as text: every verdict, then your bags, bank and quests, as text you can copy. "
 		.. "Diagnostics: what the game and your other addons report, for bug reports.")
+end
 
-	header("Commands")
-	text("GameFontHighlight",
+local function AddCommands(page)
+	page:Header("Commands")
+	page:Text("GameFontHighlight",
 		"/bn    Summary of your bags, quest log and verdicts\n"
 		.. "/bn options    Open this panel\n"
 		.. "/bn list    The verdict list\n"
@@ -694,88 +704,71 @@ function Options.Create()
 		.. "/bn minimap    Show or hide the minimap button\n"
 		.. "/bn diag    What the game and your other addons report, for bug reports\n"
 		.. "/bn help    All commands in chat")
+end
 
-	header("Status")
-	local status = text("GameFontNormal", "")
+local function AddStatus(page)
+	page:Header("Status")
+	local status = page:Text("GameFontNormal", "")
 	status.refresh = function()
 		status.fs:SetText(table.concat(Options.StatusLines(), "\n"))
 	end
+end
 
-	local main = page
-	local category = S.RegisterCanvasLayoutCategory(main.panel, main.panel.name)
-	S.RegisterAddOnCategory(category)
-	Options.category = category
+-- Pack Yer Bags page.
 
-	-- Pack Yer Bags gets its own page under Bags Nasty in the AddOns list.
-	page = NewPage("PackYerBags")
-	title(ns.Pack.NAME)
-	text("GameFontDisableSmall", "Bags full? Swap your cheapest junk for the loot. Nothing is deleted until you "
+local function AddPackSwap(page)
+	page:Title(ns.Pack.NAME)
+	page:Text("GameFontDisableSmall", "Bags full? Swap your cheapest junk for the loot. Nothing is deleted until you "
 		.. "press Delete & Loot.")
-	check("Offer a swap when your bags are full",
+	page:Toggle("pack", "Offer a swap when your bags are full",
 		"Offers only grey items and items marked Sell or Trash.",
-		function()
-			return db.pack ~= false
-		end,
 		function(v)
-			db.pack = v
 			if not v then
 				ns.Pack.Close()
 			end
 		end)
-	check("Include white trade goods",
-		"Cloth, herbs, ore, leather. Never ones that still give you skill points.",
-		function()
-			return db.packTradeGoods == true
-		end,
-		function(v)
-			db.packTradeGoods = v
-		end)
-	check("Also for quest rewards, mail and purchases",
-		"Frees one slot, then you try again.",
-		function()
-			return db.packMakeRoom ~= false
-		end,
-		function(v)
-			db.packMakeRoom = v
-		end)
+	page:Toggle("packTradeGoods", "Include white trade goods",
+		"Cloth, herbs, ore, leather. Never ones that still give you skill points.")
+	page:Toggle("packMakeRoom", "Also for quest rewards, mail and purchases",
+		"Frees one slot, then you try again.")
+end
 
-	header("Gear upgrades (Pawn)")
-	check("Mark gear upgrades",
-		"Upgrades on your scales always get a swap picked.",
-		function()
-			return db.packUpgrades ~= false
-		end,
-		function(v)
-			db.packUpgrades = v
-		end)
-	local function scaleList(optional)
-		return function()
-			local out = {}
-			local scales = ns.Pack.PawnScales()
-			if #scales == 0 then
-				return out
-			end
-			out[1] = { "", optional and "None" or "Pawn's visible scales" }
-			for _, sc in ipairs(scales) do
-				out[#out + 1] = { sc.name, sc.label }
-			end
+-- The choices for a Pawn scale menu: { { value, label } }, empty without Pawn. optional: the
+-- first choice is "None" rather than "all visible scales".
+local function ScaleList(optional)
+	return function()
+		local out = {}
+		local scales = ns.Pack.PawnScales()
+		if #scales == 0 then
 			return out
 		end
+		out[1] = { "", optional and "None" or "Pawn's visible scales" }
+		for _, sc in ipairs(scales) do
+			out[#out + 1] = { sc.name, sc.label }
+		end
+		return out
 	end
-	local NO_PAWN = "Needs Pawn."
-	dropdown("Scale 1", scaleList(false), function()
-		return db.packPawn1 or ""
-	end, function(v)
-		db.packPawn1 = v ~= "" and v or nil
-	end, NO_PAWN)
-	dropdown("Scale 2 (optional)", scaleList(true), function()
-		return db.packPawn2 or ""
-	end, function(v)
-		db.packPawn2 = v ~= "" and v or nil
-	end, "")
+end
 
-	header("Window")
-	slider("Window size", 50, 150, 5,
+-- A Pawn scale menu saved as ns.db[key] (nil for the first, empty choice).
+local function ScaleMenu(page, label, key, optional, emptyText)
+	page:Dropdown(label, ScaleList(optional), function()
+		return ns.db[key] or ""
+	end, function(v)
+		ns.db[key] = v ~= "" and v or nil
+	end, emptyText)
+end
+
+local function AddPackUpgrades(page)
+	page:Header("Gear upgrades (Pawn)")
+	page:Toggle("packUpgrades", "Mark gear upgrades", "Upgrades on your scales always get a swap picked.")
+	ScaleMenu(page, "Scale 1", "packPawn1", false, "Needs Pawn.")
+	ScaleMenu(page, "Scale 2 (optional)", "packPawn2", true, "")
+end
+
+local function AddPackWindow(page)
+	page:Header("Window")
+	page:Slider("Window size", 50, 150, 5,
 		function()
 			return math.floor(ns.Pack.Scale() * 100 + 0.5)
 		end,
@@ -785,14 +778,14 @@ function Options.Create()
 		function(v)
 			return v .. "%"
 		end)
-	buttons({
+	page:Buttons({
 		{ label = "Preview the window", width = 170, x = 0, onClick = function()
 			ns.Pack.Preview()
 		end },
 	})
-	text("GameFontDisableSmall", "Ctrl + mouse wheel on the window also resizes it. Key binding: Key Bindings > "
+	page:Text("GameFontDisableSmall", "Ctrl + mouse wheel on the window also resizes it. Key binding: Key Bindings > "
 		.. "AddOns > BagsNasty.")
-	Options.neverRows = itemList({ -- for tests
+	Options.neverRows = page:ItemList({ -- for tests
 		map = ns.Pack.Never,
 		name = function(id, name)
 			return ItemName(id, type(name) == "string" and name or nil)
@@ -804,15 +797,41 @@ function Options.Create()
 		end,
 		changed = function() end,
 	})
+end
 
+-- ----------------------------------------------------------------- registration
+
+-- Builds both pages and registers them with the game's settings window (BagsNasty, with Pack
+-- Yer Bags under it). Returns false on a client without the Settings API.
+function Options.Create()
+	local S = SettingsAPI()
+	if not S then
+		return false
+	end
+	pages = {}
+
+	local main = NewPage("BagsNasty")
+	for _, add in ipairs({ AddIntro, AddTooltips, AddBags, AddAlwaysKeep, AddVerdicts, AddWaypoint, AddSpecNames,
+		AddMinimap, AddTools, AddCommands, AddStatus }) do
+		add(main)
+	end
+	local category = S.RegisterCanvasLayoutCategory(main.panel, main.panel.name)
+	S.RegisterAddOnCategory(category)
+	Options.category = category
+
+	local pack = NewPage("PackYerBags")
+	AddPackSwap(pack)
+	AddPackUpgrades(pack)
+	AddPackWindow(pack)
 	if type(S.RegisterCanvasLayoutSubcategory) == "function" then
-		Options.packCategory = S.RegisterCanvasLayoutSubcategory(category, page.panel, page.panel.name)
+		Options.packCategory = S.RegisterCanvasLayoutSubcategory(category, pack.panel, pack.panel.name)
 	end
 
+	-- Reloads whichever page is showing (after a slash command changes a setting).
 	Options.refresh = function()
 		for _, pg in ipairs(pages) do
 			if pg.panel:IsVisible() then
-				pg.refreshAll()
+				pg:RefreshAll()
 			end
 		end
 	end
