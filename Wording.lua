@@ -162,7 +162,7 @@ local SENTENCES = {
 		return Assess.UNKNOWN_TEXT
 	end,
 	QUEST_READ_ONLY = function()
-		return "Something to read. No quest we know uses it."
+		return "Something to read. No known quest uses it."
 	end,
 	HAND_NOTE = function(result)
 		local text = result.handNote or ""
