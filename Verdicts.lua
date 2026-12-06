@@ -523,7 +523,9 @@ function Verdicts.OnMerchantShow()
 	if not frame then
 		BuildFrame()
 	end
-	Verdicts.Collapsed().VENDOR = nil
+	-- Popped up to sell: Sell open, Keep and Maybe folded away.
+	local collapsed = Verdicts.Collapsed()
+	collapsed.VENDOR, collapsed.KEEP, collapsed.REVIEW = nil, true, true
 	frame.atVendor = true
 	frame.openedByVendor = true
 	local merchant = _G.MerchantFrame
