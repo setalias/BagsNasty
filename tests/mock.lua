@@ -370,6 +370,87 @@ local function Install(state)
 		end,
 	}
 
+	-- Item ids that stay the same while the item exists: "guid:<bag>:<slot>:<itemID>".
+	local function GuidAt(bag, slot)
+		local s = Slot(bag, slot)
+		return s and (s.guid or ("guid:%d:%d:%d"):format(bag, slot, s.itemID)) or nil
+	end
+	_G.ItemLocation = {
+		CreateFromBagAndSlot = function(_, bag, slot)
+			return { bag = bag, slot = slot }
+		end,
+	}
+	C_Item.GetItemGUID = function(loc)
+		return GuidAt(loc.bag, loc.slot)
+	end
+	C_Item.IsItemGUIDInInventory = function(guid)
+		for bag, b in pairs(state.bags) do
+			for slot in pairs(b.slots) do
+				if GuidAt(bag, slot) == guid then
+					return true
+				end
+			end
+		end
+		return false
+	end
+	-- state.blockDelete: the game ignores the delete (as a blocked call would).
+	Mock.deleted = {}
+	C_Item.DeleteItem = function(guid) -- restricted-ok: mock
+		Mock.deleted[#Mock.deleted + 1] = guid
+		if state.blockDelete then
+			return
+		end
+		for bag, b in pairs(state.bags) do
+			for slot in pairs(b.slots) do
+				if GuidAt(bag, slot) == guid then
+					b.slots[slot] = nil
+					return
+				end
+			end
+		end
+	end
+	C_Item.GetItemFamily = function(id)
+		local i = state.items[id]
+		return i and i.family or 0
+	end
+	-- Lua 5.1 has no bit library; the game does.
+	_G.bit = { band = function(a, b)
+		local r, p = 0, 1
+		while a > 0 and b > 0 do
+			if a % 2 == 1 and b % 2 == 1 then
+				r = r + p
+			end
+			a, b, p = math.floor(a / 2), math.floor(b / 2), p * 2
+		end
+		return r
+	end }
+
+	-- The loot window: state.loot = { { itemID = n, count = n }, ... } (nil entries are taken).
+	_G.ERR_INV_FULL = "Inventory is full."
+	Mock.looted = {}
+	_G.GetNumLootItems = function()
+		return state.loot and table.maxn(state.loot) or 0
+	end
+	_G.GetLootSlotLink = function(slot)
+		local l = state.loot and state.loot[slot]
+		local item = l and state.items[l.itemID]
+		return l and ("|cff9d9d9d|Hitem:" .. l.itemID .. "::::::::|h[" .. tostring(item and item.name) .. "]|h|r") or nil
+	end
+	_G.GetLootSlotInfo = function(slot)
+		local l = state.loot and state.loot[slot]
+		local item = l and state.items[l.itemID]
+		if not l then
+			return nil
+		end
+		return 134400, item and item.name, l.count or 1, nil, item and item.quality
+	end
+	_G.LootSlot = function(slot)
+		Mock.looted[#Mock.looted + 1] = slot
+		if state.loot then
+			state.loot[slot] = nil
+		end
+	end
+
 	_G.C_QuestLog = {
 		GetNumQuestLogEntries = Maybe(state, "C_QuestLog.GetNumQuestLogEntries", function()
 			return #state.quests, #state.quests

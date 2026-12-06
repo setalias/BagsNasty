@@ -85,6 +85,8 @@ local DEFAULTS = {
 	bagIcons = true, -- coin / cross on the bag slot of Sell and Trash items
 	zoneIcons = true, -- "?" on the bag slot when the item's turn-in NPC is in this zone
 	openAtVendor = true, -- open the verdict list beside a vendor when there is something to sell
+	pack = true, -- Pack Yer Bags: offer a swap when bags are full while looting
+	packTradeGoods = false, -- Pack Yer Bags may also offer white trade goods
 }
 
 -- Fills in missing settings. A database from a newer or unknown format is set aside (kept under
@@ -252,7 +254,7 @@ ns.On("PLAYER_LOGIN", function()
 	ns.InitDB()
 	ns.Options.Setup()
 	ns.Waypoint.Setup()
-	for _, module in ipairs({ ns.Overlay, ns.Verdicts, ns.Welcome }) do
+	for _, module in ipairs({ ns.Overlay, ns.Verdicts, ns.Welcome, ns.Pack }) do
 		local ok, err = pcall(module.Setup)
 		if not ok then
 			ns.lastError = "setup: " .. tostring(err)

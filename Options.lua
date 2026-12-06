@@ -338,115 +338,175 @@ function Options.Create()
 			db.openAtVendor = v
 		end)
 
-	header("Always keep")
-	local marksText = text("GameFontHighlight", "")
-	-- One row per marked item: icon, name, what Bags Nasty said before, and a Remove button.
-	local markRows, markIDs = {}, {}
-	Options.markRows = markRows -- for tests
-	local function markRow(i)
-		local row = markRows[i]
-		if row then
-			return row
-		end
-		row = CreateFrame("Frame", nil, content)
-		row:SetSize(WIDE, 22)
-		row.icon = row:CreateTexture(nil, "ARTWORK")
-		row.icon:SetSize(18, 18)
-		row.icon:SetPoint("LEFT", 0, 0)
-		row.name = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-		row.name:SetPoint("LEFT", 24, 0)
-		row.name:SetWidth(260)
-		row.name:SetJustifyH("LEFT")
-		row.name:SetWordWrap(false)
-		row.was = row:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-		row.was:SetPoint("LEFT", 290, 0)
-		row.was:SetWidth(150)
-		row.was:SetJustifyH("LEFT")
-		row.remove = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
-		row.remove:SetSize(80, 20)
-		row.remove:SetPoint("LEFT", 450, 0)
-		row.remove:SetText("Remove")
-		row.remove:SetScript("OnClick", function()
-			local id = row.itemID
-			if id then
-				ns.Assess.Marks()[id] = nil
-				Options.AfterUnmark()
-				refreshAll()
+	-- A list of items with a Remove button each and a Clear all button (two clicks within a few
+	-- seconds, so one stray click cannot wipe the list). opts: map() -> { [itemID] = entry },
+	-- name(id, entry), note(entry) -> grey text or nil, summary(n) -> text, changed().
+	local function itemList(opts)
+		local summary = text("GameFontHighlight", "")
+		local rows, ids = {}, {}
+		local function row(i)
+			local r = rows[i]
+			if r then
+				return r
 			end
+			r = CreateFrame("Frame", nil, content)
+			r:SetSize(WIDE, 22)
+			r.icon = r:CreateTexture(nil, "ARTWORK")
+			r.icon:SetSize(18, 18)
+			r.icon:SetPoint("LEFT", 0, 0)
+			r.name = r:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+			r.name:SetPoint("LEFT", 24, 0)
+			r.name:SetWidth(260)
+			r.name:SetJustifyH("LEFT")
+			r.name:SetWordWrap(false)
+			r.was = r:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+			r.was:SetPoint("LEFT", 290, 0)
+			r.was:SetWidth(150)
+			r.was:SetJustifyH("LEFT")
+			r.remove = CreateFrame("Button", nil, r, "UIPanelButtonTemplate")
+			r.remove:SetSize(80, 20)
+			r.remove:SetPoint("LEFT", 450, 0)
+			r.remove:SetText("Remove")
+			r.remove:SetScript("OnClick", function()
+				local id = r.itemID
+				if id then
+					opts.map()[id] = nil
+					opts.changed()
+					refreshAll()
+				end
+			end)
+			rows[i] = r
+			return r
+		end
+		local clearAll = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
+		clearAll:SetSize(110, 22)
+		clearAll:SetText("Clear all")
+		clearAll:SetScript("OnClick", function(self)
+			if not self.armed then
+				self.armed = true
+				self:SetText("Click again")
+				C_Timer.After(3, function()
+					self.armed = nil
+					self:SetText("Clear all")
+				end)
+				return
+			end
+			self.armed = nil
+			self:SetText("Clear all")
+			wipe(opts.map())
+			opts.changed()
+			refreshAll()
 		end)
-		markRows[i] = row
-		return row
+		add({
+			refresh = function()
+				local map = opts.map()
+				wipe(ids)
+				for id in pairs(map) do
+					ids[#ids + 1] = id
+				end
+				table.sort(ids, function(a, b)
+					return opts.name(a, map[a]) < opts.name(b, map[b])
+				end)
+				summary.fs:SetText(opts.summary(#ids))
+				for i, id in ipairs(ids) do
+					local r = row(i)
+					r.itemID = id
+					r.name:SetText(ns.EscapeText(opts.name(id, map[id])))
+					local C = C_Item
+					local icon = type(C) == "table" and type(C.GetItemIconByID) == "function"
+						and select(2, pcall(C.GetItemIconByID, id))
+					r.icon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+					r.was:SetText(opts.note and opts.note(map[id]) or "")
+				end
+				for i = #ids + 1, #rows do
+					rows[i]:Hide()
+					rows[i].itemID = nil
+				end
+			end,
+			place = function(y)
+				for i = 1, #ids do
+					local r = rows[i]
+					r:ClearAllPoints()
+					r:SetPoint("TOPLEFT", X0 + 4, y)
+					r:Show()
+					y = y - 24
+				end
+				if #ids > 0 then
+					clearAll:ClearAllPoints()
+					clearAll:SetPoint("TOPLEFT", X0, y - 4)
+					clearAll:Show()
+					y = y - 34
+				else
+					clearAll:Hide()
+				end
+				return y
+			end,
+		})
+		return rows
 	end
-	local clearAll = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
-	clearAll:SetSize(110, 22)
-	clearAll:SetText("Clear all")
-	-- Two clicks within a few seconds, so one stray click cannot wipe the list.
-	clearAll:SetScript("OnClick", function(self)
-		if not self.armed then
-			self.armed = true
-			self:SetText("Click again")
-			C_Timer.After(3, function()
-				self.armed = nil
-				self:SetText("Clear all")
-			end)
-			return
-		end
-		self.armed = nil
-		self:SetText("Clear all")
-		wipe(ns.Assess.Marks())
-		Options.AfterUnmark()
-		refreshAll()
-	end)
-	add({
-		refresh = function()
-			local marks = ns.Assess.Marks()
-			wipe(markIDs)
-			for id in pairs(marks) do
-				markIDs[#markIDs + 1] = id
-			end
-			table.sort(markIDs, function(a, b)
-				return (marks[a].name or "") < (marks[b].name or "")
-			end)
-			local n = #markIDs
-			marksText.fs:SetText(n == 0
+
+	local function ItemName(id, name)
+		local facts = not name and ns.Compat.ItemFacts(id)
+		return name or (facts and facts.name) or ("item " .. id)
+	end
+
+	header("Always keep")
+	-- One row per marked item: icon, name, what Bags Nasty said before, and a Remove button.
+	Options.markRows = itemList({ -- for tests
+		map = ns.Assess.Marks,
+		name = function(id, m)
+			return ItemName(id, m.name)
+		end,
+		note = function(m)
+			return m.was and ("Bags Nasty said " .. (ns.Assess.LABELS[m.was] or m.was)) or nil
+		end,
+		summary = function(n)
+			return n == 0
 				and "Nothing marked. Right-click an item in the verdict list, or hover it and type /bn keep, "
 					.. "to always keep it."
 				or ("%d %s marked to always keep, even if Bags Nasty says otherwise. Remove one to let Bags "
-					.. "Nasty judge it again."):format(n, n == 1 and "item" or "items"))
-			for i, id in ipairs(markIDs) do
-				local m, row = marks[id], markRow(i)
-				local facts = not m.name and ns.Compat.ItemFacts(id)
-				row.itemID = id
-				row.name:SetText(ns.EscapeText(m.name or (facts and facts.name) or ("item " .. id)))
-				local C = C_Item
-				local icon = type(C) == "table" and type(C.GetItemIconByID) == "function"
-					and select(2, pcall(C.GetItemIconByID, id))
-				row.icon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
-				row.was:SetText(m.was and ("Bags Nasty said " .. (ns.Assess.LABELS[m.was] or m.was)) or "")
-			end
-			for i = n + 1, #markRows do
-				markRows[i]:Hide()
-				markRows[i].itemID = nil
-			end
+					.. "Nasty judge it again."):format(n, n == 1 and "item" or "items")
 		end,
-		place = function(y)
-			for i = 1, #markIDs do
-				local row = markRows[i]
-				row:ClearAllPoints()
-				row:SetPoint("TOPLEFT", X0 + 4, y)
-				row:Show()
-				y = y - 24
-			end
-			if #markIDs > 0 then
-				clearAll:ClearAllPoints()
-				clearAll:SetPoint("TOPLEFT", X0, y - 4)
-				clearAll:Show()
-				y = y - 34
-			else
-				clearAll:Hide()
-			end
-			return y
+		changed = Options.AfterUnmark,
+	})
+
+	header(ns.Pack.NAME)
+	text("GameFontDisableSmall", "When your bags are full and you try to loot, a window offers the cheapest "
+		.. "junk in your bags that is worth less than the loot. Pick one and press Delete + loot, or Cancel to "
+		.. "leave the loot. Nothing is ever deleted without that button. Values are the vendor price or a "
+		.. "recent Auctionator price, whichever is higher.")
+	check("Offer a swap when your bags are full",
+		"Only grey items, and items Bags Nasty says to Sell or Trash, are offered. Never gear (unless grey), "
+			.. "bags, gems, recipes, keys, or anything Bags Nasty says to Keep, Use or Maybe.",
+		function()
+			return db.pack ~= false
 		end,
+		function(v)
+			db.pack = v
+			if not v then
+				ns.Pack.Close()
+			end
+		end)
+	check("Also offer white trade goods",
+		"Cloth, leather, herbs, ore and other white trade goods can be offered too, when they are worth "
+			.. "less than the loot.",
+		function()
+			return db.packTradeGoods == true
+		end,
+		function(v)
+			db.packTradeGoods = v
+		end)
+	Options.neverRows = itemList({ -- for tests
+		map = ns.Pack.Never,
+		name = function(id, name)
+			return ItemName(id, type(name) == "string" and name or nil)
+		end,
+		summary = function(n)
+			return n == 0
+				and "Never offer: nothing yet. Right-click an item in the Pack Yer Bags window to never offer it."
+				or ("Never offered (%d). Remove one to let Pack Yer Bags offer it again."):format(n)
+		end,
+		changed = function() end,
 	})
 
 	header("Verdicts")
@@ -545,6 +605,7 @@ function Options.Create()
 		.. "/bn keep    Always keep the last item you hovered (again to undo)\n"
 		.. "/bn report    A short report on the last item you hovered, for a bug report\n"
 		.. "/bn welcome    The welcome tour again\n"
+		.. "/bn pack on|off    Pack Yer Bags: offer a swap when bags are full while looting\n"
 		.. "/bn tooltip on|off    Verdict lines on item tooltips\n"
 		.. "/bn spec 1 resto    Name a spec slot\n"
 		.. "/bn minimap    Show or hide the minimap button\n"
