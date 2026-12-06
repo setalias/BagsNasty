@@ -41,4 +41,5 @@ Welcome.lua
 Waypoint.lua
 PackYerBags.lua
 Commands.lua
+Settings.lua
 Options.lua

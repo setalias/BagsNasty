@@ -27,7 +27,8 @@
 | `Waypoint.lua` | The waypoint key and `/bn way`. |
 | `PackYerBags.lua` | Pack Yer Bags: the swap offer when bags are full while looting. |
 | `Commands.lua` | Slash commands. |
-| `Options.lua` | Settings panel, minimap button and AddOn Compartment. |
+| `Settings.lua` | The settings window: nav, pages and widgets. |
+| `Options.lua` | Minimap button, AddOn Compartment, the Options > AddOns entry and status lines. |
 | `tests/mock.lua` | A stand-in for the game client. |
 | `tests/run.lua` | The test suite. |
 | `tools/` | Development checks. Not shipped. |
@@ -52,8 +53,8 @@ Rules the code keeps:
 - Before writing a small helper, look in `Core.lua` (`ns.InCombat`, `ns.MEDIA`, `ns.ColorCode`,
   `ns.GroupName`, `ns.StripColors`, `ns.TextOrUnknown`, `ns.Count`, `ns.Now`, `ns.SavePoint`,
   `ns.RestorePoint`) and `Compat.lua`. Setting defaults live only in `Core.lua` (`ns.DEFAULTS`).
-- Settings widgets are `Page` methods in `Options.lua` (`page:Toggle` for a plain on/off
-  setting). Each settings heading is its own `Add<Section>(page)` function.
+- Settings widgets are `Page` methods in `Settings.lua` (`page:Toggle` for a plain on/off
+  setting). Each page is built by its own `Build<Page>(page)` function, listed in `PAGES`.
 - No em dashes in player-facing text or docs.
 
 ## Checks
