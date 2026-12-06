@@ -90,6 +90,9 @@ end
 local function NewPage(name)
 	local pg = setmetatable({ items = {} }, Page)
 	local panel = CreateFrame("Frame")
+	-- Created hidden: a frame starts shown, and then the first time the settings window shows it
+	-- OnShow never fires, so the page would open with nothing loaded.
+	panel:Hide()
 	panel.name = name
 	local scroll = CreateFrame("ScrollFrame", nil, panel, "UIPanelScrollFrameTemplate")
 	scroll:SetPoint("TOPLEFT", 4, -4)
@@ -105,7 +108,7 @@ local function NewPage(name)
 		if width and width > 0 then
 			content:SetWidth(width)
 		end
-		pg:Layout()
+		pg:RefreshAll()
 		scroll:UpdateScrollChildRect()
 	end)
 	panel:SetScript("OnShow", function()
