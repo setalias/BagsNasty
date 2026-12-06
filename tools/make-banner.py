@@ -12,8 +12,8 @@ import math
 
 from PIL import Image
 
-CROP = (20, 10, 2160, 714)  # left, top, right, bottom in banner.png
-FEATHER_X, FEATHER_Y = 0.10, 0.10  # share of the width / height that fades out at each edge
+CROP = (0, 10, 2172, 714)  # left, top, right, bottom in banner.png
+FEATHER_X, FEATHER_Y = 0.02, 0.04  # share of the width / height that fades out at each edge
 DARK, BRIGHT = 0.09, 0.35  # brightness that is fully clear / fully solid
 
 im = Image.open("media/banner.png").convert("RGBA").crop(CROP)

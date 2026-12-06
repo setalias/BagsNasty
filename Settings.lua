@@ -3,7 +3,7 @@
 -- One window with a left nav: six BagsNasty pages and three Pack Yer Bags pages. It opens from
 -- the minimap button, /bn options, the AddOn Compartment and Options > AddOns > BagsNasty.
 -- Everything is drawn with flat textures; media/ holds the check mark, chevron, close X, slider
--- dot, fade and banner (made from sandy's banner by tools/make-banner.py).
+-- dot, fade, power and banner (made from sandy's banner by tools/make-banner.py).
 --
 -- A page is a list of items stacked top to bottom. Each item has place(y, width), which
 -- positions it and returns the next y, and an optional refresh(), which reloads its value.
@@ -17,11 +17,11 @@ local Settings = {}
 ns.Settings = Settings
 
 local MEDIA = ns.MEDIA
-local W, H = 760, 590
-local MIN_W, MIN_H, MAX_W, MAX_H = 640, 520, 1200, 900
-local HEADER_H, NAV_W, FOOTER_H = 110, 180, 48
+local W, H = 760, 570
+local MIN_W, MIN_H, MAX_W, MAX_H = 640, 500, 1200, 900
+local HEADER_H, NAV_W, FOOTER_H = 92, 180, 48
 local ROW_H, PAD = 34, 20
-local BANNER_W, BANNER_H = 1024, 337 -- the part of media/banner (1024x512) the picture uses
+local BANNER_W, BANNER_H = 1024, 332 -- the part of media/banner (1024x512) the picture uses
 
 -- Colors, from the logo: dark leather, gold trim, toxic green.
 local C = {
@@ -38,8 +38,9 @@ local C = {
 }
 
 local win
-local pages, navButtons = {}, {}
+local pages, navButtons, groupLabels = {}, {}, {}
 local current
+local PageOn, RefreshChrome -- forward: defined with the nav below
 
 -- ----------------------------------------------------------------- drawing helpers
 
@@ -410,6 +411,14 @@ end
 -- Reloads every item's value, then lays the page out again. Wrapped text measures right only
 -- after the game draws it, so the layout runs once more on the next frame.
 function Page:Refresh()
+	-- A page whose group is turned off shows greyed out and takes no clicks.
+	local on = PageOn(self.def)
+	self.content:SetAlpha(on and 1 or 0.35)
+	if on then
+		self.blocker:Hide()
+	else
+		self.blocker:Show()
+	end
 	for _, it in ipairs(self.items) do
 		if it.refresh then
 			it.refresh()
@@ -431,7 +440,14 @@ local function NewPage(def)
 	local content = CreateFrame("Frame", nil, scroll)
 	content:SetSize(W - NAV_W - 2 * PAD, 10)
 	scroll:SetScrollChild(content)
-	local page = setmetatable({ def = def, items = {}, scroll = scroll, content = content }, Page)
+	-- Sits over the page and swallows clicks while the page's group is turned off.
+	local blocker = CreateFrame("Frame", nil, scroll)
+	blocker:SetAllPoints(scroll)
+	blocker:SetFrameLevel((content:GetFrameLevel() or 1) + 50)
+	blocker:EnableMouse(true)
+	blocker:Hide()
+	local page = setmetatable({ def = def, items = {}, scroll = scroll, content = content, blocker = blocker },
+		Page)
 	scroll:SetScript("OnSizeChanged", function(_, width)
 		if width and width > 0 then
 			content:SetWidth(width)
@@ -961,12 +977,6 @@ end
 -- Pack Yer Bags, swap window: when it opens and how big it is.
 local function BuildSwap(page)
 	page:Section("Swap")
-	page:Toggle("pack", "Offer a swap when your bags are full", "Pick what can be offered on the next page.",
-		function(v)
-			if not v then
-				ns.Pack.Close()
-			end
-		end)
 	page:Toggle("packMakeRoom", "Also for quest rewards, mail and purchases", "Frees one slot, then you try again.")
 	page:Toggle("lootMove", "Drag the game's loot window", "By its title. It opens where you left it.")
 	page:Section("Window")
@@ -1060,7 +1070,17 @@ local PAGES = {
 	{ key = "waypoint", label = "Waypoint & minimap", subtitle = "The waypoint key and the minimap button.",
 		build = BuildWaypoint },
 	{ key = "commands", label = "Commands", subtitle = "Type these in chat.", build = BuildCommands },
-	{ group = "Pack Yer Bags" },
+	{ group = "PackYerBags", power = {
+		get = function()
+			return ns.Pack.Enabled()
+		end,
+		set = function(v)
+			ns.db.pack = v
+			if not v then
+				ns.Pack.Close()
+			end
+		end,
+	} },
 	{ key = "swap", label = "Swap window", subtitle = "Bags full? Swap your cheapest junk for the loot.",
 		build = BuildSwap },
 	{ key = "offer", label = "What can be offered", subtitle = "Nothing is deleted until you press Delete & Loot.",
@@ -1068,6 +1088,24 @@ local PAGES = {
 	{ key = "never", label = "Upgrades & never offer", subtitle = "Pawn upgrades and items never offered.",
 		build = BuildNever },
 }
+
+-- Each page knows its group (def.groupDef), for the group's power button.
+do
+	local group
+	for _, def in ipairs(PAGES) do
+		if def.group then
+			group = def
+		else
+			def.groupDef = group
+		end
+	end
+end
+
+-- True unless the page's group has a power button that is off.
+PageOn = function(def)
+	local power = def.groupDef and def.groupDef.power
+	return not power or power.get() and true or false
+end
 
 -- The page definition for key, or nil.
 local function PageDef(key)
@@ -1101,10 +1139,7 @@ local function SelectPage(key)
 	page.scroll:Show()
 	page.scroll:SetVerticalScroll(0)
 	win.title:SetText(def.title or def.label)
-	win.subtitle:SetText(def.subtitle or "")
-	for k, b in pairs(navButtons) do
-		b.SetSelected(k == def.key)
-	end
+	RefreshChrome()
 	page:Refresh()
 end
 
@@ -1136,11 +1171,12 @@ local function NavButton(nav, def, y)
 	local label = Text(b, 13, C.text)
 	label:SetPoint("LEFT", 18, 0)
 	label:SetText(def.label)
+	-- Selected: green fade, bar and gold text. A page whose group is off reads dim.
 	b.SetSelected = function(on)
 		sel:SetShown(on)
 		bar:SetShown(on)
-		local c = on and C.gold or C.text
-		label:SetTextColor(c[1], c[2], c[3])
+		local c = on and C.gold or (PageOn(def) and C.text or C.dim)
+		label:SetTextColor(c[1], c[2], c[3], PageOn(def) and 1 or 0.6)
 	end
 	b:SetScript("OnEnter", function()
 		hover:Show()
@@ -1196,8 +1232,8 @@ local function CreateHeader()
 	local banner = header:CreateTexture(nil, "ARTWORK")
 	banner:SetTexture(MEDIA .. "banner")
 	banner:SetTexCoord(0, BANNER_W / 1024, 0, BANNER_H / 512)
-	banner:SetSize((HEADER_H - 8) * BANNER_W / BANNER_H, HEADER_H - 8)
-	banner:SetPoint("LEFT", 10, 0)
+	banner:SetSize((HEADER_H - 4) * BANNER_W / BANNER_H, HEADER_H - 4)
+	banner:SetPoint("LEFT", 8, 0)
 	local close = CreateFrame("Button", nil, header)
 	close:SetSize(28, 28)
 	close:SetPoint("RIGHT", -12, 0)
@@ -1217,6 +1253,39 @@ local function CreateHeader()
 	end)
 end
 
+-- A group's name in the nav, with a power button on the right when the group can be turned off.
+-- Clicking it turns the group on or off and greys out its pages.
+local function GroupLabel(nav, def, y)
+	local fs = Text(nav, 13, C.gold)
+	fs:SetText(def.group)
+	fs:SetPoint("TOPLEFT", 18, -(y + 14))
+	local power = def.power
+	local b
+	if power then
+		b = CreateFrame("Button", nil, nav)
+		b:SetSize(22, 22)
+		b:SetPoint("TOPRIGHT", -10, -(y + 10))
+		local icon = b:CreateTexture(nil, "ARTWORK")
+		icon:SetTexture(MEDIA .. "power")
+		icon:SetAllPoints()
+		b.icon = icon
+		b:SetScript("OnClick", function()
+			power.set(not power.get())
+			Settings.Refresh()
+		end)
+		b:SetScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+			GameTooltip:AddLine(def.group .. (power.get() and " is on" or " is off"))
+			GameTooltip:AddLine(power.get() and "Click to turn it off." or "Click to turn it on.", 1, 1, 1)
+			GameTooltip:Show()
+		end)
+		b:SetScript("OnLeave", function()
+			GameTooltip:Hide()
+		end)
+	end
+	groupLabels[#groupLabels + 1] = { def = def, fs = fs, button = b }
+end
+
 -- The left nav: a group label over each group's pages.
 local function CreateNav()
 	local nav = CreateFrame("Frame", nil, win)
@@ -1231,11 +1300,8 @@ local function CreateNav()
 	local y = 6
 	for _, def in ipairs(PAGES) do
 		if def.group then
-			local fs = Text(nav, 10, C.gold)
-			fs:SetText(def.group:upper())
-			fs:SetAlpha(0.7)
-			fs:SetPoint("TOPLEFT", 18, -(y + 12))
-			y = y + 30
+			GroupLabel(nav, def, y)
+			y = y + 34
 		else
 			NavButton(nav, def, y)
 			y = y + 31
@@ -1261,6 +1327,7 @@ local function CreateFooter()
 		ns.Pack.Preview()
 	end)
 	preview:SetPoint("RIGHT", close, "LEFT", -10, 0)
+	win.preview = preview
 	return footer
 end
 
@@ -1343,6 +1410,30 @@ local function Create()
 	Settings.frame = win -- for tests
 end
 
+-- Brings the nav, subtitle and footer up to date: selection, power buttons, greyed-out groups.
+RefreshChrome = function()
+	for k, b in pairs(navButtons) do
+		b.SetSelected(k == current)
+	end
+	for _, g in ipairs(groupLabels) do
+		local on = not g.def.power or g.def.power.get()
+		g.fs:SetAlpha(on and 1 or 0.45)
+		if g.button then
+			local c = on and C.text or C.dim
+			g.button.icon:SetVertexColor(c[1], c[2], c[3], on and 0.9 or 0.5)
+			g.button.on = on -- for tests
+		end
+	end
+	local def = PageDef(current)
+	if def then
+		win.subtitle:SetText(PageOn(def) and (def.subtitle or "")
+			or (def.groupDef.group .. " is off. Turn it on with the power button in the menu."))
+	end
+	local packOn = ns.Pack.Enabled()
+	win.preview:SetEnabled(packOn)
+	win.preview:SetAlpha(packOn and 1 or 0.4)
+end
+
 -- Opens the window on page key (or the last page shown).
 function Settings.Open(key)
 	if not win then
@@ -1370,8 +1461,10 @@ end
 function Settings.Refresh()
 	local page = current and pages[current]
 	if page and win and win:IsShown() then
+		RefreshChrome()
 		page:Refresh()
 	end
 end
 
 Settings.pages = pages -- for tests
+Settings.groupLabels = groupLabels -- for tests
