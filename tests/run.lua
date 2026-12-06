@@ -2575,10 +2575,7 @@ test("Settings: checkboxes and the Pack Yer Bags window size slider", function()
 	ns.Pack.state.selected = 1
 	ns.Pack.Confirm()
 	eq(#Mock.deleted, 0, "preview never deletes")
-	state.held = { ctrl = true }
-	_G.IsControlKeyDown = function() return true end
-	_G.BagsNastyPackYerBags.scripts.OnMouseWheel(_G.BagsNastyPackYerBags, -1)
-	eq(ns.db.packScale, 0.95, "Ctrl + wheel shrinks it")
+	eq(_G.BagsNastyPackYerBags.scripts.OnMouseWheel, nil, "no mouse wheel resize (it would steal camera zoom)")
 end)
 
 test("Pack Yer Bags: the window is a plain panel with no title bar or close button", function()
