@@ -451,7 +451,7 @@ function Options.Create()
 		end)
 	check("Open the verdict list at vendors",
 		"When you talk to a vendor and have something to sell, the verdict list opens beside it. "
-			.. "Right-click items in your bags to sell them: Bags Nasty never sells for you.",
+			.. "Right-click a Sell row to sell it.",
 		function()
 			return db.openAtVendor ~= false
 		end,

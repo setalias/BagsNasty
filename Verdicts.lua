@@ -76,6 +76,7 @@ function Verdicts.Build(snapshot)
 			quality = e.group.item and e.group.item.quality,
 			result = e.result,
 			marked = e.result.marked ~= nil,
+			sellPrice = e.group.item and e.group.item.sellPrice,
 		}
 	end
 	local parts = {}
@@ -272,6 +273,7 @@ end
 local function Heading(row, section)
 	row.itemID = nil
 	row.result = nil
+	row.sellPrice = nil
 	row.action = section.action
 	row.icon:Hide()
 	row.name:SetText("")
@@ -290,6 +292,7 @@ local function Line(row, item)
 	row.heading:SetText("")
 	row.result = item.result
 	row.itemName = item.name
+	row.sellPrice = item.sellPrice
 	row.icon:SetTexture(item.icon)
 	row.icon:Show()
 	row.name:SetText(QualityHex(item.quality) .. ns.EscapeText(item.name) .. "|r"
@@ -333,7 +336,78 @@ function Verdicts.Toggle(action)
 end
 
 Verdicts.HINT = "Click a heading to fold it. Hover a row for the item's tooltip. Right-click a row to always keep it."
-Verdicts.VENDOR_HINT = "Right-click items in your bags to sell them. Bags Nasty never sells for you."
+Verdicts.VENDOR_HINT = "Right-click a Sell row to sell it. Bags Nasty sells only what you pick."
+
+-- The bag slots (never the bank or the keyring) holding an item, unlocked: { { bag, slot, count } }.
+local function CarriedSlots(itemID)
+	local out = {}
+	for _, bag in ipairs(ns.Compat.CarriedBags()) do
+		for slot = 1, ns.Compat.NumSlots(bag) do
+			local it = ns.Compat.SlotItem(bag, slot)
+			if it and it.itemID == itemID and not it.isLocked then
+				out[#out + 1] = { bag = bag, slot = slot, count = it.count or 1 }
+			end
+		end
+	end
+	return out
+end
+
+-- What right-click Sell would sell now: { slots, count, price } or nil. Only at an open vendor,
+-- only for an item whose verdict is Sell to vendor right now (not Sell on auction, not marked to
+-- always keep), with a vendor price, out of combat.
+function Verdicts.SellOffer(itemID, sellPrice)
+	if not Verdicts.merchantOpen or not itemID or (sellPrice or 0) <= 0 then
+		return nil
+	end
+	if type(InCombatLockdown) == "function" and InCombatLockdown() then
+		return nil
+	end
+	local result = ns.Assess.ForItem(itemID)
+	if not result or result.action ~= "VENDOR" or result.auction or result.marked then
+		return nil
+	end
+	local slots = CarriedSlots(itemID)
+	if #slots == 0 then
+		return nil
+	end
+	local count = 0
+	for _, s in ipairs(slots) do
+		count = count + s.count
+	end
+	return { slots = slots, count = count, price = count * sellPrice }
+end
+
+-- Sells every carried stack of an item to the open vendor, one stack at a time. The vendor's
+-- Buyback tab undoes it.
+function Verdicts.Sell(itemID, sellPrice, name)
+	local offer = Verdicts.SellOffer(itemID, sellPrice)
+	local use = type(C_Container) == "table" and C_Container.UseContainerItem
+	if not offer or type(use) ~= "function" then
+		ns.Print("Nothing to sell: the vendor closed or the verdict changed.")
+		return false
+	end
+	local i = 0
+	local function Step()
+		i = i + 1
+		local s = offer.slots[i]
+		if not s or not Verdicts.merchantOpen then
+			ns.ScanNow("sold")
+			if frame and frame:IsShown() then
+				Verdicts.Show(true)
+			end
+			return
+		end
+		local now = ns.Compat.SlotItem(s.bag, s.slot)
+		if now and now.itemID == itemID then -- still there: nothing moved it meanwhile
+			pcall(use, s.bag, s.slot)
+		end
+		C_Timer.After(0.2, Step)
+	end
+	ns.Print(("Selling %d %s for %s. The vendor's Buyback tab undoes it."):format(offer.count,
+		ns.EscapeText(name or ("item " .. itemID)), ns.Export.Money(offer.price)))
+	Step()
+	return true
+end
 
 -- Marks or unmarks an item to always keep, says so in chat and shows the new verdicts.
 function Verdicts.ToggleMark(itemID, result, name)
@@ -352,7 +426,8 @@ end
 
 -- Right-click on an item row: always keep (or undo), report a wrong verdict.
 function Verdicts.ItemMenu(row)
-	local itemID, result, name = row.itemID, row.result, row.itemName
+	local itemID, result, name, price = row.itemID, row.result, row.itemName, row.sellPrice
+	local offer = Verdicts.SellOffer(itemID, price)
 	local marked = ns.Assess.Marked(itemID)
 	local keepText = marked and "Stop always keeping" or "Always keep"
 	local M = _G.MenuUtil
@@ -362,6 +437,11 @@ function Verdicts.ItemMenu(row)
 	end
 	M.CreateContextMenu(row, function(_, root)
 		root:CreateTitle(name or ("item " .. itemID))
+		if offer then
+			root:CreateButton(("Sell %d (%s)"):format(offer.count, ns.Export.Money(offer.price)), function()
+				Verdicts.Sell(itemID, price, name)
+			end)
+		end
 		root:CreateButton(keepText, function()
 			Verdicts.ToggleMark(itemID, result, name)
 		end)
@@ -402,6 +482,7 @@ end
 -- At a vendor: open beside the vendor's window when there is something to sell, with Sell unfolded.
 -- Closes again with the vendor, unless the player had it open already.
 function Verdicts.OnMerchantShow()
+	Verdicts.merchantOpen = true
 	if not ns.db or ns.db.openAtVendor == false or Verdicts.IsShown() then
 		return
 	end
@@ -427,6 +508,7 @@ function Verdicts.OnMerchantShow()
 end
 
 function Verdicts.OnMerchantClosed()
+	Verdicts.merchantOpen = nil
 	if frame and frame.openedByVendor then
 		frame.openedByVendor = nil
 		frame:Hide()

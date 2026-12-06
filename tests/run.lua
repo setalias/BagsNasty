@@ -2028,6 +2028,36 @@ test("the verdict list opens beside a vendor when there is something to sell, an
 	ok(not _G.BagsNastyVerdicts.shown, "closed with the vendor")
 end)
 
+test("right-click Sell at a vendor sells every carried stack of a Sell item, nothing else", function()
+	local state = QuestWorld()
+	state.completed = { [1002] = true }
+	Mock.Put(state, 0, 1, 5002, 1, TROPHY, { bound = false })
+	Mock.Put(state, 0, 2, 5002, 1, TROPHY, { bound = false })
+	local ns = Mock.Login(state)
+	local sold = {}
+	_G.C_Container.UseContainerItem = function(bag, slot)
+		sold[#sold + 1] = bag .. ":" .. slot
+	end
+	local price = TROPHY.sellPrice
+	eq(ns.Verdicts.SellOffer(5002, price), nil, "no vendor open: no Sell")
+	Mock.Fire("MERCHANT_SHOW")
+	local offer = ns.Verdicts.SellOffer(5002, price)
+	ok(offer, "Sell offered at the vendor")
+	eq(offer.count, 2)
+	eq(offer.price, 2 * price)
+	ok(ns.Verdicts.Sell(5002, price, "Trophy"))
+	Mock.RunTimers()
+	eq(table.concat(sold, ","), "0:1,0:2")
+	-- Marked to always keep: never offered.
+	ns.Assess.ToggleMark(5002, ns.Assess.ForItem(5002), "Trophy")
+	ns.ScanNow("test")
+	eq(ns.Verdicts.SellOffer(5002, price), nil, "always keep: no Sell")
+	Mock.Fire("MERCHANT_CLOSED")
+	ns.Assess.ToggleMark(5002, ns.Assess.ForItem(5002), "Trophy")
+	ns.ScanNow("test")
+	eq(ns.Verdicts.SellOffer(5002, price), nil, "vendor closed: no Sell")
+end)
+
 test("the verdict list stays shut at a vendor when nothing sells", function()
 	local state = QuestWorld()
 	Mock.Put(state, 0, 1, 209847, 1, { name = "Arcanic Systems Manual", quality = 1, sellPrice = 0, classID = 12,
