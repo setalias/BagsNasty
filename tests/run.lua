@@ -1128,6 +1128,41 @@ test("a retired quest item (objective removed by Blizzard) reads Sell", function
 	eq(ns.Assess.Explain(v).why, "No quest uses it anymore.\nThrow away.")
 end)
 
+test("Season of Discovery mission papers link to their mission quest by name", function()
+	local state = QuestWorld()
+	state.questieData.quests[81733] = { name = "Duskwood Mission IV: Ogre Intelligence", questLevel = 27, requiredLevel = 23 }
+	Mock.Put(state, 0, 1, 219968, 1, { name = "Nightmare Incursions: Duskwood Mission IV", quality = 1, sellPrice = 0,
+		classID = 12, reqLevel = 23 }, { bound = true })
+	Mock.Put(state, 0, 2, 219984, 1, { name = "Deputization Authorization: Duskwood Mission IV", quality = 2,
+		sellPrice = 0, classID = 12 }, { bound = true })
+	local ns = Mock.Login(state)
+	local links = ns.QuestData.LinksFor(219968, nil, 0, "Nightmare Incursions: Duskwood Mission IV", true)
+	eq(links[1][1], 81733)
+	eq(links[1][2], "starts")
+	eq(ns.QuestData.LinksFor(219984, nil, 0, "Deputization Authorization: Duskwood Mission IV", true)[1][2], "use")
+	hasnt(ns.Assess.Explain(Verdict(ns, 219968)).why, "Unknown quest item")
+	hasnt(ns.Assess.Explain(Verdict(ns, 219984)).why, "Unknown quest item")
+end)
+
+test("hand-checked quest items say what they are for", function()
+	local state = QuestWorld()
+	Mock.Put(state, 0, 1, 19939, 1, { name = "Gri'lek's Blood", quality = 2, sellPrice = 0, classID = 12 }, { bound = true })
+	Mock.Put(state, 0, 2, 191550, 1, { name = "Book of Deathstones: Mask of Death", quality = 1, sellPrice = 0,
+		classID = 12 }, { bound = true })
+	local ns = Mock.Login(state)
+	local v = Verdict(ns, 19939)
+	eq(v.action, "KEEP")
+	eq(ns.Assess.Explain(v).why, "Piece of a Zul'Gurub class trinket.\nCombine with a Punctured Voodoo Doll.")
+	v = Verdict(ns, 191550)
+	eq(v.action, "DISCARD", "Season of Mastery book: no Forever quest")
+end)
+
+test("a Crest of Beckoning follows the Abyssal Crest quest of the Templar it summons", function()
+	local ns = Mock.Login(QuestWorld())
+	eq(ns.ItemData.summons[20418].drops, 20513, "Crest of Beckoning: Thunder -> Abyssal Crest")
+	eq(ns.ItemData.makes[20526], 20418, "the Air scroll makes the Thunder crest")
+end)
+
 test("a quest item QuestieDB does not know keeps when it does something", function()
 	local state = QuestWorld()
 	Mock.Put(state, 0, 1, 9252, 1, { name = "Lower Map Fragment", quality = 1, sellPrice = 62, classID = 12,

@@ -49,12 +49,21 @@ def table_ids(name):
     m = re.search(r'Engine\.%s = \{(.*?)\n\}' % name, eng, re.S)
     return {int(x) for x in re.findall(r'\[(\d+)\]', m.group(1))} if m else set()
 protected, retired = table_ids('PROTECTED'), table_ids('RETIRED')
+hand = table_ids('HAND')
+missions = {}
+for t, qid in titles.items():
+    m = re.match(r'^(.+? mission [ivxl]+):', t)
+    if m: missions.setdefault(m.group(1), qid)
+
 def links(iid, depth=0, name=None):
     out = set(by.get(iid, set()))
     if iid in learned: out.add(-1)
     if not out and iid in idata['makes'] and depth < 3: out |= links(idata['makes'][iid], depth+1)
     if not out and iid in idata['summons'] and depth < 3: out |= links(idata['summons'][iid], depth+1)
     if not out and iid in idata['sameAs'] and depth < 3: out |= links(idata['sameAs'][iid], depth+1)
+    if not out and name:
+        m = re.match(r'^(?:nightmare incursions|deputization authorization): (.+ mission [ivxl]+)$', name.lower())
+        if m and m.group(1) in missions: out.add(missions[m.group(1)])
     if not out and name and len(name) >= 5:
         low = name.lower()
         if low in titles: out.add(titles[low])
@@ -76,7 +85,7 @@ for line in open('harvest.tsv', encoding='utf-8', errors='replace'):
     iid, name, cls, sub, qual, price, bind, stack, use, spell = f
     if cls != '12': continue
     iid = int(iid)
-    if iid in protected or iid in retired or links(iid, 0, name): continue
+    if iid in protected or iid in retired or iid in hand or links(iid, 0, name): continue
     if iid in rewarded: continue
     note = 'Placeholder or deprecated name' if PLACEHOLDER.search(name) else ''
     rows.append([iid, name, QUAL.get(num(qual), qual), money(price), BIND.get(num(bind), bind), stack, use, note,

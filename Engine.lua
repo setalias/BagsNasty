@@ -48,6 +48,21 @@ local QUALITY_POOR = 0
 -- nothing. Each one checked by hand. [itemID] = the quest it used to be for.
 Engine.RETIRED = {
 	[10450] = "A Meeting with the Master", -- Undamaged Hippogryph Feather: objective removed in 1.7.0
+	-- Book of Deathstones: started "Book of Deathstones" for Archmage Tarsis Kir-Moldir in Naxxramas, a
+	-- Season of Mastery quest (1.14.3) that is not in Forever.
+	[191550] = "Book of Deathstones", -- Book of Deathstones: Mask of Death
+	[191605] = "Book of Deathstones", -- Book of Deathstones: Rune of Teleportation I
+	[191606] = "Book of Deathstones", -- Book of Deathstones: Orb of Corruption
+	[191607] = "Book of Deathstones", -- Book of Deathstones: Skeletal Artifact
+	[191608] = "Book of Deathstones", -- Book of Deathstones: Rod of Necromancy
+	[191609] = "Book of Deathstones", -- Book of Deathstones: Fungal Spore Cluster
+	[191610] = "Book of Deathstones", -- Book of Deathstones: Ritual Dagger
+	[191611] = "Book of Deathstones", -- Book of Deathstones: Failsafe Phylactery
+	[191612] = "Book of Deathstones", -- Book of Deathstones: Rune of Teleportation II
+	[191613] = "Book of Deathstones", -- Book of Deathstones: Rune of Fortune
+	[191614] = "Book of Deathstones", -- Book of Deathstones: Skeletal Hitching Post
+	[191664] = "Book of Deathstones", -- Book of Deathstones: Thaddius' Lightning Bolts
+	[191666] = "Book of Deathstones", -- Book of Deathstones: Monstrous Spider Fang
 	-- Placeholder items left in the game files ("Deprecated", "OLD", "[PH]", "UNUSED", "DNT", "DEBUG" names). They
 	-- never drop; listed so the unknown-items audit (docs/unknown-quest-items.tsv) stays clear.
 	[527] = "placeholder", -- Deprecated Gnoll War Beads
@@ -148,6 +163,22 @@ Engine.RETIRED = {
 	[251281] = "placeholder", -- [DNT] Fragment of Earth Essence REUSE
 	[251282] = "placeholder", -- [DNT] Fragment of Water Essence REUSE
 	[257103] = "placeholder", -- (DNT) Trophy Axe REUSE
+}
+
+local ZG_PIECE = { "KEEP", "Piece of a Zul'Gurub class trinket.\nCombine with a Punctured Voodoo Doll." }
+
+-- Quest-class items no quest links, checked by hand: [itemID] = { action, what to say }.
+Engine.HAND = {
+	-- Zul'Gurub, Edge of Madness: the boss each summons drops one of these four pieces, which go
+	-- with a Punctured Voodoo Doll into a class trinket.
+	[19931] = { "KEEP", "Summons an Edge of Madness boss in Zul'Gurub." }, -- Gurubashi Mojo Madness
+	[19939] = ZG_PIECE, -- Gri'lek's Blood
+	[19940] = ZG_PIECE, -- Renataki's Tooth
+	[19941] = ZG_PIECE, -- Wushoolay's Mane
+	[19942] = ZG_PIECE, -- Hazza'rah's Dream Thread
+	-- Zul'Gurub, Gahz'ranka: Zulian Mudskunks make a Mudskunk Lure, fished at the Muddy Churning Waters.
+	[19974] = { "KEEP", "Summons Gahz'ranka in Zul'Gurub." }, -- Mudskunk Lure
+	[19975] = { "KEEP", "Makes a Mudskunk Lure, which summons Gahz'ranka." }, -- Zulian Mudskunk
 }
 
 Engine.PROTECTED = {
@@ -344,6 +375,7 @@ Engine.REASONS = {
 	CLASS_QUEST_ITEM = { "REVIEW", true, "Medium" },
 	CLASS_TOOL = { "KEEP", true, "Medium" },
 	RETIRED_QUEST_ITEM = { nil, false, "High" }, -- no quest uses it anymore: sell it or throw it away
+	HAND_NOTE = { nil, false, "Medium" }, -- checked by hand (Engine.HAND): its own action and words
 }
 
 local CONFIDENCE_RANK = { High = 1, Medium = 2, Low = 3, Unknown = 4 }
@@ -692,6 +724,16 @@ local ODD_CONSUMABLES = { [0] = true, [8] = true } -- devices and "Other"
 -- A quest item QuestieDB does not know. If it does something ("Use: Join together the map
 -- fragments"), it is most likely a piece of a quest chain: keep it and quote what it does.
 function Engine.NotInDB(result, item, ctx)
+	local hand = Engine.HAND[item.itemID]
+	if hand then
+		local action = hand[1]
+		if action == "VENDOR" and (item.isBound == true or (item.sellPrice or 0) == 0) then
+			action = "DISCARD"
+		end
+		Add(result, "HAND_NOTE", action)
+		result.handNote = hand[2]
+		return
+	end
 	if Engine.RETIRED[item.itemID] then
 		local sellable = item.isBound ~= true and (item.sellPrice or 0) > 0
 		Add(result, "RETIRED_QUEST_ITEM", sellable and "VENDOR" or "DISCARD")
