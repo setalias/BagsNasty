@@ -71,6 +71,15 @@ local function NewFrame(kind, name)
 	function f:GetScript(script)
 		return self.scripts[script]
 	end
+	-- Anchors, kept so tests can see where a window was placed.
+	function f:SetPoint(...)
+		local anchors = rawget(self, "anchors") or {}
+		anchors[#anchors + 1] = { ... }
+		rawset(self, "anchors", anchors)
+	end
+	function f:ClearAllPoints()
+		rawset(self, "anchors", {})
+	end
 	function f:Show()
 		self.shown = true
 	end
