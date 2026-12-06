@@ -1355,7 +1355,7 @@ test("an options panel under AddOns, a minimap button and the compartment entry 
 	eq(ns.lastError, nil, "options and minimap built without errors")
 	eq(#Mock.settings.categories, 1)
 	local category = Mock.settings.categories[1]
-	eq(category.name, "Bags Nasty")
+	eq(category.name, "BagsNasty")
 	category.panel:Show()
 	category.panel.scripts.OnShow(category.panel) -- builds every row; must not error
 	has(table.concat(ns.Options.StatusLines(), "\n"), "QuestieDB: ready")
@@ -1365,10 +1365,10 @@ test("an options panel under AddOns, a minimap button and the compartment entry 
 	local button = _G.BagsNastyMinimapButton
 	eq(button.shown, true, "minimap button shown by default")
 	button.scripts.OnClick(button, "LeftButton")
-	eq(Mock.settings.opened, "Bags Nasty", "left-click opens the panel")
+	eq(Mock.settings.opened, "BagsNasty", "left-click opens the panel")
 	Mock.settings.opened = nil
 	_G.BagsNasty_OnCompartmentClick()
-	eq(Mock.settings.opened, "Bags Nasty", "the compartment opens the panel too")
+	eq(Mock.settings.opened, "BagsNasty", "the compartment opens the panel too")
 	button.scripts.OnClick(button, "RightButton")
 	eq(_G.BagsNastyVerdicts and _G.BagsNastyVerdicts.shown, true, "right-click opens the verdict window")
 	ns.Commands.Run("minimap")
