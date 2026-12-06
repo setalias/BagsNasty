@@ -2093,6 +2093,33 @@ test("right-click Sell at a vendor sells every carried stack of a Sell item, not
 	eq(ns.Verdicts.SellOffer(5002, price), nil, "vendor closed: no Sell")
 end)
 
+test("at a vendor the verdict list shows only what you carry, not the bank", function()
+	local state = QuestWorld()
+	state.completed = { [1002] = true }
+	state.bags[6] = { size = 28, family = 0, slots = {} }
+	state.purchasedTabs = { 6 }
+	Mock.Put(state, 0, 1, 5002, 1, TROPHY, { bound = false })
+	Mock.Put(state, 6, 1, 5001, 1, TOKEN)
+	local ns = Mock.Login(state)
+	Mock.Fire("BANKFRAME_OPENED")
+	Mock.RunTimers()
+	Mock.Fire("BANKFRAME_CLOSED")
+	local snap = ns.ScanNow("test")
+	local function Ids(data)
+		local ids = {}
+		for _, section in ipairs(data.sections) do
+			for _, row in ipairs(section.rows) do
+				ids[#ids + 1] = row.itemID
+			end
+		end
+		table.sort(ids)
+		return table.concat(ids, ",")
+	end
+	eq(Ids(ns.Verdicts.Build(snap)), "5001,5002", "anywhere else: bank too")
+	local carried = ns.Verdicts.Build(snap, true)
+	eq(Ids(carried), "5002", "at a vendor: only what you carry")
+end)
+
 test("the verdict list stays shut at a vendor when nothing sells", function()
 	local state = QuestWorld()
 	Mock.Put(state, 0, 1, 209847, 1, { name = "Arcanic Systems Manual", quality = 1, sellPrice = 0, classID = 12,

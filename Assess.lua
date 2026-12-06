@@ -194,7 +194,8 @@ end
 
 -- What clearing the marked items would give: slots freed and vendor money, from Sell and Trash.
 -- Sell on auction counts at its vendor price, the least it fetches.
-function Assess.Payoff(snapshot)
+-- carriedOnly: leave out the bank (at a vendor, only what you carry counts).
+function Assess.Payoff(snapshot, carriedOnly)
 	local a = snapshot and snapshot.assessment
 	local out = { slots = 0, copper = 0, items = 0 }
 	if not a then
@@ -202,7 +203,7 @@ function Assess.Payoff(snapshot)
 	end
 	for _, e in ipairs(a.entries) do
 		local action = e.result.action
-		if action == "VENDOR" or action == "DISCARD" then
+		if (action == "VENDOR" or action == "DISCARD") and not (carriedOnly and e.location == "bank") then
 			out.items = out.items + 1
 			out.slots = out.slots + math.max(#(e.group.stacks or {}), 1)
 			if action == "VENDOR" then
@@ -215,8 +216,8 @@ function Assess.Payoff(snapshot)
 end
 
 -- "8 slots to free, 1g 20s from vendors", or nil when there is nothing to clear.
-function Assess.PayoffText(snapshot)
-	local p = Assess.Payoff(snapshot)
+function Assess.PayoffText(snapshot, carriedOnly)
+	local p = Assess.Payoff(snapshot, carriedOnly)
 	if p.slots == 0 then
 		return nil
 	end
