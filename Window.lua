@@ -13,6 +13,7 @@ local WIDTH, HEIGHT = 640, 460
 
 local frame
 
+-- Creates the window: a movable frame with a scrolling, selectable edit box.
 local function Build()
 	frame = CreateFrame("Frame", NAME, UIParent, "ButtonFrameTemplate")
 	frame:SetSize(WIDTH, HEIGHT)
@@ -66,6 +67,7 @@ local function Build()
 	frame.box = box
 end
 
+-- Shows text under a title, selected so Ctrl+C copies it.
 function Window.Show(title, text)
 	if not frame then
 		Build()
@@ -82,12 +84,14 @@ function Window.Show(title, text)
 	frame.scroll:SetVerticalScroll(0)
 end
 
+-- Closes the window.
 function Window.Hide()
 	if frame then
 		frame:Hide()
 	end
 end
 
+-- True while the window is open.
 function Window.IsShown()
 	return frame ~= nil and frame:IsShown()
 end

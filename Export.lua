@@ -27,6 +27,7 @@ end
 
 local Text = ns.TextOrUnknown
 
+-- The lines every report starts with: version, client, character (no name) and bag space.
 function Export.Header(snapshot, title)
 	local client, char = snapshot.client or {}, snapshot.character or {}
 	local lines = {
@@ -110,6 +111,7 @@ function Export.BankStatus(bank)
 	return ("Bank: as last seen %s.%s Open your bank to refresh it."):format(when, size)
 end
 
+-- The bank's status, then one line per bank stack.
 function Export.BankLines(snapshot)
 	local bank = snapshot.bank
 	local lines = { Export.BankStatus(bank) }
@@ -122,6 +124,7 @@ function Export.BankLines(snapshot)
 	return lines
 end
 
+-- Every carried stack, one line each, under the header. Returns a list of lines.
 function Export.Inventory(snapshot)
 	local lines = Export.Header(snapshot, "inventory")
 	lines[#lines + 1] = ""
@@ -132,6 +135,7 @@ function Export.Inventory(snapshot)
 	return table.concat(lines, "\n")
 end
 
+-- One line per quest in the log: level, ID, title and objectives.
 function Export.QuestLines(snapshot)
 	local lines = {}
 	local quests = snapshot.questLog and snapshot.questLog.quests or {}
@@ -152,6 +156,7 @@ function Export.QuestLines(snapshot)
 	return lines
 end
 
+-- The quest log as text, under the header.
 function Export.Quests(snapshot)
 	local lines = Export.Header(snapshot, "quest log")
 	lines[#lines + 1] = ""

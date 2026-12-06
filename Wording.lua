@@ -281,6 +281,8 @@ function Assess.Sentence(code, result, w)
 	return fn and fn(result, w or {}) or code
 end
 
+-- " 73.2, 33.6 (walks around, nearest of 3 spots)": a place's coordinates and notes on how
+-- far to trust them.
 local function Coords(t)
 	local notes = {}
 	if t.patrols then
