@@ -1,8 +1,8 @@
-# Bags Nasty
+# BagsNasty
 
 A WoW: Forever addon that tells you which quest items to keep and which to dump. Hover an item and it says Keep, Use, Maybe, Sell or Trash, and why.
 
-Bags Nasty never moves your items. It sells only what you pick at a vendor, and deletes one only when you press Delete & Loot in Pack Yer Bags.
+BagsNasty never moves your items. It sells only what you pick at a vendor, and deletes one only when you press Delete & Loot in Pack Yer Bags.
 
 ## The five verdicts
 
@@ -10,14 +10,14 @@ Bags Nasty never moves your items. It sells only what you pick at a vendor, and 
 | --- | --- |
 | **Keep** | A quest in your log needs it, a quest you have not done yet needs it, it belongs to a repeatable or holiday quest, it is a key, an item for your class (soulstones, totems) or a holiday item, or it is a quest reward that still does something (a sleeping bag, a torch). |
 | **Use** | It starts a quest you can still take, teaches something you have not learned (a rune, a pet, a mount), or holds loot to open. |
-| **Maybe** | It could go either way: gear near your level, a quest that is grey in your quest log, a summon you might want again, a soulbound one-off no quest needs (it says so, whether a vendor buys it and whether it has a use), or a quest item Bags Nasty cannot place ("Unknown quest item"). Unknown is never treated as safe to toss. |
+| **Maybe** | It could go either way: gear near your level, a quest that is grey in your quest log, a summon you might want again, a soulbound one-off no quest needs (it says so, whether a vendor buys it and whether it has a use), or a quest item BagsNasty cannot place ("Unknown quest item"). Unknown is never treated as safe to toss. |
 | **Sell** | Grey junk, an item whose quests are all done, one only the other faction can turn in, one only another class can use, or one that teaches something you already know, when a vendor buys it. With Auctionator, it says "Sell on auction" when the auction house pays clearly more. |
 | **Trash** | Quest items, and items that only mattered for a quest, once their quests are done or out of reach for good, and things you already learned that no vendor buys. |
 
 ## Features
 
 ### Tooltips that add, never repeat
-Each verdict leads with its own icon, then the reason. Quests show as [level] Name in your quest log's colors. One fact per line: the quest, who takes it in, where, and each reputation reward ("+ 250 Undercity rep"). Other quests that use the item are listed under "Also used for:". When Bags Nasty has nothing to add, it says "Unknown quest item" instead of repeating the game's text.
+Each verdict leads with its own icon, then the reason. Quests show as [level] Name in your quest log's colors. One fact per line: the quest, who takes it in, where, and each reputation reward ("+ 250 Undercity rep"). Other quests that use the item are listed under "Also used for:". When BagsNasty has nothing to add, it says "Unknown quest item" instead of repeating the game's text.
 
 ### Catches what the game misses
 Soulbound leftovers like the Pendant of Myzrael, outgrown quest gear and quest-giving letters are judged by their quests, not by their item type.
@@ -32,22 +32,22 @@ Sell items get a small coin and Trash items a red X, right on their bag slot, so
 Pick a key in Settings > Waypoint: any key, a combination like Alt + W, a modifier on its own, or a modifier with a mouse click like Alt + Left click. Press it while hovering a quest item to set a waypoint on the NPC who takes it in, or the creature it summons. Uses TomTom when installed, otherwise the game's map pin. The key only does this while an item tooltip is up, out of combat; the rest of the time it does its normal job.
 
 ### Verdict list
-A compact list of everything Bags Nasty judged in your bags, keyring and bank, most urgent first: Trash, Sell, Maybe, Use, Keep. The top shows the counts and what clearing it gives you, e.g. "8 slots to free, 1g 20s from vendors" (the minimap tooltip says it too). Each row is the item, its count and where it is when not in your bags, and why. Click a heading to fold that section (Keep starts folded). Hover a row for the item's tooltip, right-click it to always keep it or report it. The list stays current as your bags change. Export copies it as text; Close or Esc closes it. Drag it anywhere and size it with the corner grip (text wraps to fit); it keeps that place and size, at a vendor too. Right-click the minimap button or the AddOn Compartment entry, or type `/bn list`.
+A compact list of everything BagsNasty judged in your bags, keyring and bank, most urgent first: Trash, Sell, Maybe, Use, Keep. The top shows the counts and what clearing it gives you, e.g. "8 slots to free, 1g 20s from vendors" (the minimap tooltip says it too). Each row is the item, its count and where it is when not in your bags, and why. Click a heading to fold that section (Keep starts folded). Hover a row for the item's tooltip, right-click it to always keep it or report it. The list stays current as your bags change. Export copies it as text; Close or Esc closes it. Drag it anywhere and size it with the corner grip (text wraps to fit); it keeps that place and size, at a vendor too. Right-click the minimap button or the AddOn Compartment entry, or type `/bn list`.
 
 When you talk to a vendor and have something to sell, the list opens beside the vendor's window and closes with it. While a vendor is open it shows only what you carry, leaving out your bank and items you marked to always keep. Right-click a Sell row to sell every stack of it you carry (never from the bank). Sell on auction rows and items you marked to always keep get no Sell option.
 
 ### Always keep
-Disagree with a verdict? Right-click the item in the verdict list, or hover it and type `/bn keep`, to always keep it. Do the same again to undo, or remove it from the list in Settings > Always keep, which shows every marked item (even ones you no longer carry) with Remove and Clear all. Bags Nasty remembers what it said before, so a report shows where it was wrong.
+Disagree with a verdict? Right-click the item in the verdict list, or hover it and type `/bn keep`, to always keep it. Do the same again to undo, or remove it from the list in Settings > Always keep, which shows every marked item (even ones you no longer carry) with Remove and Clear all. BagsNasty remembers what it said before, so a report shows where it was wrong.
 
 ### Pack Yer Bags
 Bags full and something good on the corpse? A small window shows what you are trying to loot and the three cheapest junk items in your bags, with their values (vendor price or a recent Auctionator price, whichever is higher). The cheapest is picked for you when it is worth less than the loot. When everything is worth more, the window says so in red and picks nothing, so you decide. Press Delete & Loot to delete it and pick up the loot, pick another one first, or press Cancel to leave the loot. Drag the window anywhere, in or out of combat.
 
-Only grey items and items Bags Nasty says to Sell or Trash are offered, plus white trade goods if you turn that on. Never gear (unless grey), bags, gems, recipes, keys, or anything Bags Nasty says to Keep, Use or Maybe, or that you marked to always keep. Right-click an item in the window to never offer it again; the next one takes its place. Herb and other profession bags are understood: only slots the loot can actually use are offered. Its settings have their own page, PackYerBags under BagsNasty in Options > AddOns, with a window size slider and a preview (or hold Ctrl and scroll over the window). Turn it off there or with `/bn pack off`.
+Only grey items and items BagsNasty says to Sell or Trash are offered, plus white trade goods if you turn that on. Never gear (unless grey), bags, gems, recipes, keys, or anything BagsNasty says to Keep, Use or Maybe, or that you marked to always keep. Right-click an item in the window to never offer it again; the next one takes its place. Herb and other profession bags are understood: only slots the loot can actually use are offered. Its settings have their own page, PackYerBags under BagsNasty in Options > AddOns, with a window size slider and a preview (or hold Ctrl and scroll over the window). Turn it off there or with `/bn pack off`.
 
-Loot a quest needs, or a gear upgrade on your Pawn scales (pick one or two in its settings, custom scales included), always gets a choice picked for it. Materials that still give skill points in your professions are never offered. The same window opens when a quest reward, mail or purchase won't fit, to free one slot. Set a key for Delete & Loot in Key Bindings > AddOns > Bags Nasty.
+Loot a quest needs, or a gear upgrade on your Pawn scales (pick one or two in its settings, custom scales included), always gets a choice picked for it. Materials that still give skill points in your professions are never offered. The same window opens when a quest reward, mail or purchase won't fit, to free one slot. Set a key for Delete & Loot in Key Bindings > AddOns > BagsNasty.
 
 ### Easy bug reports
-`/bn report` (or right-click an item in the list, Report a wrong verdict) gives a short report on one item: what Bags Nasty read and why it decided, plus your always-keep marks. Paste it into a [GitHub issue](https://github.com/setalias/BagsNasty/issues/new). Addons can't send anything from the game, so this is how your fixes reach everyone.
+`/bn report` (or right-click an item in the list, Report a wrong verdict) gives a short report on one item: what BagsNasty read and why it decided, plus your always-keep marks. Paste it into a [GitHub issue](https://github.com/setalias/BagsNasty/issues/new). Addons can't send anything from the game, so this is how your fixes reach everyone.
 
 ### Settings and minimap button
 Game Menu > Options > AddOns > BagsNasty, the minimap button (left-click) or the AddOn Compartment. Turn tooltips, bag slot marks, turn-in marks, the list at vendors, low level quests and auction suggestions on or off, hide Questie's quest lines on item tooltips (on by default, since ours cover them), set the waypoint key, name your spec slots, and show or hide the minimap button.
@@ -56,7 +56,7 @@ Game Menu > Options > AddOns > BagsNasty, the minimap button (left-click) or the
 Class quest items are never Trash, since many cannot be replaced.
 
 ### Learns as you play
-Bags Nasty remembers, per account, which items each quest asked for or handed you, so Forever's own quests are covered once you have done them.
+BagsNasty remembers, per account, which items each quest asked for or handed you, so Forever's own quests are covered once you have done them.
 
 ### Remembers your bank
 Seen each time you open it, per character. A bank you have never opened is "not seen", never "empty".
@@ -69,9 +69,9 @@ Reads nothing in combat, and its tooltip lines sit at the bottom of the tooltip.
 
 ## Getting started
 
-1. Install Bags Nasty with the CurseForge app. It installs QuestieDB with it.
+1. Install BagsNasty with the CurseForge app. It installs QuestieDB with it.
 2. Log in and hover any quest item.
-3. Open your bank once on each character so Bags Nasty can see it.
+3. Open your bank once on each character so BagsNasty can see it.
 4. Optional: pick a waypoint key in Settings > Waypoint.
 
 Type `/bn` for a summary, or `/bn list` for the verdict list.
@@ -104,7 +104,7 @@ Type `/bn` for a summary, or `/bn list` for the verdict list.
 It never moves anything. It sells only when you pick Sell on a row of the verdict list at a vendor, and only that item (the vendor's Buyback tab undoes it). It deletes one item only when your bags are full and you press Delete & Loot (or Delete) in the Pack Yer Bags window, and only the item you picked. Turn Pack Yer Bags off and it never deletes at all.
 
 **Does it need other addons?**
-[QuestieDB](https://github.com/Questie/QuestieDB), which the CurseForge app installs for you. Installed by hand without it, Bags Nasty still works from your quest log, and quest items it cannot place read Maybe instead of being guessed at. TomTom and Auctionator are optional.
+[QuestieDB](https://github.com/Questie/QuestieDB), which the CurseForge app installs for you. Installed by hand without it, BagsNasty still works from your quest log, and quest items it cannot place read Maybe instead of being guessed at. TomTom and Auctionator are optional.
 
 **Why does a quest item say Maybe?**
 Usually because its quest is grey in your quest log, too low to be worth much. Turn it in if you pass by, or let it go. Hover the item to see why.
