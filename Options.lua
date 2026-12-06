@@ -471,10 +471,10 @@ function Options.Create()
 	})
 
 	header(ns.Pack.NAME)
-	text("GameFontDisableSmall", "When your bags are full and you try to loot, a window offers the cheapest "
-		.. "junk in your bags that is worth less than the loot. Pick one and press Delete & Loot, or Cancel to "
-		.. "leave the loot. Nothing is ever deleted without that button. Values are the vendor price or a "
-		.. "recent Auctionator price, whichever is higher.")
+	text("GameFontDisableSmall", "When your bags are full and you try to loot, a window shows the loot and the "
+		.. "three cheapest junk items in your bags. The cheapest is picked when it is worth less than "
+		.. "the loot. Press Delete & Loot, or Cancel to leave the loot. Nothing is ever deleted without "
+		.. "that button. Values are the vendor price or a recent Auctionator price, whichever is higher.")
 	check("Offer a swap when your bags are full",
 		"Only grey items, and items Bags Nasty says to Sell or Trash, are offered. Never gear (unless grey), "
 			.. "bags, gems, recipes, keys, or anything Bags Nasty says to Keep, Use or Maybe.",

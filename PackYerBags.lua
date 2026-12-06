@@ -1,6 +1,8 @@
 -- Pack Yer Bags: when your bags are full and you try to loot something, a small window offers
--- the cheapest things in your bags that are worth less than the loot. Pick one and press
--- Delete & Loot: that one item is deleted and the loot is picked up. Cancel leaves the loot.
+-- the cheapest junk in your bags, with what each is worth. The cheapest is picked for you when it
+-- is worth less than the loot; when everything is worth more, the window says so and picks
+-- nothing. Press Delete & Loot: that one item is deleted and the loot is picked up. Cancel leaves
+-- the loot.
 --
 -- Nothing is ever deleted without that button press. Only these can be offered:
 --   * grey (junk) items, except quest items Bags Nasty has not judged Trash or Sell
@@ -236,18 +238,25 @@ function Pack.Candidates(loot)
 	return out
 end
 
--- The cheapest candidates worth strictly less than the loot, at most Pack.CHOICES.
+-- The cheapest candidates, at most Pack.CHOICES, whatever they are worth: the window shows
+-- them even when they are all worth more than the loot (then nothing is picked for the player).
 function Pack.Choices(loot)
 	local out = {}
 	for _, c in ipairs(Pack.Candidates(loot)) do
-		if c.value < loot.value then
-			out[#out + 1] = c
-			if #out == Pack.CHOICES then
-				break
-			end
+		out[#out + 1] = c
+		if #out == Pack.CHOICES then
+			break
 		end
 	end
 	return out
+end
+
+-- The first choice is picked for the player only when it is worth less than the loot.
+function Pack.DefaultPick(loot, choices)
+	if choices[1] and choices[1].value < loot.value then
+		return 1
+	end
+	return nil
 end
 
 -- -------------------------------------------------------------------- loot window
@@ -325,7 +334,7 @@ end
 -- -------------------------------------------------------------------- window
 
 local frame
-local state = { loot = nil, choices = {}, selected = 1, pending = nil, quietFor = nil }
+local state = { loot = nil, choices = {}, selected = nil, pending = nil }
 Pack.state = state -- for tests
 
 local Render -- forward
@@ -431,7 +440,7 @@ end
 local function BuildFrame()
 	local NAME = "BagsNastyPackYerBags"
 	frame = CreateFrame("Frame", NAME, UIParent, "ButtonFrameTemplate")
-	frame:SetSize(470, 250)
+	frame:SetSize(470, 272)
 	frame:SetFrameStrata("DIALOG")
 	frame:SetToplevel(true)
 	frame:SetMovable(true)
@@ -488,6 +497,23 @@ local function BuildFrame()
 	bagLabel:SetPoint("TOPLEFT", 196, -36)
 	bagLabel:SetText("Delete one of these for it")
 
+	-- Shown in place of the choices when nothing can be offered.
+	local empty = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	empty:SetPoint("TOPLEFT", 196, -62)
+	empty:SetWidth(250)
+	empty:SetJustifyH("LEFT")
+	empty:SetText("Nothing in your bags can be deleted for it. Only grey items, and items Bags Nasty "
+		.. "says to Sell or Trash, are ever offered.")
+	frame.empty = empty
+
+	-- A warning when everything on offer is worth more than the loot.
+	local warn = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	warn:SetPoint("BOTTOMLEFT", 18, 66)
+	warn:SetPoint("RIGHT", -18, 0)
+	warn:SetJustifyH("CENTER")
+	warn:SetTextColor(1, 0.4, 0.4)
+	frame.warn = warn
+
 	local note = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	note:SetPoint("BOTTOMLEFT", 18, 44)
 	note:SetPoint("RIGHT", -18, 0)
@@ -527,7 +553,8 @@ Render = function()
 		row.index, row.choice = i, c
 		row.icon:SetTexture(c.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
 		row.name:SetText(Label(c))
-		row.value:SetText(Money(c.value))
+		-- Red when deleting it would lose money.
+		row.value:SetText(c.value >= loot.value and ("|cffff6060" .. Money(c.value) .. "|r") or Money(c.value))
 		if i == state.selected then
 			row.selected:Show()
 		else
@@ -539,15 +566,29 @@ Render = function()
 		frame.rows[i]:Hide()
 		frame.rows[i].choice = nil
 	end
-	local pick = state.choices[state.selected]
+	local n = #state.choices
+	if n == 0 then
+		frame.empty:Show()
+	else
+		frame.empty:Hide()
+	end
+	if n > 0 and state.choices[1].value >= loot.value then
+		frame.warn:SetText("Everything here is worth more than the loot. Click one only if you still want the swap.")
+	else
+		frame.warn:SetText("")
+	end
+	local pick = state.selected and state.choices[state.selected]
 	if pick then
 		frame.note:SetText(("Deletes %s  <->  Picks up %s"):format(Label(pick), Label(loot)))
 		frame.ok:Enable()
+	else
+		frame.note:SetText(n > 0 and "Click an item to pick it." or "")
+		frame.ok:Disable()
 	end
 end
 
 -- Works out the choices again (bags changed, an item was set to never offer). Closes the window
--- when nothing is left to offer.
+-- only when the loot is gone.
 function Pack.Refresh()
 	local loot = state.loot and Pack.LootItem(state.loot.slot)
 	if not loot or loot.link ~= state.loot.link then
@@ -557,12 +598,7 @@ function Pack.Refresh()
 	local keep = state.choices[state.selected]
 	state.loot = loot
 	state.choices = Pack.Choices(loot)
-	state.selected = 1
-	if #state.choices == 0 then
-		Pack.Close()
-		ns.Print(("%s: nothing left in your bags worth less than %s."):format(Pack.NAME, Label(loot)))
-		return
-	end
+	state.selected = Pack.DefaultPick(loot, state.choices)
 	-- Keep the player's pick if it is still on offer.
 	for i, c in ipairs(state.choices) do
 		if keep and c.bag == keep.bag and c.slot == keep.slot and c.itemID == keep.itemID then
@@ -579,19 +615,10 @@ function Pack.Offer(slot)
 		return false
 	end
 	local choices = Pack.Choices(loot)
-	if #choices == 0 then
-		-- Say it once per loot item, not on every click.
-		if state.quietFor ~= loot.link then
-			state.quietFor = loot.link
-			ns.Print(("%s: nothing in your bags is worth less than %s (%s)."):format(
-				Pack.NAME, Label(loot), Money(loot.value)))
-		end
-		return false
-	end
 	if not frame then
 		BuildFrame()
 	end
-	state.loot, state.choices, state.selected = loot, choices, 1
+	state.loot, state.choices, state.selected = loot, choices, Pack.DefaultPick(loot, choices)
 	Render()
 	frame:Show()
 	return true
@@ -703,7 +730,7 @@ function Pack.Setup()
 		end)
 	end
 	ns.On("LOOT_OPENED", function()
-		lootOpen, lastLootSlot, state.quietFor = true, nil, nil
+		lootOpen, lastLootSlot = true, nil
 	end)
 	ns.On("LOOT_CLOSED", function()
 		lootOpen, lastLootSlot = false, nil
