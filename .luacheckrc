@@ -91,6 +91,7 @@ read_globals = {
 	"ERR_INV_FULL",
 	"ItemLocation",
 	"GetCoinTextureString",
+	"C_CurrencyInfo",
 	"bit",
 }
 
