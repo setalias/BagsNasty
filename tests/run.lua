@@ -1178,6 +1178,16 @@ test("a hand-checked item to sell says so with the vendor line", function()
 	eq(ns.Assess.Explain(v).why, "Twilight's Hammer newsletter to read. No quest uses it.\nSell to vendor.")
 end)
 
+test("Belamoore's Research Journal is a book to read, not an unknown quest item", function()
+	local state = QuestWorld()
+	Mock.Put(state, 0, 1, 3711, 1, { name = "Belamoore's Research Journal", quality = 1, sellPrice = 0, classID = 12 },
+		{ bound = false })
+	local ns = Mock.Login(state)
+	local v = Verdict(ns, 3711)
+	eq(v.action, "DISCARD", "no vendor price: throw away")
+	eq(ns.Assess.Explain(v).why, "A journal to read. No quest uses it.\nThrow away.")
+end)
+
 test("a Crest of Beckoning follows the Abyssal Crest quest of the Templar it summons", function()
 	local ns = Mock.Login(QuestWorld())
 	eq(ns.ItemData.summons[20418].drops, 20513, "Crest of Beckoning: Thunder -> Abyssal Crest")
