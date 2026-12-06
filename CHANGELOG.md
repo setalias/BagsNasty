@@ -12,6 +12,7 @@
 - The verdict list is a compact panel like Pack Yer Bags: counts and payoff on top, one line per item (name, count, where if not your bags, why), Export and Close. It updates itself as your bags change. At a vendor it shows only what you carry, not your bank or items you marked to always keep, with Sell open and Keep and Maybe folded. It opens where you last dragged it, at a vendor too, and the corner grip sizes it (the reason starts right after the longest name and wraps only when it runs out of room; size remembered).
 - When you can hand an item in now, the turn-in NPC and location lines on its tooltip turn green. Otherwise they stay grey.
 - The Status block (version, QuestieDB, Auctionator, your bags) moved to the bottom of the settings panel.
+- Code cleanup with no change to verdicts: shared helpers in one place, long functions split up, comments on every function. The release zip no longer includes the item harvest tool, which only the author uses.
 
 ### Fixed
 - Quest items Blizzard took out of their quest (like Undamaged Hippogryph Feather) now read "No quest uses it anymore. Sell to vendor." instead of "Unknown quest item".
