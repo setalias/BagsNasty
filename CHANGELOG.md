@@ -14,6 +14,7 @@
 
 ### Fixed
 - Quest items Blizzard took out of their quest (like Undamaged Hippogryph Feather) now read "No quest uses it anymore. Sell to vendor." instead of "Unknown quest item".
+- Fewer "Unknown quest item" lines: Season of Discovery mission papers point to their mission quest, the Crests, Signets and Scepters of Beckoning follow the Abyssal Council quests, Zul'Gurub summon and trinket pieces say what they are for, and about 200 old, unused or placeholder quest items read "No quest uses it anymore."
 - The turn-in ? on bag slots now also needs every objective in your quest log to read done, not only the quest to say complete.
 - The settings panel no longer opens blank the first time in a session.
 - Turn-in and summon locations no longer trust a single map point when QuestieDB knows better:

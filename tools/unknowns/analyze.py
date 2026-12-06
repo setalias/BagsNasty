@@ -50,6 +50,9 @@ def table_ids(name):
     return {int(x) for x in re.findall(r'\[(\d+)\]', m.group(1))} if m else set()
 protected, retired = table_ids('PROTECTED'), table_ids('RETIRED')
 hand = table_ids('HAND')
+qd = open(os.path.join(REPO, 'QuestData.lua')).read()
+m = re.search(r'QuestData\.HAND_LINKS = \{(.*?)\n\}', qd, re.S)
+hand |= {int(x) for x in re.findall(r'\[(\d+)\]', m.group(1))} if m else set()
 missions = {}
 for t, qid in titles.items():
     m = re.match(r'^(.+? mission [ivxl]+):', t)
