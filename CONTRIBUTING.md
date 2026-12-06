@@ -12,7 +12,9 @@
 | `QuestData.lua` | Everything read from QuestieDB, through its public API, and the item-to-quest index. |
 | `Learn.lua` | Remembers which items each quest asked for or handed out, per account. |
 | `Engine.lua` | Decides the verdict for one item. Pure: no game calls, fully testable. |
-| `Assess.lua` | Runs the engine over a snapshot and turns verdicts into sentences. |
+| `Assess.lua` | Runs the engine over a snapshot and over single items. |
+| `Marks.lua` | The player's "always keep" marks (adds to `ns.Assess`). |
+| `Wording.lua` | Sentences, detail lines, export table and summaries (adds to `ns.Assess`). |
 | `Export.lua` | Plain-text reports from a snapshot. Pure. |
 | `Diagnostics.lua` | `/bn diag`. |
 | `Harvest.lua` | `/bn harvest`, the one-time tool that collects item facts for `ItemData.lua`. |
@@ -23,6 +25,7 @@
 | `Report.lua` | `/bn report`, a short report on one item. |
 | `Welcome.lua` | The welcome tour. |
 | `Waypoint.lua` | The waypoint key and `/bn way`. |
+| `PackYerBags.lua` | Pack Yer Bags: the swap offer when bags are full while looting. |
 | `Commands.lua` | Slash commands. |
 | `Options.lua` | Settings panel, minimap button and AddOn Compartment. |
 | `tests/mock.lua` | A stand-in for the game client. |

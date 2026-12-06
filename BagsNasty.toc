@@ -25,6 +25,8 @@ QuestData.lua
 Learn.lua
 Engine.lua
 Assess.lua
+Marks.lua
+Wording.lua
 Export.lua
 Diagnostics.lua
 #@do-not-package@
