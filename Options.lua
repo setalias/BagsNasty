@@ -709,13 +709,10 @@ function Options.Create()
 	-- Pack Yer Bags gets its own page under Bags Nasty in the AddOns list.
 	page = NewPage("PackYerBags")
 	title(ns.Pack.NAME)
-	text("GameFontDisableSmall", "When your bags are full and you try to loot, a window shows the loot and the "
-		.. "three cheapest junk items in your bags. The cheapest is picked when it is worth less than "
-		.. "the loot. Press Delete & Loot, or Cancel to leave the loot. Nothing is ever deleted without "
-		.. "that button. Values are the vendor price or a recent Auctionator price, whichever is higher.")
+	text("GameFontDisableSmall", "Bags full? Swap your cheapest junk for the loot. Nothing is deleted until you "
+		.. "press Delete & Loot.")
 	check("Offer a swap when your bags are full",
-		"Only grey items, and items Bags Nasty says to Sell or Trash, are offered. Never gear (unless grey), "
-			.. "bags, gems, recipes, keys, or anything Bags Nasty says to Keep, Use or Maybe.",
+		"Offers only grey items and items marked Sell or Trash.",
 		function()
 			return db.pack ~= false
 		end,
@@ -725,32 +722,26 @@ function Options.Create()
 				ns.Pack.Close()
 			end
 		end)
-	check("Also offer white trade goods",
-		"Cloth, leather, herbs, ore and other white trade goods can be offered too, when they are worth "
-			.. "less than the loot.",
+	check("Include white trade goods",
+		"Cloth, herbs, ore, leather. Never ones that still give you skill points.",
 		function()
 			return db.packTradeGoods == true
 		end,
 		function(v)
 			db.packTradeGoods = v
 		end)
-	check("Also when a quest reward, mail or purchase won't fit",
-		"The same window opens to free one bag slot. Nothing is picked up afterwards: try again once the "
-			.. "slot is free.",
+	check("Also for quest rewards, mail and purchases",
+		"Frees one slot, then you try again.",
 		function()
 			return db.packMakeRoom ~= false
 		end,
 		function(v)
 			db.packMakeRoom = v
 		end)
-	text("GameFontDisableSmall", "Materials that still give skill points in your professions are never offered. "
-		.. "Open each profession window once so Bags Nasty can read which recipes are not grey yet. Loot a "
-		.. "quest needs, or a gear upgrade, always gets a choice picked for it.")
 
 	header("Gear upgrades (Pawn)")
 	check("Mark gear upgrades",
-		"When the loot is an upgrade on your Pawn scales, the window says so and picks a choice even if it "
-			.. "is worth more than the loot.",
+		"Upgrades on your scales always get a swap picked.",
 		function()
 			return db.packUpgrades ~= false
 		end,
@@ -771,7 +762,7 @@ function Options.Create()
 			return out
 		end
 	end
-	local NO_PAWN = "Pawn is not loaded, so gear upgrades are not marked."
+	local NO_PAWN = "Needs Pawn."
 	dropdown("Scale 1", scaleList(false), function()
 		return db.packPawn1 or ""
 	end, function(v)
@@ -782,8 +773,6 @@ function Options.Create()
 	end, function(v)
 		db.packPawn2 = v ~= "" and v or nil
 	end, "")
-	text("GameFontDisableSmall", "Pick the scales you play with, for example one per spec. Any scale in Pawn "
-		.. "can be picked, even hidden ones.")
 
 	header("Window")
 	slider("Window size", 50, 150, 5,
@@ -801,9 +790,8 @@ function Options.Create()
 			ns.Pack.Preview()
 		end },
 	})
-	text("GameFontDisableSmall", "The preview uses your own bags and deletes nothing. You can also hold Ctrl "
-		.. "and scroll the mouse wheel over the window to resize it. To press Delete & Loot with a key, set "
-		.. "one in the game's Key Bindings, under AddOns > Bags Nasty.")
+	text("GameFontDisableSmall", "Ctrl + mouse wheel on the window also resizes it. Key binding: Key Bindings > "
+		.. "AddOns > Bags Nasty.")
 	Options.neverRows = itemList({ -- for tests
 		map = ns.Pack.Never,
 		name = function(id, name)
@@ -811,8 +799,8 @@ function Options.Create()
 		end,
 		summary = function(n)
 			return n == 0
-				and "Never offer: nothing yet. Right-click an item in the Pack Yer Bags window to never offer it."
-				or ("Never offered (%d). Remove one to let Pack Yer Bags offer it again."):format(n)
+				and "Never offer: none yet. Right-click an item in the window to add it."
+				or ("Never offer (%d)"):format(n)
 		end,
 		changed = function() end,
 	})
