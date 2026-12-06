@@ -272,6 +272,18 @@ Engine.HAND = {
 	[15696] = { "DISCARD", "No quest uses it." }, -- Ruined Tome
 	-- Dropped by Warden Belamoore (Alterac Mountains): lore for a quest that was never added (Bloodstone Pendant).
 	[3711] = { "DISCARD", "A journal to read. Its quest never made it into the game." }, -- Belamoore's Research Journal
+	-- Hand-checked on Warcraft Wiki (2026-12-06): readable keepsakes and items of quests that
+	-- never shipped.
+	[11108] = { "DISCARD", "A photo to look at, from Linken's pack. No quest uses it." }, -- Faded Photograph
+	-- Words of the High Chief
+	[13158] = { "DISCARD", "A letter to read, mailed after Words of the High Chief. No quest uses it." },
+	[10664] = { "DISCARD", "Has no use. No quest uses it." }, -- A Note to Magus Rimtori
+	[7389] = { "DISCARD", "Its quest never made it into the game." }, -- Venture Co. Ledger
+	[5389] = { "DISCARD", "Its quest never made it into the game." }, -- Corrupted Furbolg Totem
+	[7333] = { "DISCARD", "Its quest never made it into the game." }, -- Overseer's Whistle
+	[10818] = { "KEEP", "Summons the Avatar of Hakkar in the Sunken Temple. Not used up." }, -- Yeh'kinya's Scroll
+	-- Security DELTA Data Access Card
+	[9327] = { "REVIEW", "Engineers: opens the Discombobulator Ray schematic in Gnomeregan." },
 	[13159] = { "DISCARD", "Waste from making a Resonating Skull. No use." }, -- Bone Dust
 	[20541] = { "VENDOR", "Twilight's Hammer newsletter to read. No quest uses it." }, -- Decoded Twilight Text
 	[20545] = { "VENDOR", "Twilight's Hammer newsletter to read. No quest uses it." }, -- Decoded Twilight Text
@@ -460,6 +472,7 @@ Engine.REASONS = {
 	QUEST_DATA_UNAVAILABLE = { action = "REVIEW", veto = true, confidence = "Unknown" },
 	QUEST_INDEX_PENDING = { action = "REVIEW", veto = true, confidence = "Unknown" },
 	QUEST_NOT_IN_DB = { action = "REVIEW", veto = true, confidence = "Low" },
+	QUEST_READ_ONLY = { action = "REVIEW", veto = true, confidence = "Low" },
 	-- unknown quest item that does something: a piece of a chain
 	QUEST_ITEM_USE = { action = "KEEP", veto = true, confidence = "Low" },
 	QUEST_OUTLEVELED = { action = "REVIEW", veto = true, confidence = "Low" },
@@ -920,6 +933,10 @@ function Engine.NotInDB(result, item, ctx)
 	if item.useText then
 		Add(result, "QUEST_ITEM_USE")
 		result.useText = item.useText
+	elseif item.readable then
+		-- A letter or book no quest we know asks for: lore (Belamoore's Research Journal) far more
+		-- often than a quest piece, but Forever adds quests QuestieDB may not know yet: Maybe.
+		Add(result, "QUEST_READ_ONLY")
 	else
 		Add(result, "QUEST_NOT_IN_DB")
 	end
