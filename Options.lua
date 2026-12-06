@@ -130,56 +130,30 @@ function Options.Create()
 		})
 	end
 
-	-- An on/off switch with a label and a grey line under it saying what it does. The knob slides
-	-- right and the track turns green when it is on.
+	-- A checkbox with a label and a grey line under it saying what it does.
 	local function check(label, help, get, set)
-		local sw = CreateFrame("Button", nil, page.content)
-		sw:SetSize(38, 18)
-		sw.track = sw:CreateTexture(nil, "BACKGROUND")
-		sw.track:SetAllPoints()
-		sw.border = sw:CreateTexture(nil, "BORDER")
-		sw.border:SetPoint("TOPLEFT", -1, 1)
-		sw.border:SetPoint("BOTTOMRIGHT", 1, -1)
-		sw.border:SetColorTexture(0, 0, 0, 0.9)
-		sw.border:SetDrawLayer("BACKGROUND", -1)
-		sw.knob = sw:CreateTexture(nil, "ARTWORK")
-		sw.knob:SetSize(14, 14)
-		sw.knob:SetColorTexture(0.95, 0.95, 0.95, 1)
-		sw:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+		local cb = CreateFrame("CheckButton", nil, page.content, "UICheckButtonTemplate")
 		local fs = page.content:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 		fs:SetText(label)
-		fs:SetPoint("LEFT", sw, "RIGHT", 8, 0)
+		fs:SetPoint("LEFT", cb, "RIGHT", 2, 0)
 		local hint = page.content:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-		hint:SetWidth(WIDE - 50)
+		hint:SetWidth(WIDE - 30)
 		hint:SetJustifyH("LEFT")
 		hint:SetText(help)
-		local function show(on)
-			sw.on = on
-			sw.knob:ClearAllPoints()
-			if on then
-				sw.track:SetColorTexture(0.2, 0.65, 0.25, 1)
-				sw.knob:SetPoint("RIGHT", -2, 0)
-			else
-				sw.track:SetColorTexture(0.25, 0.25, 0.25, 1)
-				sw.knob:SetPoint("LEFT", 2, 0)
-			end
-		end
-		sw:SetScript("OnClick", function(self)
-			local on = not self.on
-			set(on)
-			show(on)
+		cb:SetScript("OnClick", function(self)
+			set(self:GetChecked() and true or false)
 		end)
 		page.add({
-			switch = sw, -- for tests
+			check = cb, -- for tests
 			place = function(y)
-				sw:ClearAllPoints()
-				sw:SetPoint("TOPLEFT", X0, y - 3)
+				cb:ClearAllPoints()
+				cb:SetPoint("TOPLEFT", X0 - 4, y)
 				hint:ClearAllPoints()
-				hint:SetPoint("TOPLEFT", X0 + 46, y - 24)
-				return y - 24 - hint:GetStringHeight() - 12
+				hint:SetPoint("TOPLEFT", X0 + 28, y - 26)
+				return y - 26 - hint:GetStringHeight() - 10
 			end,
 			refresh = function()
-				show(get() and true or false)
+				cb:SetChecked(get() and true or false)
 			end,
 		})
 	end

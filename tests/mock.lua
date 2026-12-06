@@ -110,6 +110,12 @@ local function NewFrame(kind, name)
 	function f:IsVisible()
 		return self.shown
 	end
+	function f:SetChecked(v)
+		self.checked = v and true or false
+	end
+	function f:GetChecked()
+		return self.checked == true
+	end
 	setmetatable(f, {
 		__index = function()
 			return function() end

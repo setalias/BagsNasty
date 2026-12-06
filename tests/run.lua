@@ -2372,7 +2372,7 @@ test("Pack Yer Bags values with recent auction prices only", function()
 	eq(ChoiceIDs(ns), "803,804", "the claw sells for 9s 50c on auction now; the old fur price is ignored")
 end)
 
-test("Settings: on/off switches and the Pack Yer Bags window size slider", function()
+test("Settings: checkboxes and the Pack Yer Bags window size slider", function()
 	local state = Mock.DefaultState()
 	Mock.Put(state, 0, 1, 801, 1, HIDE)
 	Mock.Put(state, 0, 2, 802, 1, SCALE)
@@ -2384,14 +2384,14 @@ test("Settings: on/off switches and the Pack Yer Bags window size slider", funct
 	local page = ns.Options.pages[2]
 	local switch, slider
 	for _, it in ipairs(page.items) do
-		switch = switch or it.switch
+		switch = switch or it.check
 		slider = slider or it.slider
 	end
-	ok(switch and slider, "a switch and a slider")
-	eq(rawget(switch, "on"), true, "shows on")
+	ok(switch and slider, "a checkbox and a slider")
+	eq(switch:GetChecked(), true, "shows on")
+	switch:SetChecked(false) -- the click toggles it, then OnClick runs
 	switch.scripts.OnClick(switch)
-	eq(ns.db.pack, false, "switched off")
-	eq(rawget(switch, "on"), false)
+	eq(ns.db.pack, false, "turned off")
 	slider.scripts.OnValueChanged(slider, 102)
 	eq(ns.db.packScale, 1, "snapped to 100%")
 	ns.Pack.Preview()
