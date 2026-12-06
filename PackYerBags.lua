@@ -5,12 +5,12 @@
 -- the loot.
 --
 -- Nothing is ever deleted without that button press. Only these can be offered:
---   * grey (junk) items, except quest items Bags Nasty has not judged Trash or Sell
---   * items Bags Nasty itself judged Trash or Sell (finished quest leftovers), except gear,
+--   * grey (junk) items, except quest items BagsNasty has not judged Trash or Sell
+--   * items BagsNasty itself judged Trash or Sell (finished quest leftovers), except gear,
 --     consumables and crafting materials
 --   * white trade goods and crafting materials, only when the player turns that on
 -- and never: bags, gems, recipes, quivers, keys, locked items, items with no vendor price,
--- anything Bags Nasty says to Keep, Use or Maybe, anything marked to always keep, and anything
+-- anything BagsNasty says to Keep, Use or Maybe, anything marked to always keep, and anything
 -- on the never-offer list (right-click an item in the window).
 --
 -- The rules live in plain functions (Pack.Eligible, Pack.Value, Pack.Choices) that tests drive
@@ -43,7 +43,7 @@ local CLASS_CONSUMABLE = 0
 local CLASS_QUEST = 12
 local CLASS_MISC = 15
 
--- Bags Nasty verdicts that mean "get rid of it".
+-- BagsNasty verdicts that mean "get rid of it".
 local DUMP = { DISCARD = true, VENDOR = true }
 -- Verdicts that mean "hold on to it": never offered.
 local HOLD = { KEEP = true, USE = true, REVIEW = true }
@@ -72,7 +72,7 @@ end
 local IsGear = ns.Engine.Equippable -- loaded before this file
 
 -- May this bag item be offered for deletion? `slot` is Compat.SlotItem's answer, `facts`
--- Compat.ItemFacts', `verdict` Bags Nasty's result for the item (or nil). Returns true, or
+-- Compat.ItemFacts', `verdict` BagsNasty's result for the item (or nil). Returns true, or
 -- false and a short reason (for tests and debug).
 function Pack.Eligible(slot, facts, verdict, tradeGoods)
 	if not slot or not facts then
@@ -95,7 +95,7 @@ function Pack.Eligible(slot, facts, verdict, tradeGoods)
 	if NEVER_CLASS[facts.classID] then
 		return false, "protected kind of item"
 	end
-	-- No vendor price: odd items (event tokens, quest leftovers) are only offered when Bags Nasty
+	-- No vendor price: odd items (event tokens, quest leftovers) are only offered when BagsNasty
 	-- itself judged them Trash or Sell.
 	if (facts.sellPrice or 0) <= 0 and not DUMP[action] then
 		return false, "no vendor price"
@@ -107,7 +107,7 @@ function Pack.Eligible(slot, facts, verdict, tradeGoods)
 		end
 		return true
 	end
-	-- Materials (cloth, herbs, meat, fish...) only with the trade goods option, whatever Bags Nasty
+	-- Materials (cloth, herbs, meat, fish...) only with the trade goods option, whatever BagsNasty
 	-- says: a finished quest does not make a crafting material junk. On Forever many cooking
 	-- ingredients (Stringy Wolf Meat, Meaty Bat Wing) are filed as white stackable Miscellaneous
 	-- junk, so those count as materials too.
@@ -1287,7 +1287,7 @@ function Pack.Setup()
 	end)
 end
 
--- Key Bindings > AddOns > Bags Nasty: "PackYerBags: Delete & Loot" (Bindings.xml). A key press
+-- Key Bindings > AddOns > BagsNasty: "PackYerBags: Delete & Loot" (Bindings.xml). A key press
 -- counts as the player's own action, like the button.
 BINDING_HEADER_BAGSNASTY = "BagsNasty"
 BINDING_NAME_BAGSNASTY_PACKCONFIRM = "PackYerBags: Delete & Loot"

@@ -1,6 +1,6 @@
 # Third-party notices
 
-Bags Nasty's own code is MIT licensed (see `LICENSE`). It contains or adapts the following.
+BagsNasty's own code is MIT licensed (see `LICENSE`). It contains or adapts the following.
 
 ## Krool World Forever
 
@@ -8,7 +8,7 @@ Bags Nasty's own code is MIT licensed (see `LICENSE`). It contains or adapts the
   used only during development and not shipped in the addon. The quest rules in `Engine.lua`
   and `QuestData.lua` (quest states, when a quest counts as closed, the quest-log fallback for
   quests QuestieDB does not know, discarding only quest-class items) are adapted from KW Quest
-  Trash. The code is Bags Nasty's own.
+  Trash. The code is BagsNasty's own.
 - Source: https://github.com/Krool/KroolWorldForever
 - License: MIT
 
@@ -42,6 +42,7 @@ https://github.com/Gethe/wow-ui-source (branch `forever`).
 ## Data read at runtime, not bundled
 
 - **QuestieDB** (https://github.com/Questie/QuestieDB) is read through its public API (LibQuestieDB, QuestDB, ItemDB, NpcDB). It is
-  a separate addon, installed alongside as a dependency; Bags Nasty does not include any of its data.
-- **Auctionator**, **Pawn** and **Baganator** are optional and are only reported by `/bn diag`
-  in this release.
+  a separate addon, installed alongside as a dependency; BagsNasty does not include any of its data.
+- **Auctionator** (auction prices), **Pawn** (gear upgrades), **TomTom** (waypoints),
+  **Baganator** and **EllesmereUI Bags** (bag slot marks) are optional. BagsNasty reads them
+  through their public APIs when they are installed and includes none of their code or data.

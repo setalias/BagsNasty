@@ -1,4 +1,4 @@
--- Bags Nasty: shared namespace, saved settings, events and the scan scheduler.
+-- BagsNasty: shared namespace, saved settings, events and the scan scheduler.
 -- Nothing reads the game at file scope: setup waits for PLAYER_LOGIN.
 
 local ADDON, ns = ...
@@ -10,7 +10,7 @@ ns.DB_VERSION = 1
 -- -------------------------------------------------------------------- helpers
 
 -- Midnight-era clients can hand addons "secret" values that may not be compared or used in
--- arithmetic. Bags Nasty treats every secret value as unknown.
+-- arithmetic. BagsNasty treats every secret value as unknown.
 function ns.IsSecret(value)
 	return type(issecretvalue) == "function" and issecretvalue(value) == true
 end
@@ -46,7 +46,7 @@ function ns.EscapeText(text)
 	return (tostring(text):gsub("|", "||"))
 end
 
--- True while the player is in combat. Bags Nasty reads nothing and opens nothing then.
+-- True while the player is in combat. BagsNasty reads nothing and opens nothing then.
 function ns.InCombat()
 	return type(InCombatLockdown) == "function" and InCombatLockdown() == true
 end
@@ -215,7 +215,7 @@ function ns.InitDB()
 			db[key] = value
 		end
 	end
-	-- Test builds before 2.0.0 could save "Also for quest rewards, mail and purchases" as off:
+	-- Some early 2.0.0 builds could save "Also for quest rewards, mail and purchases" as off:
 	-- start it at its default (on) once.
 	if not db.makeRoomReset then
 		db.packMakeRoom, db.makeRoomReset = DEFAULTS.packMakeRoom, true

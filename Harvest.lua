@@ -1,4 +1,4 @@
--- /bn harvest: a one-time tool for building Bags Nasty's own item list from what the Forever
+-- /bn harvest: a one-time tool for building BagsNasty's own item list from what the Forever
 -- client itself knows. It walks every item ID, keeps the kinds of items a quest or event might
 -- hand out (consumables, reagents, quest items, keys, miscellaneous), and saves what the game
 -- says about each one to BagsNastyHarvest. Nothing here judges items; it only collects facts.

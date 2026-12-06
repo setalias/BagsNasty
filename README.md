@@ -111,7 +111,7 @@ It never moves anything. It sells only when you pick Sell on a row of the verdic
 Usually because its quest is grey in your quest log, too low to be worth much. Turn it in if you pass by, or let it go. Hover the item to see why.
 
 **Why do my cloth and herbs have no verdict?**
-This version judges quest items and grey junk. Materials only get a note while a quest in your log asks for them. Gear, consumables and materials come in a later version.
+BagsNasty judges quest items and grey junk. Materials only get a note while a quest in your log asks for them.
 
 **Does the export include my character's name?**
 No. It includes your level, race, class and faction, plus the client version, so a bug report has what it needs.

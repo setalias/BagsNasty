@@ -7,7 +7,7 @@ local _, ns = ...
 local Diagnostics = {}
 ns.Diagnostics = Diagnostics
 
--- APIs Bags Nasty uses now or plans to use soon. Present means the function exists in this
+-- Game functions BagsNasty uses. Present means the function exists in this
 -- client; it does not prove the function behaves as expected.
 Diagnostics.APIS = {
 	"C_Container.GetContainerNumSlots",
@@ -64,7 +64,7 @@ function Diagnostics.ApiLines()
 	return lines, missing
 end
 
--- Optional addons and the parts of them Bags Nasty would use.
+-- Optional addons and the parts of them BagsNasty would use.
 function Diagnostics.IntegrationLines()
 	local Compat = ns.Compat
 	local lines = {}

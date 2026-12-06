@@ -18,7 +18,7 @@ BagsNasty can now delete one item, only when you press Delete & Loot in the Pack
 - When you can hand an item in now, the turn-in NPC and location lines on its tooltip turn green. Otherwise they stay grey.
 - Settings: an Open verdict list button at the top, the commands as a tidy table, and the Status block (version, QuestieDB, Auctionator, your bags) at the bottom.
 - Quiet chat: swaps, sales, always-keep changes and errors go to a log instead of chat. `/bn log` (or Settings > Tools > Log) shows the last 500 lines as text you can copy. Chat only answers commands you type.
-- Code cleanup with no change to verdicts: shared helpers in one place, long functions split up, comments on every function. The release zip no longer includes the item harvest tool, which only the author uses.
+- Tidier code under the hood, with no change to verdicts, and a smaller download: the release no longer includes a development-only tool.
 
 ### Fixed
 - Quest items Blizzard took out of their quest (like Undamaged Hippogryph Feather) now read "No quest uses it anymore. Sell to vendor." instead of "Unknown quest item".

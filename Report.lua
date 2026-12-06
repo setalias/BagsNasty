@@ -1,6 +1,6 @@
 -- Report: a short, copyable report on one item, for a GitHub issue when a verdict looks wrong.
--- Addons cannot send anything out of the game, so the player pastes it. It lists what Bags
--- Nasty read about the item and why it decided, plus every "always keep" mark (each one is a
+-- Addons cannot send anything out of the game, so the player pastes it. It lists what
+-- BagsNasty read about the item and why it decided, plus every "always keep" mark (each one is a
 -- place where the player disagreed). No character name or realm.
 
 local _, ns = ...

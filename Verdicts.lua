@@ -1,4 +1,4 @@
--- Verdicts: a readable window of everything Bags Nasty judged in your bags, keyring and bank.
+-- Verdicts: a readable window of everything BagsNasty judged in your bags, keyring and bank.
 -- Opened with a right-click on the minimap button (or /bn list). The most actionable verdicts
 -- come first: Trash, Sell, Maybe, Use, Keep. Hovering a row shows the item's full tooltip.
 -- The Export button opens the copyable text version.
@@ -319,7 +319,6 @@ local function Line(row, item)
 	row:Show()
 end
 
--- Lays out the rows of the last build. Folded sections show only their heading.
 -- Widths for the current window size: the list, the name column and the why column. The name
 -- column is as wide as the longest name shown (up to half the list), so the why column starts
 -- right after it and gets all the room that is left before anything wraps.

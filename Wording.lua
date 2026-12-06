@@ -374,7 +374,7 @@ local function SummonText(summon, subject)
 	return out
 end
 
--- For a piece known only through Bags Nasty's own list: what the thing it makes summons, or
+-- For a piece known only through BagsNasty's own list: what the thing it makes summons, or
 -- "Use it to make Cuergo's Treasure Map." when the game's own Use: line does not already say so.
 function Assess.MakesLine(result)
 	local product = ns.QuestData.Product(result.itemID)
@@ -398,7 +398,7 @@ function Assess.MakesLine(result)
 	return nil
 end
 
--- What a summoning item from Bags Nasty's own list calls up.
+-- What a summoning item from BagsNasty's own list calls up.
 function Assess.SummonLine(result)
 	local summon = ns.QuestData.Summon(result.itemID)
 	return summon and SummonText(summon) or nil

@@ -1,4 +1,4 @@
-// Checks every game event name Bags Nasty listens to against Forever's event list
+// Checks every game event name BagsNasty listens to against Forever's event list
 // (tools/forever-api/forever-api.json). Event names are written in UPPER_SNAKE_CASE string
 // literals passed to ns.On(...) or listed in a table of events (RESCAN_EVENTS and the like).
 // Usage: node tools/check-events.js <addon folder>
@@ -7,7 +7,7 @@ const path = require("path");
 
 const api = JSON.parse(fs.readFileSync(path.join(__dirname, "forever-api", "forever-api.json"), "utf8"));
 const events = new Set(api.events);
-// Notifications between Bags Nasty's own modules (ns.Notify / ns.Listen), not game events.
+// Notifications between BagsNasty's own modules (ns.Notify / ns.Listen), not game events.
 const internal = new Set(["SNAPSHOT_UPDATED", "LOGIN", "TEST_EVENT"]);
 
 const root = process.argv[2] || ".";

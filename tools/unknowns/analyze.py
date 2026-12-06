@@ -1,4 +1,4 @@
-# Lists every quest-class item from a /bn harvest that Bags Nasty would show as "Unknown quest
+# Lists every quest-class item from a /bn harvest that BagsNasty would show as "Unknown quest
 # item": no QuestieDB link, no link from our own lists (makes, summons, sameAs, learned), not a
 # quest reward, not protected or retired. Mirrors QuestData.LinksFor + Engine.NotInDB, offline:
 # QuestieDB's runtime corrections and the player's live quest log are not read.
