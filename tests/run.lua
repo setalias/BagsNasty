@@ -2639,6 +2639,28 @@ test("Pack Yer Bags: clicking the loot row switches to the next item in the loot
 	eq(ns.Pack.state.loot.itemID, 900, "dragging the window by the loot row is not a click")
 end)
 
+test("Pack Yer Bags: white stackable Miscellaneous items (Forever's cooking meats) count as materials", function()
+	local state = Mock.DefaultState()
+	local MEAT = { name = "Stringy Wolf Meat", quality = 1, sellPrice = 4, classID = 15, subclassID = 0, maxStack = 10 }
+	Mock.Put(state, 0, 1, 2672, 6, MEAT)
+	local ns = Mock.Login(state)
+	local slot, facts = ns.Compat.SlotItem(0, 1), ns.Compat.ItemFacts(2672)
+	local ok1, why = ns.Pack.Eligible(slot, facts, { action = "VENDOR" }, false)
+	ok(not ok1, "not offered while trade goods are off")
+	eq(why, "trade goods")
+	ok(ns.Pack.Eligible(slot, facts, { action = "VENDOR" }, true), "offered with trade goods on")
+end)
+
+test("the quest rewards, mail and purchases option is switched back on once after test builds", function()
+	local state = Mock.DefaultState()
+	state.savedDB = { version = 1, packMakeRoom = false }
+	local ns = Mock.Login(state)
+	eq(ns.db.packMakeRoom, true, "back on")
+	ns.db.packMakeRoom = false
+	ns.InitDB()
+	eq(ns.db.packMakeRoom, false, "only once: a later choice sticks")
+end)
+
 test("Pack Yer Bags: the window is a plain panel with no title bar or close button", function()
 	local state = Mock.DefaultState()
 	Mock.Put(state, 0, 1, 802, 1, SCALE)

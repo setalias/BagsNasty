@@ -214,6 +214,11 @@ function ns.InitDB()
 			db[key] = value
 		end
 	end
+	-- Test builds before 2.0.0 could save "Also for quest rewards, mail and purchases" as off:
+	-- start it at its default (on) once.
+	if not db.makeRoomReset then
+		db.packMakeRoom, db.makeRoomReset = DEFAULTS.packMakeRoom, true
+	end
 	BagsNastyDB = db
 	ns.db = db
 	return db
