@@ -772,8 +772,7 @@ local function BuildFrame()
 	empty:SetPoint("TOPLEFT", PAD + 4, -ROWS_TOP - 6)
 	empty:SetWidth(ROW_W - 8)
 	empty:SetJustifyH("LEFT")
-	empty:SetText("Nothing in your bags can be deleted for it. Only grey items, and items Bags Nasty "
-		.. "says to Sell or Trash, are ever offered.")
+	empty:SetText("Nothing in your bags is eligible for swapping.")
 	frame.empty = empty
 
 	-- A warning when everything on offer is worth more than the loot.
