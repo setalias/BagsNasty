@@ -45,44 +45,70 @@ function Options.Create()
 	end
 	local db = ns.db
 
-	local panel = CreateFrame("Frame")
-	panel.name = "Bags Nasty"
-	local scroll = CreateFrame("ScrollFrame", nil, panel, "UIPanelScrollFrameTemplate")
-	scroll:SetPoint("TOPLEFT", 4, -4)
-	scroll:SetPoint("BOTTOMRIGHT", -28, 4)
-	local content = CreateFrame("Frame", nil, scroll)
-	content:SetSize(600, 1000)
-	scroll:SetScrollChild(content)
-
-	local items = {}
-	local function add(item)
-		items[#items + 1] = item
-		return item
-	end
-	local function layout()
-		local y = -16
-		for _, it in ipairs(items) do
-			y = it.place(y)
+	local pages = {}
+	-- One settings page: a canvas in a scroll frame. Widgets go on the current `page`.
+	local function NewPage(name)
+		local pg = { items = {} }
+		local panel = CreateFrame("Frame")
+		panel.name = name
+		local scroll = CreateFrame("ScrollFrame", nil, panel, "UIPanelScrollFrameTemplate")
+		scroll:SetPoint("TOPLEFT", 4, -4)
+		scroll:SetPoint("BOTTOMRIGHT", -28, 4)
+		local content = CreateFrame("Frame", nil, scroll)
+		content:SetSize(600, 1000)
+		scroll:SetScrollChild(content)
+		pg.panel, pg.content = panel, content
+		function pg.add(item)
+			pg.items[#pg.items + 1] = item
+			return item
 		end
-		content:SetHeight(-y + 24)
-	end
-	local function refreshAll()
-		for _, it in ipairs(items) do
-			if it.refresh then
-				it.refresh()
+		function pg.layout()
+			local y = -16
+			for _, it in ipairs(pg.items) do
+				y = it.place(y)
 			end
+			content:SetHeight(-y + 24)
 		end
-		layout()
+		function pg.refreshAll()
+			for _, it in ipairs(pg.items) do
+				if it.refresh then
+					it.refresh()
+				end
+			end
+			pg.layout()
+		end
+		-- The settings window sizes the panel only after showing it, so on the first open of a
+		-- session the scroll frame has no size yet and the page draws blank. Lay out again on the
+		-- next frame, and whenever the scroll frame gets its size.
+		scroll:SetScript("OnSizeChanged", function(_, width)
+			if width and width > 0 then
+				content:SetWidth(width)
+			end
+			pg.layout()
+			scroll:UpdateScrollChildRect()
+		end)
+		panel:SetScript("OnShow", function()
+			pg.refreshAll()
+			C_Timer.After(0, function()
+				if panel:IsVisible() then
+					pg.refreshAll()
+					scroll:UpdateScrollChildRect()
+				end
+			end)
+		end)
+		pages[#pages + 1] = pg
+		return pg
 	end
+	local page = NewPage("Bags Nasty")
 
 	-- ------------------------------------------------------------- widgets
 
 	local function text(template, value)
-		local fs = content:CreateFontString(nil, "ARTWORK", template)
+		local fs = page.content:CreateFontString(nil, "ARTWORK", template)
 		fs:SetWidth(WIDE)
 		fs:SetJustifyH("LEFT")
 		fs:SetText(value)
-		return add({
+		return page.add({
 			fs = fs,
 			place = function(y)
 				fs:ClearAllPoints()
@@ -93,9 +119,9 @@ function Options.Create()
 	end
 
 	local function header(label)
-		local fs = content:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+		local fs = page.content:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
 		fs:SetText(label)
-		add({
+		page.add({
 			place = function(y)
 				fs:ClearAllPoints()
 				fs:SetPoint("TOPLEFT", X0, y - 14)
@@ -106,18 +132,18 @@ function Options.Create()
 
 	-- A checkbox with a label and a grey line under it saying what it does.
 	local function check(label, help, get, set)
-		local cb = CreateFrame("CheckButton", nil, content, "UICheckButtonTemplate")
-		local fs = content:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+		local cb = CreateFrame("CheckButton", nil, page.content, "UICheckButtonTemplate")
+		local fs = page.content:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 		fs:SetText(label)
 		fs:SetPoint("LEFT", cb, "RIGHT", 2, 0)
-		local hint = content:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+		local hint = page.content:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
 		hint:SetWidth(WIDE - 30)
 		hint:SetJustifyH("LEFT")
 		hint:SetText(help)
 		cb:SetScript("OnClick", function(self)
 			set(self:GetChecked() and true or false)
 		end)
-		add({
+		page.add({
 			place = function(y)
 				cb:ClearAllPoints()
 				cb:SetPoint("TOPLEFT", X0 - 4, y)
@@ -134,13 +160,13 @@ function Options.Create()
 	local function buttons(defs)
 		local row = {}
 		for _, d in ipairs(defs) do
-			local b = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
+			local b = CreateFrame("Button", nil, page.content, "UIPanelButtonTemplate")
 			b:SetSize(d.width, 24)
 			b:SetText(d.label)
 			b:SetScript("OnClick", d.onClick)
 			row[#row + 1] = { b = b, x = d.x }
 		end
-		add({
+		page.add({
 			place = function(y)
 				for _, e in ipairs(row) do
 					e.b:ClearAllPoints()
@@ -152,9 +178,9 @@ function Options.Create()
 	end
 
 	local function edit(label, get, apply)
-		local fs = content:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+		local fs = page.content:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 		fs:SetText(label)
-		local box = CreateFrame("EditBox", nil, content, "InputBoxTemplate")
+		local box = CreateFrame("EditBox", nil, page.content, "InputBoxTemplate")
 		box:SetSize(180, 20)
 		box:SetAutoFocus(false)
 		box:SetMaxLetters(24)
@@ -167,7 +193,7 @@ function Options.Create()
 			self:SetText(get())
 			self:ClearFocus()
 		end)
-		add({
+		page.add({
 			place = function(y)
 				fs:ClearAllPoints()
 				fs:SetPoint("TOPLEFT", X0, y - 3)
@@ -187,10 +213,10 @@ function Options.Create()
 	-- modifier on its own, or a modifier + mouse click). Escape cancels, a bare right-click clears.
 	local function keyPicker(help)
 		local W = ns.Waypoint
-		local b = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
+		local b = CreateFrame("Button", nil, page.content, "UIPanelButtonTemplate")
 		b:SetSize(220, 24)
 		b:RegisterForClicks("LeftButtonUp", "RightButtonUp", "MiddleButtonUp")
-		local hint = content:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+		local hint = page.content:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
 		hint:SetWidth(WIDE - 30)
 		hint:SetJustifyH("LEFT")
 		hint:SetText(help)
@@ -261,7 +287,7 @@ function Options.Create()
 		-- Setting a key script turns keyboard input on, and a frame that takes keys without passing
 		-- them on blocks the whole keyboard. The picker only listens after a click.
 		stop()
-		add({
+		page.add({
 			place = function(y)
 				b:ClearAllPoints()
 				b:SetPoint("TOPLEFT", X0, y)
@@ -275,15 +301,19 @@ function Options.Create()
 
 	-- ------------------------------------------------------------- content
 
-	local title = content:CreateFontString(nil, "ARTWORK", "GameFontNormalHuge")
-	title:SetText("Bags Nasty")
-	add({
-		place = function(y)
-			title:ClearAllPoints()
-			title:SetPoint("TOPLEFT", X0, y)
-			return y - 32
-		end,
-	})
+	local function title(label)
+		local fs = page.content:CreateFontString(nil, "ARTWORK", "GameFontNormalHuge")
+		fs:SetText(label)
+		page.add({
+			place = function(y)
+				fs:ClearAllPoints()
+				fs:SetPoint("TOPLEFT", X0, y)
+				return y - 32
+			end,
+		})
+	end
+
+	title("Bags Nasty")
 	text("GameFontHighlight", "Which quest items to keep, which to dump. Hover over an item to see details "
 		.. "and turn in information.")
 
@@ -342,6 +372,7 @@ function Options.Create()
 	-- seconds, so one stray click cannot wipe the list). opts: map() -> { [itemID] = entry },
 	-- name(id, entry), note(entry) -> grey text or nil, summary(n) -> text, changed().
 	local function itemList(opts)
+		local p = page
 		local summary = text("GameFontHighlight", "")
 		local rows, ids = {}, {}
 		local function row(i)
@@ -349,7 +380,7 @@ function Options.Create()
 			if r then
 				return r
 			end
-			r = CreateFrame("Frame", nil, content)
+			r = CreateFrame("Frame", nil, p.content)
 			r:SetSize(WIDE, 22)
 			r.icon = r:CreateTexture(nil, "ARTWORK")
 			r.icon:SetSize(18, 18)
@@ -372,13 +403,13 @@ function Options.Create()
 				if id then
 					opts.map()[id] = nil
 					opts.changed()
-					refreshAll()
+					p.refreshAll()
 				end
 			end)
 			rows[i] = r
 			return r
 		end
-		local clearAll = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
+		local clearAll = CreateFrame("Button", nil, p.content, "UIPanelButtonTemplate")
 		clearAll:SetSize(110, 22)
 		clearAll:SetText("Clear all")
 		clearAll:SetScript("OnClick", function(self)
@@ -395,9 +426,9 @@ function Options.Create()
 			self:SetText("Clear all")
 			wipe(opts.map())
 			opts.changed()
-			refreshAll()
+			p.refreshAll()
 		end)
-		add({
+		p.add({
 			refresh = function()
 				local map = opts.map()
 				wipe(ids)
@@ -468,45 +499,6 @@ function Options.Create()
 					.. "Nasty judge it again."):format(n, n == 1 and "item" or "items")
 		end,
 		changed = Options.AfterUnmark,
-	})
-
-	header(ns.Pack.NAME)
-	text("GameFontDisableSmall", "When your bags are full and you try to loot, a window shows the loot and the "
-		.. "three cheapest junk items in your bags. The cheapest is picked when it is worth less than "
-		.. "the loot. Press Delete & Loot, or Cancel to leave the loot. Nothing is ever deleted without "
-		.. "that button. Values are the vendor price or a recent Auctionator price, whichever is higher.")
-	check("Offer a swap when your bags are full",
-		"Only grey items, and items Bags Nasty says to Sell or Trash, are offered. Never gear (unless grey), "
-			.. "bags, gems, recipes, keys, or anything Bags Nasty says to Keep, Use or Maybe.",
-		function()
-			return db.pack ~= false
-		end,
-		function(v)
-			db.pack = v
-			if not v then
-				ns.Pack.Close()
-			end
-		end)
-	check("Also offer white trade goods",
-		"Cloth, leather, herbs, ore and other white trade goods can be offered too, when they are worth "
-			.. "less than the loot.",
-		function()
-			return db.packTradeGoods == true
-		end,
-		function(v)
-			db.packTradeGoods = v
-		end)
-	Options.neverRows = itemList({ -- for tests
-		map = ns.Pack.Never,
-		name = function(id, name)
-			return ItemName(id, type(name) == "string" and name or nil)
-		end,
-		summary = function(n)
-			return n == 0
-				and "Never offer: nothing yet. Right-click an item in the Pack Yer Bags window to never offer it."
-				or ("Never offered (%d). Remove one to let Pack Yer Bags offer it again."):format(n)
-		end,
-		changed = function() end,
 	})
 
 	header("Verdicts")
@@ -580,7 +572,7 @@ function Options.Create()
 		end },
 		{ label = "Rescan bags", width = 130, x = 140, onClick = function()
 			ns.ScanNow("options")
-			refreshAll()
+			page.refreshAll()
 		end },
 		{ label = "Diagnostics", width = 130, x = 280, onClick = function()
 			ns.Commands.Diag()
@@ -618,33 +610,64 @@ function Options.Create()
 		status.fs:SetText(table.concat(Options.StatusLines(), "\n"))
 	end
 
-	-- The settings window sizes the panel only after showing it, so on the first open of a session
-	-- the scroll frame has no size yet and the page draws blank. Lay out again on the next frame,
-	-- and whenever the scroll frame gets its size.
-	scroll:SetScript("OnSizeChanged", function(_, width)
-		if width and width > 0 then
-			content:SetWidth(width)
-		end
-		layout()
-		scroll:UpdateScrollChildRect()
-	end)
-	panel:SetScript("OnShow", function()
-		refreshAll()
-		C_Timer.After(0, function()
-			if panel:IsVisible() then
-				refreshAll()
-				scroll:UpdateScrollChildRect()
-			end
-		end)
-	end)
-	Options.refresh = function()
-		if panel:IsVisible() then
-			refreshAll()
-		end
-	end
-	local category = S.RegisterCanvasLayoutCategory(panel, panel.name)
+	local main = page
+	local category = S.RegisterCanvasLayoutCategory(main.panel, main.panel.name)
 	S.RegisterAddOnCategory(category)
 	Options.category = category
+
+	-- Pack Yer Bags gets its own page under Bags Nasty in the AddOns list.
+	page = NewPage(ns.Pack.NAME)
+	title(ns.Pack.NAME)
+	text("GameFontDisableSmall", "When your bags are full and you try to loot, a window shows the loot and the "
+		.. "three cheapest junk items in your bags. The cheapest is picked when it is worth less than "
+		.. "the loot. Press Delete & Loot, or Cancel to leave the loot. Nothing is ever deleted without "
+		.. "that button. Values are the vendor price or a recent Auctionator price, whichever is higher.")
+	check("Offer a swap when your bags are full",
+		"Only grey items, and items Bags Nasty says to Sell or Trash, are offered. Never gear (unless grey), "
+			.. "bags, gems, recipes, keys, or anything Bags Nasty says to Keep, Use or Maybe.",
+		function()
+			return db.pack ~= false
+		end,
+		function(v)
+			db.pack = v
+			if not v then
+				ns.Pack.Close()
+			end
+		end)
+	check("Also offer white trade goods",
+		"Cloth, leather, herbs, ore and other white trade goods can be offered too, when they are worth "
+			.. "less than the loot.",
+		function()
+			return db.packTradeGoods == true
+		end,
+		function(v)
+			db.packTradeGoods = v
+		end)
+	Options.neverRows = itemList({ -- for tests
+		map = ns.Pack.Never,
+		name = function(id, name)
+			return ItemName(id, type(name) == "string" and name or nil)
+		end,
+		summary = function(n)
+			return n == 0
+				and "Never offer: nothing yet. Right-click an item in the Pack Yer Bags window to never offer it."
+				or ("Never offered (%d). Remove one to let Pack Yer Bags offer it again."):format(n)
+		end,
+		changed = function() end,
+	})
+
+	if type(S.RegisterCanvasLayoutSubcategory) == "function" then
+		Options.packCategory = S.RegisterCanvasLayoutSubcategory(category, page.panel, page.panel.name)
+	end
+
+	Options.refresh = function()
+		for _, pg in ipairs(pages) do
+			if pg.panel:IsVisible() then
+				pg.refreshAll()
+			end
+		end
+	end
+	Options.pages = pages -- for tests
 	return true
 end
 
