@@ -1,9 +1,13 @@
 # Changelog
 
-## Unreleased
+## 2.0.0
+
+Pack Yer Bags: full bags while looting? Swap your cheapest junk for the loot. Plus selling from the verdict list at a vendor, and a cleaner, resizable verdict list.
+
+BagsNasty can now delete one item, only when you press Delete & Loot in the Pack Yer Bags window. Turn Pack Yer Bags off and it never deletes.
 
 ### Added
-- Pack Yer Bags: when your bags are full while looting, a window shows the loot and the three cheapest junk items in your bags with their values. The cheapest is picked when it is worth less than the loot; when everything is worth more, the window says so and picks nothing. Press Delete & Loot, or Cancel. Right-click an item to never offer it again. Only grey items and items Bags Nasty says to Sell or Trash (plus white trade goods, if you turn that on) are ever offered. Options > AddOns > BagsNasty > PackYerBags (with a window size slider and a preview; the window's corner grip resizes it too), or `/bn pack on|off`.
+- Pack Yer Bags: when your bags are full while looting, a window shows the loot and the three cheapest junk items in your bags with their values. The cheapest is picked when it is worth less than the loot; when everything is worth more, the window says so and picks nothing. Press Delete & Loot, or Cancel. Right-click an item to never offer it again. Only grey items and items BagsNasty says to Sell or Trash (plus white trade goods, if you turn that on) are ever offered. Options > AddOns > BagsNasty > PackYerBags (with a window size slider and a preview; the window's corner grip resizes it too), or `/bn pack on|off`.
 - Sell from the verdict list: at a vendor, right-click a Sell row and pick Sell to sell every stack of it you carry. Never from the bank, never Sell on auction rows. The vendor's Buyback tab undoes it.
 - Pack Yer Bags also: picks a choice for loot a quest needs or a Pawn upgrade (choose one or two Pawn scales, custom ones included), never offers materials that still give skill points, opens to free a slot when a quest reward, mail or purchase won't fit, and has a Delete & Loot key binding.
 
@@ -11,14 +15,14 @@
 - The name is spelled BagsNasty everywhere: chat lines, windows, settings, the AddOns list, the README and the CurseForge page.
 - The verdict list is a compact panel like Pack Yer Bags: counts and payoff on top, one line per item (name, count, where if not your bags, why), Export and Close. It updates itself as your bags change. Items you marked to always keep leave the list. At a vendor it shows only what you carry, not your bank, with Sell open and Keep and Maybe folded. It opens where you last dragged it, at a vendor too, and the corner grip sizes it (the reason starts right after the longest name and wraps only when it runs out of room; size remembered).
 - When you can hand an item in now, the turn-in NPC and location lines on its tooltip turn green. Otherwise they stay grey.
-- The Status block (version, QuestieDB, Auctionator, your bags) moved to the bottom of the settings panel.
+- Settings: an Open verdict list button at the top, the commands as a tidy table, and the Status block (version, QuestieDB, Auctionator, your bags) at the bottom.
 - Code cleanup with no change to verdicts: shared helpers in one place, long functions split up, comments on every function. The release zip no longer includes the item harvest tool, which only the author uses.
 
 ### Fixed
 - Quest items Blizzard took out of their quest (like Undamaged Hippogryph Feather) now read "No quest uses it anymore. Sell to vendor." instead of "Unknown quest item".
 - Fewer "Unknown quest item" lines: Season of Discovery mission papers point to their mission quest, the Crests, Signets and Scepters of Beckoning follow the Abyssal Council quests, Zul'Gurub summon and trinket pieces say what they are for, and about 200 old, unused or placeholder quest items read "No quest uses it anymore."
 - The turn-in ? on bag slots now also needs every objective in your quest log to read done, not only the quest to say complete.
-- The settings panel no longer opens blank the first time in a session.
+- The settings pages (BagsNasty and PackYerBags) no longer open blank or with empty checkboxes the first time in a session.
 - Turn-in and summon locations no longer trust a single map point when QuestieDB knows better:
   - NPCs who walk a path (21 turn-in NPCs, like the Centaur Pariah in Desolace) point at the middle of the path and say "(walks around)".
   - NPCs who stand in several spots (like Night Watch Guards in Duskwood) show no coordinates until you are in that zone, then the nearest spot.
