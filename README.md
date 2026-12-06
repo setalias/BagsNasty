@@ -14,7 +14,7 @@ Built for WoW: Forever.
 * **Waypoint to the turn-in.** Pick a key, hover a quest item, press it. Uses TomTom when installed, otherwise the game's map pin.
 * **Verdict list.** Everything in your bags, keyring and bank, most urgent first, with what clearing it gives you ("8 slots to free, 1g 20s from vendors"). Drag it, size it, fold sections.
 * **Sell at a vendor.** The list opens beside the vendor when you have something to sell. Right-click a Sell row to sell every stack you carry. Never from the bank, and Buyback undoes it.
-* **Pack Yer Bags.** Bags full while looting? A small window shows the loot and your three cheapest offerable items. Press Delete & Loot to swap, or Cancel to leave it. Nothing is ever deleted without that press.
+* **PackYerBags included.** Bags full while looting? A small window shows the loot and your three cheapest offerable items. Press Delete & Loot to swap, or Cancel to leave it. Nothing is ever deleted without that press. One power button in the settings turns it off. Also available on its own as [PackYerBags](https://github.com/setalias/packyerbags).
 * **You choose what can go.** Gear by quality (grey and white on, green and blue off, epic never), gear only in dungeons, trade goods and cooking, white consumables, and junk. Never Pawn upgrades, equipment set pieces, looks you haven't collected, or materials that still give skill points.
 * **Smart about loot.** Loot a quest needs or a Pawn upgrade always gets a pick. Several items on the corpse? Click the loot to switch. Profession bags are understood.
 * **Always keep.** Disagree with a verdict? Right-click it in the list, or type `/bn keep`. It remembers what it said before, so a report shows where it was wrong.
@@ -40,7 +40,7 @@ Settings: left-click the minimap button, or type `/bn options`.
 * `/bn way` sets a waypoint for the last item you hovered (for macros)
 * `/bn keep` always keeps the last item you hovered (again to undo)
 * `/bn report` makes a short report on the last item you hovered
-* `/bn pack on` / `off` turns Pack Yer Bags on or off
+* `/bn pack on` / `off` turns PackYerBags on or off
 * `/bn tooltip on` / `off` turns verdict tooltips on or off
 * `/bn export` copies every verdict, your bags, bank and quests as text
 * `/bn log` shows swaps, sales and errors (last 500 lines)
@@ -50,7 +50,7 @@ Settings: left-click the minimap button, or type `/bn options`.
 
 ## FAQ
 
-**Does it delete or sell anything?** Only when you say so. It sells only when you pick Sell on a row at a vendor, and deletes one item only when you press Delete & Loot in Pack Yer Bags. Turn Pack Yer Bags off and it never deletes.
+**Does it delete or sell anything?** Only when you say so. It sells only when you pick Sell on a row at a vendor, and deletes one item only when you press Delete & Loot in PackYerBags. Turn PackYerBags off and it never deletes.
 
 **Does it need other addons?** QuestieDB, which the CurseForge app installs for you. Without it, BagsNasty still works from your quest log, and items it can't place read Maybe. TomTom, Auctionator and Pawn are optional.
 
