@@ -527,6 +527,18 @@ function Pack.StuckSlot()
 	return nil
 end
 
+-- The loot window's slots that hold an item Pack Yer Bags can weigh, in order.
+function Pack.LootSlots()
+	local slots = {}
+	local n = type(GetNumLootItems) == "function" and Number(GetNumLootItems()) or 0
+	for slot = 1, n do
+		if Pack.LootItem(slot) then
+			slots[#slots + 1] = slot
+		end
+	end
+	return slots
+end
+
 -- -------------------------------------------------------------------- money text
 
 -- Money with the game's coin icons where the client offers them, else "1g 2s 3c".
@@ -794,6 +806,9 @@ local function BuildFrame()
 	lootRow:SetScript("OnLeave", function()
 		GameTooltip:Hide()
 	end)
+	lootRow:SetScript("OnClick", function()
+		Pack.NextLoot()
+	end)
 	frame.lootButton = lootRow
 	frame.lootName, frame.lootValue, frame.lootWhy = lootRow.name, lootRow.value, why
 
@@ -858,8 +873,20 @@ Render = function()
 	frame.lootButton.icon:SetTexture(loot.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
 	frame.lootName:SetText(room and "No room in your bags" or Label(loot))
 	frame.lootValue:SetText(room and "" or Worth(loot))
+	local switch = ""
+	if not room and loot.slot and not state.preview then
+		local slots, at = Pack.LootSlots(), 1
+		for i, s in ipairs(slots) do
+			if s == loot.slot then
+				at = i
+			end
+		end
+		if #slots > 1 then
+			switch = ("|cff999999Item %d of %d, click to switch|r"):format(at, #slots)
+		end
+	end
 	frame.lootWhy:SetText(room and "A quest reward, mail or purchase did not fit. Free a slot:"
-		or loot.priority or "")
+		or loot.priority or switch)
 	for i, c in ipairs(state.choices) do
 		local row = ChoiceRow(i)
 		row.index, row.choice = i, c
@@ -931,6 +958,26 @@ function Pack.Refresh()
 		end
 	end
 	Render()
+end
+
+-- Click on the loot row: weigh the next item in the loot window instead (wraps around), so the
+-- player can pick the loot from Pack Yer Bags itself.
+function Pack.NextLoot()
+	local loot = state.loot
+	if not loot or not loot.slot or state.pending or state.preview then
+		return
+	end
+	local slots = Pack.LootSlots()
+	if #slots < 2 then
+		return
+	end
+	local nextSlot = slots[1]
+	for i, s in ipairs(slots) do
+		if s == loot.slot then
+			nextSlot = slots[i % #slots + 1]
+		end
+	end
+	Pack.Offer(nextSlot)
 end
 
 -- Opens the window for one loot slot. Returns true when it opened.

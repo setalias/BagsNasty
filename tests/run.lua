@@ -2619,6 +2619,21 @@ test("Pack Yer Bags: the corner grip scales the window, keeps its top-left corne
 	eq(ns.db.packPoint[4], 500)
 end)
 
+test("Pack Yer Bags: clicking the loot row switches to the next item in the loot window", function()
+	local state = Mock.DefaultState()
+	Mock.Put(state, 0, 1, 802, 1, SCALE)
+	state.items[901] = HIDE
+	local ns = FullBags(state, 900, BILL)
+	table.insert(state.loot, { itemID = 901, count = 1 })
+	ns.Pack.Refresh()
+	has(_G.BagsNastyPackYerBags.lootWhy.text, "Item 1 of 2, click to switch")
+	_G.BagsNastyPackYerBags.lootButton.scripts.OnClick(_G.BagsNastyPackYerBags.lootButton)
+	eq(ns.Pack.state.loot.itemID, 901, "now weighs the second item")
+	has(_G.BagsNastyPackYerBags.lootWhy.text, "Item 2 of 2")
+	_G.BagsNastyPackYerBags.lootButton.scripts.OnClick(_G.BagsNastyPackYerBags.lootButton)
+	eq(ns.Pack.state.loot.itemID, 900, "wraps around")
+end)
+
 test("Pack Yer Bags: the window is a plain panel with no title bar or close button", function()
 	local state = Mock.DefaultState()
 	Mock.Put(state, 0, 1, 802, 1, SCALE)
