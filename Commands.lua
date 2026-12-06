@@ -181,19 +181,6 @@ function Commands.Pack(arg)
 	ns.Print(("%s is %s. /bn pack on|off changes it."):format(ns.Pack.NAME, ns.Pack.Enabled() and "on" or "off"))
 end
 
--- /bn harvest [stop|clear|status]: the one-time item list builder, see Harvest.lua.
-function Commands.Harvest(arg)
-	if arg == "stop" then
-		ns.Harvest.Stop()
-	elseif arg == "clear" then
-		ns.Harvest.Clear()
-	elseif arg == "status" then
-		ns.Print(ns.Harvest.Status())
-	else
-		ns.Harvest.Start()
-	end
-end
-
 local ROUTES = {
 	[""] = Commands.Summary,
 	export = Commands.Export,
@@ -203,7 +190,7 @@ local ROUTES = {
 	tooltip = Commands.Tooltip,
 	spec = Commands.Spec,
 	tooltips = Commands.Tooltip,
-	harvest = Commands.Harvest,
+	harvest = ns.Harvest and ns.Harvest.Command, -- dev builds only: Harvest.lua is not packaged
 	options = function()
 		ns.Options.Open()
 	end,
