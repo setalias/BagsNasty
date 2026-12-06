@@ -2691,6 +2691,23 @@ test("the game's loot window can be dragged and opens where it was left", functi
 	_G.LootFrame, _G.hooksecurefunc = nil, nil
 end)
 
+test("Pack Yer Bags: Cancel also closes the game's loot window", function()
+	local state = Mock.DefaultState()
+	Mock.Put(state, 0, 1, 802, 1, SCALE)
+	local closed = 0
+	_G.CloseLoot = function()
+		closed = closed + 1
+	end
+	local ns = FullBags(state, 900, BILL)
+	ns.Pack.Cancel()
+	ok(not ns.Pack.IsShown(), "window closed")
+	eq(closed, 1, "loot window closed too")
+	ns.Pack.Preview()
+	ns.Pack.Cancel()
+	eq(closed, 1, "a preview leaves the loot window alone")
+	_G.CloseLoot = nil
+end)
+
 test("Pack Yer Bags: the window is a plain panel with no title bar or close button", function()
 	local state = Mock.DefaultState()
 	Mock.Put(state, 0, 1, 802, 1, SCALE)
