@@ -2056,9 +2056,12 @@ test("the verdict list opens beside a vendor when there is something to sell, an
 	local state = QuestWorld()
 	state.completed = { [1002] = true }
 	Mock.Put(state, 0, 1, 5002, 1, TROPHY, { bound = false })
-	Mock.Login(state)
+	local ns = Mock.Login(state)
+	ns.db.collapsed = { VENDOR = true }
 	Mock.Fire("MERCHANT_SHOW")
 	ok(_G.BagsNastyVerdicts and _G.BagsNastyVerdicts.shown, "opened at the vendor")
+	local collapsed = ns.Verdicts.Collapsed()
+	ok(not collapsed.VENDOR and collapsed.KEEP and collapsed.REVIEW, "Sell open, Keep and Maybe folded")
 	Mock.Fire("MERCHANT_CLOSED")
 	ok(not _G.BagsNastyVerdicts.shown, "closed with the vendor")
 end)
