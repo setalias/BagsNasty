@@ -1204,7 +1204,7 @@ test("a readable quest item no quest uses says so, as a Maybe (Forever may add i
 	local ns = Mock.Login(state)
 	local v = Verdict(ns, 250001)
 	eq(v.action, "REVIEW")
-	eq(ns.Assess.Explain(v).why:match("^[^\n]*"), "Something to read. No quest we know uses it.")
+	eq(ns.Assess.Explain(v).why:match("^[^\n]*"), "Something to read. No known quest uses it.")
 	eq(ns.Assess.Explain(Verdict(ns, 250002)).why:match("^[^\n]*"), "Unknown quest item", "not readable: unchanged")
 end)
 
