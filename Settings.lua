@@ -3,7 +3,7 @@
 -- One window with a left nav: six BagsNasty pages and three Pack Yer Bags pages. It opens from
 -- the minimap button, /bn options, the AddOn Compartment and Options > AddOns > BagsNasty.
 -- Everything is drawn with flat textures; media/ holds the check mark, chevron, close X, slider
--- dot, fade and wordmark.
+-- dot, fade and banner (made from sandy's banner by tools/make-banner.py).
 --
 -- A page is a list of items stacked top to bottom. Each item has place(y, width), which
 -- positions it and returns the next y, and an optional refresh(), which reloads its value.
@@ -17,11 +17,11 @@ local Settings = {}
 ns.Settings = Settings
 
 local MEDIA = ns.MEDIA
-local W, H = 760, 540
-local MIN_W, MIN_H, MAX_W, MAX_H = 640, 480, 1200, 900
-local HEADER_H, NAV_W, FOOTER_H = 60, 180, 48
+local W, H = 760, 570
+local MIN_W, MIN_H, MAX_W, MAX_H = 640, 500, 1200, 900
+local HEADER_H, NAV_W, FOOTER_H = 92, 180, 48
 local ROW_H, PAD = 34, 20
-local WORDMARK_W, WORDMARK_H = 453, 95 -- the part of media/wordmark (512x128) the name uses
+local BANNER_W, BANNER_H = 512, 166 -- the part of media/banner (512x256) the picture uses
 
 -- Colors, from the logo: dark leather, gold trim, toxic green.
 local C = {
@@ -1154,7 +1154,7 @@ local function NavButton(nav, def, y)
 	navButtons[def.key] = b
 end
 
--- The header: drag handle, background fading in from the left, wordmark, a quiet close X.
+-- The header: drag handle, background fading in from the left, the banner, a quiet close X.
 local function CreateHeader()
 	local header = CreateFrame("Frame", nil, win)
 	header:SetPoint("TOPLEFT")
@@ -1169,13 +1169,13 @@ local function CreateHeader()
 		win:StopMovingOrSizing()
 		ns.SavePoint(win, "settingsPoint")
 	end)
-	-- 20% on the left, fading to solid a third of the way across.
+	-- 60% on the left (so the banner stays readable), fading to solid a third of the way across.
 	local p = C.panel
 	local fade = Tex(header, { 1, 1, 1, 1 })
 	fade:SetPoint("TOPLEFT")
 	fade:SetPoint("BOTTOMLEFT")
 	if fade.SetGradient and _G.CreateColor then
-		fade:SetGradient("HORIZONTAL", _G.CreateColor(p[1], p[2], p[3], 0.2), _G.CreateColor(p[1], p[2], p[3], 1))
+		fade:SetGradient("HORIZONTAL", _G.CreateColor(p[1], p[2], p[3], 0.6), _G.CreateColor(p[1], p[2], p[3], 1))
 	else
 		fade:SetColorTexture(p[1], p[2], p[3], 0.6)
 	end
@@ -1193,11 +1193,11 @@ local function CreateHeader()
 	line:SetPoint("BOTTOMLEFT")
 	line:SetPoint("BOTTOMRIGHT")
 	line:SetAlpha(0.5)
-	local name = header:CreateTexture(nil, "ARTWORK")
-	name:SetTexture(MEDIA .. "wordmark")
-	name:SetTexCoord(0, WORDMARK_W / 512, 0, WORDMARK_H / 128)
-	name:SetSize(34 * WORDMARK_W / WORDMARK_H, 34)
-	name:SetPoint("LEFT", 16, 0)
+	local banner = header:CreateTexture(nil, "ARTWORK")
+	banner:SetTexture(MEDIA .. "banner")
+	banner:SetTexCoord(0, BANNER_W / 512, 0, BANNER_H / 256)
+	banner:SetSize((HEADER_H - 6) * BANNER_W / BANNER_H, HEADER_H - 6)
+	banner:SetPoint("LEFT", 6, 0)
 	local close = CreateFrame("Button", nil, header)
 	close:SetSize(28, 28)
 	close:SetPoint("RIGHT", -12, 0)

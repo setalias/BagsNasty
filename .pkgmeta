@@ -16,6 +16,7 @@ ignore:
   - Harvest.lua
   - docs
   - media/logo.png
+  - media/banner.png
   - CONTRIBUTING.md
   - .github
   - .luacheckrc
