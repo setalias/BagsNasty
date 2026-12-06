@@ -2578,6 +2578,34 @@ test("Settings: checkboxes and the Pack Yer Bags window size slider", function()
 	eq(_G.BagsNastyPackYerBags.scripts.OnMouseWheel, nil, "no mouse wheel resize (it would steal camera zoom)")
 end)
 
+test("Pack Yer Bags: the corner grip scales the window, keeps its top-left corner, remembers both", function()
+	local state = Mock.DefaultState()
+	Mock.Put(state, 0, 1, 802, 1, SCALE)
+	local ns = FullBags(state, 900, BILL)
+	local f = _G.BagsNastyPackYerBags
+	ok(f.grip, "has a grip")
+	f.GetEffectiveScale = function() return 1 end
+	f.GetLeft = function() return 100 end
+	f.GetTop = function() return 500 end
+	f.GetRight = function() return 430 end
+	f.GetBottom = function() return 300 end
+	f.GetPoint = function()
+		local a = rawget(f, "anchors")[1]
+		return a[1], a[2], a[3], a[4], a[5]
+	end
+	local real = _G.GetCursorPosition
+	_G.GetCursorPosition = function() return 595, 300 end -- 1.5x as wide
+	f.grip.scripts.OnMouseDown(f.grip)
+	f.grip.scripts.OnUpdate(f.grip)
+	f.grip.scripts.OnMouseUp(f.grip)
+	_G.GetCursorPosition = real
+	eq(ns.db.packScale, 1.5, "dragged to 150%")
+	eq(f.grip.scripts.OnUpdate, nil, "stops following the cursor on release")
+	eq(ns.db.packPoint[1], "TOPLEFT", "pinned by its top-left corner")
+	eq(ns.db.packPoint[3], 100)
+	eq(ns.db.packPoint[4], 500)
+end)
+
 test("Pack Yer Bags: the window is a plain panel with no title bar or close button", function()
 	local state = Mock.DefaultState()
 	Mock.Put(state, 0, 1, 802, 1, SCALE)

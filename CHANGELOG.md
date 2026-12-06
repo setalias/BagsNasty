@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Added
-- Pack Yer Bags: when your bags are full while looting, a window shows the loot and the three cheapest junk items in your bags with their values. The cheapest is picked when it is worth less than the loot; when everything is worth more, the window says so and picks nothing. Press Delete & Loot, or Cancel. Right-click an item to never offer it again. Only grey items and items Bags Nasty says to Sell or Trash (plus white trade goods, if you turn that on) are ever offered. Options > AddOns > BagsNasty > PackYerBags (with a window size slider and a preview), or `/bn pack on|off`.
+- Pack Yer Bags: when your bags are full while looting, a window shows the loot and the three cheapest junk items in your bags with their values. The cheapest is picked when it is worth less than the loot; when everything is worth more, the window says so and picks nothing. Press Delete & Loot, or Cancel. Right-click an item to never offer it again. Only grey items and items Bags Nasty says to Sell or Trash (plus white trade goods, if you turn that on) are ever offered. Options > AddOns > BagsNasty > PackYerBags (with a window size slider and a preview; the window's corner grip resizes it too), or `/bn pack on|off`.
 - Sell from the verdict list: at a vendor, right-click a Sell row and pick Sell to sell every stack of it you carry. Never from the bank, never Sell on auction rows. The vendor's Buyback tab undoes it.
 - Pack Yer Bags also: picks a choice for loot a quest needs or a Pawn upgrade (choose one or two Pawn scales, custom ones included), never offers materials that still give skill points, opens to free a slot when a quest reward, mail or purchase won't fit, and has a Delete & Loot key binding.
 
