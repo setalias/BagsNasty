@@ -491,7 +491,7 @@ local function BuildFrame()
 	local note = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	note:SetPoint("BOTTOMLEFT", 18, 44)
 	note:SetPoint("RIGHT", -18, 0)
-	note:SetJustifyH("LEFT")
+	note:SetJustifyH("CENTER")
 	frame.note = note
 
 	local ok = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
