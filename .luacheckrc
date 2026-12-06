@@ -92,6 +92,7 @@ read_globals = {
 	"GetLootSlotInfo",
 	"GetLootSlotLink",
 	"LootSlot",
+	"CloseLoot",
 	"ERR_INV_FULL",
 	"ItemLocation",
 	"GetCoinTextureString",

@@ -886,7 +886,7 @@ local function BuildFrame()
 	cancel:SetPoint("BOTTOMRIGHT", -PAD - 10, PAD + 2)
 	cancel:SetText("Cancel")
 	cancel:SetScript("OnClick", function()
-		Pack.Close()
+		Pack.Cancel()
 	end)
 	frame.grip = Pack.ScaleGrip(frame)
 	frame:SetScript("OnHide", function()
@@ -1071,6 +1071,16 @@ function Pack.Preview()
 	state.selected = Pack.DefaultPick(best, state.choices)
 	Render()
 	frame:Show()
+end
+
+-- The Cancel button: closes the window, and the game's loot window with it when the window was
+-- for loot, so one Cancel leaves the corpse.
+function Pack.Cancel()
+	local fromLoot = state.loot ~= nil and not state.loot.makeRoom and not state.preview
+	Pack.Close()
+	if fromLoot and lootOpen and type(CloseLoot) == "function" then
+		pcall(CloseLoot)
+	end
 end
 
 -- Closes the window and forgets the loot it was for.
