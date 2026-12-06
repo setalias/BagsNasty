@@ -17,11 +17,11 @@ local Settings = {}
 ns.Settings = Settings
 
 local MEDIA = ns.MEDIA
-local W, H = 760, 570
-local MIN_W, MIN_H, MAX_W, MAX_H = 640, 500, 1200, 900
-local HEADER_H, NAV_W, FOOTER_H = 92, 180, 48
+local W, H = 760, 590
+local MIN_W, MIN_H, MAX_W, MAX_H = 640, 520, 1200, 900
+local HEADER_H, NAV_W, FOOTER_H = 110, 180, 48
 local ROW_H, PAD = 34, 20
-local BANNER_W, BANNER_H = 512, 166 -- the part of media/banner (512x256) the picture uses
+local BANNER_W, BANNER_H = 1024, 337 -- the part of media/banner (1024x512) the picture uses
 
 -- Colors, from the logo: dark leather, gold trim, toxic green.
 local C = {
@@ -1195,9 +1195,9 @@ local function CreateHeader()
 	line:SetAlpha(0.5)
 	local banner = header:CreateTexture(nil, "ARTWORK")
 	banner:SetTexture(MEDIA .. "banner")
-	banner:SetTexCoord(0, BANNER_W / 512, 0, BANNER_H / 256)
-	banner:SetSize((HEADER_H - 6) * BANNER_W / BANNER_H, HEADER_H - 6)
-	banner:SetPoint("LEFT", 6, 0)
+	banner:SetTexCoord(0, BANNER_W / 1024, 0, BANNER_H / 512)
+	banner:SetSize((HEADER_H - 8) * BANNER_W / BANNER_H, HEADER_H - 8)
+	banner:SetPoint("LEFT", 10, 0)
 	local close = CreateFrame("Button", nil, header)
 	close:SetSize(28, 28)
 	close:SetPoint("RIGHT", -12, 0)
