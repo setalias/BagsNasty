@@ -31,7 +31,7 @@ local function KeyPickerControl(parent)
 		if capturing then
 			b.label:SetText(modifier and (WP.Label(modifier) .. " + ...") or "Press a key...")
 		else
-			b.label:SetText(ns.db.wayKey and WP.Label(ns.db.wayKey) or "Not set")
+			b.label:SetText(ns.db.wayKey and WP.Label(ns.db.wayKey) or "Off")
 		end
 	end
 	local function Stop()
@@ -51,7 +51,7 @@ local function KeyPickerControl(parent)
 			return
 		end
 		if button == "RightButton" then
-			ns.db.wayKey = nil
+			ns.db.wayKey = false
 			Stop()
 			return
 		end
@@ -210,8 +210,8 @@ end
 -- Waypoint and minimap: the waypoint key and the minimap button.
 local function BuildWaypoint(page)
 	page:Section("Waypoint")
-	page:Row("Waypoint key", "Hover a quest item and press it to mark who takes it. Click to set, "
-		.. "right-click to clear.", KeyPickerControl)
+	page:Row("Waypoint key", "Hover a quest item and press it to mark who takes it. Click to change, "
+		.. "right-click to turn off.", KeyPickerControl)
 	page:Text("Works only while an item tooltip shows, so even W is safe. Uses TomTom if you have it. "
 		.. "Alt is the safest modifier for clicks.")
 	page:Section("Minimap")

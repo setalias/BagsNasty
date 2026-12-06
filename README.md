@@ -11,7 +11,7 @@ Built for WoW: Forever.
 * **Knows what pieces make.** Map fragments, card sets and doll pieces follow the quest of what they make. Summoning items say what they summon and where.
 * **Never guesses.** An item it can't place reads "Unknown quest item", never Trash. Class quest items are never Trash, since many can't be replaced.
 * **Marks on your bag slots.** A coin on Sell items, a red X on Trash, and a yellow ? when you can hand an item in right now in this zone. Works in the game's bags, EllesmereUI Bags and Baganator.
-* **Waypoint to the turn-in.** Pick a key, hover a quest item, press it. Uses TomTom when installed, otherwise the game's map pin.
+* **Waypoint to the turn-in.** Alt + right-click a quest item for a waypoint to whoever takes it in (change the key in the settings). Uses TomTom when installed, otherwise the game's map pin.
 * **Verdict list.** Everything in your bags, keyring and bank, most urgent first, with what clearing it gives you ("8 slots to free, 1g 20s from vendors"). Drag it, size it, fold sections.
 * **Sell at a vendor.** The list opens beside the vendor when you have something to sell. Right-click a Sell row to sell every stack you carry. Never from the bank, and Buyback undoes it.
 * **PackYerBags included.** Bags full while looting? A small window shows the loot and your three cheapest offerable items. Press Delete & Loot to swap, or Cancel to leave it. Nothing is ever deleted without that press. One power button in the settings turns it off. Also available on its own as [PackYerBags](https://github.com/setalias/packyerbags).
@@ -27,7 +27,7 @@ Built for WoW: Forever.
 ## Getting started
 
 1. Install with the CurseForge app. It installs QuestieDB with it.
-2. Log in and hover any quest item.
+2. Log in and hover any quest item. Alt + right-click it for a waypoint to the turn-in.
 3. Open your bank once on each character so BagsNasty can see it.
 
 Settings: left-click the minimap button, or type `/bn options`.
