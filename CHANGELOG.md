@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 2.1.3
+
+Fewer unknown quest items.
 
 ### Fixed
 - Fewer "Unknown quest item" verdicts: letters and books no quest uses say "Something to read. No known quest uses it.", and 8 more quest items got a hand-checked verdict (keepsakes like Faded Photograph and Words of the High Chief, items of quests that never shipped, Yeh'kinya's Scroll for the Avatar of Hakkar).
