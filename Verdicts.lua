@@ -9,9 +9,14 @@ local Verdicts = {}
 ns.Verdicts = Verdicts
 
 local NAME = "BagsNastyVerdicts"
-local WIDTH, HEIGHT = 660, 520
+-- A plain, compact panel in the Pack Yer Bags style: counts and payoff on top, the list, one
+-- line of notes and two small buttons. No title bar or close button: Close (or Esc) closes it.
+local PAD, WIDTH = 8, 480
 local ROW = 20
-local COLUMNS = { icon = 8, name = 32, count = 236, where = 280, why = 336 }
+local TOP = 30 -- below the counts line and its divider
+local BOTTOM = 34 -- the buttons
+local MAX_ROWS = 18 -- taller lists scroll
+local COLUMNS = { icon = 4, name = 24, why = 230 }
 Verdicts.ORDER = { "DISCARD", "VENDOR", "REVIEW", "USE", "KEEP" }
 local WHERE = { bags = "Bags", bank = "Bank", keyring = "Keyring" }
 
@@ -141,9 +146,19 @@ local function Text(parent, template, x, width, justify)
 end
 
 local function BuildFrame()
-	frame = CreateFrame("Frame", NAME, UIParent, "ButtonFrameTemplate")
-	frame:SetSize(WIDTH, HEIGHT)
+	frame = CreateFrame("Frame", NAME, UIParent, "BackdropTemplate")
+	frame:SetSize(WIDTH, 200)
 	frame:SetPoint("CENTER")
+	if frame.SetBackdrop then
+		frame:SetBackdrop({
+			bgFile = "Interface\\Buttons\\WHITE8X8",
+			edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+			edgeSize = 12,
+			insets = { left = 3, right = 3, top = 3, bottom = 3 },
+		})
+		frame:SetBackdropColor(0.05, 0.05, 0.05, 0.92)
+		frame:SetBackdropBorderColor(0.5, 0.5, 0.5, 1)
+	end
 	frame:SetFrameStrata("HIGH")
 	frame:SetToplevel(true)
 	frame:SetMovable(true)
@@ -154,70 +169,55 @@ local function BuildFrame()
 	frame:SetClampedToScreen(true)
 	frame:Hide()
 	table.insert(UISpecialFrames, NAME)
-	if type(ButtonFrameTemplate_HidePortrait) == "function" then
-		pcall(ButtonFrameTemplate_HidePortrait, frame)
-	end
-	if frame.SetTitle then
-		frame:SetTitle("Bags Nasty: Verdicts")
-	end
 
+	-- Top: "1 Sell  1 Maybe  29 Keep" on the left, what clearing it gives on the right.
+	local payoff = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	payoff:SetPoint("TOPRIGHT", -PAD - 2, -PAD - 4)
+	payoff:SetJustifyH("RIGHT")
+	frame.payoff = payoff
 	local counts = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-	counts:SetPoint("TOPLEFT", 16, -34)
-	counts:SetPoint("RIGHT", -16, 0)
+	counts:SetPoint("TOPLEFT", PAD + 2, -PAD - 3)
+	counts:SetPoint("RIGHT", payoff, "LEFT", -8, 0)
 	counts:SetJustifyH("LEFT")
+	counts:SetWordWrap(false)
 	frame.counts = counts
 
-	local payoff = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-	payoff:SetPoint("TOPLEFT", 16, -52)
-	payoff:SetPoint("RIGHT", -16, 0)
-	payoff:SetJustifyH("LEFT")
-	payoff:SetTextColor(1, 0.82, 0)
-	frame.payoff = payoff
-
-	local note = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-	note:SetPoint("TOPLEFT", 16, -70)
-	note:SetPoint("RIGHT", -16, 0)
-	note:SetJustifyH("LEFT")
-	frame.note = note
-
-	-- Column headings.
-	local head = CreateFrame("Frame", nil, frame)
-	head:SetPoint("TOPLEFT", 14, -86)
-	head:SetSize(WIDTH - 50, ROW)
-	Text(head, "GameFontNormalSmall", COLUMNS.name, 190):SetText("Item")
-	Text(head, "GameFontNormalSmall", COLUMNS.count, 36, "RIGHT"):SetText("Qty")
-	Text(head, "GameFontNormalSmall", COLUMNS.where, 50):SetText("Where")
-	Text(head, "GameFontNormalSmall", COLUMNS.why, 270):SetText("Why")
+	local divider = frame:CreateTexture(nil, "ARTWORK")
+	divider:SetColorTexture(1, 1, 1, 0.15)
+	divider:SetHeight(1)
+	divider:SetPoint("TOPLEFT", PAD, -TOP + 4)
+	divider:SetPoint("TOPRIGHT", -PAD, -TOP + 4)
 
 	local scroll = CreateFrame("ScrollFrame", NAME .. "Scroll", frame, "UIPanelScrollFrameTemplate")
-	scroll:SetPoint("TOPLEFT", 14, -108)
-	scroll:SetPoint("BOTTOMRIGHT", -34, 44)
+	scroll:SetPoint("TOPLEFT", PAD, -TOP)
+	scroll:SetPoint("BOTTOMRIGHT", -PAD - 22, BOTTOM + 14)
 	local content = CreateFrame("Frame", nil, scroll)
-	content:SetSize(WIDTH - 50, 10)
+	content:SetSize(WIDTH - PAD * 2 - 24, 10)
 	scroll:SetScrollChild(content)
 	frame.scroll, frame.content = scroll, content
 	frame.rows = {}
 
+	-- One line for what matters now: how to sell at a vendor, or why verdicts read Maybe.
+	local note = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	note:SetPoint("BOTTOMLEFT", PAD, BOTTOM - 2)
+	note:SetPoint("RIGHT", -PAD, 0)
+	note:SetJustifyH("CENTER")
+	note:SetWordWrap(false)
+	frame.note = note
+
 	local export = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-	export:SetSize(140, 24)
-	export:SetPoint("BOTTOMLEFT", 14, 12)
-	export:SetText("Export as text")
+	export:SetSize(70, 22)
+	export:SetPoint("BOTTOMLEFT", PAD + 2, PAD + 2)
+	export:SetText("Export")
 	export:SetScript("OnClick", function()
 		ns.Commands.Export()
 	end)
-	local rescan = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-	rescan:SetSize(110, 24)
-	rescan:SetPoint("LEFT", export, "RIGHT", 10, 0)
-	rescan:SetText("Rescan")
-	rescan:SetScript("OnClick", function()
-		Verdicts.Show()
-	end)
-	local options = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-	options:SetSize(110, 24)
-	options:SetPoint("BOTTOMRIGHT", -14, 12)
-	options:SetText("Settings")
-	options:SetScript("OnClick", function()
-		ns.Options.Open()
+	local close = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+	close:SetSize(70, 22)
+	close:SetPoint("BOTTOMRIGHT", -PAD - 2, PAD + 2)
+	close:SetText("Close")
+	close:SetScript("OnClick", function()
+		frame:Hide()
 	end)
 end
 
@@ -228,22 +228,23 @@ local function RowFrame(i)
 		return row
 	end
 	row = CreateFrame("Button", nil, frame.content)
-	row:SetSize(WIDTH - 50, ROW)
+	row:SetSize(WIDTH - PAD * 2 - 24, ROW)
 	row:SetPoint("TOPLEFT", 0, -(i - 1) * ROW)
 	row.icon = row:CreateTexture(nil, "ARTWORK")
 	row.icon:SetSize(ROW - 4, ROW - 4)
 	row.icon:SetPoint("LEFT", COLUMNS.icon, 0)
-	row.name = Text(row, "GameFontHighlightSmall", COLUMNS.name, 196)
-	row.count = Text(row, "GameFontHighlightSmall", COLUMNS.count, 36, "RIGHT")
-	row.where = Text(row, "GameFontHighlightSmall", COLUMNS.where, 50)
-	row.why = Text(row, "GameFontHighlightSmall", COLUMNS.why, 270)
-	row.heading = Text(row, "GameFontNormal", 4, WIDTH - 60)
+	row.name = Text(row, "GameFontHighlightSmall", COLUMNS.name, COLUMNS.why - COLUMNS.name - 6)
+	row.why = Text(row, "GameFontDisableSmall", COLUMNS.why, WIDTH - PAD * 2 - 24 - COLUMNS.why - 4)
+	row.heading = Text(row, "GameFontNormal", 4, WIDTH - PAD * 2 - 32)
 	row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
 	row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	row:SetScript("OnEnter", function(self)
 		if self.itemID then
 			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 			GameTooltip:SetItemByID(self.itemID)
+			local sell = Verdicts.SellOffer(self.itemID, self.sellPrice)
+			GameTooltip:AddLine(sell and "Right-click: sell, always keep or report" or "Right-click: always keep or report",
+				0.6, 0.6, 0.6)
 			GameTooltip:Show()
 		end
 	end)
@@ -277,12 +278,9 @@ local function Heading(row, section)
 	row.action = section.action
 	row.icon:Hide()
 	row.name:SetText("")
-	row.count:SetText("")
-	row.where:SetText("")
 	row.why:SetText("")
 	local sign = Verdicts.Collapsed()[section.action] and "+" or "-"
-	row.heading:SetText(("|cff999999[%s]|r %s%s|r  |cff999999(%d)|r"):format(sign, Hex(section.color), section.label,
-		#section.rows))
+	row.heading:SetText(("|cff999999%s|r %s%s %d|r"):format(sign, Hex(section.color), section.label, #section.rows))
 	row:Show()
 end
 
@@ -295,10 +293,18 @@ local function Line(row, item)
 	row.sellPrice = item.sellPrice
 	row.icon:SetTexture(item.icon)
 	row.icon:Show()
-	row.name:SetText(QualityHex(item.quality) .. ns.EscapeText(item.name) .. "|r"
-		.. (item.marked and " |cff66d966(always keep)|r" or ""))
-	row.count:SetText(item.count)
-	row.where:SetText(item.where)
+	-- "Name x5 (bank)": the count only past 1, the place only when it is not your bags.
+	local extra = ""
+	if item.count and item.count ~= "1" then
+		extra = extra .. " |cffaaaaaax" .. item.count .. "|r"
+	end
+	if item.where and item.where ~= WHERE.bags then
+		extra = extra .. " |cff999999(" .. item.where:lower() .. ")|r"
+	end
+	if item.marked then
+		extra = extra .. " |cff66d966(always keep)|r"
+	end
+	row.name:SetText(QualityHex(item.quality) .. ns.EscapeText(item.name) .. "|r" .. extra)
 	row.why:SetText(item.why)
 	row:Show()
 end
@@ -323,6 +329,8 @@ function Verdicts.Render(data)
 		frame.rows[j].action = nil
 	end
 	frame.content:SetHeight(math.max(i * ROW, 10))
+	-- As tall as the list, up to MAX_ROWS rows; longer lists scroll.
+	frame:SetHeight(TOP + math.max(math.min(i, MAX_ROWS), 2) * ROW + BOTTOM + 20)
 	return i
 end
 
@@ -335,8 +343,7 @@ function Verdicts.Toggle(action)
 	end
 end
 
-Verdicts.HINT = "Click a heading to fold it. Hover a row for the item's tooltip. Right-click a row to always keep it."
-Verdicts.VENDOR_HINT = "Right-click a Sell row to sell it. Bags Nasty sells only what you pick."
+Verdicts.VENDOR_HINT = "Right-click a Sell row to sell it."
 
 -- The bag slots (never the bank or the keyring) holding an item, unlocked: { { bag, slot, count } }.
 local function CarriedSlots(itemID)
@@ -451,6 +458,21 @@ function Verdicts.ItemMenu(row)
 	end)
 end
 
+-- Fills the window from a snapshot, without scanning again.
+local function Fill(snap, keepPlace)
+	local data = Verdicts.Build(snap)
+	frame.data = data
+	frame.counts:SetText(data.empty or data.counts)
+	local payoff = data.payoff and (data.payoff:sub(1, 1):upper() .. data.payoff:sub(2))
+	frame.payoff:SetText(payoff or (data.empty and "" or "Nothing to clear"))
+	local note = data.note or (Verdicts.merchantOpen and (data.sellable or 0) > 0 and Verdicts.VENDOR_HINT) or ""
+	frame.note:SetText(note)
+	local offset = frame.scroll:GetVerticalScroll()
+	Verdicts.Render(data)
+	frame.scroll:SetVerticalScroll(keepPlace and offset or 0)
+	return data
+end
+
 -- keepPlace: leave the window where it is (a refresh, not a new open).
 function Verdicts.Show(keepPlace)
 	local snap = ns.ScanNow("verdicts") or ns.snapshot
@@ -462,15 +484,7 @@ function Verdicts.Show(keepPlace)
 		frame:ClearAllPoints()
 		frame:SetPoint("CENTER")
 	end
-	local data = Verdicts.Build(snap)
-	frame.data = data
-	frame.counts:SetText(data.empty or data.counts)
-	frame.payoff:SetText(data.payoff and (data.payoff:sub(1, 1):upper() .. data.payoff:sub(2) .. ".")
-		or (data.empty and "" or "Nothing to sell or throw away right now."))
-	frame.note:SetText(data.note or (frame.atVendor and Verdicts.VENDOR_HINT) or Verdicts.HINT)
-	local offset = frame.scroll:GetVerticalScroll()
-	Verdicts.Render(data)
-	frame.scroll:SetVerticalScroll(keepPlace and offset or 0)
+	local data = Fill(snap, keepPlace)
 	frame:Show()
 	return data
 end
@@ -521,6 +535,12 @@ end
 function Verdicts.Setup()
 	ns.On("MERCHANT_SHOW", Verdicts.OnMerchantShow)
 	ns.On("MERCHANT_CLOSED", Verdicts.OnMerchantClosed)
+	-- Keeps an open list current as bags change (after selling, looting), so no Rescan button.
+	ns.Listen("SNAPSHOT_UPDATED", function(snap)
+		if frame and frame:IsShown() and snap then
+			Fill(snap, true)
+		end
+	end)
 end
 
 function Verdicts.Hide()
