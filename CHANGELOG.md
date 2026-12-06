@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 2.0.2
+
+One icon for BagsNasty and PackYerBags, and an Always keep shortcut.
 
 ### Changed
 - Installed the standalone PackYerBags too? Its pages show in BagsNasty's window and BagsNasty's minimap button covers both, so there is only one icon.
