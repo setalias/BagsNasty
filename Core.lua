@@ -64,6 +64,33 @@ function ns.GroupName(group)
 	return (group.item and group.item.name) or ("item " .. group.itemID)
 end
 
+-- Text with the game's color codes taken out ("|cffff0000Red|r" -> "Red").
+function ns.StripColors(text)
+	return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn[^:]*:", ""):gsub("|r", ""))
+end
+
+-- A value for a report line: escaped text, or "?" when unknown.
+function ns.TextOrUnknown(value)
+	if value == nil then
+		return "?"
+	end
+	return ns.EscapeText(value)
+end
+
+-- How many entries a table has (any keys).
+function ns.Count(t)
+	local n = 0
+	for _ in pairs(t or {}) do
+		n = n + 1
+	end
+	return n
+end
+
+-- Seconds since the client started, or 0 where the game will not say.
+function ns.Now()
+	return type(GetTime) == "function" and GetTime() or 0
+end
+
 -- Saves where a window sits as ns.db[key] = { point, relativePoint, x, y }.
 function ns.SavePoint(frame, key)
 	local point, _, relativePoint, x, y = frame:GetPoint(1)
@@ -101,10 +128,12 @@ end
 
 local PREFIX = "|cff9acd32BagsNasty:|r "
 
+-- A chat line with the BagsNasty prefix.
 function ns.Print(message)
 	DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. message)
 end
 
+-- A grey chat line, only with /bn debug on.
 function ns.Debug(message)
 	if ns.db and ns.db.debug then
 		DEFAULT_CHAT_FRAME:AddMessage("|cff808080BagsNasty debug:|r " .. message)
@@ -216,11 +245,13 @@ end)
 -- Internal notifications between modules (not game events).
 local listeners = {}
 
+-- Calls fn(...) whenever a module sends message with ns.Notify.
 function ns.Listen(message, fn)
 	listeners[message] = listeners[message] or {}
 	table.insert(listeners[message], fn)
 end
 
+-- Tells every listener; each runs under pcall, so one failure cannot stop the others.
 function ns.Notify(message, ...)
 	for _, fn in ipairs(listeners[message] or {}) do
 		local ok, err = pcall(fn, ...)

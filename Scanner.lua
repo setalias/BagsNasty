@@ -29,6 +29,7 @@ ns.Scanner = Scanner
 
 local generation = 0
 
+-- Adds the item's facts to a stack, or notes that the client has not loaded the item yet.
 local function AttachFacts(snapshot, stack)
 	local facts = ns.Compat.ItemFacts(stack.link or stack.itemID)
 	stack.item = facts
@@ -120,10 +121,12 @@ end
 
 local SAVED_FIELDS = { "bag", "slot", "itemID", "link", "count", "quality", "isBound" }
 
+-- This character's saved record (see ns.CharRecord).
 local function CharRecord(snapshot)
 	return ns.CharRecord(snapshot.characterKey)
 end
 
+-- Keeps a copy of the bank as seen now, for scans while the bank is closed.
 local function SaveBank(snapshot, bank)
 	local record = CharRecord(snapshot)
 	if not record then
@@ -143,6 +146,7 @@ local function SaveBank(snapshot, bank)
 	record.bank = saved
 end
 
+-- The saved bank copy, or an "unseen" bank when this character never opened it.
 local function LoadBank(snapshot)
 	local record = CharRecord(snapshot)
 	local saved = record and record.bank
@@ -170,6 +174,7 @@ local function LoadBank(snapshot)
 	return bank
 end
 
+-- The bank: read live while its window is open (and saved), otherwise the saved copy.
 local function ScanBank(snapshot)
 	local bank
 	if ns.bankOpen then
@@ -191,6 +196,7 @@ end
 
 -- -------------------------------------------------------------------- quest log
 
+-- The quest log, plus every item an objective names, by lowercase name.
 local function ScanQuestLog(snapshot)
 	local quests = ns.Compat.QuestLog()
 	local objectiveItems = {}

@@ -21,6 +21,8 @@ Learn.PROVIDED_WINDOW = 10 -- seconds after accepting a quest
 
 local accepted = {} -- { questID, at, before = { [itemID] = true } }
 
+-- The learned links, account-wide in BagsNastyDB: { items = { [itemID] = { [questID] = role } },
+-- quests = { [questID] = name } }. nil before the database loads.
 local function Store()
 	if not ns.db then
 		return nil
@@ -35,6 +37,7 @@ local function Store()
 	return learned
 end
 
+-- Records that a quest asked for or handed out an item (the first role seen stays).
 local function Remember(store, itemID, questID, role, title)
 	if type(itemID) ~= "number" or type(questID) ~= "number" or questID <= 0 then
 		return
@@ -52,10 +55,7 @@ local function Remember(store, itemID, questID, role, title)
 	end
 end
 
-local function Now()
-	return type(GetTime) == "function" and GetTime() or 0
-end
-
+-- The set of item IDs the player carries in this snapshot.
 local function CarriedIDs(snapshot)
 	local ids = {}
 	for _, group in ipairs(snapshot and snapshot.groups or {}) do
@@ -103,7 +103,7 @@ function Learn.FromSnapshot(snapshot)
 		end
 	end
 	if accepted.questID then
-		if Now() - accepted.at > Learn.PROVIDED_WINDOW then
+		if ns.Now() - accepted.at > Learn.PROVIDED_WINDOW then
 			accepted.questID = nil
 		else
 			for _, group in ipairs(snapshot.groups or {}) do
@@ -131,21 +131,16 @@ function Learn.LinksFor(itemID)
 	return out
 end
 
+-- A quest's name as the quest log showed it, or nil.
 function Learn.QuestName(questID)
 	local store = Store()
 	return store and ns.String(store.quests[questID]) or nil
 end
 
+-- How many items and quests have been learned.
 function Learn.Count()
 	local store = Store()
-	local items, quests = 0, 0
-	for _ in pairs(store and store.items or {}) do
-		items = items + 1
-	end
-	for _ in pairs(store and store.quests or {}) do
-		quests = quests + 1
-	end
-	return items, quests
+	return ns.Count(store and store.items), ns.Count(store and store.quests)
 end
 
 ns.Listen("SNAPSHOT_UPDATED", function(snapshot)
@@ -160,7 +155,7 @@ ns.Listen("LOGIN", function()
 			return
 		end
 		accepted.questID = questID
-		accepted.at = Now()
+		accepted.at = ns.Now()
 		accepted.before = CarriedIDs(ns.snapshot)
 		ns.RequestScan("quest accepted")
 	end)

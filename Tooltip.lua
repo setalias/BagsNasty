@@ -22,7 +22,7 @@ local READY = { 0.4, 0.85, 0.4 } -- the Keep green
 -- with their title, a place. Long sentences still wrap.
 Tooltip.SHORT = 56
 function Tooltip.Short(text)
-	local plain = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("||", "|")
+	local plain = ns.StripColors(text):gsub("||", "|")
 	return #plain <= Tooltip.SHORT
 end
 

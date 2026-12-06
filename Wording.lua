@@ -7,9 +7,7 @@ local Assess = ns.Assess
 
 -- -------------------------------------------------------------------- wording
 
-local function Esc(text)
-	return ns.EscapeText(text)
-end
+local Esc = ns.EscapeText
 
 -- Quest difficulty colors, as the quest log shows them.
 Assess.QUEST_COLORS = {
