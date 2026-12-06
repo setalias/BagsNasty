@@ -33,10 +33,6 @@ local function Store()
 	return h
 end
 
-local function InCombat()
-	return type(InCombatLockdown) == "function" and InCombatLockdown() == true
-end
-
 local function Clean(text)
 	text = String(text)
 	if not text then
@@ -247,7 +243,7 @@ local function Step()
 	if not running then
 		return
 	end
-	if InCombat() then
+	if ns.InCombat() then
 		C_Timer.After(1, Step) -- combat first: wait it out
 		return
 	end

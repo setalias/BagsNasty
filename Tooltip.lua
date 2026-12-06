@@ -33,7 +33,7 @@ Tooltip.INDENT = "    "
 local function Icon(path)
 	return "|T" .. path .. ":0|t "
 end
-local MEDIA = "Interface\\AddOns\\BagsNasty\\media\\"
+local MEDIA = ns.MEDIA
 Tooltip.ICONS = {
 	KEEP = Icon(MEDIA .. "keep"), -- green check
 	USE = Icon(MEDIA .. "use"), -- blue !
@@ -42,10 +42,6 @@ Tooltip.ICONS = {
 	DISCARD = Icon(MEDIA .. "trash"), -- red X
 	UNKNOWN = Icon(MEDIA .. "unknown"), -- grey ?
 }
-
-local function Hex(c)
-	return ("|cff%02x%02x%02x"):format(c[1] * 255, c[2] * 255, c[3] * 255)
-end
 
 -- Lines to add for an item id: { { text, r, g, b }, ... }, or nil. The first line is the verdict in
 -- its color followed by the reason; details follow in grey.
@@ -67,7 +63,7 @@ function Tooltip.LinesFor(itemID)
 	for part in info.why:gmatch("[^\n]+") do
 		local wrap = true
 		if #lines == 0 then
-			part = (Tooltip.ICONS[info.action] or "") .. Hex(color) .. info.label .. ":|r " .. part
+			part = (Tooltip.ICONS[info.action] or "") .. ns.ColorCode(color) .. info.label .. ":|r " .. part
 		else
 			wrap = not Tooltip.Short(part)
 			part = Tooltip.INDENT .. part

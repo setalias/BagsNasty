@@ -23,14 +23,6 @@ local WHERE = { bags = "Bags", bank = "Bank", keyring = "Keyring" }
 
 local frame
 
-local function Hex(c)
-	return ("|cff%02x%02x%02x"):format(c[1] * 255, c[2] * 255, c[3] * 255)
-end
-
-local function ItemName(group)
-	return (group.item and group.item.name) or ("item " .. group.itemID)
-end
-
 local function QualityHex(quality)
 	local C = C_Item
 	if type(quality) == "number" and type(C) == "table" and type(C.GetItemQualityColor) == "function" then
@@ -79,7 +71,7 @@ function Verdicts.Build(snapshot, carriedOnly)
 		local info = ns.Assess.Explain(e.result, snapshot, true)
 		list[#list + 1] = {
 			itemID = e.group.itemID,
-			name = ItemName(e.group),
+			name = ns.GroupName(e.group),
 			count = e.group.countUnknown and "?" or tostring(e.group.count or 1),
 			where = WHERE[e.location or "bags"] or tostring(e.location),
 			why = ns.Assess.OneLine(info.why),
@@ -105,7 +97,7 @@ function Verdicts.Build(snapshot, carriedOnly)
 			local color = ns.Assess.COLORS[action] or { 1, 1, 1 }
 			local label = ns.Assess.LABELS[action] or action
 			out.sections[#out.sections + 1] = { action = action, label = label, color = color, rows = rows }
-			parts[#parts + 1] = ("%s%d %s|r"):format(Hex(color), #rows, label)
+			parts[#parts + 1] = ("%s%d %s|r"):format(ns.ColorCode(color), #rows, label)
 		end
 	end
 	out.counts = #parts > 0 and table.concat(parts, "    ") or "No quest items or junk found."
@@ -309,7 +301,8 @@ local function Heading(row, section)
 	row.name:SetText("")
 	row.why:SetText("")
 	local sign = Verdicts.Collapsed()[section.action] and "+" or "-"
-	row.heading:SetText(("|cff999999%s|r %s%s %d|r"):format(sign, Hex(section.color), section.label, #section.rows))
+	local color = ns.ColorCode(section.color)
+	row.heading:SetText(("|cff999999%s|r %s%s %d|r"):format(sign, color, section.label, #section.rows))
 	row:Show()
 end
 
@@ -425,7 +418,7 @@ function Verdicts.SellOffer(itemID, sellPrice)
 	if not Verdicts.merchantOpen or not itemID or (sellPrice or 0) <= 0 then
 		return nil
 	end
-	if type(InCombatLockdown) == "function" and InCombatLockdown() then
+	if ns.InCombat() then
 		return nil
 	end
 	local result = ns.Assess.ForItem(itemID)

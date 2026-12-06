@@ -46,6 +46,25 @@ function ns.EscapeText(text)
 	return (tostring(text):gsub("|", "||"))
 end
 
+-- True while the player is in combat. Bags Nasty reads nothing and opens nothing then.
+function ns.InCombat()
+	return type(InCombatLockdown) == "function" and InCombatLockdown() == true
+end
+
+-- Where the addon's textures live: ns.MEDIA .. "keep" and so on.
+ns.MEDIA = "Interface\\AddOns\\BagsNasty\\media\\"
+
+-- "|cffrrggbb" for a color given as { r, g, b } (0 to 1).
+function ns.ColorCode(c)
+	return ("|cff%02x%02x%02x"):format(c[1] * 255, c[2] * 255, c[3] * 255)
+end
+
+-- A group's item name, or "item 12345" while the client has not loaded it.
+function ns.GroupName(group)
+	return (group.item and group.item.name) or ("item " .. group.itemID)
+end
+
+-- The addon's version from the TOC, or "dev" in an unpackaged copy.
 function ns.Version()
 	local version
 	local A = C_AddOns
@@ -75,6 +94,7 @@ end
 
 -- -------------------------------------------------------------------- saved settings
 
+-- Every saved setting and its default. Other modules read defaults from here (ns.DEFAULTS).
 local DEFAULTS = {
 	debug = false,
 	tooltips = true, -- verdict lines on item tooltips
@@ -91,6 +111,8 @@ local DEFAULTS = {
 	packUpgrades = true, -- Pack Yer Bags marks Pawn gear upgrades (scales in packPawn1/packPawn2)
 	packMakeRoom = true, -- Pack Yer Bags also opens when a quest reward, mail or purchase won't fit
 }
+
+ns.DEFAULTS = DEFAULTS
 
 -- Fills in missing settings. A database from a newer or unknown format is set aside (kept under
 -- `previous`) rather than read, so a bad file can never break loading.
@@ -197,13 +219,9 @@ local SCAN_DELAY = 0.5 -- seconds; bag and quest events come in bursts
 local scanState = { queued = false, waitingForCombat = false, token = 0 }
 ns.scanState = scanState
 
-local function InCombat()
-	return type(InCombatLockdown) == "function" and InCombatLockdown() == true
-end
-
 -- Runs a scan now, unless the player is in combat: then it waits for combat to end.
 function ns.ScanNow(reason)
-	if InCombat() then
+	if ns.InCombat() then
 		scanState.waitingForCombat = true
 		return nil
 	end
@@ -228,7 +246,7 @@ end
 
 -- Asks for a scan soon. Many requests in a short burst become one scan.
 function ns.RequestScan(reason)
-	if InCombat() then
+	if ns.InCombat() then
 		scanState.waitingForCombat = true
 		return
 	end

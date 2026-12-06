@@ -12,7 +12,7 @@ ns.Options = Options
 
 local X0 = 16
 local WIDE = 560
-local ICON = "Interface\\AddOns\\BagsNasty\\media\\icon"
+local ICON = ns.MEDIA .. "icon"
 
 local function Settings_()
 	local S = _G.Settings
@@ -344,7 +344,7 @@ function Options.Create()
 			if capturing or button ~= "LeftButton" then
 				return
 			end
-			if InCombatLockdown() then
+			if ns.InCombat() then
 				ns.Print("Set the waypoint key after combat.")
 				return
 			end
