@@ -10,12 +10,7 @@ ns.Report = Report
 
 Report.ISSUES = "https://github.com/setalias/BagsNasty/issues/new"
 
-local function Text(value)
-	if value == nil then
-		return "?"
-	end
-	return ns.EscapeText(tostring(value))
-end
+local Text = ns.TextOrUnknown
 
 local function Label(action)
 	return action and (ns.Assess.LABELS[action] or action) or "none"

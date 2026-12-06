@@ -24,6 +24,7 @@ Harvest.CLASSES = { [0] = true, [5] = true, [12] = true, [13] = true, [15] = tru
 
 local running = false
 
+-- The saved harvest (BagsNastyHarvest), created on first use.
 local function Store()
 	BagsNastyHarvest = type(BagsNastyHarvest) == "table" and BagsNastyHarvest or {}
 	local h = BagsNastyHarvest
@@ -33,12 +34,13 @@ local function Store()
 	return h
 end
 
+-- Tooltip text without color codes or plural markers, or nil.
 local function Clean(text)
 	text = String(text)
 	if not text then
 		return nil
 	end
-	text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn[^:]*:", ""):gsub("|r", ""):gsub("|4[^:;]*:([^;]*);", "%1")
+	text = ns.StripColors(text):gsub("|4[^:;]*:([^;]*);", "%1")
 	return text
 end
 
@@ -63,6 +65,7 @@ local function TooltipLines(itemID)
 	return out
 end
 
+-- The spell an item casts when used: name, spellID, or nil.
 local function ItemSpell(itemID)
 	if not (C_Item and C_Item.GetItemSpell) then
 		return nil
@@ -103,16 +106,9 @@ function Harvest.Read(itemID)
 	}
 end
 
+-- How many item IDs wait in the queue and how many items are saved.
 local function Progress(h)
-	local queued = 0
-	for _ in pairs(h.queue) do
-		queued = queued + 1
-	end
-	local saved = 0
-	for _ in pairs(h.items) do
-		saved = saved + 1
-	end
-	return queued, saved
+	return ns.Count(h.queue), ns.Count(h.items)
 end
 
 -- Phase 1: find the item IDs that exist and are of a kind worth collecting.
@@ -141,22 +137,21 @@ end
 -- always ends. Unanswered items get another pass before they are dropped.
 local inflight = {} -- [itemID] = time asked; not saved, rebuilt after a reload
 
-local function Now()
-	return GetTime and GetTime() or 0
-end
-
+-- Stores one item's facts and takes it off the queue.
 local function Save(h, id, facts)
 	h.items[id] = facts
 	h.queue[id] = nil
 	inflight[id] = nil
 end
 
+-- Gives up on an item the server never answered for.
 local function Drop(h, id)
 	h.queue[id] = nil
 	inflight[id] = nil
 	h.missing = (h.missing or 0) + 1
 end
 
+-- GET_ITEM_INFO_RECEIVED: the server answered for an item we asked about.
 function Harvest.OnItemInfo(itemID, success)
 	local h = BagsNastyHarvest
 	if type(h) ~= "table" or not inflight[itemID] then
@@ -174,14 +169,8 @@ function Harvest.OnItemInfo(itemID, success)
 	end
 end
 
-local function InFlight()
-	local n = 0
-	for _ in pairs(inflight) do
-		n = n + 1
-	end
-	return n
-end
-
+-- Second phase: full lookups for the queued items, a few per tick, retrying unanswered ones
+-- on later passes (Harvest.PASSES).
 local function LoadStep(h)
 	if not h.list then
 		h.list, h.pos, h.pass, h.retry = {}, 1, 1, {}
@@ -190,7 +179,7 @@ local function LoadStep(h)
 		end
 		table.sort(h.list)
 	end
-	local now = Now()
+	local now = ns.Now()
 	-- Unanswered for too long: try once more next pass, or give up.
 	for id, asked in pairs(inflight) do
 		local facts, why = Harvest.Read(id)
@@ -209,7 +198,7 @@ local function LoadStep(h)
 	end
 	-- Ask for more, keeping a limited number waiting on the server.
 	local budget = Harvest.LOAD_PER_TICK
-	local waiting = InFlight()
+	local waiting = ns.Count(inflight)
 	while budget > 0 and waiting < Harvest.MAX_INFLIGHT and h.pos <= #h.list do
 		local id = h.list[h.pos]
 		h.pos = h.pos + 1
@@ -239,6 +228,8 @@ end
 
 local lastReport = 0
 
+-- One tick: the instant scan of item IDs first, then the full lookups. Reschedules itself
+-- until done; pauses in combat.
 local function Step()
 	if not running then
 		return
@@ -272,7 +263,7 @@ local function Step()
 		local queued, saved = Progress(h)
 		if h.scanned then
 			ns.Print(("Harvest: %d items saved, %d to go (pass %d, %d waiting on the server, %d the server does not have).")
-				:format(saved, queued, h.pass or 1, InFlight(), h.missing or 0))
+				:format(saved, queued, h.pass or 1, ns.Count(inflight), h.missing or 0))
 		else
 			ns.Print(("Harvest: looking through item IDs, %d of %d."):format(h.nextID - 1, Harvest.MAX_ID))
 		end
@@ -280,6 +271,7 @@ local function Step()
 	C_Timer.After(Harvest.TICK, Step)
 end
 
+-- Starts or resumes the harvest.
 function Harvest.Start()
 	if running then
 		ns.Print("Harvest is already running. /bn harvest stop pauses it.")
@@ -309,11 +301,13 @@ function Harvest.Start()
 	Step()
 end
 
+-- Pauses the harvest; /bn harvest resumes it.
 function Harvest.Stop()
 	running = false
 	ns.Print("Harvest paused. /bn harvest resumes it.")
 end
 
+-- Stops and throws away everything collected.
 function Harvest.Clear()
 	running = false
 	wipe(inflight)
@@ -321,6 +315,7 @@ function Harvest.Clear()
 	ns.Print("Harvest data cleared.")
 end
 
+-- One line on how far the harvest got.
 function Harvest.Status()
 	local h = Store()
 	local queued, saved = Progress(h)

@@ -25,12 +25,7 @@ function Export.Money(copper)
 	return ("%dc"):format(c)
 end
 
-local function Text(value)
-	if value == nil then
-		return "?"
-	end
-	return ns.EscapeText(value)
-end
+local Text = ns.TextOrUnknown
 
 function Export.Header(snapshot, title)
 	local client, char = snapshot.client or {}, snapshot.character or {}

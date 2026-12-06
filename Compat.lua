@@ -14,10 +14,13 @@ local Known, Number, String = ns.Known, ns.Number, ns.String
 -- the last path each wrapper took.
 Compat.paths = {}
 
+-- Records which path a wrapper took, for /bn diag.
 local function Note(name, path)
 	Compat.paths[name] = path
 end
 
+-- A function from a C_ namespace (C_Container.GetContainerNumSlots), or nil when the client
+-- lacks it.
 local function Fn(namespace, name)
 	local t = _G[namespace]
 	if type(t) == "table" and type(t[name]) == "function" then
@@ -26,6 +29,7 @@ local function Fn(namespace, name)
 	return nil
 end
 
+-- A global function by name, or nil.
 local function Global(name)
 	local f = _G[name]
 	if type(f) == "function" then
@@ -129,6 +133,7 @@ function Compat.BankBags()
 	return bags
 end
 
+-- How many slots a bag has (0 for none or unknown).
 function Compat.NumSlots(bag)
 	local fn = Fn("C_Container", "GetContainerNumSlots")
 	local path = "modern"
@@ -311,6 +316,7 @@ function Compat.ParseObjective(text)
 	return name, tonumber(have), tonumber(need)
 end
 
+-- A quest's objectives from the log: { { text, type, finished, have, need, ... }, ... }.
 local function Objectives(questID)
 	local fn = Fn("C_QuestLog", "GetQuestObjectives")
 	if not fn then
@@ -340,6 +346,7 @@ local function Objectives(questID)
 	return out
 end
 
+-- True when the game calls the quest in the log complete (ready to turn in).
 local function IsComplete(questID)
 	local fn = Fn("C_QuestLog", "IsComplete")
 	if fn then
@@ -400,6 +407,7 @@ Compat.PROFESSION_LINES = {
 	[2947] = "Skinning (Forever)",
 }
 
+-- The character's profession skills: { [skillLineID] = { rank, maxRank } }.
 function Compat.Skills()
 	local fn = Fn("C_SkillInfo", "GetSkillLineInfoByID")
 	local skills = {}
@@ -426,8 +434,9 @@ end
 -- Cached per item for the session, except "known", which changes when the player learns it.
 local factsCache = {}
 
+-- Text without color codes, or nil.
 local function Plain(text)
-	return text and text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn[^:]*:", ""):gsub("|r", "")
+	return text and ns.StripColors(text)
 end
 
 -- True when "Mage, Warlock" (a tooltip's Classes: list) names the player's own class.
@@ -444,10 +453,14 @@ local function ForPlayerClass(list)
 	return false
 end
 
+-- True when text begins with prefix (a non-empty string).
 local function StartsWith(text, prefix)
 	return prefix ~= nil and prefix ~= "" and text:sub(1, #prefix) == prefix
 end
 
+-- What an item's own tooltip says that the item API does not: { use (the Use: line),
+-- conjured, classRestricted, otherClass, classes, known, learnable }, or nil. Cached per item,
+-- except for learnable items, whose "already known" can change.
 function Compat.TooltipFacts(itemID)
 	local hit = factsCache[itemID]
 	if hit ~= nil and (hit == false or not hit.learnable) then
@@ -507,6 +520,8 @@ end
 -- public API v1 only; nothing when Auctionator is not installed or has never seen the item.
 local AUCTIONATOR_CALLER = "BagsNasty"
 
+-- Auctionator's last price for an item and how many days old it is, or nil without
+-- Auctionator or a price.
 function Compat.AuctionPrice(itemID)
 	local lib = type(Auctionator) == "table" and type(Auctionator.API) == "table" and Auctionator.API.v1
 	if type(lib) ~= "table" or type(itemID) ~= "number" then
@@ -612,6 +627,7 @@ function Compat.PlayerZone()
 	return ok and String(name) or nil
 end
 
+-- The character's level, class, race, faction, skills and spec slots, secret values left out.
 function Compat.Character()
 	local _, classFile = UnitClass("player")
 	local raceName, _, raceID = UnitRace("player")
@@ -630,6 +646,7 @@ end
 
 -- -------------------------------------------------------------------- client
 
+-- The client's version, build, interface number and project, for exports and /bn diag.
 function Compat.ClientInfo()
 	local version, build, _, interface = GetBuildInfo()
 	return {
@@ -641,6 +658,7 @@ function Compat.ClientInfo()
 	}
 end
 
+-- True when the named addon is loaded.
 function Compat.IsAddOnLoaded(name)
 	local fn = Fn("C_AddOns", "IsAddOnLoaded") or Global("IsAddOnLoaded")
 	if not fn then
