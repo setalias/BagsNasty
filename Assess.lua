@@ -421,7 +421,7 @@ local SENTENCES = {
 	USER_PROTECTED = function(result)
 		local was = result.marked and Assess.LABELS[result.marked.action]
 		if was and result.marked.action ~= "KEEP" then
-			return ("You marked it to always keep.\nBags Nasty said: %s."):format(was)
+			return ("You marked it to always keep.\nBagsNasty said: %s."):format(was)
 		end
 		return "You marked it to always keep."
 	end,

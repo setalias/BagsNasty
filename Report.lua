@@ -44,7 +44,7 @@ function Report.MarkLines()
 	table.sort(ids)
 	for _, id in ipairs(ids) do
 		local m = ns.Assess.Marks()[id]
-		lines[#lines + 1] = ("  %s (%d): Bags Nasty said %s%s"):format(Text(m.name or "?"), id, Label(m.was),
+		lines[#lines + 1] = ("  %s (%d): BagsNasty said %s%s"):format(Text(m.name or "?"), id, Label(m.was),
 			m.why and (" (" .. m.why .. ")") or "")
 	end
 	return lines
@@ -81,7 +81,7 @@ function Report.Build(itemID)
 				Text(result.decidedBy or (result.reasons and result.reasons[1]) or "-"),
 				result.auction and ", sell on auction" or "")
 			if result.marked then
-				lines[#lines + 1] = ("You marked it to always keep. Bags Nasty said %s (%s)."):format(
+				lines[#lines + 1] = ("You marked it to always keep. BagsNasty said %s (%s)."):format(
 					Label(result.marked.action), Text(result.marked.decidedBy or "-"))
 			end
 			lines[#lines + 1] = "Why: " .. ns.Assess.OneLine(info.why)
@@ -96,7 +96,7 @@ function Report.Build(itemID)
 					Text(q.state), q.questLevel and (", level " .. q.questLevel) or "")
 			end
 		else
-			lines[#lines + 1] = "Verdict: none (Bags Nasty has nothing to say about it)"
+			lines[#lines + 1] = "Verdict: none (BagsNasty has nothing to say about it)"
 		end
 		lines[#lines + 1] = ""
 		lines[#lines + 1] = "What should it say instead? (write here)"
@@ -121,5 +121,5 @@ function Report.Show(itemID)
 		ns.Print("Hover an item first, then /bn report.")
 		return
 	end
-	ns.Window.Show("Bags Nasty: Report", Report.Build(itemID))
+	ns.Window.Show("BagsNasty: Report", Report.Build(itemID))
 end

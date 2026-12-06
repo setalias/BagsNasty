@@ -94,7 +94,7 @@ function Pack.Eligible(slot, facts, verdict, tradeGoods)
 	end
 	local action = verdict and verdict.action
 	if HOLD[action] then
-		return false, "Bags Nasty says " .. action
+		return false, "BagsNasty says " .. action
 	end
 	if NEVER_CLASS[facts.classID] then
 		return false, "protected kind of item"
@@ -1126,7 +1126,7 @@ end
 
 -- Key Bindings > AddOns > Bags Nasty: "PackYerBags: Delete & Loot" (Bindings.xml). A key press
 -- counts as the player's own action, like the button.
-BINDING_HEADER_BAGSNASTY = "Bags Nasty"
+BINDING_HEADER_BAGSNASTY = "BagsNasty"
 BINDING_NAME_BAGSNASTY_PACKCONFIRM = "PackYerBags: Delete & Loot"
 function BagsNasty_PackConfirm()
 	if Pack.IsShown() then

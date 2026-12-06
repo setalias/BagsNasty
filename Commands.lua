@@ -42,7 +42,7 @@ function Commands.Summary()
 	if bank and bank.status ~= "unseen" then
 		ns.Print(("Bank: %d stacks%s."):format(#bank.stacks, bank.status == "live" and "" or " as last seen"))
 	else
-		ns.Print("Bank: not seen yet. Open your bank once and Bags Nasty will remember it.")
+		ns.Print("Bank: not seen yet. Open your bank once and BagsNasty will remember it.")
 	end
 	if snap.pendingItems > 0 then
 		ns.Print(("Still loading details for %d items."):format(snap.pendingItems))
@@ -65,13 +65,13 @@ function Commands.Export()
 		CombatNotice()
 		return
 	end
-	ns.Window.Show("Bags Nasty: Export", ns.Export.Full(snap))
+	ns.Window.Show("BagsNasty: Export", ns.Export.Full(snap))
 end
 
 function Commands.Diag()
 	-- Diagnostics still open in combat, from the last scan.
 	local snap = ns.ScanNow("diagnostics") or ns.snapshot
-	ns.Window.Show("Bags Nasty: Diagnostics", ns.Diagnostics.Report(snap))
+	ns.Window.Show("BagsNasty: Diagnostics", ns.Diagnostics.Report(snap))
 end
 
 function Commands.Debug(arg)

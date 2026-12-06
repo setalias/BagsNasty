@@ -166,7 +166,7 @@ local function HookBaganator()
 	if type(api) ~= "table" or type(api.RegisterCornerWidget) ~= "function" then
 		return false
 	end
-	local ok = pcall(api.RegisterCornerWidget, "Bags Nasty: Sell or Trash", "bagsnasty", function(texture, details)
+	local ok = pcall(api.RegisterCornerWidget, "BagsNasty: Sell or Trash", "bagsnasty", function(texture, details)
 		local itemID = details and ns.Number(details.itemID)
 		if not itemID and details and type(details.itemLink) == "string" then
 			itemID = tonumber(details.itemLink:match("item:(%d+)"))

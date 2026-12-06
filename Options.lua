@@ -404,7 +404,7 @@ function Options.Create()
 		})
 	end
 
-	title("Bags Nasty")
+	title("BagsNasty")
 	text("GameFontHighlight", "Which quest items to keep, which to dump. Hover over an item to see details "
 		.. "and turn in information.")
 
@@ -419,7 +419,7 @@ function Options.Create()
 		end)
 
 	check("Hide Questie's quest lines on item tooltips",
-		"Questie adds the quest name and progress to item tooltips, which repeats Bags Nasty's lines. "
+		"Questie adds the quest name and progress to item tooltips, which repeats BagsNasty's lines. "
 			.. "Questie's NPC and object tooltips are not affected. Only applies while verdicts show on tooltips.",
 		function()
 			return db.hideQuestieItems ~= false
@@ -580,14 +580,14 @@ function Options.Create()
 			return ItemName(id, m.name)
 		end,
 		note = function(m)
-			return m.was and ("Bags Nasty said " .. (ns.Assess.LABELS[m.was] or m.was)) or nil
+			return m.was and ("BagsNasty said " .. (ns.Assess.LABELS[m.was] or m.was)) or nil
 		end,
 		summary = function(n)
 			return n == 0
 				and "Nothing marked. Right-click an item in the verdict list, or hover it and type /bn keep, "
 					.. "to always keep it."
-				or ("%d %s marked to always keep, even if Bags Nasty says otherwise. Remove one to let Bags "
-					.. "Nasty judge it again."):format(n, n == 1 and "item" or "items")
+				or ("%d %s marked to always keep, even if BagsNasty says otherwise. Remove one to let "
+					.. "BagsNasty judge it again."):format(n, n == 1 and "item" or "items")
 		end,
 		changed = Options.AfterUnmark,
 	})
@@ -625,7 +625,7 @@ function Options.Create()
 
 	header("Spec names")
 	text("GameFontDisableSmall", "Forever does not tell addons what your two spec slots are. Name them so "
-		.. "Bags Nasty can mention them. Press Enter to save.")
+		.. "BagsNasty can mention them. Press Enter to save.")
 	for slot = 1, 2 do
 		edit(("Spec %d"):format(slot),
 			function()
@@ -674,7 +674,7 @@ function Options.Create()
 	})
 	text("GameFontDisableSmall", "Report an item: a short report on the last item you hovered, to paste "
 		.. "into a GitHub issue when a verdict is wrong. "
-		.. "Verdict list: a table of every item Bags Nasty judged, most urgent first. "
+		.. "Verdict list: a table of every item BagsNasty judged, most urgent first. "
 		.. "Export as text: every verdict, then your bags, bank and quests, as text you can copy. "
 		.. "Diagnostics: what the game and your other addons report, for bug reports.")
 
@@ -791,7 +791,7 @@ function Options.Create()
 		end },
 	})
 	text("GameFontDisableSmall", "Ctrl + mouse wheel on the window also resizes it. Key binding: Key Bindings > "
-		.. "AddOns > Bags Nasty.")
+		.. "AddOns > BagsNasty.")
 	Options.neverRows = itemList({ -- for tests
 		map = ns.Pack.Never,
 		name = function(id, name)
@@ -863,7 +863,7 @@ function Options.UpdateMinimap()
 end
 
 local function FillTooltip(tooltip)
-	tooltip:AddLine("Bags Nasty")
+	tooltip:AddLine("BagsNasty")
 	local counts = ns.Assess.CountsText(ns.snapshot)
 	tooltip:AddLine(counts and ("Your bags: " .. counts) or "Nothing judged yet.", 1, 1, 1, true)
 	local payoff = ns.Assess.PayoffText(ns.snapshot)
