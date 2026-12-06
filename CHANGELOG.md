@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Added
-- Pack Yer Bags: when your bags are full while looting, a window offers the three cheapest junk items worth less than the loot. Pick one and press Delete + loot, or Cancel. Right-click an item to never offer it again. Only grey items and items Bags Nasty says to Sell or Trash (plus white trade goods, if you turn that on) are ever offered. Settings > Pack Yer Bags, or `/bn pack on|off`.
+- Pack Yer Bags: when your bags are full while looting, a window offers the three cheapest junk items worth less than the loot. Pick one and press Delete & Loot, or Cancel. Right-click an item to never offer it again. Only grey items and items Bags Nasty says to Sell or Trash (plus white trade goods, if you turn that on) are ever offered. Settings > Pack Yer Bags, or `/bn pack on|off`.
 
 ### Changed
 - When you can hand an item in now, the turn-in NPC and location lines on its tooltip turn green. Otherwise they stay grey.
