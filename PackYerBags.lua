@@ -4,14 +4,14 @@
 -- nothing. Press Delete & Loot: that one item is deleted and the loot is picked up. Cancel leaves
 -- the loot.
 --
--- Nothing is ever deleted without that button press. Only these can be offered:
---   * grey (junk) items, except quest items BagsNasty has not judged Trash or Sell
---   * items BagsNasty itself judged Trash or Sell (finished quest leftovers), except gear,
---     consumables and crafting materials
---   * white trade goods and crafting materials, only when the player turns that on
--- and never: bags, gems, recipes, quivers, keys, locked items, items with no vendor price,
--- anything BagsNasty says to Keep, Use or Maybe, anything marked to always keep, and anything
--- on the never-offer list (right-click an item in the window).
+-- Nothing is ever deleted without that button press. The player picks what can be offered
+-- (Pack.Categories): weapons and armor by quality (grey and white by default, never epic or
+-- better), white trade goods and cooking materials, white consumables, and grey junk plus items
+-- BagsNasty itself judged Trash or Sell. Never: gear Pawn calls an upgrade, equipment set pieces,
+-- looks not yet collected, materials that still give skill points, bags, gems, recipes, quivers,
+-- keys, pets, mounts, holiday items, locked items, items with no vendor price, anything
+-- BagsNasty says to Keep, Use or Maybe, anything marked to always keep, and anything on the
+-- never-offer list (right-click an item in the window).
 --
 -- The rules live in plain functions (Pack.Eligible, Pack.Value, Pack.Choices) that tests drive
 -- without frames. The window is built the first time it is needed.
@@ -37,7 +37,10 @@ local NEVER_CLASS = {
 	[9] = true, -- recipes
 	[11] = true, -- quivers and ammo pouches
 	[13] = true, -- keys
+	[17] = true, -- battle pets
 }
+-- Miscellaneous subclasses that are never offered: companion pets, holiday items, mounts.
+local NEVER_MISC = { [2] = true, [3] = true, [5] = true }
 local CLASS_TRADE_GOODS = 7
 local CLASS_CONSUMABLE = 0
 local CLASS_QUEST = 12
@@ -71,13 +74,53 @@ end
 
 local IsGear = ns.Engine.Equippable -- loaded before this file
 
--- May this bag item be offered for deletion? `slot` is Compat.SlotItem's answer, `facts`
--- Compat.ItemFacts', `verdict` BagsNasty's result for the item (or nil). Returns true, or
--- false and a short reason (for tests and debug).
-function Pack.Eligible(slot, facts, verdict, tradeGoods)
+-- What the player lets Pack Yer Bags offer (Settings > PackYerBags > What can be offered):
+-- { gear = { [quality] = true }, gearDungeon, tradeGoods, consumables, dump }. overrides, when
+-- given, replace single fields (for tests and previews).
+function Pack.Categories(overrides)
+	local db = ns.db or {}
+	local cats = {
+		gear = {
+			[0] = db.packGear0 ~= false,
+			[1] = db.packGear1 ~= false,
+			[2] = db.packGear2 == true,
+			[3] = db.packGear3 == true,
+		},
+		gearDungeon = db.packGearDungeon == true,
+		tradeGoods = db.packTradeGoods ~= false,
+		consumables = db.packConsumables ~= false,
+		dump = db.packDump ~= false,
+	}
+	for k, v in pairs(overrides or {}) do
+		cats[k] = v
+	end
+	return cats
+end
+
+-- Gear that is never offered, whatever its quality: something Pawn calls an upgrade, a piece of
+-- an equipment set, or a look the player has not collected yet. Returns a reason or nil.
+local function KeptGear(slot, bag, slotIndex)
+	if bag and slotIndex and ns.Compat.InEquipmentSet(bag, slotIndex) then
+		return "equipment set"
+	end
+	if Pack.UpgradeFor(slot.link) then
+		return "gear upgrade"
+	end
+	if ns.Compat.NewAppearance(slot.link) then
+		return "look not collected"
+	end
+	return nil
+end
+
+-- May this bag item be offered for deletion? `slot` is Compat.SlotItem's answer for bag, slotIndex,
+-- `facts` Compat.ItemFacts', `verdict` BagsNasty's result for the item (or nil), `cats`
+-- Pack.Categories() (read from the settings when left out). Returns true, or false and a short
+-- reason (for tests and debug).
+function Pack.Eligible(slot, facts, verdict, cats, bag, slotIndex)
 	if not slot or not facts then
 		return false, "unknown item"
 	end
+	cats = cats or Pack.Categories()
 	local itemID = slot.itemID
 	if slot.isLocked then
 		return false, "locked"
@@ -92,28 +135,47 @@ function Pack.Eligible(slot, facts, verdict, tradeGoods)
 	if HOLD[action] then
 		return false, "BagsNasty says " .. action
 	end
-	if NEVER_CLASS[facts.classID] then
+	if NEVER_CLASS[facts.classID] or (facts.classID == CLASS_MISC and NEVER_MISC[facts.subclassID or -1]) then
 		return false, "protected kind of item"
+	end
+	local quality = slot.quality or facts.quality
+	if quality and quality >= 4 then
+		return false, "epic or better"
 	end
 	-- No vendor price: odd items (event tokens, quest leftovers) are only offered when BagsNasty
 	-- itself judged them Trash or Sell.
 	if (facts.sellPrice or 0) <= 0 and not DUMP[action] then
 		return false, "no vendor price"
 	end
-	local quality = slot.quality or facts.quality
+	if IsGear(facts) then
+		if not cats.gear[quality or -1] then
+			return false, "gear of this quality is off"
+		end
+		if cats.gearDungeon and ns.Compat.InInstance() ~= true then
+			return false, "gear only in dungeons"
+		end
+		local kept = KeptGear(slot, bag, slotIndex)
+		if kept then
+			return false, kept
+		end
+		return true
+	end
 	if quality == 0 then
 		if facts.classID == CLASS_QUEST and not DUMP[action] then
 			return false, "quest item"
 		end
+		if not cats.dump then
+			return false, "junk is off"
+		end
 		return true
 	end
-	-- Materials (cloth, herbs, meat, fish...) only with the trade goods option, whatever BagsNasty
-	-- says: a finished quest does not make a crafting material junk. On Forever many cooking
+	-- Materials (cloth, herbs, meat, fish...) by the trade goods setting, whatever BagsNasty says:
+	-- a finished quest does not make a crafting material junk. On Forever many cooking
 	-- ingredients (Stringy Wolf Meat, Meaty Bat Wing) are filed as white stackable Miscellaneous
 	-- junk, so those count as materials too.
 	local misc = facts.classID == CLASS_MISC and (facts.subclassID or 0) == 0 and (facts.maxStack or 1) > 1
 	if facts.classID == CLASS_TRADE_GOODS or facts.isCraftingReagent == true or misc then
-		if not tradeGoods or quality ~= 1 or slot.isBound then
+		if not cats.tradeGoods or quality ~= 1 or slot.isBound then
 			return false, "trade goods"
 		end
 		if Pack.SkillMaterial(itemID, facts) then
@@ -121,13 +183,16 @@ function Pack.Eligible(slot, facts, verdict, tradeGoods)
 		end
 		return true
 	end
-	-- Potions, food, scrolls: useful whatever their quest status.
+	-- Food, drink, potions, scrolls: everyday white ones only, by the consumables setting.
 	if facts.classID == CLASS_CONSUMABLE then
-		return false, "consumable"
+		if not cats.consumables or (quality or 1) > 1 then
+			return false, "consumable"
+		end
+		return true
 	end
 	if DUMP[action] then
-		if IsGear(facts) then
-			return false, "gear"
+		if not cats.dump then
+			return false, "Sell and Trash items are off"
 		end
 		return true
 	end
@@ -402,7 +467,7 @@ end
 -- first: { bag, slot, itemID, link, name, icon, count, value, guid }.
 function Pack.Candidates(loot)
 	local C = ns.Compat
-	local tradeGoods = ns.db and ns.db.packTradeGoods == true
+	local cats = Pack.Categories()
 	local out = {}
 	for _, bag in ipairs(C.CarriedBags()) do
 		local _, family = C.FreeSlots(bag)
@@ -411,7 +476,7 @@ function Pack.Candidates(loot)
 				local slot = C.SlotItem(bag, slotIndex)
 				if slot and slot.itemID ~= loot.itemID then
 					local facts = C.ItemFacts(slot.itemID)
-					if Pack.Eligible(slot, facts, VerdictFor(slot.itemID), tradeGoods) then
+					if Pack.Eligible(slot, facts, VerdictFor(slot.itemID), cats, bag, slotIndex) then
 						local value = Pack.Value(slot.itemID, slot.count, facts, slot.isBound)
 						if value then
 							out[#out + 1] = {

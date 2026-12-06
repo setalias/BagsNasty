@@ -338,6 +338,61 @@ function Compat.RequestItem(item)
 	end
 end
 
+-- True when the item in a bag slot belongs to an equipment set (the game's Equipment Manager),
+-- false when it does not, nil when the client will not say.
+function Compat.InEquipmentSet(bag, slot)
+	local fn = Fn("C_Container", "GetContainerItemEquipmentSetInfo")
+	if not fn then
+		return nil
+	end
+	local ok, inSet = pcall(fn, bag, slot)
+	if not ok or Known(inSet) == nil then
+		return nil
+	end
+	return inSet == true
+end
+
+-- True inside a dungeon, raid, battleground or arena; false in the open world; nil when the
+-- client will not say.
+function Compat.InInstance()
+	local fn = Global("IsInInstance")
+	if not fn then
+		return nil
+	end
+	local ok, inside = pcall(fn)
+	if not ok or Known(inside) == nil then
+		return nil
+	end
+	return inside == true
+end
+
+-- True only when the game says plainly that this item's look is one the player can still
+-- collect and has not: a known appearance, not yet collected, and collectable by this
+-- character. Anything the client cannot answer reads false.
+function Compat.NewAppearance(link)
+	local info = Fn("C_TransmogCollection", "GetItemInfo")
+	local has = Fn("C_TransmogCollection", "PlayerHasTransmogByItemInfo")
+	if not link or not info or not has then
+		return false
+	end
+	local ok, appearanceID, sourceID = pcall(info, link)
+	if not ok or not Number(appearanceID) or not Number(sourceID) then
+		return false
+	end
+	local okHas, owned = pcall(has, link)
+	if not okHas or owned ~= false then
+		return false
+	end
+	local can = Fn("C_TransmogCollection", "PlayerCanCollectSource")
+	if can then
+		local okCan, hasData, canCollect = pcall(can, sourceID)
+		if okCan and hasData == true and canCollect == false then
+			return false
+		end
+	end
+	return true
+end
+
 -- -------------------------------------------------------------------- quests
 
 -- True when the character has turned the quest in.

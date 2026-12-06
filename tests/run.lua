@@ -2389,37 +2389,131 @@ test("Pack Yer Bags offers the three cheapest junk items worth less than the loo
 	eq(rawget(_G.BagsNastyPackYerBags.note, "text"), "", "no text line when an item is picked")
 end)
 
-test("Pack Yer Bags never offers gear, gems, locked, always-keep or trade goods (unless turned on)", function()
+test("Pack Yer Bags offers by category: grey and white gear and trade goods by default, never gems or always keep", function()
 	local state = Mock.DefaultState()
 	Mock.Put(state, 0, 1, 811, 1, CLOAK)
 	Mock.Put(state, 0, 2, 812, 1, GEM)
 	Mock.Put(state, 0, 3, 813, 1, LINEN7)
 	Mock.Put(state, 0, 4, 814, 1, CLAW)
-	Mock.Put(state, 0, 5, 815, 1, RUSTY) -- grey gear is junk: offered
+	Mock.Put(state, 0, 5, 815, 1, RUSTY)
 	state.savedDB = { version = 1, keep = { [814] = { name = "Chipped Claw" } } }
 	local ns = FullBags(state, 900, BILL)
-	eq(ChoiceIDs(ns), "815", "only the grey sword")
-	ns.db.packTradeGoods = true
+	eq(ChoiceIDs(ns), "811,813,815", "white cloak, linen, grey sword")
+	ns.db.packGear1, ns.db.packTradeGoods = false, false
 	ns.Pack.Refresh()
-	eq(ChoiceIDs(ns), "813,815", "linen once trade goods are on")
+	eq(ChoiceIDs(ns), "815", "white gear and trade goods turned off")
+	ns.db.packGear0 = false
+	ns.Pack.Refresh()
+	eq(ChoiceIDs(ns), "", "grey gear turned off too")
+	local all = ns.Pack.Categories({ gear = { [0] = true, [1] = true }, tradeGoods = true })
 	local slot = ns.Compat.SlotItem(0, 5)
 	slot.isLocked = true
-	ok(not ns.Pack.Eligible(slot, ns.Compat.ItemFacts(815), nil, true), "locked never")
-	ok(not ns.Pack.Eligible(ns.Compat.SlotItem(0, 4), ns.Compat.ItemFacts(814), nil, true), "always keep never")
+	ok(not ns.Pack.Eligible(slot, ns.Compat.ItemFacts(815), nil, all), "locked never")
+	ok(not ns.Pack.Eligible(ns.Compat.SlotItem(0, 4), ns.Compat.ItemFacts(814), nil, all), "always keep never")
 	state.items[816] = { name = "Odd Token", quality = 0, sellPrice = 0, classID = 15 }
 	Mock.Put(state, 0, 6, 816, 1)
-	ok(not ns.Pack.Eligible(ns.Compat.SlotItem(0, 6), ns.Compat.ItemFacts(816), nil, true), "no vendor price never")
+	ok(not ns.Pack.Eligible(ns.Compat.SlotItem(0, 6), ns.Compat.ItemFacts(816), nil, all), "no vendor price never")
 end)
 
-test("Pack Yer Bags never offers materials or consumables BagsNasty says to Sell, unless trade goods are on", function()
+test("Pack Yer Bags gear: green and blue only when turned on, epic never, the dungeon-only option", function()
+	local state = Mock.DefaultState()
+	Mock.Put(state, 0, 1, 840, 1, { name = "Green Boots", quality = 2, sellPrice = 30, classID = 4, equipLoc = "INVTYPE_FEET" })
+	Mock.Put(state, 0, 2, 841, 1, { name = "Blue Ring", quality = 3, sellPrice = 40, classID = 4, equipLoc = "INVTYPE_FINGER" })
+	Mock.Put(state, 0, 3, 842, 1, { name = "Epic Axe", quality = 4, sellPrice = 50, classID = 2, equipLoc = "INVTYPE_WEAPON" })
+	Mock.Put(state, 0, 4, 815, 1, RUSTY)
+	local ns = FullBags(state, 900, BILL)
+	eq(ChoiceIDs(ns), "815", "green and blue off by default")
+	ns.db.packGear2, ns.db.packGear3 = true, true
+	ns.Pack.Refresh()
+	eq(ChoiceIDs(ns), "840,841,815", "green and blue on; never the epic")
+	local _, why = ns.Pack.Eligible(ns.Compat.SlotItem(0, 3), ns.Compat.ItemFacts(842), nil,
+		ns.Pack.Categories({ gear = { [4] = true } }))
+	eq(why, "epic or better")
+	ns.db.packGearDungeon = true
+	ns.Pack.Refresh()
+	eq(ChoiceIDs(ns), "", "dungeon-only: no gear out in the world")
+	_G.IsInInstance = function() return true, "party" end
+	ns.Pack.Refresh()
+	eq(ChoiceIDs(ns), "840,841,815", "gear inside a dungeon")
+	_G.IsInInstance = nil
+end)
+
+test("Pack Yer Bags gear: never equipment set pieces, Pawn upgrades or uncollected looks", function()
+	local state = Mock.DefaultState()
+	Mock.Put(state, 0, 1, 811, 1, CLOAK)
+	Mock.Put(state, 0, 2, 815, 1, RUSTY)
+	Mock.Put(state, 0, 3, 802, 1, SCALE)
+	local ns = FullBags(state, 900, BILL)
+	eq(ChoiceIDs(ns), "802,811,815")
+	C_Container.GetContainerItemEquipmentSetInfo = function(bag, slot)
+		return bag == 0 and slot == 1, "Resto"
+	end
+	ns.Pack.Refresh()
+	eq(ChoiceIDs(ns), "802,815", "the cloak is in an equipment set")
+	C_Container.GetContainerItemEquipmentSetInfo = nil
+	local upgrade = ns.Pack.UpgradeFor
+	ns.Pack.UpgradeFor = function(link)
+		return link and link:find("item:815") and { scale = "Default", percent = 0.1 } or nil
+	end
+	ns.Pack.Refresh()
+	eq(ChoiceIDs(ns), "802,811", "the sword is a Pawn upgrade")
+	ns.Pack.UpgradeFor = upgrade
+	_G.C_TransmogCollection = {
+		GetItemInfo = function(link) return 100, link:find("item:811") and 7 or 8 end,
+		PlayerHasTransmogByItemInfo = function(link) return not link:find("item:811") end,
+		PlayerCanCollectSource = function() return true, true end,
+	}
+	ns.Pack.Refresh()
+	eq(ChoiceIDs(ns), "802,815", "the cloak's look is not collected yet")
+	_G.C_TransmogCollection.PlayerCanCollectSource = function() return true, false end
+	ns.Pack.Refresh()
+	eq(ChoiceIDs(ns), "802,811,815", "a look this character can't collect does not protect it")
+	_G.C_TransmogCollection = nil
+end)
+
+test("Settings: the gear quality row saves each quality", function()
+	local state = Mock.DefaultState()
+	local ns = Mock.Login(state)
+	local sub = Mock.settings.subcategories[1]
+	sub.panel.scripts.OnShow(sub.panel)
+	local row
+	for _, it in ipairs(ns.Options.pages[2].items) do
+		row = row or rawget(it, "checks")
+	end
+	ok(row and #row == 4, "grey, white, green, blue")
+	eq(row[1].check:GetChecked(), true, "grey on")
+	eq(row[3].check:GetChecked(), false, "green off")
+	row[3].check:SetChecked(true)
+	row[3].check.scripts.OnClick(row[3].check)
+	eq(ns.db.packGear2, true, "green turned on")
+end)
+
+test("Pack Yer Bags: consumables (white only) and junk follow their settings", function()
+	local state = Mock.DefaultState()
+	Mock.Put(state, 0, 1, 831, 1, { name = "Healing Draught", quality = 1, sellPrice = 50, classID = 0 })
+	Mock.Put(state, 0, 2, 832, 1, { name = "Green Elixir", quality = 2, sellPrice = 60, classID = 0 })
+	Mock.Put(state, 0, 3, 802, 1, SCALE)
+	local ns = FullBags(state, 900, BILL)
+	eq(ChoiceIDs(ns), "802,831", "white potion and grey junk; never the green elixir")
+	ns.db.packConsumables = false
+	ns.Pack.Refresh()
+	eq(ChoiceIDs(ns), "802", "consumables off")
+	ns.db.packDump = false
+	ns.Pack.Refresh()
+	eq(ChoiceIDs(ns), "", "junk off")
+end)
+
+test("Pack Yer Bags offers materials and consumables BagsNasty says to Sell only by their own settings", function()
 	local state = Mock.DefaultState()
 	Mock.Put(state, 0, 1, 830, 4, { name = "Firefin Snapper", quality = 1, sellPrice = 62, classID = 7 })
 	Mock.Put(state, 0, 2, 831, 1, { name = "Healing Draught", quality = 1, sellPrice = 50, classID = 0 })
 	local ns = FullBags(state, 900, BILL)
 	local sell = { action = "VENDOR" }
-	ok(not ns.Pack.Eligible(ns.Compat.SlotItem(0, 1), ns.Compat.ItemFacts(830), sell, false), "fish: no")
-	ok(ns.Pack.Eligible(ns.Compat.SlotItem(0, 1), ns.Compat.ItemFacts(830), sell, true), "fish: with trade goods on")
-	ok(not ns.Pack.Eligible(ns.Compat.SlotItem(0, 2), ns.Compat.ItemFacts(831), sell, true), "potion: never")
+	local off = ns.Pack.Categories({ tradeGoods = false, consumables = false })
+	local on = ns.Pack.Categories({ tradeGoods = true, consumables = false })
+	ok(not ns.Pack.Eligible(ns.Compat.SlotItem(0, 1), ns.Compat.ItemFacts(830), sell, off), "fish: no")
+	ok(ns.Pack.Eligible(ns.Compat.SlotItem(0, 1), ns.Compat.ItemFacts(830), sell, on), "fish: with trade goods on")
+	ok(not ns.Pack.Eligible(ns.Compat.SlotItem(0, 2), ns.Compat.ItemFacts(831), sell, on), "potion: not with consumables off")
 end)
 
 test("Pack Yer Bags shows the price per item for stacks", function()
@@ -2542,7 +2636,7 @@ end)
 
 test("Pack Yer Bags: nothing to offer shows an empty window; turned off does nothing", function()
 	local state = Mock.DefaultState()
-	Mock.Put(state, 0, 1, 811, 1, CLOAK)
+	Mock.Put(state, 0, 1, 812, 1, GEM)
 	local ns = FullBags(state, 900, BILL)
 	ok(ns.Pack.IsShown(), "window open")
 	eq(ChoiceIDs(ns), "")
@@ -2568,7 +2662,8 @@ test("Settings: checkboxes and the Pack Yer Bags window size slider", function()
 	Mock.Put(state, 0, 2, 802, 1, SCALE)
 	local ns = Mock.Login(state)
 	eq(ns.db.pack, true, "on by default")
-	eq(ns.db.packTradeGoods, false, "trade goods off by default")
+	eq(ns.db.packTradeGoods, true, "trade goods on by default")
+	eq(ns.db.packGear2, false, "green gear off by default")
 	local sub = Mock.settings.subcategories[1]
 	sub.panel.scripts.OnShow(sub.panel)
 	local page = ns.Options.pages[2]
@@ -2648,10 +2743,11 @@ test("Pack Yer Bags: white stackable Miscellaneous items (Forever's cooking meat
 	Mock.Put(state, 0, 1, 2672, 6, MEAT)
 	local ns = Mock.Login(state)
 	local slot, facts = ns.Compat.SlotItem(0, 1), ns.Compat.ItemFacts(2672)
-	local ok1, why = ns.Pack.Eligible(slot, facts, { action = "VENDOR" }, false)
+	local ok1, why = ns.Pack.Eligible(slot, facts, { action = "VENDOR" }, ns.Pack.Categories({ tradeGoods = false }))
 	ok(not ok1, "not offered while trade goods are off")
 	eq(why, "trade goods")
-	ok(ns.Pack.Eligible(slot, facts, { action = "VENDOR" }, true), "offered with trade goods on")
+	ok(ns.Pack.Eligible(slot, facts, { action = "VENDOR" }, ns.Pack.Categories({ tradeGoods = true })),
+		"offered with trade goods on")
 end)
 
 test("the quest rewards, mail and purchases option is switched back on once after test builds", function()

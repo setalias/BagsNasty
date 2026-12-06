@@ -190,7 +190,15 @@ local DEFAULTS = {
 	zoneIcons = true, -- "?" on the bag slot when the item's turn-in NPC is in this zone
 	openAtVendor = true, -- open the verdict list beside a vendor when there is something to sell
 	pack = true, -- Pack Yer Bags: offer a swap when bags are full while looting
-	packTradeGoods = false, -- Pack Yer Bags may also offer white trade goods
+	-- Pack Yer Bags: what can be offered. Gear by quality (0 grey to 3 blue; epic and up never).
+	packGear0 = true,
+	packGear1 = true,
+	packGear2 = false,
+	packGear3 = false,
+	packGearDungeon = false, -- gear only inside dungeons and raids
+	packTradeGoods = true, -- white trade goods and cooking materials
+	packConsumables = true, -- white food, drink, potions, scrolls
+	packDump = true, -- grey junk and items BagsNasty says to Sell or Trash
 	packScale = 1, -- Pack Yer Bags window size (0.5 to 1.5)
 	packUpgrades = true, -- Pack Yer Bags marks Pawn gear upgrades (scales in packPawn1/packPawn2)
 	packMakeRoom = true, -- Pack Yer Bags also opens when a quest reward, mail or purchase won't fit
