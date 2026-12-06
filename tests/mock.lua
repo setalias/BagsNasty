@@ -592,6 +592,15 @@ local function Install(state)
 			end
 			return category
 		end,
+		RegisterCanvasLayoutSubcategory = function(parent, panel, name)
+			local category = { panel = panel, name = name, parent = parent }
+			function category:GetID()
+				return name
+			end
+			Mock.settings.subcategories = Mock.settings.subcategories or {}
+			table.insert(Mock.settings.subcategories, category)
+			return category
+		end,
 		RegisterAddOnCategory = function(category)
 			Mock.settings.categories[#Mock.settings.categories + 1] = category
 		end,

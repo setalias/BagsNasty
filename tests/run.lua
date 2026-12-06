@@ -2289,8 +2289,10 @@ test("Pack Yer Bags: right-click Never offer swaps in the next cheapest", functi
 	ns.Pack.NeverOffer(802, "Shiny Fish Scales")
 	eq(ChoiceIDs(ns), "804,803,801", "next one in")
 	eq(ns.db.packNever[802], "Shiny Fish Scales", "saved")
-	local panel = Mock.settings.categories[1].panel
-	panel.scripts.OnShow(panel)
+	local sub = Mock.settings.subcategories[1]
+	eq(sub.name, "Pack Yer Bags", "its own page")
+	eq(sub.parent, ns.Options.category, "under Bags Nasty")
+	sub.panel.scripts.OnShow(sub.panel)
 	eq(ns.Options.neverRows[1].itemID, 802, "listed in Settings")
 	ns.Options.neverRows[1].remove.scripts.OnClick(ns.Options.neverRows[1].remove)
 	eq(ns.db.packNever[802], nil, "removed from Settings")
