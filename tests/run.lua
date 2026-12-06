@@ -2632,6 +2632,11 @@ test("Pack Yer Bags: clicking the loot row switches to the next item in the loot
 	has(_G.BagsNastyPackYerBags.lootWhy.text, "Item 2 of 2")
 	_G.BagsNastyPackYerBags.lootButton.scripts.OnClick(_G.BagsNastyPackYerBags.lootButton)
 	eq(ns.Pack.state.loot.itemID, 900, "wraps around")
+	local b = _G.BagsNastyPackYerBags.lootButton
+	b.scripts.OnDragStart(b)
+	b.scripts.OnDragStop(b)
+	b.scripts.OnClick(b)
+	eq(ns.Pack.state.loot.itemID, 900, "dragging the window by the loot row is not a click")
 end)
 
 test("Pack Yer Bags: the window is a plain panel with no title bar or close button", function()

@@ -708,6 +708,27 @@ local function ItemLine(parent, size)
 	return icon, name, value
 end
 
+local moving, movedAt -- a row drag in progress / when the last one ended
+
+-- Lets the window be dragged from a row too. A drag never counts as a click on the row.
+local function DragsWindow(row)
+	row:RegisterForDrag("LeftButton")
+	row:SetScript("OnDragStart", function()
+		moving = true
+		frame:StartMoving()
+	end)
+	row:SetScript("OnDragStop", function()
+		frame:StopMovingOrSizing()
+		ns.SavePoint(frame, "packPoint")
+		moving, movedAt = nil, GetTime()
+	end)
+end
+
+-- True right after a drag, so the mouse-up that ends it is not taken as a click.
+local function JustDragged()
+	return moving or (movedAt ~= nil and GetTime() - movedAt < 0.2)
+end
+
 -- The i-th choice row, created on first use.
 local function ChoiceRow(i)
 	local row = frame.rows[i]
@@ -723,7 +744,11 @@ local function ChoiceRow(i)
 	row.icon, row.name, row.value = ItemLine(row, 26)
 	row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
 	row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	DragsWindow(row)
 	row:SetScript("OnClick", function(self, button)
+		if JustDragged() then
+			return
+		end
 		if button == "RightButton" then
 			ChoiceMenu(self)
 		else
@@ -806,8 +831,11 @@ local function BuildFrame()
 	lootRow:SetScript("OnLeave", function()
 		GameTooltip:Hide()
 	end)
+	DragsWindow(lootRow)
 	lootRow:SetScript("OnClick", function()
-		Pack.NextLoot()
+		if not JustDragged() then
+			Pack.NextLoot()
+		end
 	end)
 	frame.lootButton = lootRow
 	frame.lootName, frame.lootValue, frame.lootWhy = lootRow.name, lootRow.value, why
