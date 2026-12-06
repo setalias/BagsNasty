@@ -193,6 +193,9 @@ local function BuildFrame()
 	scroll:SetScrollChild(content)
 	frame.scroll, frame.content = scroll, content
 	frame.rows = {}
+	-- Off-screen ruler for the longest item name (sets the name column's width).
+	frame.measure = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	frame.measure:Hide()
 
 	-- One line for what matters now: how to sell at a vendor, or why verdicts read Maybe.
 	local note = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -306,16 +309,8 @@ local function Heading(row, section)
 	row:Show()
 end
 
-local function Line(row, item)
-	row.itemID = item.itemID
-	row.action = nil
-	row.heading:SetText("")
-	row.result = item.result
-	row.itemName = item.name
-	row.sellPrice = item.sellPrice
-	row.icon:SetTexture(item.icon)
-	row.icon:Show()
-	-- "Name x5 (bank)": the count only past 1, the place only when it is not your bags.
+-- "Name x5 (bank)": the count only past 1, the place only when it is not your bags.
+local function NameText(item)
 	local extra = ""
 	if item.count and item.count ~= "1" then
 		extra = extra .. " |cffaaaaaax" .. item.count .. "|r"
@@ -326,24 +321,47 @@ local function Line(row, item)
 	if item.marked then
 		extra = extra .. " |cff66d966(always keep)|r"
 	end
-	row.name:SetText(QualityHex(item.quality) .. ns.EscapeText(item.name) .. "|r" .. extra)
+	return QualityHex(item.quality) .. ns.EscapeText(item.name) .. "|r" .. extra
+end
+
+local function Line(row, item)
+	row.itemID = item.itemID
+	row.action = nil
+	row.heading:SetText("")
+	row.result = item.result
+	row.itemName = item.name
+	row.sellPrice = item.sellPrice
+	row.icon:SetTexture(item.icon)
+	row.icon:Show()
+	row.name:SetText(NameText(item))
 	row.why:SetText(item.why)
 	row:Show()
 end
 
 -- Lays out the rows of the last build. Folded sections show only their heading.
--- Widths for the current window size: the list, the name column and the why column.
-local function Widths()
+-- Widths for the current window size: the list, the name column and the why column. The name
+-- column is as wide as the longest name shown (up to half the list), so the why column starts
+-- right after it and gets all the room that is left before anything wraps.
+local function Widths(data, collapsed)
 	local list = math.max((frame:GetWidth() or WIDTH) - PAD * 2 - 24, 100)
-	local name = math.floor(math.min(math.max(list * 0.42, 140), 300))
-	return list, name, list - COLUMNS.name - name - 10
+	local widest = 0
+	for _, section in ipairs(data.sections) do
+		if not collapsed[section.action] then
+			for _, item in ipairs(section.rows) do
+				frame.measure:SetText(NameText(item))
+				widest = math.max(widest, frame.measure:GetStringWidth() or 0)
+			end
+		end
+	end
+	local name = math.floor(math.min(math.max(widest + 2, 80), list * 0.5))
+	return list, name, list - COLUMNS.name - name - 12
 end
 
 -- Lays out the rows of the last build. Folded sections show only their heading. Item rows are as
 -- tall as their wrapped text.
 function Verdicts.Render(data)
 	local collapsed = Verdicts.Collapsed()
-	local list, nameW, whyW = Widths()
+	local list, nameW, whyW = Widths(data, collapsed)
 	local i, y = 0, 0
 	local function Place(row, height)
 		row:SetWidth(list)
@@ -365,7 +383,7 @@ function Verdicts.Render(data)
 				row.name:SetWidth(nameW)
 				row.why:SetWidth(whyW)
 				row.why:ClearAllPoints()
-				row.why:SetPoint("TOPLEFT", COLUMNS.name + nameW + 10, -4)
+				row.why:SetPoint("TOPLEFT", COLUMNS.name + nameW + 12, -4)
 				Line(row, item)
 				local text = math.max(row.name:GetStringHeight() or 0, row.why:GetStringHeight() or 0)
 				Place(row, math.max(ROW, math.ceil(text) + 8))
