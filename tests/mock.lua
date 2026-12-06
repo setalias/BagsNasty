@@ -119,6 +119,16 @@ local function NewFrame(kind, name)
 	function f:IsVisible()
 		return self.shown
 	end
+	function f:SetAlpha(a)
+		self.alpha = a
+	end
+	function f:SetShown(on)
+		if on then
+			self:Show()
+		else
+			self.shown = false
+		end
+	end
 	function f:SetEnabled(on)
 		self.enabled = on and true or false
 	end
@@ -641,6 +651,8 @@ local function Install(state)
 	_G.Auctionator = state.auctionator
 	_G.Baganator = state.baganator
 	_G.BagsNastyDB = state.savedDB
+	_G.PackYerBagsDB = state.pybDB
+	_G.LibStub, _G.PackYerBags, _G.BagsNastyAPI = nil, nil, nil
 end
 
 -- -------------------------------------------------------------------- QuestieDB

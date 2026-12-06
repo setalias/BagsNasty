@@ -16,6 +16,7 @@ ignore:
   - Harvest.lua
   - docs
   - media/logo.png
+  - Libs/PackYerBags/SOURCE
   - media/banner.png
   - CONTRIBUTING.md
   - .github

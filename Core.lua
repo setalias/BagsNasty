@@ -189,20 +189,6 @@ local DEFAULTS = {
 	bagIcons = true, -- coin / cross on the bag slot of Sell and Trash items
 	zoneIcons = true, -- "?" on the bag slot when the item's turn-in NPC is in this zone
 	openAtVendor = true, -- open the verdict list beside a vendor when there is something to sell
-	pack = true, -- Pack Yer Bags: offer a swap when bags are full while looting
-	-- Pack Yer Bags: what can be offered. Gear by quality (0 grey to 3 blue; epic and up never).
-	packGear0 = true,
-	packGear1 = true,
-	packGear2 = false,
-	packGear3 = false,
-	packGearDungeon = false, -- gear only inside dungeons and raids
-	packTradeGoods = true, -- white trade goods and cooking materials
-	packConsumables = true, -- white food, drink, potions, scrolls
-	packDump = true, -- grey junk and items BagsNasty says to Sell or Trash
-	packScale = 1, -- Pack Yer Bags window size (0.5 to 1.5)
-	packUpgrades = true, -- Pack Yer Bags marks Pawn gear upgrades (scales in packPawn1/packPawn2)
-	packMakeRoom = true, -- Pack Yer Bags also opens when a quest reward, mail or purchase won't fit
-	lootMove = true, -- the game's loot window can be dragged and opens where it was left
 }
 
 ns.DEFAULTS = DEFAULTS
@@ -222,11 +208,6 @@ function ns.InitDB()
 		if db[key] == nil then
 			db[key] = value
 		end
-	end
-	-- Some early 2.0.0 builds could save "Also for quest rewards, mail and purchases" as off:
-	-- start it at its default (on) once.
-	if not db.makeRoomReset then
-		db.packMakeRoom, db.makeRoomReset = DEFAULTS.packMakeRoom, true
 	end
 	BagsNastyDB = db
 	ns.db = db
@@ -262,6 +243,28 @@ function ns.SpecName(group, snapshot)
 	end
 	return nil
 end
+
+-- -------------------------------------------------------------------- PackYerBags
+
+-- The PackYerBags that runs: the bundled copy (Libs/PackYerBags) or the standalone addon,
+-- whichever started. nil before login.
+function ns.PackYerBags()
+	return _G.PackYerBags
+end
+
+-- What PackYerBags (either copy) asks BagsNasty: the verdict for an item from the last scan,
+-- and whether the player marked it always keep.
+BagsNastyAPI = {
+	-- BagsNasty's result for an item ({ action = "DISCARD" | "VENDOR" | "KEEP" | ... }), or nil.
+	Verdict = function(itemID)
+		local a = ns.snapshot and ns.snapshot.assessment
+		return a and a.byItem and a.byItem[itemID] or nil
+	end,
+	-- True when the player marked the item always keep.
+	IsKept = function(itemID)
+		return ns.Assess ~= nil and ns.Assess.Marked(itemID) == true
+	end,
+}
 
 -- -------------------------------------------------------------------- events
 
@@ -372,7 +375,12 @@ ns.On("PLAYER_LOGIN", function()
 	ns.InitDB()
 	ns.Options.Setup()
 	ns.Waypoint.Setup()
-	for _, module in ipairs({ ns.Overlay, ns.Verdicts, ns.Welcome, ns.Pack }) do
+	-- PackYerBags (bundled in Libs/PackYerBags) starts here, unless the standalone addon runs it.
+	local started, why = pcall(ns.PYB.StartBundled, ns.db)
+	if not started then
+		ns.Fault("PackYerBags: " .. tostring(why))
+	end
+	for _, module in ipairs({ ns.Overlay, ns.Verdicts, ns.Welcome }) do
 		local ok, err = pcall(module.Setup)
 		if not ok then
 			ns.Fault("setup: " .. tostring(err))

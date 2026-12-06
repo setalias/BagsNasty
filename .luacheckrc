@@ -1,6 +1,7 @@
 std = "lua51"
 max_line_length = 120
-exclude_files = { "tools/**", ".luacheckrc" }
+-- Libs/ is checked in its own repository (setalias/packyerbags).
+exclude_files = { "tools/**", ".luacheckrc", "Libs/**" }
 
 -- Globals the addon defines.
 globals = {
@@ -14,12 +15,15 @@ globals = {
 	"BagsNasty_OnCompartmentLeave",
 	"BagsNasty_Waypoint",
 	"BagsNasty_PackConfirm",
+	"BagsNastyAPI",
 	"BINDING_HEADER_BAGSNASTY",
 	"BINDING_NAME_BAGSNASTY_PACKCONFIRM",
 }
 
 -- Game API the addon reads.
 read_globals = {
+	"LibStub",
+	"PackYerBags",
 	"issecretvalue",
 	"C_TradeSkillUI",
 	"CreateFrame",

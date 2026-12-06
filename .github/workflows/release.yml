@@ -20,8 +20,9 @@ jobs:
         run: |
           luacheck .
           lua5.1 tests/run.lua
-          node tools/forever-api/api-lint.js .
+          node tools/forever-api/api-lint.js . Libs/ForeverKit Libs/PackYerBags
           node tools/check-events.js .
+          tools/check-bundle.sh
       - name: Package and upload
         uses: BigWigsMods/packager@v2
         env:
