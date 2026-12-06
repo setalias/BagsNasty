@@ -37,6 +37,11 @@ Diagnostics.APIS = {
 	"C_AddOns.IsAddOnLoaded",
 	"C_AddOns.GetAddOnMetadata",
 	"C_Timer.After",
+	"C_Container.GetContainerItemEquipmentSetInfo",
+	"C_TransmogCollection.GetItemInfo",
+	"C_TransmogCollection.PlayerHasTransmogByItemInfo",
+	"C_TransmogCollection.PlayerCanCollectSource",
+	"IsInInstance",
 }
 
 -- True when a dotted name ("C_Item.GetItemInfo") is a function in this client.

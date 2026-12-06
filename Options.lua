@@ -237,6 +237,48 @@ function Page:Check(label, help, get, set)
 	})
 end
 
+-- A label over a row of small checkboxes for related on/off settings, with a grey line under
+-- them. items = { { key, text }, ... }; text may carry a color code.
+function Page:ToggleRow(label, help, items)
+	local title = self.content:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+	title:SetText(label)
+	local boxes = {}
+	for i, it in ipairs(items) do
+		local key = it[1]
+		local cb = CreateFrame("CheckButton", nil, self.content, "UICheckButtonTemplate")
+		local fs = self.content:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+		fs:SetText(it[2])
+		fs:SetPoint("LEFT", cb, "RIGHT", 0, 0)
+		cb:SetScript("OnClick", function(button)
+			ns.db[key] = button:GetChecked() and true or false
+		end)
+		boxes[i] = { check = cb, key = key }
+	end
+	local hint = self.content:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+	hint:SetWidth(WIDE - 30)
+	hint:SetJustifyH("LEFT")
+	hint:SetText(help)
+	self:Add({
+		checks = boxes, -- for tests
+		place = function(y)
+			title:ClearAllPoints()
+			title:SetPoint("TOPLEFT", X0, y - 4)
+			for i, b in ipairs(boxes) do
+				b.check:ClearAllPoints()
+				b.check:SetPoint("TOPLEFT", X0 + 44 + (i - 1) * 84, y + 2)
+			end
+			hint:ClearAllPoints()
+			hint:SetPoint("TOPLEFT", X0 + 28, y - 26)
+			return y - 26 - hint:GetStringHeight() - 10
+		end,
+		refresh = function()
+			for _, b in ipairs(boxes) do
+				b.check:SetChecked(ns.db[b.key] ~= false)
+			end
+		end,
+	})
+end
+
 -- A slider from min to max in steps, with a label showing the value (format(value)).
 function Page:Slider(label, min, max, step, get, set, format)
 	local fs = self.content:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
@@ -785,18 +827,34 @@ local function AddPackSwap(page)
 	page:Text("GameFontDisableSmall", "Bags full? Swap your cheapest junk for the loot. Nothing is deleted until you "
 		.. "press Delete & Loot.")
 	page:Toggle("pack", "Offer a swap when your bags are full",
-		"Offers only grey items and items marked Sell or Trash.",
+		"Choose what can be offered below.",
 		function(v)
 			if not v then
 				ns.Pack.Close()
 			end
 		end)
-	page:Toggle("packTradeGoods", "Include white trade goods",
-		"Cloth, herbs, ore, leather, cooking meat. Never ones that still give you skill points.")
 	page:Toggle("lootMove", "Drag the game's loot window",
 		"Drag it by its title. It opens where you left it, even with loot at mouse on.")
 	page:Toggle("packMakeRoom", "Also for quest rewards, mail and purchases",
 		"Frees one slot, then you try again.")
+end
+
+-- What can be offered: gear by quality and the other kinds of items.
+local function AddPackOffer(page)
+	page:Header("What can be offered")
+	page:ToggleRow("Gear", "Never epic or better, Pawn upgrades, equipment sets or looks you haven't collected.", {
+		{ "packGear0", "|cff9d9d9dGrey|r" },
+		{ "packGear1", "|cffffffffWhite|r" },
+		{ "packGear2", "|cff1eff00Green|r" },
+		{ "packGear3", "|cff0070ddBlue|r" },
+	})
+	page:Toggle("packGearDungeon", "Gear only in dungeons and raids", "Out in the world, gear is left alone.")
+	page:Toggle("packTradeGoods", "Trade goods and cooking",
+		"White cloth, herbs, ore, leather, meat, fish. Never ones that still give you skill points.")
+	page:Toggle("packConsumables", "Consumables", "White food, drink, potions and scrolls.")
+	page:Toggle("packDump", "Junk, Sell and Trash", "Grey junk and items BagsNasty says to Sell or Trash.")
+	page:Text("GameFontDisableSmall", "Never offered: quest items, keys, bags, recipes, gems, pets, mounts, "
+		.. "and anything you mark to always keep.")
 end
 
 -- The choices for a Pawn scale menu: { { value, label } }, empty without Pawn. optional: the
@@ -888,6 +946,7 @@ function Options.Create()
 
 	local pack = NewPage("PackYerBags")
 	AddPackSwap(pack)
+	AddPackOffer(pack)
 	AddPackUpgrades(pack)
 	AddPackWindow(pack)
 	if type(S.RegisterCanvasLayoutSubcategory) == "function" then
