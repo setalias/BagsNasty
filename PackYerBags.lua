@@ -593,19 +593,10 @@ function Pack.SetScale(value)
 	end
 end
 
-local function SavePosition()
-	local point, _, relativePoint, x, y = frame:GetPoint(1)
-	if point then
-		ns.db.packPoint = { point, relativePoint, x, y }
-	end
-end
-
+-- Where the player last dragged the window, or just above the middle of the screen.
 local function RestorePosition()
-	frame:ClearAllPoints()
-	local p = ns.db and ns.db.packPoint
-	if type(p) == "table" and p[1] then
-		frame:SetPoint(p[1], UIParent, p[2], p[3], p[4])
-	else
+	if not ns.RestorePoint(frame, "packPoint") then
+		frame:ClearAllPoints()
 		frame:SetPoint("CENTER", UIParent, "CENTER", 0, 120)
 	end
 end
@@ -723,7 +714,7 @@ local function BuildFrame()
 	frame:SetScript("OnDragStart", frame.StartMoving)
 	frame:SetScript("OnDragStop", function(self)
 		self:StopMovingOrSizing()
-		SavePosition()
+		ns.SavePoint(self, "packPoint")
 	end)
 	frame:SetClampedToScreen(true)
 	frame:Hide()

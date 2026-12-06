@@ -64,6 +64,25 @@ function ns.GroupName(group)
 	return (group.item and group.item.name) or ("item " .. group.itemID)
 end
 
+-- Saves where a window sits as ns.db[key] = { point, relativePoint, x, y }.
+function ns.SavePoint(frame, key)
+	local point, _, relativePoint, x, y = frame:GetPoint(1)
+	if point and ns.db then
+		ns.db[key] = { point, relativePoint, x, y }
+	end
+end
+
+-- Puts a window back where ns.SavePoint left it. Returns true when there was a saved place.
+function ns.RestorePoint(frame, key)
+	local p = ns.db and ns.db[key]
+	if type(p) ~= "table" or not p[1] then
+		return false
+	end
+	frame:ClearAllPoints()
+	frame:SetPoint(p[1], UIParent, p[2], p[3], p[4])
+	return true
+end
+
 -- The addon's version from the TOC, or "dev" in an unpackaged copy.
 function ns.Version()
 	local version
