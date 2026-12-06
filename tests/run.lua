@@ -2135,7 +2135,7 @@ test("at a vendor the verdict list shows only what you carry, not the bank", fun
 	ns.Assess.ToggleMark(5002, ns.Assess.ForItem(5002), "Tusk Trophy")
 	snap = ns.ScanNow("test")
 	eq(Ids(ns.Verdicts.Build(snap, true)), "", "at a vendor: always-keep items are hidden")
-	eq(Ids(ns.Verdicts.Build(snap)), "5001,5002", "elsewhere they still show")
+	eq(Ids(ns.Verdicts.Build(snap)), "5001", "and everywhere else too")
 end)
 
 test("the verdict list opens where it was dragged, at a vendor too, across sessions", function()
