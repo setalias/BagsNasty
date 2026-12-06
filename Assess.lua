@@ -480,6 +480,11 @@ local SENTENCES = {
 	QUEST_ITEM_USE = function()
 		return Assess.UNKNOWN_TEXT
 	end,
+	RETIRED_QUEST_ITEM = function(result)
+		local verb = result.action ~= "VENDOR" and "Throw away."
+			or (result.auction and "Sell on auction." or "Sell to vendor.")
+		return "No quest uses it anymore.\n" .. verb
+	end,
 	QUEST_OUTLEVELED = function(result)
 		local q = QuestIn(result, "OUTLEVELED")
 		local verb = q and q.role == "starts" and "Starts" or "Used for"

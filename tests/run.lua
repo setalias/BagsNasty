@@ -1111,6 +1111,16 @@ test("sell says vendor without Auctionator", function()
 	has(ns.Assess.Explain(Verdict(ns, 3301)).why, "Grey item. Sell to vendor.")
 end)
 
+test("a retired quest item (objective removed by Blizzard) reads Sell", function()
+	local state = QuestWorld()
+	Mock.Put(state, 0, 1, 10450, 5, { name = "Undamaged Hippogryph Feather", quality = 1, sellPrice = 396,
+		classID = 12 }, { bound = false })
+	local ns = Mock.Login(state)
+	local v = Verdict(ns, 10450)
+	eq(v.action, "VENDOR")
+	eq(ns.Assess.Explain(v).why, "No quest uses it anymore.\nSell to vendor.")
+end)
+
 test("a quest item QuestieDB does not know keeps when it does something", function()
 	local state = QuestWorld()
 	Mock.Put(state, 0, 1, 9252, 1, { name = "Lower Map Fragment", quality = 1, sellPrice = 62, classID = 12,
