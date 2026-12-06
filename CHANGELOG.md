@@ -4,6 +4,7 @@
 
 ### Changed
 - Installed the standalone PackYerBags too? Its pages show in BagsNasty's window and BagsNasty's minimap button covers both, so there is only one icon.
+- PackYerBags' What can be offered page: "Always keep" is a link to the Always keep page.
 
 ## 2.0.1
 
