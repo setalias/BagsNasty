@@ -35,7 +35,7 @@ local function Build()
 	frame = CreateFrame("Frame", NAME, UIParent, "ButtonFrameTemplate")
 	frame:SetWidth(WIDTH)
 	frame:SetPoint("CENTER", 0, 60)
-	frame:SetFrameStrata("DIALOG")
+	frame:SetFrameStrata("FULLSCREEN_DIALOG") -- above the settings window (DIALOG)
 	frame:SetToplevel(true)
 	frame:SetMovable(true)
 	frame:EnableMouse(true)
@@ -112,6 +112,7 @@ function Welcome.Show()
 		ns.db.welcomed = Welcome.VERSION
 	end
 	frame:Show()
+	frame:Raise()
 end
 
 -- True when this version of the tour has not been shown yet (the setting is account-wide).
