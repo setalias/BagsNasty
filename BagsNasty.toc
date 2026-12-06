@@ -7,7 +7,12 @@
 ## X-Curse-Project-ID: 1852354
 ## IconTexture: Interface\AddOns\BagsNasty\media\icon
 ## OptionalDeps: QuestieDB, Auctionator, Pawn, Baganator, TomTom, EllesmereUIBags
+#@debug@
 ## SavedVariables: BagsNastyDB, BagsNastyHarvest
+#@end-debug@
+#@non-debug@
+# ## SavedVariables: BagsNastyDB
+#@end-non-debug@
 ## AddonCompartmentFunc: BagsNasty_OnCompartmentClick
 ## AddonCompartmentFuncOnEnter: BagsNasty_OnCompartmentEnter
 ## AddonCompartmentFuncOnLeave: BagsNasty_OnCompartmentLeave
@@ -22,7 +27,9 @@ Engine.lua
 Assess.lua
 Export.lua
 Diagnostics.lua
+#@do-not-package@
 Harvest.lua
+#@end-do-not-package@
 Window.lua
 Verdicts.lua
 Tooltip.lua

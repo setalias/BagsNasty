@@ -13,6 +13,7 @@ ignore:
   - README.md
   - tests
   - tools
+  - Harvest.lua
   - docs
   - media/logo.png
   - CONTRIBUTING.md

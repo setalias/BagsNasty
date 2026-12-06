@@ -338,3 +338,17 @@ ns.On("GET_ITEM_INFO_RECEIVED", function(_, itemID, success)
 		Harvest.OnItemInfo(itemID, success)
 	end
 end)
+
+-- /bn harvest [stop|clear|status]. Only in a copy of the addon from the repository: the
+-- release zip leaves this file out (see .pkgmeta and the TOC).
+function Harvest.Command(arg)
+	if arg == "stop" then
+		Harvest.Stop()
+	elseif arg == "clear" then
+		Harvest.Clear()
+	elseif arg == "status" then
+		ns.Print(Harvest.Status())
+	else
+		Harvest.Start()
+	end
+end
