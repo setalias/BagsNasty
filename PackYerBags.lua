@@ -569,7 +569,7 @@ Pack.state = state -- for tests
 
 local Render -- forward
 
--- The window's size as a scale, 0.5 to 1.5 (the Settings slider).
+-- The window's size as a scale, 0.5 to 1.5 (the Settings slider or the corner grip).
 function Pack.Scale()
 	local v = tonumber(ns.db and ns.db.packScale) or 1
 	return math.max(Pack.SCALE_MIN, math.min(Pack.SCALE_MAX, v))
@@ -582,6 +582,56 @@ function Pack.SetScale(value)
 	if frame then
 		frame:SetScale(Pack.Scale())
 	end
+end
+
+-- Pins the window's top-left corner at a screen spot (in pixels), whatever its scale.
+local function PinTopLeft(f, left, top)
+	local es = f:GetEffectiveScale()
+	f:ClearAllPoints()
+	f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left / es, top / es)
+end
+
+-- Bottom-right grip: drag it to scale the whole window evenly (same as the Settings slider).
+-- The top-left corner stays put; the new size and place are remembered.
+function Pack.ScaleGrip(f)
+	local grip = CreateFrame("Button", nil, f)
+	grip:SetSize(14, 14)
+	grip:SetPoint("BOTTOMRIGHT", -2, 2)
+	grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+	grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+	grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+	local drag
+	grip:SetScript("OnMouseDown", function(self)
+		local es = f:GetEffectiveScale()
+		local left, top, right, bottom = f:GetLeft(), f:GetTop(), f:GetRight(), f:GetBottom()
+		if not (left and top and right and bottom) then
+			return
+		end
+		drag = { left = left * es, top = top * es, w = (right - left) * es, h = (top - bottom) * es,
+			scale = Pack.Scale(), now = Pack.Scale() }
+		PinTopLeft(f, drag.left, drag.top)
+		self:SetScript("OnUpdate", function()
+			local x, y = GetCursorPosition()
+			local grow = math.max((x - drag.left) / drag.w, (drag.top - y) / drag.h)
+			drag.now = math.max(Pack.SCALE_MIN, math.min(Pack.SCALE_MAX, drag.scale * grow))
+			f:SetScale(drag.now)
+			PinTopLeft(f, drag.left, drag.top)
+		end)
+	end)
+	grip:SetScript("OnMouseUp", function(self)
+		self:SetScript("OnUpdate", nil)
+		if not drag then
+			return
+		end
+		Pack.SetScale(drag.now) -- rounds to 5% and saves
+		PinTopLeft(f, drag.left, drag.top)
+		ns.SavePoint(f, "packPoint")
+		drag = nil
+		if ns.Options and ns.Options.refresh then
+			ns.Options.refresh()
+		end
+	end)
+	return grip
 end
 
 -- Where the player last dragged the window, or just above the middle of the screen.
@@ -786,11 +836,12 @@ local function BuildFrame()
 	frame.ok = ok
 	local cancel = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
 	cancel:SetSize(70, 22)
-	cancel:SetPoint("BOTTOMRIGHT", -PAD - 2, PAD + 2)
+	cancel:SetPoint("BOTTOMRIGHT", -PAD - 10, PAD + 2)
 	cancel:SetText("Cancel")
 	cancel:SetScript("OnClick", function()
 		Pack.Close()
 	end)
+	frame.grip = Pack.ScaleGrip(frame)
 	frame:SetScript("OnHide", function()
 		if not state.pending then
 			state.loot = nil
