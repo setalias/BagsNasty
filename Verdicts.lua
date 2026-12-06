@@ -108,33 +108,6 @@ function Verdicts.Build(snapshot, carriedOnly)
 			parts[#parts + 1] = ("%s%d %s|r"):format(Hex(color), #rows, label)
 		end
 	end
-	local unplaced = {}
-	for _, e in ipairs(a.unplaced or {}) do
-		if Shown(e) then
-			unplaced[#unplaced + 1] = e
-		end
-	end
-	if #unplaced > 0 then
-		local rows = {}
-		for _, e in ipairs(unplaced) do
-			rows[#rows + 1] = {
-				itemID = e.group.itemID,
-				name = ItemName(e.group),
-				count = e.group.countUnknown and "?" or tostring(e.group.count or 1),
-				where = WHERE[e.location or "bags"] or tostring(e.location),
-				why = ns.Assess.UNPLACED_TEXT,
-				icon = IconFor(e),
-				quality = e.group.item and e.group.item.quality,
-				result = e.result,
-			}
-		end
-		table.sort(rows, function(x, y)
-			return x.name < y.name
-		end)
-		out.sections[#out.sections + 1] = { action = "UNKNOWN", label = "No verdict yet", color = { 0.6, 0.6, 0.6 },
-			rows = rows }
-		parts[#parts + 1] = ("|cff999999%d no verdict yet|r"):format(#rows)
-	end
 	out.counts = #parts > 0 and table.concat(parts, "    ") or "No quest items or junk found."
 	out.payoff = ns.Assess.PayoffText(snapshot, carriedOnly)
 	out.sellable = 0

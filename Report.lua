@@ -77,7 +77,7 @@ function Report.Build(itemID)
 		if result then
 			local info = ns.Assess.Explain(result, snap, true)
 			lines[#lines + 1] = ("Verdict: %s (%s)%s"):format(
-				result.unplaced and "none" or Label(result.action),
+				Label(result.action),
 				Text(result.decidedBy or (result.reasons and result.reasons[1]) or "-"),
 				result.auction and ", sell on auction" or "")
 			if result.marked then
