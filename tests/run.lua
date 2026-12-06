@@ -2430,6 +2430,16 @@ test("PackYerBags uses BagsNasty's verdicts: Trash leftovers offered first, alwa
 	eq(Verdict(ns, 5001).action, "DISCARD")
 	eq(BagsNastyAPI.Verdict(5001).action, "DISCARD", "through BagsNastyAPI")
 	ok(BagsNastyAPI.IsKept(802), "always keep through BagsNastyAPI")
+	ns.Settings.Open("offer")
+	local offer = ns.Settings.pages.offer
+	local linked
+	for _, it in ipairs(offer.items) do
+		local fs = rawget(it, "fs")
+		linked = linked or (fs and fs.text:find("|Hforeverkit:keep|h", 1, true) and fs)
+	end
+	ok(linked, "Always keep is a link")
+	offer.content.scripts.OnHyperlinkClick(offer.content, "foreverkit:keep")
+	ok(ns.Settings.pages.keep and ns.Settings.pages.keep.scroll.shown, "the link opens the Always keep page")
 	BagsNastyAPI.OpenSettings("swap")
 	ok(ns.Settings.IsShown(), "OpenSettings opens the window")
 	ok(ns.Settings.pages.swap.scroll.shown, "on the Swap page")
