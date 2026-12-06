@@ -1,17 +1,23 @@
 # Changelog
 
-## 2.1.1
+## 2.1.2
 
-Waypoints on by default, and fixes.
+Fixes and a shorter welcome tour.
 
 ### Changed
-- Waypoints work out of the box: hover a quest item and Alt + right-click it for a waypoint to whoever takes it in (or the creature it summons). Change the key or turn it off in Settings > Waypoint & minimap. A key you already picked stays.
 - Shorter welcome tour.
 
 ### Fixed
 - Belamoore's Research Journal no longer reads "Unknown quest item". It is a journal to read whose quest never made it into the game, so it says Throw away.
 - Fishing bait and lures (Nightcrawlers, Shiny Bauble) and other stackable things vendors sell no longer count as quest items when a quest happens to use them, even another faction's quest. They get no verdict.
 - Windows opened from the settings window (export, diagnostics, reports, the verdict list) now open on top of it instead of behind it.
+
+## 2.1.1
+
+Waypoints on by default.
+
+### Changed
+- Waypoints work out of the box: hover a quest item and Alt + right-click it for a waypoint to whoever takes it in (or the creature it summons). Change the key or turn it off in Settings > Waypoint & minimap. A key you already picked stays.
 
 ## 2.1.0
 
