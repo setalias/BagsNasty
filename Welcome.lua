@@ -33,7 +33,7 @@ Welcome.POINTS = {
 		"Disagree? Right-click the item in the list to always keep it. /bn report makes a short bug report "
 			.. "to paste on GitHub." },
 }
-Welcome.FOOTER = "Bags Nasty never sells or moves your items. It deletes only when you press Delete & Loot."
+Welcome.FOOTER = "Bags Nasty never moves your items. It sells or deletes only when you press the button."
 
 local frame
 

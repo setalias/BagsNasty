@@ -2,7 +2,7 @@
 
 A WoW: Forever addon that tells you which quest items to keep and which to dump. Hover an item and it says Keep, Use, Maybe, Sell or Trash, and why.
 
-Bags Nasty never sells or moves your items, and deletes one only when you press Delete & Loot in Pack Yer Bags.
+Bags Nasty never moves your items. It sells only what you pick at a vendor, and deletes one only when you press Delete & Loot in Pack Yer Bags.
 
 ## The five verdicts
 
@@ -34,7 +34,7 @@ Pick a key in Settings > Waypoint: any key, a combination like Alt + W, a modifi
 ### Verdict list
 A table of everything Bags Nasty judged in your bags, keyring and bank, most urgent first: Trash, Sell, Maybe, Use, Keep. The top says what clearing it gives you, e.g. "8 slots to free, 1g 20s from vendors" (the minimap tooltip says it too). Click a heading to fold that section (Keep starts folded). Hover a row for the item's tooltip. Buttons for Export as text, Rescan and Settings. Right-click the minimap button or the AddOn Compartment entry, or type `/bn list`.
 
-When you talk to a vendor and have something to sell, the list opens beside the vendor's window and closes with it. You still sell by right-clicking items in your bags.
+When you talk to a vendor and have something to sell, the list opens beside the vendor's window and closes with it. Right-click a Sell row to sell every stack of it you carry (never from the bank). Sell on auction rows and items you marked to always keep get no Sell option.
 
 ### Always keep
 Disagree with a verdict? Right-click the item in the verdict list, or hover it and type `/bn keep`, to always keep it. Do the same again to undo, or remove it from the list in Settings > Always keep, which shows every marked item (even ones you no longer carry) with Remove and Clear all. Bags Nasty remembers what it said before, so a report shows where it was wrong.
@@ -101,7 +101,7 @@ Type `/bn` for a summary, or `/bn list` for the verdict list.
 ## FAQ
 
 **Does it delete or sell anything?**
-It never sells or moves anything. It deletes one item only when your bags are full and you press Delete & Loot (or Delete) in the Pack Yer Bags window, and only the item you picked. Turn Pack Yer Bags off and it never deletes at all.
+It never moves anything. It sells only when you pick Sell on a row of the verdict list at a vendor, and only that item (the vendor's Buyback tab undoes it). It deletes one item only when your bags are full and you press Delete & Loot (or Delete) in the Pack Yer Bags window, and only the item you picked. Turn Pack Yer Bags off and it never deletes at all.
 
 **Does it need other addons?**
 [QuestieDB](https://github.com/Questie/QuestieDB), which the CurseForge app installs for you. Installed by hand without it, Bags Nasty still works from your quest log, and quest items it cannot place read Maybe instead of being guessed at. TomTom and Auctionator are optional.
