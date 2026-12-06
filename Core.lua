@@ -264,6 +264,11 @@ BagsNastyAPI = {
 	IsKept = function(itemID)
 		return ns.Assess ~= nil and ns.Assess.Marked(itemID) == true
 	end,
+	-- Opens BagsNasty's settings on page key. Standalone PackYerBags uses it to show its pages
+	-- here instead of adding a second minimap button and window.
+	OpenSettings = function(key)
+		ns.Settings.Open(key)
+	end,
 }
 
 -- -------------------------------------------------------------------- events

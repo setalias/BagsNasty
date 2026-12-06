@@ -2430,6 +2430,10 @@ test("PackYerBags uses BagsNasty's verdicts: Trash leftovers offered first, alwa
 	eq(Verdict(ns, 5001).action, "DISCARD")
 	eq(BagsNastyAPI.Verdict(5001).action, "DISCARD", "through BagsNastyAPI")
 	ok(BagsNastyAPI.IsKept(802), "always keep through BagsNastyAPI")
+	BagsNastyAPI.OpenSettings("swap")
+	ok(ns.Settings.IsShown(), "OpenSettings opens the window")
+	ok(ns.Settings.pages.swap.scroll.shown, "on the Swap page")
+	ns.Settings.Window():Close()
 	eq(ChoiceIDs(ns), "5001,804", "the dead quest item first; the always-keep scales never")
 end)
 
