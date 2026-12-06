@@ -150,10 +150,7 @@ local function BuildFrame()
 	frame:SetScript("OnDragStop", function(self)
 		self:StopMovingOrSizing()
 		-- Remembered across sessions, for every open (at a vendor too).
-		local point, _, relativePoint, x, y = self:GetPoint(1)
-		if point and ns.db then
-			ns.db.verdictsPoint = { point, relativePoint, x, y }
-		end
+		ns.SavePoint(self, "verdictsPoint")
 	end)
 	frame:SetClampedToScreen(true)
 	frame:Hide()
@@ -549,21 +546,12 @@ function Verdicts.SaveSize()
 		return
 	end
 	ns.db.verdictsSize = { math.floor(frame:GetWidth() + 0.5), math.floor(frame:GetHeight() + 0.5) }
-	local point, _, relativePoint, x, y = frame:GetPoint(1)
-	if point then
-		ns.db.verdictsPoint = { point, relativePoint, x, y }
-	end
+	ns.SavePoint(frame, "verdictsPoint")
 end
 
 -- Where the player last dragged it; true when there was a saved place.
 local function Restore()
-	local p = ns.db and ns.db.verdictsPoint
-	if type(p) ~= "table" or not p[1] then
-		return false
-	end
-	frame:ClearAllPoints()
-	frame:SetPoint(p[1], UIParent, p[2], p[3], p[4])
-	return true
+	return ns.RestorePoint(frame, "verdictsPoint")
 end
 
 -- keepPlace: leave the window where it is (a refresh, not a new open).
