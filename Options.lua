@@ -211,8 +211,13 @@ function Options.Create()
 				return
 			end
 			dd:SetWidth(240)
+			-- The list is read again each time the menu opens (Pawn may finish loading later), and
+			-- a long list scrolls instead of filling the screen.
 			dd:SetupMenu(function(_, root)
-				for _, e in ipairs(entries) do
+				if root.SetScrollMode then
+					root:SetScrollMode(300)
+				end
+				for _, e in ipairs(list()) do
 					root:CreateRadio(e[2], function()
 						return get() == e[1]
 					end, function()
