@@ -1,4 +1,4 @@
--- QuestData: everything Bags Nasty asks of QuestieDB, through its public API only
+-- QuestData: everything BagsNasty asks of QuestieDB, through its public API only
 -- (LibQuestieDB / QuestDB / ItemDB / NpcDB, documented contract 4). No QuestieDB data is
 -- bundled; when QuestieDB is missing or too old, quest conclusions are switched off and quest
 -- items read REVIEW.
@@ -14,8 +14,8 @@
 --   provided   QuestDB.sourceItemId           handed out when the quest is accepted
 --   starts     QuestDB.startedBy[3], ItemDB.startQuest, and the client's own slot flag
 --   related    ItemDB.relatedQuests
---   makes      Bags Nasty's own list (ItemData.lua): a piece used to make the quest's item
---   summons    Bags Nasty's own list: an item that calls up the quest's creature
+--   makes      BagsNasty's own list (ItemData.lua): a piece used to make the quest's item
+--   summons    BagsNasty's own list: an item that calls up the quest's creature
 --   reward     ItemDB.questRewards (QuestData.RewardOf), added by the engine only when no quest
 --              needs the item
 --
@@ -337,7 +337,7 @@ function QuestData.RewardOf(itemID)
 	return nil
 end
 
--- What a summoning item calls up, from Bags Nasty's own list: { npc, drops } or nil.
+-- What a summoning item calls up, from BagsNasty's own list: { npc, drops } or nil.
 function QuestData.Summon(itemID)
 	local data = ns.ItemData
 	return data and data.summons and data.summons[itemID] or nil
@@ -585,7 +585,7 @@ function QuestData.UiMapID(areaID)
 	return map and map > 0 and map or nil
 end
 
--- The item a piece is used to make, from Bags Nasty's own list (ItemData.lua), or nil.
+-- The item a piece is used to make, from BagsNasty's own list (ItemData.lua), or nil.
 function QuestData.Product(itemID)
 	local data = ns.ItemData
 	return data and data.makes and data.makes[itemID] or nil

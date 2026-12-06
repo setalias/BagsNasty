@@ -1,5 +1,5 @@
 name: Wrong verdict
-description: Bags Nasty said the wrong thing about an item
+description: BagsNasty said the wrong thing about an item
 labels: ["verdict"]
 body:
   - type: textarea

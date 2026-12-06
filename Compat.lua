@@ -448,7 +448,7 @@ end
 -- -------------------------------------------------------------------- character
 
 -- Profession skill lines worth reading. Forever adds a second line for each gathering
--- profession; both are read and reported, since which one carries the rank is not known yet.
+-- profession; both are read and reported, since either one may carry the rank.
 Compat.PROFESSION_LINES = {
 	[129] = "First Aid",
 	[164] = "Blacksmithing",

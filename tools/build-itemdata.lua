@@ -1,4 +1,4 @@
--- Builds ItemData.lua, Bags Nasty's own item list, from a /bn harvest.
+-- Builds ItemData.lua, BagsNasty's own item list, from a /bn harvest.
 --
 --   lua5.1 tools/build-itemdata.lua <path to SavedVariables/BagsNasty.lua> > ItemData.lua
 --

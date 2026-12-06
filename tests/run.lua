@@ -1,4 +1,4 @@
--- Bags Nasty test suite. Run from the repository root:  lua5.1 tests/run.lua
+-- BagsNasty test suite. Run from the repository root:  lua5.1 tests/run.lua
 -- Exits non-zero when any test fails.
 
 package.path = "./tests/?.lua;" .. package.path
@@ -2009,7 +2009,7 @@ end)
 
 -- ------------------------------------------------------------------ next version: UX
 
-test("always keep: a Trash item reads Keep, says what Bags Nasty said, and undoes", function()
+test("always keep: a Trash item reads Keep, says what BagsNasty said, and undoes", function()
 	local state = QuestWorld()
 	state.completed = { [1001] = true }
 	Mock.Put(state, 0, 1, 5001, 1, TOKEN)
@@ -2408,7 +2408,7 @@ test("Pack Yer Bags never offers gear, gems, locked, always-keep or trade goods 
 	ok(not ns.Pack.Eligible(ns.Compat.SlotItem(0, 6), ns.Compat.ItemFacts(816), nil, true), "no vendor price never")
 end)
 
-test("Pack Yer Bags never offers materials or consumables Bags Nasty says to Sell, unless trade goods are on", function()
+test("Pack Yer Bags never offers materials or consumables BagsNasty says to Sell, unless trade goods are on", function()
 	local state = Mock.DefaultState()
 	Mock.Put(state, 0, 1, 830, 4, { name = "Firefin Snapper", quality = 1, sellPrice = 62, classID = 7 })
 	Mock.Put(state, 0, 2, 831, 1, { name = "Healing Draught", quality = 1, sellPrice = 50, classID = 0 })
@@ -2428,7 +2428,7 @@ test("Pack Yer Bags shows the price per item for stacks", function()
 	has(row.value.text, "each)")
 end)
 
-test("Pack Yer Bags offers a finished quest leftover Bags Nasty says to Trash", function()
+test("Pack Yer Bags offers a finished quest leftover BagsNasty says to Trash", function()
 	local state = QuestWorld()
 	state.completed = { [1001] = true }
 	Mock.Put(state, 0, 1, 5001, 1, TOKEN)
@@ -2498,7 +2498,7 @@ test("Pack Yer Bags: right-click Never offer swaps in the next cheapest", functi
 	eq(ns.db.packNever[802], "Shiny Fish Scales", "saved")
 	local sub = Mock.settings.subcategories[1]
 	eq(sub.name, "PackYerBags", "its own page")
-	eq(sub.parent, ns.Options.category, "under Bags Nasty")
+	eq(sub.parent, ns.Options.category, "under BagsNasty")
 	sub.panel.scripts.OnShow(sub.panel)
 	eq(ns.Options.neverRows[1].itemID, 802, "listed in Settings")
 	ns.Options.neverRows[1].remove.scripts.OnClick(ns.Options.neverRows[1].remove)

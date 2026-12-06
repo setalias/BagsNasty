@@ -1,4 +1,4 @@
--- Overlay: a small icon on the bag slot of every item Bags Nasty says to Sell or Trash, so bags
+-- Overlay: a small icon on the bag slot of every item BagsNasty says to Sell or Trash, so bags
 -- can be read at a glance. Keep, Use and Maybe get no icon, except a quest-turn-in "?" when the
 -- NPC who takes the item is in the zone the player is in. Works with the game's own bags,
 -- EllesmereUI Bags (its overlay API, bags and bank) and Baganator (its corner widgets).

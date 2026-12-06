@@ -9,7 +9,7 @@ local Assess = ns.Assess
 
 -- Items the player marked to always keep, account-wide:
 -- db.keep[itemID] = { was = "DISCARD", why = "QUEST_COMPLETED", name = "...", at = time }
--- "was" is what Bags Nasty said before the mark, so a report shows where it was wrong.
+-- "was" is what BagsNasty said before the mark, so a report shows where it was wrong.
 function Assess.Marks()
 	local db = ns.db
 	if not db then
@@ -26,7 +26,7 @@ function Assess.Marked(itemID)
 	return itemID ~= nil and Assess.Marks()[itemID] ~= nil
 end
 
--- The verdict with the player's mark on top: Keep, saying what Bags Nasty would have said.
+-- The verdict with the player's mark on top: Keep, saying what BagsNasty would have said.
 -- The engine's own result is left untouched (it is cached).
 function Assess.ApplyMark(result, itemID)
 	if not result or result.marked or not Assess.Marked(itemID) then
@@ -44,7 +44,7 @@ function Assess.ApplyMark(result, itemID)
 	return out
 end
 
--- Marks or unmarks an item. `result` is what Bags Nasty says now (recorded as "was").
+-- Marks or unmarks an item. `result` is what BagsNasty says now (recorded as "was").
 -- Returns true when the item is now marked.
 function Assess.ToggleMark(itemID, result, name)
 	local marks = Assess.Marks()

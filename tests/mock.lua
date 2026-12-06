@@ -1,4 +1,4 @@
--- A small stand-in for the WoW: Forever client, enough to load Bags Nasty and drive its events.
+-- A small stand-in for the WoW: Forever client, enough to load BagsNasty and drive its events.
 -- Tests describe the game in `Mock.state`, call Mock.Boot(), then fire events and run timers.
 -- Update this file whenever the addon starts using a new API.
 

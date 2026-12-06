@@ -8,7 +8,7 @@
 -- After all rules ran, vetoes remove VENDOR and DISCARD, and the most protective action left
 -- wins: KEEP > USE > REVIEW > VENDOR > DISCARD. A new rule can only add a proposal or a veto, so
 -- it cannot weaken an existing protection. Items no rule speaks to get no verdict (action nil):
--- this version judges quest items and plain junk, not gear, consumables or materials.
+-- BagsNasty judges quest items and plain junk, not gear, consumables or materials.
 --
 -- Quest states, first match wins (adapted from KW Quest Trash by Krool, MIT):
 --   ACTIVE      in the quest log
@@ -579,7 +579,7 @@ local function Equippable(item)
 end
 Engine.Equippable = Equippable
 
--- What happens to an item whose quests are all over. This is the case Bags Nasty exists for:
+-- What happens to an item whose quests are all over. This is the case BagsNasty exists for:
 -- items the game does not file as quest items but that only mattered for a quest. Anything that
 -- is not gear and not a crafting material is trash, or sold when a vendor buys it. Soulbound gear
 -- far below the character's level is outgrown and goes the same way; other gear is the player's
@@ -673,8 +673,7 @@ end
 
 -- Step 2: the quests linked to the item, { {questID, role}, ... }. Materials and everyday
 -- consumables are used by countless quests (cloth turn-ins, cooking quests), so a quest only
--- speaks for them while it is in the log. Otherwise they wait for the version that judges
--- materials.
+-- speaks for them while it is in the log. Otherwise they get no verdict.
 local function QuestLinks(item, ctx, logged)
 	local links = ctx.Links and ctx.Links(item.itemID, item.startsQuest, item.name, item.classID == CLASS_QUEST) or {}
 	if not Material(item) or logged then
@@ -881,7 +880,7 @@ function Engine.Describe(result, item)
 	end
 end
 
--- Item classes and consumable subclasses that are ordinary (judged in later versions), so an
+-- Item classes and consumable subclasses that are ordinary (no verdict of their own), so an
 -- unplaced one is not worth flagging.
 local ORDINARY_CLASSES = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true, [6] = true, [7] = true,
 	[9] = true, [11] = true, [16] = true, [19] = true }
@@ -947,7 +946,7 @@ function Engine.Unplaced(item)
 		return false
 	end
 	-- One-offs only: unique items, or soulbound ones vendors will not buy. Stackable, tradable
-	-- things (lures, campfire kits, fish oil) are everyday items, judged in a later version.
+	-- things (lures, campfire kits, fish oil) are everyday items, not one-offs.
 	local unique = item.maxStack == 1
 	local boundWorthless = item.isBound == true and (item.sellPrice or 0) == 0
 	if not unique and not boundWorthless then
