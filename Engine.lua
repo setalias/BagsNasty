@@ -270,6 +270,8 @@ Engine.HAND = {
 	[23013] = { "DISCARD", "Scourge Invasion letter. No quest uses it." }, -- Sealed Research Report
 	[23016] = { "DISCARD", "Scourge Invasion letter. No quest uses it." }, -- Sealed Research Report
 	[15696] = { "DISCARD", "No quest uses it." }, -- Ruined Tome
+	-- Dropped by Warden Belamoore (Alterac Mountains): a journal to read, never for a quest.
+	[3711] = { "DISCARD", "A journal to read. No quest uses it." }, -- Belamoore's Research Journal
 	[13159] = { "DISCARD", "Waste from making a Resonating Skull. No use." }, -- Bone Dust
 	[20541] = { "VENDOR", "Twilight's Hammer newsletter to read. No quest uses it." }, -- Decoded Twilight Text
 	[20545] = { "VENDOR", "Twilight's Hammer newsletter to read. No quest uses it." }, -- Decoded Twilight Text
