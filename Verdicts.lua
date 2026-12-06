@@ -60,7 +60,7 @@ end
 -- The table's content, worked out without any frames (tested on its own):
 -- { counts = "...", note, sections = { { action, label, color,
 --   rows = { { itemID, name, count, where, why, icon, quality } } } } }
--- carriedOnly: leave out bank items (the list at a vendor shows only what you carry).
+-- carriedOnly: the vendor view, without bank items or items marked to always keep.
 function Verdicts.Build(snapshot, carriedOnly)
 	local a = snapshot and snapshot.assessment
 	local out = { sections = {} }
@@ -69,8 +69,9 @@ function Verdicts.Build(snapshot, carriedOnly)
 		return out
 	end
 	local byAction = {}
+	-- The vendor view: only what you carry, and nothing you marked to always keep.
 	local function Shown(e)
-		return not (carriedOnly and e.location == "bank")
+		return not (carriedOnly and (e.location == "bank" or (e.result and e.result.marked)))
 	end
 	local function Add(e)
 		local list = byAction[e.result.action] or {}
