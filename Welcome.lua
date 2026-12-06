@@ -15,29 +15,22 @@ local DELAY = 6 -- seconds after login
 -- { icon, text }: the things worth knowing on day one.
 Welcome.POINTS = {
 	{ ns.MEDIA .. "keep",
-		"Hover any quest item. BagsNasty says |cff66d966Keep|r, |cff59bfffUse|r, |cffffd100Maybe|r, "
-			.. "|cffd9a666Sell|r or |cffff6666Trash|r, and why: the quest, who takes it in and where." },
-	{ ns.MEDIA .. "sell",
-		"Sell and Trash items get a coin or a red X right on their bag slot, and a yellow ? shows what you "
-			.. "can hand in nearby, so you can spot them without hovering." },
-	{ ns.MEDIA .. "use",
-		"It catches what the game misses: soulbound leftovers from finished quests, outgrown quest gear, "
-			.. "letters that start quests." },
-	{ "Interface\\Icons\\INV_Misc_Bag_08",
-		"Right-click the minimap button for the verdict list: everything judged, most urgent first, and "
-			.. "how many slots you can free. It opens on its own at vendors." },
+		"Hover any quest item and BagsNasty returns a verdict and explanation, along with who takes it "
+			.. "in and where." },
 	{ "Interface\\Icons\\INV_Misc_Map_01",
 		"Alt + right-click a quest item to get a waypoint to whoever takes it in. Change the key in "
 			.. "Settings." },
-	{ ns.MEDIA .. "maybe",
-		"Disagree? Right-click the item in the list to always keep it. /bn report makes a short bug report "
-			.. "to paste on GitHub." },
+	{ "Interface\\Icons\\INV_Misc_Bag_08",
+		"Right-click the minimap button for the verdict list: everything judged, most urgent first, and "
+			.. "how many slots you can free. It opens on its own at vendors." },
+	{ ns.MEDIA .. "sell",
+		"Sell and Trash items get a coin or a red X right on their bag slot, and a yellow ? shows what you "
+			.. "can hand in nearby, so you can spot them without hovering." },
 }
-Welcome.FOOTER = "BagsNasty never moves your items. It sells or deletes only when you press the button."
 
 local frame
 
--- Creates the welcome window: logo, one line per verdict, and the first steps.
+-- Creates the welcome window: logo, one line per tip, and the buttons.
 local function Build()
 	frame = CreateFrame("Frame", NAME, UIParent, "ButtonFrameTemplate")
 	frame:SetWidth(WIDTH)
@@ -67,7 +60,7 @@ local function Build()
 	intro:SetPoint("LEFT", logo, "RIGHT", 12, 0)
 	intro:SetPoint("RIGHT", -18, 0)
 	intro:SetJustifyH("LEFT")
-	intro:SetText("Your bags, judged. Here is what it does:")
+	intro:SetText("Your bags, judged.")
 
 	local y = -92
 	for _, point in ipairs(Welcome.POINTS) do
@@ -82,12 +75,7 @@ local function Build()
 		fs:SetText(point[2])
 		y = y - math.max(fs:GetStringHeight(), 18) - 12
 	end
-	local footer = frame:CreateFontString(nil, "OVERLAY", "GameFontDisable")
-	footer:SetPoint("TOPLEFT", 22, y - 4)
-	footer:SetWidth(WIDTH - 44)
-	footer:SetJustifyH("LEFT")
-	footer:SetText(Welcome.FOOTER)
-	y = y - 4 - footer:GetStringHeight() - 16
+	y = y - 6
 
 	local list = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
 	list:SetSize(170, 24)
