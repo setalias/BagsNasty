@@ -6,8 +6,9 @@
 --
 -- Nothing is ever deleted without that button press. Only these can be offered:
 --   * grey (junk) items, except quest items Bags Nasty has not judged Trash or Sell
---   * items Bags Nasty itself judged Trash or Sell (finished quest leftovers), except gear
---   * white trade goods, only when the player turns that on
+--   * items Bags Nasty itself judged Trash or Sell (finished quest leftovers), except gear,
+--     consumables and crafting materials
+--   * white trade goods and crafting materials, only when the player turns that on
 -- and never: bags, gems, recipes, quivers, keys, locked items, items with no vendor price,
 -- anything Bags Nasty says to Keep, Use or Maybe, anything marked to always keep, and anything
 -- on the never-offer list (right-click an item in the window).
@@ -25,6 +26,7 @@ Pack.CHOICES = 3 -- how many bag items the window offers
 Pack.AUCTION_DAYS = 7 -- Auctionator prices older than this are ignored
 Pack.AUCTION_CUT = 0.95 -- what an auction pays after the house's cut
 Pack.WAIT = 3 -- seconds to wait for the game to confirm a delete
+Pack.SCALE_MIN, Pack.SCALE_MAX = 0.5, 1.5
 
 local Number, String = ns.Number, ns.String
 
@@ -37,6 +39,7 @@ local NEVER_CLASS = {
 	[13] = true, -- keys
 }
 local CLASS_TRADE_GOODS = 7
+local CLASS_CONSUMABLE = 0
 local CLASS_QUEST = 12
 
 -- Bags Nasty verdicts that mean "get rid of it".
@@ -108,14 +111,22 @@ function Pack.Eligible(slot, facts, verdict, tradeGoods)
 		end
 		return true
 	end
+	-- Materials (cloth, herbs, meat, fish...) only with the trade goods option, whatever Bags Nasty
+	-- says: a finished quest does not make a crafting material junk.
+	if facts.classID == CLASS_TRADE_GOODS or facts.isCraftingReagent == true then
+		if tradeGoods and quality == 1 and not slot.isBound then
+			return true
+		end
+		return false, "trade goods"
+	end
+	-- Potions, food, scrolls: useful whatever their quest status.
+	if facts.classID == CLASS_CONSUMABLE then
+		return false, "consumable"
+	end
 	if DUMP[action] then
 		if IsGear(facts) then
 			return false, "gear"
 		end
-		return true
-	end
-	if tradeGoods and quality == 1 and facts.classID == CLASS_TRADE_GOODS and not slot.isBound
-		and not IsGear(facts) then
 		return true
 	end
 	return false, "not junk"
@@ -323,6 +334,15 @@ local function Money(copper)
 end
 Pack.Money = Money
 
+-- "2s 48c", or "2s 48c (62c each)" for a stack.
+local function Worth(item)
+	local text = Money(item.value)
+	if (item.count or 1) > 1 then
+		text = text .. " (" .. Money(math.floor(item.value / item.count + 0.5)) .. " each)"
+	end
+	return text
+end
+
 local function Label(item)
 	local text = item.link or ns.EscapeText(item.name or ("item " .. item.itemID))
 	if (item.count or 1) > 1 then
@@ -338,6 +358,20 @@ local state = { loot = nil, choices = {}, selected = nil, pending = nil }
 Pack.state = state -- for tests
 
 local Render -- forward
+
+-- The window's size as a scale, 0.5 to 1.5 (Settings slider, or Ctrl + mouse wheel on it).
+function Pack.Scale()
+	local v = tonumber(ns.db and ns.db.packScale) or 0.8
+	return math.max(Pack.SCALE_MIN, math.min(Pack.SCALE_MAX, v))
+end
+
+function Pack.SetScale(value)
+	value = math.floor((tonumber(value) or 0.8) * 20 + 0.5) / 20 -- steps of 5%
+	ns.db.packScale = math.max(Pack.SCALE_MIN, math.min(Pack.SCALE_MAX, value))
+	if frame then
+		frame:SetScale(Pack.Scale())
+	end
+end
 
 local function SavePosition()
 	local point, _, relativePoint, x, y = frame:GetPoint(1)
@@ -472,9 +506,14 @@ local function BuildFrame()
 	lootButton.icon = lootButton:CreateTexture(nil, "ARTWORK")
 	lootButton.icon:SetAllPoints()
 	lootButton:SetScript("OnEnter", function(self)
-		if state.loot then
+		local loot = state.loot
+		if loot then
 			GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-			GameTooltip:SetLootItem(state.loot.slot)
+			if loot.slot then
+				GameTooltip:SetLootItem(loot.slot)
+			else
+				GameTooltip:SetBagItem(loot.bag, loot.bagSlot) -- preview
+			end
 			GameTooltip:Show()
 		end
 	end)
@@ -540,6 +579,16 @@ local function BuildFrame()
 			state.loot = nil
 		end
 	end)
+	frame:SetScale(Pack.Scale())
+	frame:EnableMouseWheel(true)
+	frame:SetScript("OnMouseWheel", function(_, delta)
+		if IsControlKeyDown() then
+			Pack.SetScale(Pack.Scale() + delta * 0.05)
+			if ns.Options and ns.Options.refresh then
+				ns.Options.refresh()
+			end
+		end
+	end)
 	RestorePosition()
 end
 
@@ -547,14 +596,14 @@ Render = function()
 	local loot = state.loot
 	frame.lootButton.icon:SetTexture(loot.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
 	frame.lootName:SetText(Label(loot))
-	frame.lootValue:SetText("Worth " .. Money(loot.value))
+	frame.lootValue:SetText("Worth " .. Worth(loot))
 	for i, c in ipairs(state.choices) do
 		local row = ChoiceRow(i)
 		row.index, row.choice = i, c
 		row.icon:SetTexture(c.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
 		row.name:SetText(Label(c))
 		-- Red when deleting it would lose money.
-		row.value:SetText(c.value >= loot.value and ("|cffff6060" .. Money(c.value) .. "|r") or Money(c.value))
+		row.value:SetText(c.value >= loot.value and ("|cffff6060" .. Worth(c) .. "|r") or Worth(c))
 		if i == state.selected then
 			row.selected:Show()
 		else
@@ -578,7 +627,10 @@ Render = function()
 		frame.warn:SetText("")
 	end
 	local pick = state.selected and state.choices[state.selected]
-	if pick then
+	if state.preview then
+		frame.note:SetText("Preview: nothing is deleted. Close it with Cancel.")
+		frame.ok:Disable()
+	elseif pick then
 		frame.note:SetText(("Deletes %s  <->  Picks up %s"):format(Label(pick), Label(loot)))
 		frame.ok:Enable()
 	else
@@ -590,6 +642,9 @@ end
 -- Works out the choices again (bags changed, an item was set to never offer). Closes the window
 -- only when the loot is gone.
 function Pack.Refresh()
+	if state.preview then
+		return
+	end
 	local loot = state.loot and Pack.LootItem(state.loot.slot)
 	if not loot or loot.link ~= state.loot.link then
 		Pack.Close()
@@ -618,13 +673,45 @@ function Pack.Offer(slot)
 	if not frame then
 		BuildFrame()
 	end
+	state.preview = false
 	state.loot, state.choices, state.selected = loot, choices, Pack.DefaultPick(loot, choices)
 	Render()
 	frame:Show()
 	return true
 end
 
+-- Shows the window as it would look, using the most valuable item in your bags as the loot.
+-- Nothing can be deleted from it.
+function Pack.Preview()
+	local C = ns.Compat
+	local best
+	for _, bag in ipairs(C.CarriedBags()) do
+		for slotIndex = 1, C.NumSlots(bag) do
+			local slot = C.SlotItem(bag, slotIndex)
+			local facts = slot and C.ItemFacts(slot.itemID)
+			local value = facts and Pack.Value(slot.itemID, slot.count, facts, slot.isBound)
+			if value and (not best or value > best.value) then
+				best = { bag = bag, bagSlot = slotIndex, itemID = slot.itemID, link = slot.link, name = facts.name,
+					icon = slot.icon, count = slot.count or 1, value = value, family = ItemFamily(slot.itemID) }
+			end
+		end
+	end
+	if not best then
+		ns.Print(("%s: put something in your bags to preview the window."):format(Pack.NAME))
+		return
+	end
+	if not frame then
+		BuildFrame()
+	end
+	state.preview = true
+	state.loot, state.choices = best, Pack.Choices(best)
+	state.selected = Pack.DefaultPick(best, state.choices)
+	Render()
+	frame:Show()
+end
+
 function Pack.Close()
+	state.preview = false
 	state.loot = nil
 	if frame then
 		frame:Hide()
@@ -650,7 +737,7 @@ end
 -- never cost a different item), then loots once the game confirms the delete.
 function Pack.Confirm()
 	local loot, pick = state.loot, state.choices[state.selected]
-	if state.pending or not loot or not pick then
+	if state.pending or state.preview or not loot or not pick then
 		return
 	end
 	local now = Pack.LootItem(loot.slot)

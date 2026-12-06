@@ -87,6 +87,7 @@ local DEFAULTS = {
 	openAtVendor = true, -- open the verdict list beside a vendor when there is something to sell
 	pack = true, -- Pack Yer Bags: offer a swap when bags are full while looting
 	packTradeGoods = false, -- Pack Yer Bags may also offer white trade goods
+	packScale = 0.8, -- Pack Yer Bags window size (0.5 to 1.5)
 }
 
 -- Fills in missing settings. A database from a newer or unknown format is set aside (kept under
