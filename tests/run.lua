@@ -1195,6 +1195,33 @@ test("fishing bait is never a quest item, even when another faction's quest uses
 	eq(Verdict(ns, 6531), nil, "no verdict for a lure")
 end)
 
+test("a readable quest item no quest uses says so, as a Maybe (Forever may add its quest)", function()
+	local state = QuestWorld()
+	Mock.Put(state, 0, 1, 250001, 1, { name = "Mystery Letter", quality = 1, sellPrice = 0, classID = 12,
+		tip = { "<Right Click to Read>" } }, { bound = true })
+	Mock.Put(state, 0, 2, 250002, 1, { name = "Mystery Thing", quality = 1, sellPrice = 0, classID = 12 },
+		{ bound = true })
+	local ns = Mock.Login(state)
+	local v = Verdict(ns, 250001)
+	eq(v.action, "REVIEW")
+	eq(ns.Assess.Explain(v).why:match("^[^\n]*"), "Something to read. No quest we know uses it.")
+	eq(ns.Assess.Explain(Verdict(ns, 250002)).why:match("^[^\n]*"), "Unknown quest item", "not readable: unchanged")
+end)
+
+test("hand-checked lore and unshipped quest items get clear verdicts", function()
+	local state = QuestWorld()
+	Mock.Put(state, 0, 1, 11108, 1, { name = "Faded Photograph", quality = 1, sellPrice = 0, classID = 12,
+		tip = { "<Right Click to Read>" } }, { bound = false })
+	Mock.Put(state, 0, 2, 7333, 1, { name = "Overseer's Whistle", quality = 1, sellPrice = 0, classID = 12 },
+		{ bound = true })
+	Mock.Put(state, 0, 3, 10818, 1, { name = "Yeh'kinya's Scroll", quality = 1, sellPrice = 0, classID = 12,
+		use = "Use within the Sanctum of the Fallen God." }, { bound = true })
+	local ns = Mock.Login(state)
+	eq(Verdict(ns, 11108).action, "DISCARD", "keepsake")
+	eq(Verdict(ns, 7333).action, "DISCARD", "quest never shipped")
+	eq(Verdict(ns, 10818).action, "KEEP", "summons the Avatar of Hakkar")
+end)
+
 test("Belamoore's Research Journal is a book to read, not an unknown quest item", function()
 	local state = QuestWorld()
 	Mock.Put(state, 0, 1, 3711, 1, { name = "Belamoore's Research Journal", quality = 1, sellPrice = 0, classID = 12 },

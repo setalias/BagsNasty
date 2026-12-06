@@ -617,6 +617,7 @@ function Compat.TooltipFacts(itemID)
 	local classesPrefix = (String(ITEM_CLASSES_ALLOWED) or "Classes: %s"):gsub("%%s.*$", "")
 	local known = String(ITEM_SPELL_KNOWN) or "Already known"
 	local conjured = String(ITEM_CONJURED) or "Conjured Item"
+	local readable = String(ITEM_READABLE) or "<Right Click to Read>"
 	local out = { conjured = false, classRestricted = false, known = false }
 	for _, line in ipairs(data.lines) do
 		local text = type(line) == "table" and Plain(String(line.leftText))
@@ -632,6 +633,8 @@ function Compat.TooltipFacts(itemID)
 				out.classes = text:sub(#classesPrefix + 1)
 			elseif text == known then
 				out.known = true
+			elseif text == readable or text:find("Right Click to Read", 1, true) then
+				out.readable = true
 			end
 		end
 	end

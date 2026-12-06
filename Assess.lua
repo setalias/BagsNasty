@@ -65,6 +65,7 @@ local function WithTooltip(item)
 		item.otherClass = tip.otherClass
 		item.classes = tip.classes
 		item.known = tip.known
+		item.readable = tip.readable
 	end
 	if item.loaded and item.itemID then
 		item.soldByVendor = ns.QuestData.SoldByVendor(item.itemID)

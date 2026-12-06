@@ -161,6 +161,9 @@ local SENTENCES = {
 	QUEST_ITEM_USE = function()
 		return Assess.UNKNOWN_TEXT
 	end,
+	QUEST_READ_ONLY = function()
+		return "Something to read. No quest we know uses it."
+	end,
 	HAND_NOTE = function(result)
 		local text = result.handNote or ""
 		if result.action == "VENDOR" then

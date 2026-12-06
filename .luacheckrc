@@ -84,7 +84,7 @@ read_globals = {
 	"C_Reputation",
 	"GameTooltip",
 	"C_TooltipInfo",
-	"ITEM_SPELL_TRIGGER_ONUSE", "ITEM_CLASSES_ALLOWED", "ITEM_SPELL_KNOWN", "ITEM_CONJURED",
+	"ITEM_SPELL_TRIGGER_ONUSE", "ITEM_CLASSES_ALLOWED", "ITEM_SPELL_KNOWN", "ITEM_CONJURED", "ITEM_READABLE",
 	"wipe",
 	"GetTime",
 	"Auctionator",
