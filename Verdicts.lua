@@ -180,7 +180,14 @@ local function BuildFrame()
 	frame:EnableMouse(true)
 	frame:RegisterForDrag("LeftButton")
 	frame:SetScript("OnDragStart", frame.StartMoving)
-	frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+	frame:SetScript("OnDragStop", function(self)
+		self:StopMovingOrSizing()
+		-- Remembered across sessions, for every open (at a vendor too).
+		local point, _, relativePoint, x, y = self:GetPoint(1)
+		if point and ns.db then
+			ns.db.verdictsPoint = { point, relativePoint, x, y }
+		end
+	end)
 	frame:SetClampedToScreen(true)
 	frame:Hide()
 	table.insert(UISpecialFrames, NAME)
@@ -488,14 +495,24 @@ local function Fill(snap, keepPlace)
 	return data
 end
 
+-- Where the player last dragged it; true when there was a saved place.
+local function Restore()
+	local p = ns.db and ns.db.verdictsPoint
+	if type(p) ~= "table" or not p[1] then
+		return false
+	end
+	frame:ClearAllPoints()
+	frame:SetPoint(p[1], UIParent, p[2], p[3], p[4])
+	return true
+end
+
 -- keepPlace: leave the window where it is (a refresh, not a new open).
 function Verdicts.Show(keepPlace)
 	local snap = ns.ScanNow("verdicts") or ns.snapshot
 	if not frame then
 		BuildFrame()
 	end
-	if not keepPlace and frame.atVendor and not frame:IsShown() then
-		frame.atVendor = nil
+	if not keepPlace and not frame:IsShown() and not Restore() then
 		frame:ClearAllPoints()
 		frame:SetPoint("CENTER")
 	end
@@ -526,14 +543,18 @@ function Verdicts.OnMerchantShow()
 	-- Popped up to sell: Sell open, Keep and Maybe folded away.
 	local collapsed = Verdicts.Collapsed()
 	collapsed.VENDOR, collapsed.KEEP, collapsed.REVIEW = nil, true, true
-	frame.atVendor = true
 	frame.openedByVendor = true
-	local merchant = _G.MerchantFrame
-	frame:ClearAllPoints()
-	if merchant and merchant.IsShown and merchant:IsShown() then
-		frame:SetPoint("TOPLEFT", merchant, "TOPRIGHT", 12, 0)
-	else
+	if not Restore() then
+		-- Never dragged: beside the vendor's window, which the game shows just after this event.
+		frame:ClearAllPoints()
 		frame:SetPoint("CENTER")
+		C_Timer.After(0, function()
+			local merchant = _G.MerchantFrame
+			if not Restore() and merchant and merchant.IsShown and merchant:IsShown() then
+				frame:ClearAllPoints()
+				frame:SetPoint("TOPLEFT", merchant, "TOPRIGHT", 12, 0)
+			end
+		end)
 	end
 	Verdicts.Show(true)
 end
@@ -543,9 +564,6 @@ function Verdicts.OnMerchantClosed()
 	if frame and frame.openedByVendor then
 		frame.openedByVendor = nil
 		frame:Hide()
-	end
-	if frame then
-		frame.atVendor = nil
 	end
 end
 

@@ -2134,6 +2134,34 @@ test("at a vendor the verdict list shows only what you carry, not the bank", fun
 	eq(Ids(carried), "5002", "at a vendor: only what you carry")
 end)
 
+test("the verdict list opens where it was dragged, at a vendor too, across sessions", function()
+	local state = QuestWorld()
+	state.completed = { [1002] = true }
+	Mock.Put(state, 0, 1, 5002, 1, TROPHY, { bound = false })
+	local ns = Mock.Login(state)
+	ns.Verdicts.Show()
+	local f = _G.BagsNastyVerdicts
+	f.GetPoint = function()
+		return "TOPLEFT", UIParent, "BOTTOMLEFT", 120, 640
+	end
+	f.scripts.OnDragStop(f)
+	eq(ns.db.verdictsPoint[3], 120)
+	f:Hide()
+	state.savedDB = ns.db
+	Mock.Login(state)
+	local placed
+	_G.BagsNastyVerdicts = nil
+	Mock.Fire("MERCHANT_SHOW")
+	f = _G.BagsNastyVerdicts
+	ok(f and f.shown, "opened at the vendor")
+	for _, p in ipairs(rawget(f, "anchors") or {}) do
+		if p[1] == "TOPLEFT" and p[4] == 120 and p[5] == 640 then
+			placed = true
+		end
+	end
+	ok(placed, "at the saved place, not the center")
+end)
+
 test("the verdict list stays shut at a vendor when nothing sells", function()
 	local state = QuestWorld()
 	Mock.Put(state, 0, 1, 209847, 1, { name = "Arcanic Systems Manual", quality = 1, sellPrice = 0, classID = 12,

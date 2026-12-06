@@ -8,7 +8,7 @@
 - Pack Yer Bags also: picks a choice for loot a quest needs or a Pawn upgrade (choose one or two Pawn scales, custom ones included), never offers materials that still give skill points, opens to free a slot when a quest reward, mail or purchase won't fit, and has a Delete & Loot key binding.
 
 ### Changed
-- The verdict list is a compact panel like Pack Yer Bags: counts and payoff on top, one line per item (name, count, where if not your bags, why), Export and Close. It updates itself as your bags change. At a vendor it shows only what you carry, not your bank, with Sell open and Keep and Maybe folded.
+- The verdict list is a compact panel like Pack Yer Bags: counts and payoff on top, one line per item (name, count, where if not your bags, why), Export and Close. It updates itself as your bags change. At a vendor it shows only what you carry, not your bank, with Sell open and Keep and Maybe folded. It opens where you last dragged it, at a vendor too.
 - When you can hand an item in now, the turn-in NPC and location lines on its tooltip turn green. Otherwise they stay grey.
 - The Status block (version, QuestieDB, Auctionator, your bags) moved to the bottom of the settings panel.
 
