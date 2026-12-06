@@ -2,6 +2,7 @@
 --   /bn            short summary of your bags and quest log
 --   /bn export     verdicts, inventory, bank and quest log as copyable text
 --   /bn diag       what the client and optional addons answered
+--   /bn log        swaps, sales and errors as copyable text (/bn log clear)
 --   /bn way        waypoint to the NPC of the last item hovered
 --   /bn keep       always keep the last item hovered (again to undo)
 --   /bn report     a short report on the last item hovered, for a GitHub issue
@@ -79,6 +80,19 @@ function Commands.Diag()
 	ns.Window.Show("BagsNasty: Diagnostics", ns.Diagnostics.Report(snap))
 end
 
+-- /bn log: swaps, sales and errors (at most ns.LOG_MAX lines), in the copyable window.
+-- /bn log clear empties it.
+function Commands.Log(arg)
+	if arg == "clear" then
+		ns.db.log, ns.db.logLast = {}, nil
+		ns.Print("Log cleared.")
+		return
+	end
+	local log = type(ns.db.log) == "table" and ns.db.log or {}
+	local text = #log > 0 and table.concat(log, "\n") or "Nothing logged yet."
+	ns.Window.Show(("BagsNasty: Log (%d of %d lines)"):format(#log, ns.LOG_MAX), text)
+end
+
 -- /bn debug on|off: extra chat lines for troubleshooting (toggles without an argument).
 function Commands.Debug(arg)
 	if arg == "on" then
@@ -147,7 +161,7 @@ function Commands.Keep()
 		return
 	end
 	local facts = ns.Compat.ItemFacts(itemID)
-	ns.Verdicts.ToggleMark(itemID, ns.Assess.ForItem(itemID), facts and facts.name)
+	ns.Print(ns.Verdicts.ToggleMark(itemID, ns.Assess.ForItem(itemID), facts and facts.name))
 end
 
 -- /bn minimap: shows or hides the minimap button.
@@ -173,6 +187,7 @@ function Commands.Help()
 	ns.Print("/bn spec 1 resto - name a spec slot (/bn spec 2 clear forgets it)")
 	ns.Print("/bn minimap - show or hide the minimap button")
 	ns.Print("/bn diag - what the game and your other addons report, for bug reports")
+	ns.Print("/bn log - swaps, sales and errors, as text you can copy (/bn log clear empties it)")
 	ns.Print("/bn debug on|off - extra chat messages for troubleshooting")
 end
 
@@ -194,6 +209,7 @@ local ROUTES = {
 	[""] = Commands.Summary,
 	export = Commands.Export,
 	diag = Commands.Diag,
+	log = Commands.Log,
 	diagnostics = Commands.Diag,
 	debug = Commands.Debug,
 	tooltip = Commands.Tooltip,

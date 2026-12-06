@@ -645,7 +645,7 @@ end
 -- Right-click on a choice: never offer that item again; the next cheapest takes its place.
 function Pack.NeverOffer(itemID, name)
 	Pack.Never()[itemID] = name or ("item " .. itemID)
-	ns.Print(("%s: never offering %s again. Undo in Settings."):format(Pack.NAME,
+	ns.Log(("%s: never offering %s again."):format(Pack.NAME,
 		ns.EscapeText(name or ("item " .. itemID))))
 	if ns.Options and ns.Options.refresh then
 		ns.Options.refresh()
@@ -1011,11 +1011,13 @@ end
 -- -------------------------------------------------------------------- delete, then loot
 
 -- Reports why a swap did not happen and shows the window's current state again.
+-- The reason goes to the log, and to the window's note line while the window is open.
 local function Fail(message)
 	state.pending = nil
-	ns.Print(("%s: |cffff6060%s|r"):format(Pack.NAME, message))
+	ns.Log(("%s: %s"):format(Pack.NAME, message))
 	if Pack.IsShown() and state.loot then
 		Render()
+		frame.note:SetText("|cffff6060" .. message:gsub("^%l", string.upper) .. "|r")
 	end
 end
 
@@ -1086,7 +1088,7 @@ function Pack.OnBagsChanged()
 	end
 	state.pending = nil
 	if p.loot.makeRoom then
-		ns.Print(("%s: deleted %s (%s). One slot free: try again."):format(Pack.NAME, Label(p.pick),
+		ns.Log(("%s: deleted %s (%s). One slot free: try again."):format(Pack.NAME, Label(p.pick),
 			ns.Export.Money(p.pick.value)))
 		Pack.Close()
 		return
@@ -1094,10 +1096,10 @@ function Pack.OnBagsChanged()
 	local stillThere = Pack.LootItem(p.loot.slot)
 	if stillThere and stillThere.link == p.loot.link then
 		LootSlot(p.loot.slot)
-		ns.Print(("%s: deleted %s (%s), looting %s (%s)."):format(Pack.NAME, Label(p.pick),
+		ns.Log(("%s: deleted %s (%s), looting %s (%s)."):format(Pack.NAME, Label(p.pick),
 			ns.Export.Money(p.pick.value), Label(p.loot), ns.Export.Money(p.loot.value)))
 	else
-		ns.Print(("%s: deleted %s, but the loot window closed before %s could be looted."):format(
+		ns.Log(("%s: deleted %s, but the loot window closed before %s could be looted."):format(
 			Pack.NAME, Label(p.pick), Label(p.loot)))
 	end
 	Pack.Close()

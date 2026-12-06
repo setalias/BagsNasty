@@ -441,7 +441,7 @@ function Verdicts.Sell(itemID, sellPrice, name)
 	local offer = Verdicts.SellOffer(itemID, sellPrice)
 	local use = type(C_Container) == "table" and C_Container.UseContainerItem
 	if not offer or type(use) ~= "function" then
-		ns.Print("Nothing to sell: the vendor closed or the verdict changed.")
+		ns.Log("Nothing to sell: the vendor closed or the verdict changed.")
 		return false
 	end
 	local i = 0
@@ -461,17 +461,20 @@ function Verdicts.Sell(itemID, sellPrice, name)
 		end
 		C_Timer.After(0.2, Step)
 	end
-	ns.Print(("Selling %d %s for %s. The vendor's Buyback tab undoes it."):format(offer.count,
+	ns.Log(("Sold %d %s for %s."):format(offer.count,
 		ns.EscapeText(name or ("item " .. itemID)), ns.Export.Money(offer.price)))
 	Step()
 	return true
 end
 
--- Marks or unmarks an item to always keep, says so in chat and shows the new verdicts.
+-- Marks or unmarks an item to always keep, logs it and shows the new verdicts. Returns the
+-- message, for callers that answer in chat (/bn keep).
 function Verdicts.ToggleMark(itemID, result, name)
 	local marked = ns.Assess.ToggleMark(itemID, result, name)
 	local label = ns.EscapeText(name or ("item " .. itemID))
-	ns.Print(marked and ("Always keeping %s."):format(label) or ("%s is no longer marked to keep."):format(label))
+	local message = marked and ("Always keeping %s."):format(label)
+		or ("%s is no longer marked to keep."):format(label)
+	ns.Log(message)
 	if frame and frame:IsShown() then
 		Verdicts.Show(true)
 	else
@@ -480,6 +483,7 @@ function Verdicts.ToggleMark(itemID, result, name)
 	if ns.Options and ns.Options.refresh then
 		ns.Options.refresh()
 	end
+	return message
 end
 
 -- Right-click on an item row: always keep (or undo), report a wrong verdict.

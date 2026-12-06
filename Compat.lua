@@ -43,7 +43,7 @@ local function Try(name, fn, ...)
 	local results = { pcall(fn, ...) }
 	if not results[1] then
 		Note(name, "error")
-		ns.lastError = name .. ": " .. tostring(results[2])
+		ns.Fault(name .. ": " .. tostring(results[2]))
 		return
 	end
 	return unpack(results, 2, table.maxn(results))
