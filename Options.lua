@@ -589,6 +589,11 @@ local function AddIntro(page)
 	page:Title("BagsNasty")
 	page:Text("GameFontHighlight", "Which quest items to keep, which to dump. Hover over an item to see details "
 		.. "and turn in information.")
+	page:Buttons({
+		{ label = "Open verdict list", width = 160, x = 0, onClick = function()
+			ns.Verdicts.Show()
+		end },
+	})
 end
 
 -- Tooltip settings.
@@ -717,23 +722,19 @@ local function AddTools(page)
 		end },
 	})
 	page:Buttons({
-		{ label = "Verdict list", width = 130, x = 0, onClick = function()
-			ns.Verdicts.Show()
-		end },
-		{ label = "Rescan bags", width = 130, x = 140, onClick = function()
+		{ label = "Rescan bags", width = 130, x = 0, onClick = function()
 			ns.ScanNow("options")
 			page:RefreshAll()
 		end },
-		{ label = "Diagnostics", width = 130, x = 280, onClick = function()
+		{ label = "Diagnostics", width = 130, x = 140, onClick = function()
 			ns.Commands.Diag()
 		end },
-		{ label = "Export as text", width = 130, x = 420, onClick = function()
+		{ label = "Export as text", width = 130, x = 280, onClick = function()
 			ns.Commands.Export()
 		end },
 	})
 	page:Text("GameFontDisableSmall", "Report an item: a short report on the last item you hovered, to paste "
 		.. "into a GitHub issue when a verdict is wrong. "
-		.. "Verdict list: a table of every item BagsNasty judged, most urgent first. "
 		.. "Export as text: every verdict, then your bags, bank and quests, as text you can copy. "
 		.. "Diagnostics: what the game and your other addons report, for bug reports.")
 end
