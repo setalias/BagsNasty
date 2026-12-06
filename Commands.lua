@@ -6,6 +6,7 @@
 --   /bn keep       always keep the last item hovered (again to undo)
 --   /bn report     a short report on the last item hovered, for a GitHub issue
 --   /bn welcome    the welcome tour
+--   /bn pack on|off   Pack Yer Bags: offer a swap when bags are full while looting
 --   /bn debug on|off
 --   /bn help
 
@@ -158,11 +159,26 @@ function Commands.Help()
 	ns.Print("/bn keep - always keep the last item you hovered (again to undo)")
 	ns.Print("/bn report - a short report on the last item you hovered, to paste into a bug report")
 	ns.Print("/bn welcome - the welcome tour again")
+	ns.Print("/bn pack on|off - Pack Yer Bags: offer a swap when your bags are full while looting")
 	ns.Print("/bn tooltip on|off - verdict lines on item tooltips")
 	ns.Print("/bn spec 1 resto - name a spec slot (/bn spec 2 clear forgets it)")
 	ns.Print("/bn minimap - show or hide the minimap button")
 	ns.Print("/bn diag - what the game and your other addons report, for bug reports")
 	ns.Print("/bn debug on|off - extra chat messages for troubleshooting")
+end
+
+-- /bn pack on|off: Pack Yer Bags, the full-bags swap window.
+function Commands.Pack(arg)
+	if arg == "on" or arg == "off" then
+		ns.db.pack = arg == "on"
+		if arg == "off" then
+			ns.Pack.Close()
+		end
+		if ns.Options.refresh then
+			ns.Options.refresh()
+		end
+	end
+	ns.Print(("%s is %s. /bn pack on|off changes it."):format(ns.Pack.NAME, ns.Pack.Enabled() and "on" or "off"))
 end
 
 -- /bn harvest [stop|clear|status]: the one-time item list builder, see Harvest.lua.
@@ -202,6 +218,7 @@ local ROUTES = {
 		BagsNasty_Waypoint()
 	end,
 	keep = Commands.Keep,
+	pack = Commands.Pack,
 	report = function()
 		ns.Report.Show()
 	end,

@@ -84,6 +84,14 @@ read_globals = {
 	"PawnGetItemValue",
 	"time",
 	"unpack",
+	"GetNumLootItems",
+	"GetLootSlotInfo",
+	"GetLootSlotLink",
+	"LootSlot",
+	"ERR_INV_FULL",
+	"ItemLocation",
+	"GetCoinTextureString",
+	"bit",
 }
 
 files["tests/**"] = {

@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: Bags Nasty
-## Notes: Tells you which quest items to keep and which to dump, and why. Only suggests: never sells, deletes, or moves. /bn
+## Notes: Tells you which quest items to keep and which to dump, and why. Never sells, and deletes only when you press Delete + loot in Pack Yer Bags. /bn
 ## Author: setalias
 ## Version: @project-version@
 ## Category: Inventory
@@ -30,5 +30,6 @@ Overlay.lua
 Report.lua
 Welcome.lua
 Waypoint.lua
+PackYerBags.lua
 Commands.lua
 Options.lua
