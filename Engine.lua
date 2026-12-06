@@ -439,42 +439,56 @@ end
 
 -- -------------------------------------------------------------------- reasons
 
--- code = { action proposed (or nil), veto (true: blocks VENDOR and DISCARD), confidence }
+-- code = { action = proposed action (nil: the rule passes its own to Add),
+--          veto = true blocks VENDOR and DISCARD, confidence = High | Medium | Low | Unknown }
 Engine.REASONS = {
-	ITEM_DATA_PENDING = { "REVIEW", true, "Unknown" },
-	USER_PROTECTED = { "KEEP", true, "High" },
-	USER_REVIEW = { "REVIEW", true, "High" },
-	PROTECTED_ITEM = { "KEEP", true, "High" },
-	QUEST_LOG_OBJECTIVE = { "KEEP", true, "High" },
-	ACTIVE_QUEST_REQUIRED = { "KEEP", true, "High" },
-	REPEATABLE_QUEST = { "KEEP", true, "Medium" },
-	SEASONAL_QUEST = { "KEEP", true, "Medium" },
-	QUEST_STARTER = { "USE", true, "Medium" },
-	FUTURE_QUEST_REQUIRED = { "KEEP", true, "Medium" },
-	QUEST_KEY = { "KEEP", true, "Medium" },
-	CRAFTING_REAGENT = { "KEEP", true, "Medium" },
-	QUEST_DATA_UNAVAILABLE = { "REVIEW", true, "Unknown" },
-	QUEST_INDEX_PENDING = { "REVIEW", true, "Unknown" },
-	QUEST_NOT_IN_DB = { "REVIEW", true, "Low" },
-	QUEST_ITEM_USE = { "KEEP", true, "Low" }, -- unknown quest item that does something: a piece of a chain
-	QUEST_OUTLEVELED = { "REVIEW", true, "Low" },
-	QUEST_NOT_FOR_YOU = { "REVIEW", false, "Low" },
-	QUEST_COMPLETED = { nil, false, "High" }, -- its action depends on the item, see below
-	VENDOR_JUNK = { "VENDOR", false, "High" },
-	KEY_ITEM = { "KEEP", true, "Medium" }, -- a key no quest speaks for: may still open something
-	LEARNABLE = { "USE", true, "Medium" }, -- a rune, recipe, pet or mount not learned yet
-	ALREADY_KNOWN = { nil, false, "High" }, -- learned already: sell or throw away (see Describe)
-	OPEN_IT = { "USE", true, "High" }, -- the game says it holds loot
-	CLASS_ITEM = { "KEEP", true, "Medium" }, -- conjured, or for the player's class only
-	OTHER_CLASS = { "REVIEW", false, "High" }, -- for other classes only: sell it when it can be sold
-	HOLIDAY_ITEM = { "KEEP", true, "Low" },
-	NO_QUEST = { "REVIEW", true, "Low" }, -- a one-off no quest needs: the player decides
-	QUEST_REWARD_USE = { "KEEP", true, "Medium" }, -- a quest gave it, no quest needs it, it does something
-	QUEST_REWARD = { "REVIEW", true, "Low" }, -- a quest gave it, no quest needs it
-	CLASS_QUEST_ITEM = { "REVIEW", true, "Medium" },
-	CLASS_TOOL = { "KEEP", true, "Medium" },
-	RETIRED_QUEST_ITEM = { nil, false, "High" }, -- no quest uses it anymore: sell it or throw it away
-	HAND_NOTE = { nil, false, "Medium" }, -- checked by hand (Engine.HAND): its own action and words
+	ITEM_DATA_PENDING = { action = "REVIEW", veto = true, confidence = "Unknown" },
+	USER_PROTECTED = { action = "KEEP", veto = true, confidence = "High" },
+	USER_REVIEW = { action = "REVIEW", veto = true, confidence = "High" },
+	PROTECTED_ITEM = { action = "KEEP", veto = true, confidence = "High" },
+	QUEST_LOG_OBJECTIVE = { action = "KEEP", veto = true, confidence = "High" },
+	ACTIVE_QUEST_REQUIRED = { action = "KEEP", veto = true, confidence = "High" },
+	REPEATABLE_QUEST = { action = "KEEP", veto = true, confidence = "Medium" },
+	SEASONAL_QUEST = { action = "KEEP", veto = true, confidence = "Medium" },
+	QUEST_STARTER = { action = "USE", veto = true, confidence = "Medium" },
+	FUTURE_QUEST_REQUIRED = { action = "KEEP", veto = true, confidence = "Medium" },
+	QUEST_KEY = { action = "KEEP", veto = true, confidence = "Medium" },
+	CRAFTING_REAGENT = { action = "KEEP", veto = true, confidence = "Medium" },
+	QUEST_DATA_UNAVAILABLE = { action = "REVIEW", veto = true, confidence = "Unknown" },
+	QUEST_INDEX_PENDING = { action = "REVIEW", veto = true, confidence = "Unknown" },
+	QUEST_NOT_IN_DB = { action = "REVIEW", veto = true, confidence = "Low" },
+	-- unknown quest item that does something: a piece of a chain
+	QUEST_ITEM_USE = { action = "KEEP", veto = true, confidence = "Low" },
+	QUEST_OUTLEVELED = { action = "REVIEW", veto = true, confidence = "Low" },
+	QUEST_NOT_FOR_YOU = { action = "REVIEW", veto = false, confidence = "Low" },
+	-- its action depends on the item, see below
+	QUEST_COMPLETED = { veto = false, confidence = "High" },
+	VENDOR_JUNK = { action = "VENDOR", veto = false, confidence = "High" },
+	-- a key no quest speaks for: may still open something
+	KEY_ITEM = { action = "KEEP", veto = true, confidence = "Medium" },
+	-- a rune, recipe, pet or mount not learned yet
+	LEARNABLE = { action = "USE", veto = true, confidence = "Medium" },
+	-- learned already: sell or throw away (see Describe)
+	ALREADY_KNOWN = { veto = false, confidence = "High" },
+	-- the game says it holds loot
+	OPEN_IT = { action = "USE", veto = true, confidence = "High" },
+	-- conjured, or for the player's class only
+	CLASS_ITEM = { action = "KEEP", veto = true, confidence = "Medium" },
+	-- for other classes only: sell it when it can be sold
+	OTHER_CLASS = { action = "REVIEW", veto = false, confidence = "High" },
+	HOLIDAY_ITEM = { action = "KEEP", veto = true, confidence = "Low" },
+	-- a one-off no quest needs: the player decides
+	NO_QUEST = { action = "REVIEW", veto = true, confidence = "Low" },
+	-- a quest gave it, no quest needs it, it does something
+	QUEST_REWARD_USE = { action = "KEEP", veto = true, confidence = "Medium" },
+	-- a quest gave it, no quest needs it
+	QUEST_REWARD = { action = "REVIEW", veto = true, confidence = "Low" },
+	CLASS_QUEST_ITEM = { action = "REVIEW", veto = true, confidence = "Medium" },
+	CLASS_TOOL = { action = "KEEP", veto = true, confidence = "Medium" },
+	-- no quest uses it anymore: sell it or throw it away
+	RETIRED_QUEST_ITEM = { veto = false, confidence = "High" },
+	-- checked by hand (Engine.HAND): its own action and words
+	HAND_NOTE = { veto = false, confidence = "Medium" },
 }
 
 local CONFIDENCE_RANK = { High = 1, Medium = 2, Low = 3, Unknown = 4 }
@@ -495,11 +509,11 @@ end
 local function Add(result, code, action)
 	local spec = Engine.REASONS[code]
 	result.reasons[#result.reasons + 1] = code
-	action = action or (spec and spec[1])
+	action = action or (spec and spec.action)
 	if action and not result.proposals[action] then
 		result.proposals[action] = code
 	end
-	if spec and spec[2] then
+	if spec and spec.veto then
 		result.vetoed = true
 	end
 end
@@ -532,7 +546,7 @@ local function Decide(result)
 		result.reasons = ordered
 	end
 	local spec = deciding and Engine.REASONS[deciding]
-	result.confidence = spec and spec[3] or nil
+	result.confidence = spec and spec.confidence or nil
 	-- QUEST_COMPLETED on a non-quest item is less certain than on a quest item.
 	if deciding == "QUEST_COMPLETED" and not result.questClass then
 		result.confidence = "Medium"
@@ -604,9 +618,193 @@ local function NameMatch(ctx, item)
 	return log[item.name:lower()]
 end
 
+-- Sell it (VENDOR) when it can be sold, else nil: not soulbound and a vendor pays for it.
+local function SellableAction(item)
+	return item.isBound ~= true and (item.sellPrice or 0) > 0 and "VENDOR" or nil
+end
+
+-- Adds QUEST_DATA_UNAVAILABLE or QUEST_INDEX_PENDING when quest data cannot answer yet.
+-- Returns true when it did.
+local function QuestDataMissing(result, ctx)
+	if not ctx.available then
+		Add(result, "QUEST_DATA_UNAVAILABLE")
+		result.missing[#result.missing + 1] = "quest_data"
+		return true
+	elseif not ctx.ready then
+		Add(result, "QUEST_INDEX_PENDING")
+		result.missing[#result.missing + 1] = "quest_index"
+		return true
+	end
+	return false
+end
+
+-- Step 1: what the player set, items that always stay, and the quest log itself. An objective
+-- naming this item keeps it, even for a quest QuestieDB does not know (Forever's own quests).
+-- Returns the quest log entry that asks for the item, or nil.
+local function PlayerAndLogRules(result, item, ctx)
+	local rule = ctx.UserRule and ctx.UserRule(item.itemID)
+	if rule == "keep" then
+		Add(result, "USER_PROTECTED")
+	elseif rule == "review" then
+		Add(result, "USER_REVIEW")
+	end
+	if Engine.PROTECTED[item.itemID] then
+		Add(result, "PROTECTED_ITEM")
+	end
+	local logged = NameMatch(ctx, item)
+	if logged then
+		Add(result, "QUEST_LOG_OBJECTIVE")
+		result.logQuest = logged
+		if item.location == "bank" then
+			result.takeFromBank = true
+		end
+	end
+	return logged
+end
+
+-- Step 2: the quests linked to the item, { {questID, role}, ... }. Materials and everyday
+-- consumables are used by countless quests (cloth turn-ins, cooking quests), so a quest only
+-- speaks for them while it is in the log. Otherwise they wait for the version that judges
+-- materials.
+local function QuestLinks(item, ctx, logged)
+	local links = ctx.Links and ctx.Links(item.itemID, item.startsQuest, item.name, item.classID == CLASS_QUEST) or {}
+	if not Material(item) or logged then
+		return links
+	end
+	local kept = {}
+	for _, link in ipairs(links) do
+		if ctx.Quest(link[1]).active then
+			kept[#kept + 1] = link
+		end
+	end
+	return kept
+end
+
+-- Records every linked quest's state on result.quests. Returns has (a set of the states seen)
+-- and whether an open quest is one the item starts.
+local function CollectQuests(result, links, ctx, settings)
+	local has, starts = {}, false
+	for _, link in ipairs(links) do
+		local questID, role = link[1], link[2]
+		local state, why = Engine.QuestState(questID, ctx, settings)
+		local q = ctx.Quest(questID)
+		result.quests[#result.quests + 1] = {
+			questID = questID,
+			name = q.name,
+			role = role,
+			state = state,
+			why = why,
+			questLevel = Level(q.questLevel),
+			requiredLevel = Level(q.requiredLevel),
+			reputationReward = q.reputationReward,
+			classQuest = Nonzero(q.requiredClasses),
+		}
+		has[state] = true
+		if state == "OPEN" and role == "starts" then
+			starts = true
+		end
+	end
+	return has, starts
+end
+
+-- Every linked quest is done or closed for good. Items from class quests are often
+-- irreplaceable and needed again later in ways the data does not record, so they are never
+-- trash; keys may still open a door or a chest; crafters still use reagents.
+local function QuestsOver(result, item, ctx, settings)
+	for _, q in ipairs(result.quests) do
+		if q.classQuest then
+			Add(result, "CLASS_QUEST_ITEM")
+			result.classQuestName = q.name
+			break
+		end
+	end
+	if item.classID == CLASS_KEY then
+		Add(result, "QUEST_KEY")
+	elseif item.isCraftingReagent then
+		Add(result, "CRAFTING_REAGENT")
+	end
+	Add(result, "QUEST_COMPLETED", AfterQuests(result, item, ctx, settings))
+end
+
+-- Step 3: reasons from the linked quests' states. Any quest still ahead, in the log, repeatable
+-- or seasonal protects the item; only when none does do the others speak.
+local function QuestRules(result, item, ctx, settings, links)
+	local has, starts = CollectQuests(result, links, ctx, settings)
+	if has.ACTIVE then
+		Add(result, "ACTIVE_QUEST_REQUIRED")
+		if item.location == "bank" then
+			result.takeFromBank = true
+		end
+	end
+	if has.REPEATABLE then
+		Add(result, "REPEATABLE_QUEST")
+	end
+	if has.SEASONAL then
+		Add(result, "SEASONAL_QUEST")
+	end
+	if has.OPEN then
+		Add(result, starts and "QUEST_STARTER" or "FUTURE_QUEST_REQUIRED")
+	end
+	local protective = has.ACTIVE or has.REPEATABLE or has.SEASONAL or has.OPEN
+	if not protective then
+		if has.OUTLEVELED then
+			Add(result, "QUEST_OUTLEVELED")
+		elseif has.NO_DATA then
+			Engine.NotInDB(result, item, ctx)
+		elseif QuestDataMissing(result, ctx) then
+			if not ctx.available then
+				result.doneWithoutData = has.COMPLETED or nil -- done, but later quests cannot be checked
+			end
+		elseif has.COMPLETED or has.CLOSED then
+			QuestsOver(result, item, ctx, settings)
+		elseif has.NOT_FOR_YOU then
+			-- Only someone else can turn it in (Troll Tribal Necklaces drop for everyone, but
+			-- only the Alliance takes them). Tradable with a vendor price: sell it. Soulbound:
+			-- the player decides, in case the race or class data is wrong.
+			Add(result, "QUEST_NOT_FOR_YOU", SellableAction(item))
+		end
+	end
+	result.turnin = Engine.TurninFor(result, ctx)
+	result.readyTurnin = Engine.ReadyTurnin(result, item, ctx)
+end
+
+-- Step 4, only when no rule has spoken yet: grey junk, class tools, what the game itself says
+-- about the item (Describe), and finally one-off items no quest needs.
+local function ItemRules(result, item, ctx)
+	if item.quality == QUALITY_POOR and (item.sellPrice or 0) > 0 then
+		Add(result, "VENDOR_JUNK")
+		return
+	end
+	-- A soulbound spell reagent with no vendor price is a class tool (a shaman's totems, say).
+	if item.classID == CLASS_MISC and item.subclassID == SUBCLASS_REAGENT
+		and item.isBound == true and (item.sellPrice or 0) == 0 then
+		Add(result, "CLASS_TOOL")
+		return
+	end
+	if not Equippable(item) then
+		Engine.Describe(result, item)
+		if result.reasons[1] then
+			return
+		end
+	end
+	-- It looks like a one-off item (not gear, a material or an everyday consumable). A quest
+	-- reward says which quest gave it; anything else says plainly that no quest needs it,
+	-- whether it is soulbound and what a vendor pays.
+	if Engine.Unplaced(item) and not Engine.Rewarded(result, item, ctx) then
+		Add(result, "NO_QUEST")
+		result.noQuest = {
+			bound = item.isBound == true,
+			price = item.sellPrice or 0,
+			use = item.useText ~= nil,
+		}
+	end
+end
+
+-- The verdict for one item. Runs the steps above in order, then Decide picks the action.
 -- item = { itemID, name, loaded, classID, subclassID, quality, isBound, sellPrice, isCraftingReagent,
 --          equipLoc, reqLevel, maxStack, useText (the tooltip's "Use:" line),
 --          startsQuest (client flag), location ("bags" | "keyring" | "bank"), count }
+-- Returns the result: { action, decidedBy, reasons, confidence, quests, ... }.
 function Engine.Assess(item, ctx, settings)
 	settings = settings or Engine.DEFAULTS
 	local result = NewResult(item)
@@ -618,153 +816,15 @@ function Engine.Assess(item, ctx, settings)
 		return Decide(result)
 	end
 
-	local rule = ctx.UserRule and ctx.UserRule(item.itemID)
-	if rule == "keep" then
-		Add(result, "USER_PROTECTED")
-	elseif rule == "review" then
-		Add(result, "USER_REVIEW")
+	local logged = PlayerAndLogRules(result, item, ctx)
+	local links = QuestLinks(item, ctx, logged)
+	if #links > 0 then
+		QuestRules(result, item, ctx, settings, links)
+	elseif item.classID == CLASS_QUEST and not logged and not QuestDataMissing(result, ctx) then
+		Engine.NotInDB(result, item, ctx)
 	end
-	if Engine.PROTECTED[item.itemID] then
-		Add(result, "PROTECTED_ITEM")
-	end
-
-	-- The quest log itself: an objective naming this item keeps it, even for a quest QuestieDB
-	-- does not know (Forever's own quests).
-	local logged = NameMatch(ctx, item)
-	if logged then
-		Add(result, "QUEST_LOG_OBJECTIVE")
-		result.logQuest = logged
-		if item.location == "bank" then
-			result.takeFromBank = true
-		end
-	end
-
-	local links = ctx.Links and ctx.Links(item.itemID, item.startsQuest, item.name, item.classID == CLASS_QUEST) or {}
-	-- Materials and everyday consumables are used by countless quests (cloth turn-ins, cooking
-	-- quests), so a quest only speaks for them while it is in the log. Otherwise they wait for
-	-- the version that judges materials.
-	if Material(item) and not logged then
-		local kept = {}
-		for _, link in ipairs(links) do
-			if ctx.Quest(link[1]).active then
-				kept[#kept + 1] = link
-			end
-		end
-		links = kept
-	end
-	if #links == 0 then
-		if item.classID == CLASS_QUEST and not logged then
-			if not ctx.available then
-				Add(result, "QUEST_DATA_UNAVAILABLE")
-				result.missing[#result.missing + 1] = "quest_data"
-			elseif not ctx.ready then
-				Add(result, "QUEST_INDEX_PENDING")
-				result.missing[#result.missing + 1] = "quest_index"
-			else
-				Engine.NotInDB(result, item, ctx)
-			end
-		end
-	else
-		local has, starts = {}, false
-		for _, link in ipairs(links) do
-			local questID, role = link[1], link[2]
-			local state, why = Engine.QuestState(questID, ctx, settings)
-			local q = ctx.Quest(questID)
-			result.quests[#result.quests + 1] = {
-				questID = questID,
-				name = q.name,
-				role = role,
-				state = state,
-				why = why,
-				questLevel = Level(q.questLevel),
-				requiredLevel = Level(q.requiredLevel),
-				reputationReward = q.reputationReward,
-				classQuest = Nonzero(q.requiredClasses),
-			}
-			has[state] = true
-			if state == "OPEN" and role == "starts" then
-				starts = true
-			end
-		end
-		if has.ACTIVE then
-			Add(result, "ACTIVE_QUEST_REQUIRED")
-			if item.location == "bank" then
-				result.takeFromBank = true
-			end
-		end
-		if has.REPEATABLE then
-			Add(result, "REPEATABLE_QUEST")
-		end
-		if has.SEASONAL then
-			Add(result, "SEASONAL_QUEST")
-		end
-		if has.OPEN then
-			Add(result, starts and "QUEST_STARTER" or "FUTURE_QUEST_REQUIRED")
-		end
-		local protective = has.ACTIVE or has.REPEATABLE or has.SEASONAL or has.OPEN
-		if not protective then
-			if has.OUTLEVELED then
-				Add(result, "QUEST_OUTLEVELED")
-			elseif has.NO_DATA then
-				Engine.NotInDB(result, item, ctx)
-			elseif not ctx.available then
-				Add(result, "QUEST_DATA_UNAVAILABLE")
-				result.missing[#result.missing + 1] = "quest_data"
-				result.doneWithoutData = has.COMPLETED or nil -- done, but later quests cannot be checked
-			elseif not ctx.ready then
-				Add(result, "QUEST_INDEX_PENDING")
-				result.missing[#result.missing + 1] = "quest_index"
-			elseif has.COMPLETED or has.CLOSED then
-				-- Items from class quests are often irreplaceable and needed again later in ways the
-				-- data does not record, so they are never trash.
-				for _, q in ipairs(result.quests) do
-					if q.classQuest then
-						Add(result, "CLASS_QUEST_ITEM")
-						result.classQuestName = q.name
-						break
-					end
-				end
-				if item.classID == CLASS_KEY then
-					Add(result, "QUEST_KEY") -- a key may still open a door or a chest
-				elseif item.isCraftingReagent then
-					Add(result, "CRAFTING_REAGENT")
-				end
-				Add(result, "QUEST_COMPLETED", AfterQuests(result, item, ctx, settings))
-			elseif has.NOT_FOR_YOU then
-				-- Only someone else can turn it in (Troll Tribal Necklaces drop for everyone, but
-				-- only the Alliance takes them). Tradable with a vendor price: sell it. Soulbound:
-				-- the player decides, in case the race or class data is wrong.
-				local tradable = item.isBound ~= true and (item.sellPrice or 0) > 0
-				Add(result, "QUEST_NOT_FOR_YOU", tradable and "VENDOR" or nil)
-			end
-		end
-		result.turnin = Engine.TurninFor(result, ctx)
-		result.readyTurnin = Engine.ReadyTurnin(result, item, ctx)
-	end
-
-	if not result.reasons[1] and item.quality == QUALITY_POOR and (item.sellPrice or 0) > 0 then
-		Add(result, "VENDOR_JUNK")
-	end
-	-- A soulbound spell reagent with no vendor price is a class tool (a shaman's totems, say).
-	if not result.reasons[1] and item.classID == CLASS_MISC and item.subclassID == SUBCLASS_REAGENT
-		and item.isBound == true and (item.sellPrice or 0) == 0 then
-		Add(result, "CLASS_TOOL")
-	end
-	-- No quest speaks for it: what the game itself says about the item (a key, something to learn
-	-- or open, a class item, a holiday item).
-	if not result.reasons[1] and not Equippable(item) then
-		Engine.Describe(result, item)
-	end
-	-- Nothing placed it, but it looks like a one-off item (not gear, a material or an everyday
-	-- consumable). A quest reward says which quest gave it; anything else says plainly that no
-	-- quest needs it, whether it is soulbound and what a vendor pays.
-	if not result.reasons[1] and Engine.Unplaced(item) and not Engine.Rewarded(result, item, ctx) then
-		Add(result, "NO_QUEST")
-		result.noQuest = {
-			bound = item.isBound == true,
-			price = item.sellPrice or 0,
-			use = item.useText ~= nil,
-		}
+	if not result.reasons[1] then
+		ItemRules(result, item, ctx)
 	end
 	return Decide(result)
 end
@@ -791,16 +851,15 @@ Engine.Learnable = Learnable
 function Engine.Describe(result, item)
 	if item.otherClass then
 		-- "Classes: Mage" on a Shaman: never theirs to use. Tradable with a price: sell it.
-		local sellable = item.isBound ~= true and (item.sellPrice or 0) > 0
-		result.otherClass = { classes = item.classes, sellable = sellable }
-		Add(result, "OTHER_CLASS", sellable and "VENDOR" or nil)
+		local sell = SellableAction(item)
+		result.otherClass = { classes = item.classes, sellable = sell ~= nil }
+		Add(result, "OTHER_CLASS", sell)
 	elseif item.classID == CLASS_KEY then
 		Add(result, "KEY_ITEM")
 	elseif Learnable(item) then
 		result.learnable = true
 		if item.known then
-			local sellable = item.isBound ~= true and (item.sellPrice or 0) > 0
-			Add(result, "ALREADY_KNOWN", sellable and "VENDOR" or "DISCARD")
+			Add(result, "ALREADY_KNOWN", SellableAction(item) or "DISCARD")
 		else
 			Add(result, "LEARNABLE")
 		end
@@ -834,8 +893,7 @@ function Engine.NotInDB(result, item, ctx)
 		return
 	end
 	if Engine.RETIRED[item.itemID] then
-		local sellable = item.isBound ~= true and (item.sellPrice or 0) > 0
-		Add(result, "RETIRED_QUEST_ITEM", sellable and "VENDOR" or "DISCARD")
+		Add(result, "RETIRED_QUEST_ITEM", SellableAction(item) or "DISCARD")
 		return
 	end
 	if Engine.Rewarded(result, item, ctx) then
