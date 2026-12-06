@@ -167,17 +167,6 @@ function Pack.Fits(bagFamily, itemFamily)
 	return band ~= nil and band(bagFamily, itemFamily) ~= 0
 end
 
-local function ItemFamily(itemID)
-	local C = C_Item
-	if type(C) == "table" and type(C.GetItemFamily) == "function" then
-		local ok, family = pcall(C.GetItemFamily, itemID)
-		if ok then
-			return Number(family) or 0
-		end
-	end
-	return 0
-end
-
 local function ItemGUID(bag, slot)
 	local C = C_Item
 	if type(ItemLocation) ~= "table" or type(C) ~= "table" or type(C.GetItemGUID) ~= "function" then
@@ -505,13 +494,12 @@ function Pack.LootItem(slot)
 		icon = icon,
 		count = Number(count) or 1,
 		value = value,
-		family = ItemFamily(itemID),
+		family = ns.Compat.ItemFamily(itemID),
 	}
 	-- A quest in the log wants it: worth taking whatever its price.
 	if ns.Known(isQuestItem) == true then
 		questID = Number(questID)
-		local title = questID and C_QuestLog and type(C_QuestLog.GetTitleForQuestID) == "function"
-			and String(C_QuestLog.GetTitleForQuestID(questID))
+		local title = questID and ns.Compat.QuestTitle(questID)
 		loot.priority = "Needed for " .. (title and ("|cffffd100" .. ns.EscapeText(title) .. "|r") or "a quest")
 	else
 		local upgrade = Pack.UpgradeFor(link)
@@ -939,7 +927,7 @@ function Pack.Preview()
 			local value = facts and Pack.Value(slot.itemID, slot.count, facts, slot.isBound)
 			if value and (not best or value > best.value) then
 				best = { bag = bag, bagSlot = slotIndex, itemID = slot.itemID, link = slot.link, name = facts.name,
-					icon = slot.icon, count = slot.count or 1, value = value, family = ItemFamily(slot.itemID) }
+					icon = slot.icon, count = slot.count or 1, value = value, family = ns.Compat.ItemFamily(slot.itemID) }
 			end
 		end
 	end

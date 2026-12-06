@@ -618,33 +618,6 @@ function QuestData.StaticQuest(questID)
 	return facts or nil
 end
 
-local function IsCompleted(questID)
-	local Q = C_QuestLog
-	if type(Q) == "table" and type(Q.IsQuestFlaggedCompleted) == "function" then
-		local ok, done = pcall(Q.IsQuestFlaggedCompleted, questID)
-		return ok and ns.Known(done) == true
-	end
-	return false
-end
-
-local function IsActive(questID)
-	local Q = C_QuestLog
-	if type(Q) == "table" and type(Q.GetLogIndexForQuestID) == "function" then
-		local ok, i = pcall(Q.GetLogIndexForQuestID, questID)
-		return ok and Number(i) ~= nil
-	end
-	return false
-end
-
-local function ClientRepeatable(questID)
-	local Q = C_QuestLog
-	if type(Q) == "table" and type(Q.IsRepeatableQuest) == "function" then
-		local ok, r = pcall(Q.IsRepeatableQuest, questID)
-		return ok and ns.Known(r) == true
-	end
-	return false
-end
-
 -- Everything the engine needs about one quest, static and live, or nil when QuestieDB does not
 -- know it (the engine then reads it as NO_DATA, but active and completed still come from the
 -- client).
@@ -653,18 +626,17 @@ function QuestData.Quest(questID)
 	local q = {
 		questID = questID,
 		inDB = static ~= nil,
-		completed = IsCompleted(questID),
-		active = IsActive(questID),
-		clientRepeatable = ClientRepeatable(questID),
+		completed = ns.Compat.QuestCompleted(questID),
+		active = ns.Compat.QuestActive(questID),
+		clientRepeatable = ns.Compat.QuestRepeatable(questID),
 	}
 	if static then
 		for k, v in pairs(static) do
 			q[k] = v
 		end
 	end
-	if not q.name and type(C_QuestLog) == "table" and type(C_QuestLog.GetTitleForQuestID) == "function" then
-		local ok, title = pcall(C_QuestLog.GetTitleForQuestID, questID)
-		q.name = ok and String(title) or nil
+	if not q.name then
+		q.name = ns.Compat.QuestTitle(questID)
 	end
 	if not q.name and ns.Learn then
 		q.name = ns.Learn.QuestName(questID)

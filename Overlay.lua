@@ -82,22 +82,13 @@ end
 
 -- ----------------------------------------------------------------- the game's bags
 
-local function ItemAt(bag, slot)
-	local C = C_Container
-	if type(C) ~= "table" or type(C.GetContainerItemID) ~= "function" or not bag or not slot then
-		return nil
-	end
-	local ok, id = pcall(C.GetContainerItemID, bag, slot)
-	return ok and ns.Number(id) or nil
-end
-
 local function PaintBlizzardButton(frame, button)
 	if not button or not button.IsShown or not button:IsShown() then
 		return
 	end
 	local bag = button.bagID or (button.GetBagID and button:GetBagID()) or (frame.GetID and frame:GetID())
 	local slot = button.GetID and button:GetID()
-	Paint(TextureOn(button), ItemAt(bag, slot))
+	Paint(TextureOn(button), ns.Compat.ItemIDAt(bag, slot))
 end
 
 local function PaintBlizzardFrame(frame)
@@ -150,7 +141,7 @@ local function HookEllesmere()
 	EUI.RegisterItemOverlayIcon("BagsNasty", function(button, data)
 		local itemID = data and type(data.info) == "table" and ns.Number(data.info.itemID) or nil
 		if not itemID and data and data.bag and data.slot and data.slot > 0 then
-			itemID = ItemAt(data.bag, data.slot)
+			itemID = ns.Compat.ItemIDAt(data.bag, data.slot)
 		end
 		Paint(TextureOn(button, button._textOverlay), itemID)
 	end)

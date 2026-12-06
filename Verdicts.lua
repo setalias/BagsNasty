@@ -23,30 +23,12 @@ local WHERE = { bags = "Bags", bank = "Bank", keyring = "Keyring" }
 
 local frame
 
-local function QualityHex(quality)
-	local C = C_Item
-	if type(quality) == "number" and type(C) == "table" and type(C.GetItemQualityColor) == "function" then
-		local ok, _, _, _, hex = pcall(C.GetItemQualityColor, quality)
-		if ok and type(hex) == "string" then
-			return "|c" .. hex
-		end
-	end
-	return "|cffffffff"
-end
-
 local function IconFor(e)
 	local first = e.group.stacks and e.group.stacks[1]
 	if first and first.icon then
 		return first.icon
 	end
-	local C = C_Item
-	if type(C) == "table" and type(C.GetItemIconByID) == "function" then
-		local ok, icon = pcall(C.GetItemIconByID, e.group.itemID)
-		if ok then
-			return icon
-		end
-	end
-	return "Interface\\Icons\\INV_Misc_QuestionMark"
+	return ns.Compat.ItemIcon(e.group.itemID)
 end
 
 -- The table's content, worked out without any frames (tested on its own):
@@ -318,7 +300,7 @@ local function NameText(item)
 	if item.marked then
 		extra = extra .. " |cff66d966(always keep)|r"
 	end
-	return QualityHex(item.quality) .. ns.EscapeText(item.name) .. "|r" .. extra
+	return ns.Compat.QualityCode(item.quality) .. ns.EscapeText(item.name) .. "|r" .. extra
 end
 
 local function Line(row, item)
