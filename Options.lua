@@ -140,6 +140,49 @@ function Page:Text(template, value)
 	})
 end
 
+-- Two lined-up columns: { { left, right }, ... }, gold on the left, wrapping text on the right.
+-- A false entry leaves a small gap between groups.
+function Page:Table(rows)
+	local cells = {}
+	for _, r in ipairs(rows) do
+		if r then
+			local key = self.content:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+			key:SetJustifyH("LEFT")
+			key:SetText(r[1])
+			local text = self.content:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+			text:SetJustifyH("LEFT")
+			text:SetText(r[2])
+			cells[#cells + 1] = { key = key, text = text }
+		else
+			cells[#cells + 1] = false
+		end
+	end
+	self:Add({
+		place = function(y)
+			local keyW = 0
+			for _, c in ipairs(cells) do
+				if c then
+					keyW = math.max(keyW, c.key:GetStringWidth() or 0)
+				end
+			end
+			keyW = math.ceil(keyW) + 16
+			for _, c in ipairs(cells) do
+				if c then
+					c.text:SetWidth(WIDE - keyW)
+					c.key:ClearAllPoints()
+					c.key:SetPoint("TOPLEFT", X0, y)
+					c.text:ClearAllPoints()
+					c.text:SetPoint("TOPLEFT", X0 + keyW, y)
+					y = y - math.max(c.key:GetStringHeight(), c.text:GetStringHeight()) - 3
+				else
+					y = y - 8
+				end
+			end
+			return y - 8
+		end,
+	})
+end
+
 -- A section heading.
 function Page:Header(label)
 	local fs = self.content:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
@@ -698,21 +741,25 @@ end
 -- Every slash command, for reference.
 local function AddCommands(page)
 	page:Header("Commands")
-	page:Text("GameFontHighlight",
-		"/bn    Summary of your bags, quest log and verdicts\n"
-		.. "/bn options    Open this panel\n"
-		.. "/bn list    The verdict list\n"
-		.. "/bn export    Every verdict, then your bags, bank and quests, as text you can copy\n"
-		.. "/bn way    Waypoint for the last item you hovered (for macros)\n"
-		.. "/bn keep    Always keep the last item you hovered (again to undo)\n"
-		.. "/bn report    A short report on the last item you hovered, for a bug report\n"
-		.. "/bn welcome    The welcome tour again\n"
-		.. "/bn pack on|off    Pack Yer Bags: offer a swap when bags are full while looting\n"
-		.. "/bn tooltip on|off    Verdict lines on item tooltips\n"
-		.. "/bn spec 1 resto    Name a spec slot\n"
-		.. "/bn minimap    Show or hide the minimap button\n"
-		.. "/bn diag    What the game and your other addons report, for bug reports\n"
-		.. "/bn help    All commands in chat")
+	page:Table({
+		{ "/bn", "Summary of your bags, quest log and verdicts" },
+		{ "/bn list", "The verdict list" },
+		{ "/bn options", "Open this panel" },
+		false,
+		{ "/bn way", "Waypoint for the last item you hovered (for macros)" },
+		{ "/bn keep", "Always keep the last item you hovered (again to undo)" },
+		{ "/bn report", "A short report on the last item you hovered, for a bug report" },
+		false,
+		{ "/bn pack on|off", "Pack Yer Bags: offer a swap when bags are full while looting" },
+		{ "/bn tooltip on|off", "Verdict lines on item tooltips" },
+		{ "/bn minimap", "Show or hide the minimap button" },
+		{ "/bn spec 1 resto", "Name a spec slot" },
+		false,
+		{ "/bn export", "Every verdict, then your bags, bank and quests, as text you can copy" },
+		{ "/bn diag", "What the game and your other addons report, for bug reports" },
+		{ "/bn welcome", "The welcome tour again" },
+		{ "/bn help", "All commands in chat" },
+	})
 end
 
 -- What BagsNasty can see right now (Options.StatusLines).
