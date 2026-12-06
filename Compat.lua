@@ -49,6 +49,16 @@ local function Try(name, fn, ...)
 	return unpack(results, 2, table.maxn(results))
 end
 
+-- Calls fn(...) under pcall: its first result, or nil when fn is missing or fails. For quick
+-- yes/no lookups that /bn diag does not need to track.
+local function Ask(fn, ...)
+	if type(fn) ~= "function" then
+		return nil
+	end
+	local ok, value = pcall(fn, ...)
+	return ok and Known(value) or nil
+end
+
 -- -------------------------------------------------------------------- bags
 
 -- Bag ids the character carries: the backpack (0), the equipped bags and, where the client has
@@ -247,6 +257,36 @@ end
 
 -- -------------------------------------------------------------------- items
 
+-- The item ID in a bag slot, or nil for an empty slot.
+function Compat.ItemIDAt(bag, slot)
+	if not bag or not slot then
+		return nil
+	end
+	return Number(Ask(Fn("C_Container", "GetContainerItemID"), bag, slot))
+end
+
+-- An item's icon, or the question mark icon when the client does not say.
+function Compat.ItemIcon(itemID)
+	return Ask(Fn("C_Item", "GetItemIconByID"), itemID) or "Interface\\Icons\\INV_Misc_QuestionMark"
+end
+
+-- The bag family bits of an item (which special bags take it), 0 when unknown.
+function Compat.ItemFamily(itemID)
+	return Number(Ask(Fn("C_Item", "GetItemFamily"), itemID)) or 0
+end
+
+-- "|cffrrggbb" for an item quality, white when unknown.
+function Compat.QualityCode(quality)
+	local fn = Fn("C_Item", "GetItemQualityColor")
+	if type(quality) == "number" and fn then
+		local ok, _, _, _, hex = pcall(fn, quality)
+		if ok and type(hex) == "string" then
+			return "|c" .. hex
+		end
+	end
+	return "|cffffffff"
+end
+
 -- Static facts about an item, or nil when the client has not loaded it yet. A nil answer also
 -- asks the client to load it; GET_ITEM_INFO_RECEIVED follows.
 -- { name, quality, itemLevel, reqLevel, typeName, subtypeName, maxStack, equipLoc,
@@ -299,6 +339,26 @@ function Compat.RequestItem(item)
 end
 
 -- -------------------------------------------------------------------- quests
+
+-- True when the character has turned the quest in.
+function Compat.QuestCompleted(questID)
+	return Ask(Fn("C_QuestLog", "IsQuestFlaggedCompleted"), questID) == true
+end
+
+-- True when the quest is in the quest log.
+function Compat.QuestActive(questID)
+	return Number(Ask(Fn("C_QuestLog", "GetLogIndexForQuestID"), questID)) ~= nil
+end
+
+-- True when the client calls the quest repeatable.
+function Compat.QuestRepeatable(questID)
+	return Ask(Fn("C_QuestLog", "IsRepeatableQuest"), questID) == true
+end
+
+-- A quest's title as the client knows it, or nil.
+function Compat.QuestTitle(questID)
+	return String(Ask(Fn("C_QuestLog", "GetTitleForQuestID"), questID))
+end
 
 -- "Name: 3/8" (classic wording) or "3/8 Name" (modern wording). Returns name, have, need, or nil
 -- for objectives that are not counted (kill or event text without a count still returns nil).

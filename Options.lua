@@ -503,10 +503,7 @@ function Page:ItemList(opts)
 				local r = Row(i)
 				r.itemID = id
 				r.name:SetText(ns.EscapeText(opts.name(id, map[id])))
-				local C = C_Item
-				local icon = type(C) == "table" and type(C.GetItemIconByID) == "function"
-					and select(2, pcall(C.GetItemIconByID, id))
-				r.icon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+				r.icon:SetTexture(ns.Compat.ItemIcon(id))
 				r.was:SetText(opts.note and opts.note(map[id]) or "")
 			end
 			for i = #ids + 1, #rows do
