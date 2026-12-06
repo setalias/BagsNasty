@@ -1119,6 +1119,13 @@ test("a retired quest item (objective removed by Blizzard) reads Sell", function
 	local v = Verdict(ns, 10450)
 	eq(v.action, "VENDOR")
 	eq(ns.Assess.Explain(v).why, "No quest uses it anymore.\nSell to vendor.")
+	Mock.Put(state, 0, 2, 527, 1, { name = "Deprecated Gnoll War Beads", quality = 1, sellPrice = 0, classID = 12 },
+		{ bound = true })
+	ns.ScanNow("test")
+	Mock.RunTimers()
+	v = Verdict(ns, 527)
+	eq(v.action, "DISCARD", "a placeholder with no price")
+	eq(ns.Assess.Explain(v).why, "No quest uses it anymore.\nThrow away.")
 end)
 
 test("a quest item QuestieDB does not know keeps when it does something", function()
