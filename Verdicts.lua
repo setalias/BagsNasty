@@ -59,7 +59,8 @@ end
 -- The table's content, worked out without any frames (tested on its own):
 -- { counts = "...", note, sections = { { action, label, color,
 --   rows = { { itemID, name, count, where, why, icon, quality } } } } }
-function Verdicts.Build(snapshot)
+-- carriedOnly: leave out bank items (the list at a vendor shows only what you carry).
+function Verdicts.Build(snapshot, carriedOnly)
 	local a = snapshot and snapshot.assessment
 	local out = { sections = {} }
 	if not a then
@@ -67,7 +68,10 @@ function Verdicts.Build(snapshot)
 		return out
 	end
 	local byAction = {}
-	for _, e in ipairs(a.entries) do
+	local function Shown(e)
+		return not (carriedOnly and e.location == "bank")
+	end
+	local function Add(e)
 		local list = byAction[e.result.action] or {}
 		byAction[e.result.action] = list
 		local info = ns.Assess.Explain(e.result, snapshot, true)
@@ -84,6 +88,11 @@ function Verdicts.Build(snapshot)
 			sellPrice = e.group.item and e.group.item.sellPrice,
 		}
 	end
+	for _, e in ipairs(a.entries) do
+		if Shown(e) then
+			Add(e)
+		end
+	end
 	local parts = {}
 	for _, action in ipairs(Verdicts.ORDER) do
 		local rows = byAction[action]
@@ -97,9 +106,15 @@ function Verdicts.Build(snapshot)
 			parts[#parts + 1] = ("%s%d %s|r"):format(Hex(color), #rows, label)
 		end
 	end
-	if #(a.unplaced or {}) > 0 then
+	local unplaced = {}
+	for _, e in ipairs(a.unplaced or {}) do
+		if Shown(e) then
+			unplaced[#unplaced + 1] = e
+		end
+	end
+	if #unplaced > 0 then
 		local rows = {}
-		for _, e in ipairs(a.unplaced) do
+		for _, e in ipairs(unplaced) do
 			rows[#rows + 1] = {
 				itemID = e.group.itemID,
 				name = ItemName(e.group),
@@ -119,7 +134,7 @@ function Verdicts.Build(snapshot)
 		parts[#parts + 1] = ("|cff999999%d no verdict yet|r"):format(#rows)
 	end
 	out.counts = #parts > 0 and table.concat(parts, "    ") or "No quest items or junk found."
-	out.payoff = ns.Assess.PayoffText(snapshot)
+	out.payoff = ns.Assess.PayoffText(snapshot, carriedOnly)
 	out.sellable = 0
 	for _, e in ipairs(a.entries) do
 		if e.result.action == "VENDOR" and e.location ~= "bank" then
@@ -460,7 +475,7 @@ end
 
 -- Fills the window from a snapshot, without scanning again.
 local function Fill(snap, keepPlace)
-	local data = Verdicts.Build(snap)
+	local data = Verdicts.Build(snap, Verdicts.merchantOpen)
 	frame.data = data
 	frame.counts:SetText(data.empty or data.counts)
 	local payoff = data.payoff and (data.payoff:sub(1, 1):upper() .. data.payoff:sub(2))
@@ -501,7 +516,7 @@ function Verdicts.OnMerchantShow()
 		return
 	end
 	local snap = ns.ScanNow("vendor") or ns.snapshot
-	local data = snap and Verdicts.Build(snap)
+	local data = snap and Verdicts.Build(snap, true)
 	if not data or (data.sellable or 0) == 0 then
 		return
 	end
