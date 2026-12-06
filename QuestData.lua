@@ -337,6 +337,17 @@ function QuestData.RewardOf(itemID)
 	return nil
 end
 
+-- True when QuestieDB lists a vendor that sells the item (ItemDB.vendors): anyone can buy more,
+-- so a quest that uses it (bait for a fishing quest) does not make it a quest item.
+function QuestData.SoldByVendor(itemID)
+	if type(ItemDB) ~= "table" or not QuestData.Provider() then
+		return false
+	end
+	local ok, v = pcall(ItemDB.GetAll, itemID, { "vendors" })
+	local vendors = ok and type(v) == "table" and v[1]
+	return type(vendors) == "table" and next(vendors) ~= nil
+end
+
 -- What a summoning item calls up, from BagsNasty's own list: { npc, drops } or nil.
 function QuestData.Summon(itemID)
 	local data = ns.ItemData

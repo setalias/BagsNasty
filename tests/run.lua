@@ -1178,6 +1178,23 @@ test("a hand-checked item to sell says so with the vendor line", function()
 	eq(ns.Assess.Explain(v).why, "Twilight's Hammer newsletter to read. No quest uses it.\nSell to vendor.")
 end)
 
+test("fishing bait is never a quest item, even when another faction's quest uses it", function()
+	local state = QuestWorld()
+	state.questieData.quests[1030] = { name = "Fishin' Time", questLevel = 10, requiredRaces = 1,
+		objectives = { nil, nil, { { 6530 }, { 6531 } } } }
+	state.questieData.items = state.questieData.items or {}
+	state.questieData.items[6530] = { vendors = { 1234 } }
+	Mock.Put(state, 0, 1, 6530, 20, { name = "Nightcrawlers", quality = 1, sellPrice = 1, classID = 0,
+		subclassID = 8, maxStack = 20, use = "When applied to your fishing pole, increases fishing skill by 50." },
+		{ bound = false })
+	-- Bait no vendor sells and no tooltip says so: still everyday when the use text names fishing.
+	Mock.Put(state, 0, 2, 6531, 5, { name = "Odd Lure", quality = 1, sellPrice = 1, classID = 0,
+		subclassID = 8, maxStack = 20, use = "Attach to your fishing pole." }, { bound = false })
+	local ns = Mock.Login(state)
+	eq(Verdict(ns, 6530), nil, "no verdict for bait")
+	eq(Verdict(ns, 6531), nil, "no verdict for a lure")
+end)
+
 test("Belamoore's Research Journal is a book to read, not an unknown quest item", function()
 	local state = QuestWorld()
 	Mock.Put(state, 0, 1, 3711, 1, { name = "Belamoore's Research Journal", quality = 1, sellPrice = 0, classID = 12 },
