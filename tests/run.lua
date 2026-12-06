@@ -2382,8 +2382,11 @@ test("Pack Yer Bags offers the three cheapest junk items worth less than the loo
 	eq(ChoiceIDs(ns), "802,804,803", "cheapest three")
 	eq(ns.Pack.state.selected, 1, "cheapest preselected")
 	eq(ns.Pack.state.loot.value, 300)
-	has(_G.BagsNastyPackYerBags.note.text, "Deletes |cffffffff|Hitem:802")
-	has(_G.BagsNastyPackYerBags.note.text, "<->  Picks up |cff9d9d9d|Hitem:900")
+	local swap = _G.BagsNastyPackYerBags.swap
+	eq(rawget(swap, "pick").itemID, 802, "the swap line shows the picked bag item")
+	eq(rawget(swap, "loot").itemID, 900, "and the loot")
+	has(rawget(swap["in"].value, "text"), "3", "loot value under its icon")
+	eq(rawget(_G.BagsNastyPackYerBags.note, "text"), "", "no text line when an item is picked")
 end)
 
 test("Pack Yer Bags never offers gear, gems, locked, always-keep or trade goods (unless turned on)", function()
@@ -2584,7 +2587,7 @@ test("Settings: checkboxes and the Pack Yer Bags window size slider", function()
 	ns.Pack.Preview()
 	ok(ns.Pack.IsShown(), "preview open")
 	eq(ns.Pack.state.loot.itemID, 801, "most valuable item stands in for the loot")
-	has(_G.BagsNastyPackYerBags.note.text, "Preview")
+	has(_G.BagsNastyPackYerBags.warn.text, "Preview")
 	ns.Pack.state.selected = 1
 	ns.Pack.Confirm()
 	eq(#Mock.deleted, 0, "preview never deletes")
@@ -2831,7 +2834,7 @@ test("Pack Yer Bags: bags full outside looting offers to free a slot; nothing is
 	eq(ns.Pack.state.selected, 1, "cheapest picked")
 	local f = _G.BagsNastyPackYerBags
 	eq(f.ok.text, "Delete")
-	has(f.note.text, "to free a slot")
+	eq(rawget(f.swap["in"].value, "text"), "Free slot", "swap line ends in a free slot")
 	ns.Pack.Confirm()
 	eq(#Mock.deleted, 1, "deleted")
 	Mock.Fire("BAG_UPDATE_DELAYED")

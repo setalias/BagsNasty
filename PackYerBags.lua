@@ -583,7 +583,7 @@ local frame
 local state = { loot = nil, choices = {}, selected = nil, pending = nil }
 Pack.state = state -- for tests
 
-local Render -- forward
+local Render, SwapLine -- forward
 
 -- The window's size as a scale, 0.5 to 1.5 (the Settings slider or the corner grip).
 function Pack.Scale()
@@ -695,6 +695,8 @@ end
 local PAD, WIDTH = 8, 330
 local ROW_W, ROW_H = WIDTH - PAD * 2, 30
 local ROWS_TOP = 50 -- below the loot row and its divider
+local HEIGHT = 240
+local SWAP_ICON = 22
 
 -- Icon, name (left) and value (right) on one line; used for the loot and for each choice.
 local function ItemLine(parent, size)
@@ -776,12 +778,90 @@ local function ChoiceRow(i)
 	return row
 end
 
--- Creates the window: the loot line, the choice rows, the note and the Delete & Loot and Cancel
--- buttons. Movable, remembers where it was.
+-- One side of the swap line: an icon with its value under it. Hover shows the item.
+local function SwapSide(parent, anchor, x)
+	local side = CreateFrame("Button", nil, parent)
+	side:SetSize(SWAP_ICON, SWAP_ICON)
+	side:SetPoint(anchor, parent, "TOP", x, 0)
+	side.icon = side:CreateTexture(nil, "ARTWORK")
+	side.icon:SetAllPoints()
+	side.value = side:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	side.value:SetPoint("TOP", side, "BOTTOM", 0, -2)
+	side:SetScript("OnEnter", function(self)
+		if self.ShowItem then
+			GameTooltip:SetOwner(self, "ANCHOR_TOP")
+			self.ShowItem()
+			GameTooltip:Show()
+		end
+	end)
+	side:SetScript("OnLeave", function()
+		GameTooltip:Hide()
+	end)
+	return side
+end
+
+-- What Delete & Loot will do, as pictures: the bag item (tinted red, with a red X) on the left,
+-- an arrow, the loot on the right, each with its value under it. Freeing a slot shows an empty
+-- bag slot on the right instead.
+function SwapLine(parent)
+	local swap = CreateFrame("Frame", nil, parent)
+	swap:SetSize(ROW_W, SWAP_ICON + 16)
+	swap:SetPoint("BOTTOM", 0, 36)
+	swap.out = SwapSide(swap, "TOPRIGHT", -20)
+	swap.out.icon:SetDesaturated(true)
+	swap.out.icon:SetVertexColor(1, 0.45, 0.45)
+	local x = swap.out:CreateTexture(nil, "OVERLAY")
+	x:SetTexture(ns.MEDIA .. "trash")
+	x:SetSize(12, 12)
+	x:SetPoint("BOTTOMRIGHT", 3, -3)
+	swap.out.value:SetTextColor(1, 0.4, 0.4)
+	swap["in"] = SwapSide(swap, "TOPLEFT", 20)
+	swap["in"].value:SetTextColor(0.45, 0.9, 0.45)
+	local arrow = swap:CreateTexture(nil, "ARTWORK")
+	arrow:SetTexture(ns.MEDIA .. "arrow")
+	arrow:SetSize(20, 20)
+	arrow:SetPoint("TOP", 0, -1)
+	arrow:SetVertexColor(1, 0.82, 0)
+	swap.arrow = arrow
+	swap:Hide()
+	return swap
+end
+
+-- Fills the swap line for the picked bag item and the loot (or a free slot).
+local function ShowSwap(pick, loot, room)
+	local swap = frame.swap
+	swap.out.icon:SetTexture(pick.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+	swap.out.value:SetText(Worth(pick))
+	swap.out.ShowItem = function()
+		GameTooltip:SetBagItem(pick.bag, pick.slot)
+		GameTooltip:AddLine("Deleted", 1, 0.4, 0.4)
+	end
+	local gain = swap["in"]
+	if room then
+		gain.icon:SetTexture("Interface\\PaperDoll\\UI-Backpack-EmptySlot")
+		gain.value:SetText("Free slot")
+		gain.ShowItem = nil
+	else
+		gain.icon:SetTexture(loot.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+		gain.value:SetText(Worth(loot))
+		gain.ShowItem = function()
+			if loot.slot then
+				GameTooltip:SetLootItem(loot.slot)
+			else
+				GameTooltip:SetBagItem(loot.bag, loot.bagSlot)
+			end
+		end
+	end
+	swap.pick, swap.loot = pick, loot -- for tests
+	swap:Show()
+end
+
+-- Creates the window: the loot line, the choice rows, the swap line and the Delete & Loot and
+-- Cancel buttons. Movable, remembers where it was.
 local function BuildFrame()
 	local NAME = "BagsNastyPackYerBags"
 	frame = CreateFrame("Frame", NAME, UIParent, "BackdropTemplate")
-	frame:SetSize(WIDTH, 214)
+	frame:SetSize(WIDTH, HEIGHT)
 	if frame.SetBackdrop then
 		frame:SetBackdrop({
 			bgFile = "Interface\\Buttons\\WHITE8X8",
@@ -860,18 +940,20 @@ local function BuildFrame()
 
 	-- A warning when everything on offer is worth more than the loot.
 	local warn = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-	warn:SetPoint("BOTTOMLEFT", PAD, 54)
+	warn:SetPoint("BOTTOMLEFT", PAD, 78)
 	warn:SetPoint("RIGHT", -PAD, 0)
 	warn:SetJustifyH("CENTER")
 	warn:SetTextColor(1, 0.4, 0.4)
 	frame.warn = warn
 
+	-- A hint where the swap shows when nothing is picked yet.
 	local note = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-	note:SetPoint("BOTTOMLEFT", PAD, 36)
+	note:SetPoint("BOTTOMLEFT", PAD, 50)
 	note:SetPoint("RIGHT", -PAD, 0)
 	note:SetJustifyH("CENTER")
 	note:SetWordWrap(false)
 	frame.note = note
+	frame.swap = SwapLine(frame)
 
 	local ok = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
 	ok:SetSize(120, 22)
@@ -950,17 +1032,18 @@ Render = function()
 		frame.warn:SetText("")
 	end
 	local pick = state.selected and state.choices[state.selected]
+	frame.note:SetText(not pick and n > 0 and "Click an item to pick it." or "")
+	if pick then
+		ShowSwap(pick, loot, room)
+	else
+		frame.swap:Hide()
+	end
 	if state.preview then
-		frame.note:SetText("Preview: nothing is deleted. Close it with Cancel.")
+		frame.warn:SetText("|cffaaaaaaPreview: nothing is deleted. Close it with Cancel.|r")
 		frame.ok:Disable()
-	elseif pick and room then
-		frame.note:SetText(("Deletes %s to free a slot"):format(Label(pick)))
-		frame.ok:Enable()
 	elseif pick then
-		frame.note:SetText(("Deletes %s  <->  Picks up %s"):format(Label(pick), Label(loot)))
 		frame.ok:Enable()
 	else
-		frame.note:SetText(n > 0 and "Click an item to pick it." or "")
 		frame.ok:Disable()
 	end
 end
@@ -1106,7 +1189,7 @@ local function Fail(message)
 	ns.Log(("%s: %s"):format(Pack.NAME, message))
 	if Pack.IsShown() and state.loot then
 		Render()
-		frame.note:SetText("|cffff6060" .. message:gsub("^%l", string.upper) .. "|r")
+		frame.warn:SetText("|cffff6060" .. message:gsub("^%l", string.upper) .. "|r")
 	end
 end
 
