@@ -6,6 +6,9 @@
 -- item frame hook). Each hook is guarded: a missing or changed addon is simply skipped.
 -- Each painted button is remembered with its item, so a new scan repaints the icons without
 -- asking the bag addon to redraw.
+-- When something else already puts a junk coin on the slot (the game's own coin, Scrap, the
+-- EllesmereUI Bags Junk Marker, Baganator's junk plugins), our coin stays off: one coin is enough.
+-- Our red X and turn-in "?" still show, since they say something else.
 
 local _, ns = ...
 
@@ -22,6 +25,8 @@ local SIZE = 12
 
 -- texture -> itemID it was last painted for (weak keys: buttons can go away).
 local painted = setmetatable({}, { __mode = "k" })
+-- texture -> true when another addon puts its own junk coin on that slot.
+local coinElsewhere = setmetatable({}, { __mode = "k" })
 -- button -> our texture.
 local textures = setmetatable({}, { __mode = "k" })
 
@@ -54,10 +59,15 @@ function Overlay.TextureFor(itemID)
 end
 
 -- Shows or hides a slot's icon for the item in it, and remembers the pair for Refresh.
+-- otherCoin: another addon already shows a junk coin there, so ours stays off.
 -- Returns true when an icon shows.
-local function Paint(texture, itemID)
+local function Paint(texture, itemID, otherCoin)
 	painted[texture] = itemID or false
+	coinElsewhere[texture] = otherCoin or nil
 	local path = Overlay.TextureFor(itemID)
+	if path == Overlay.TEXTURES.VENDOR and otherCoin then
+		path = nil
+	end
 	if path then
 		texture:SetTexture(path)
 		texture:Show()
@@ -88,8 +98,50 @@ end
 -- Every known icon again, for the items they were painted for (after a scan or a mark).
 function Overlay.Refresh()
 	for texture, itemID in pairs(painted) do
-		Paint(texture, itemID or nil)
+		Paint(texture, itemID or nil, coinElsewhere[texture])
 	end
+end
+
+-- ----------------------------------------------------------------- other junk coins
+
+-- True when the game's own junk coin shows on a bag button (the item button template has one;
+-- Bagnon and Combuctor buttons too).
+local function GameCoin(button)
+	local icon = type(button) == "table" and button.JunkIcon
+	return type(icon) == "table" and type(icon.IsShown) == "function" and icon:IsShown() == true
+end
+
+-- True when Scrap puts its coin on this slot of the game's bags (its icons setting is on and it
+-- calls the item junk). Scrap draws on the game's bags only, and not with Bagnon installed.
+local function ScrapCoin(itemID, bag, slot)
+	local scrap = _G.Scrap
+	if not itemID or type(scrap) ~= "table" or type(scrap.IsJunk) ~= "function" or _G.Bagnon or _G.Bagnonium then
+		return false
+	end
+	if type(scrap.sets) ~= "table" or not scrap.sets.icons then
+		return false
+	end
+	local ok, junk = pcall(scrap.IsJunk, scrap, itemID, bag, slot)
+	return ok and junk and true or false
+end
+
+-- True when EllesmereUI Bags puts its Junk Marker coin on the item (marker on, the item is junk
+-- to it, and Show Coin Icon or its mark mode is on).
+local function EllesmereCoin(itemID, quality)
+	local cm = _G.EUI_CategoryManager
+	if not itemID or type(cm) ~= "table" or type(cm.IsJunk) ~= "function" then
+		return false
+	end
+	local ok, junk = pcall(cm.IsJunk, cm, itemID, quality or 1)
+	if not ok or not junk then
+		return false
+	end
+	local eui = _G.EllesmereUI
+	local db = type(eui) == "table" and eui._bagsDB
+	local profile = type(db) == "table" and db.profile
+	local bags = _G.EUI_Bags
+	return (type(profile) == "table" and profile.bagShowJunkCoin == true)
+		or (type(bags) == "table" and bags._junkMode and true) or false
 end
 
 -- ----------------------------------------------------------------- the game's bags
@@ -101,7 +153,8 @@ local function PaintBlizzardButton(frame, button)
 	end
 	local bag = button.bagID or (button.GetBagID and button:GetBagID()) or (frame.GetID and frame:GetID())
 	local slot = button.GetID and button:GetID()
-	Paint(TextureOn(button), ns.Compat.ItemIDAt(bag, slot))
+	local itemID = ns.Compat.ItemIDAt(bag, slot)
+	Paint(TextureOn(button), itemID, GameCoin(button) or ScrapCoin(itemID, bag, slot))
 end
 
 -- Paints every slot of one of the game's bag windows.
@@ -158,7 +211,8 @@ local function HookEllesmere()
 		if not itemID and data and data.bag and data.slot and data.slot > 0 then
 			itemID = ns.Compat.ItemIDAt(data.bag, data.slot)
 		end
-		Paint(TextureOn(button, button._textOverlay), itemID)
+		local quality = data and type(data.info) == "table" and ns.Number(data.info.quality) or nil
+		Paint(TextureOn(button, button._textOverlay), itemID, EllesmereCoin(itemID, quality))
 	end)
 	return true
 end
@@ -177,7 +231,9 @@ local function HookBaganator()
 		if not itemID and details and type(details.itemLink) == "string" then
 			itemID = tonumber(details.itemLink:match("item:(%d+)"))
 		end
-		return Paint(texture, itemID)
+		-- isJunk: one of Baganator's junk plugins (Scrap, Peddler...) calls it junk, and its own
+		-- junk corner coin shows it.
+		return Paint(texture, itemID, details and details.isJunk == true)
 	end, function(button)
 		local texture = button:CreateTexture(nil, "OVERLAY")
 		texture:SetSize(SIZE, SIZE)
@@ -202,7 +258,7 @@ local function HookBagBrother()
 		if type(Item) == "table" and type(Item.UpdateBorder) == "function" then
 			hooksecurefunc(Item, "UpdateBorder", function(button)
 				local info = type(button) == "table" and button.info
-				Paint(TextureOn(button), type(info) == "table" and ns.Number(info.itemID) or nil)
+				Paint(TextureOn(button), type(info) == "table" and ns.Number(info.itemID) or nil, GameCoin(button))
 			end)
 			hooked = true
 		end
@@ -232,7 +288,7 @@ local function HookBetterBags()
 	events:RegisterMessage("item/Updated", function(_, item, decoration)
 		local button = decoration or (type(item) == "table" and item.button)
 		if button then
-			Paint(TextureOn(button), ItemOf(item))
+			Paint(TextureOn(button), ItemOf(item), GameCoin(button))
 		end
 	end)
 	events:RegisterMessage("item/Clearing", function(_, item, decoration)

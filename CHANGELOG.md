@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- The Sell coin no longer doubles up on bag slots when the game or another addon (Scrap, EllesmereUI Bags' Junk Marker, Baganator's junk plugins) already shows a junk coin there. The red X and turn-in "?" still show.
+
 ## 2.2.0
 
 ### Fixed
