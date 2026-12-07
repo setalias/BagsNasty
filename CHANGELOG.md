@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added
+- PackYerBags "Darkmoon Faire turn-ins" setting (off by default): turn it on to let paws, tails, plumes and crafted ticket goods be offered. Tickets, decks and cards are never offered.
+
+## 2.1.8
+
+Darkmoon Faire items, accounted for.
+
 ### Fixed
 - Darkmoon Faire items say so: paws, tails, plumes, bat eyes, scorpid blood, tickets, decks and cards read "Darkmoon Faire turn-in" with the NPC to hand them to. Crafted turn-ins (weightstones, grinding stones, armor kits, gizmos, widgets, fireworks) and the Dark Iron Ale Mug read Keep too.
 - Sayge's fortunes that start no quest read Throw away. The four that start "Your Fortune Awaits You..." read Keep, and the Darkmoon Faire Fortune reads Use.
