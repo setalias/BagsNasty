@@ -206,13 +206,34 @@ function ns.InitDB()
 	end
 	db.version = ns.DB_VERSION
 	for key, value in pairs(DEFAULTS) do
-		if db[key] == nil then
+		-- A value of the wrong type (a damaged file) goes back to the default. wayKey may be false.
+		if db[key] == nil or (type(db[key]) ~= type(value) and not (key == "wayKey" and db[key] == false)) then
 			db[key] = value
 		end
 	end
+	ns.CleanDB(db)
 	BagsNastyDB = db
 	ns.db = db
 	return db
+end
+
+-- Drops saved tables a damaged file left in the wrong shape, so they are rebuilt empty.
+function ns.CleanDB(db)
+	if type(db.chars) ~= "table" then
+		db.chars = nil
+	else
+		for key, record in pairs(db.chars) do
+			if type(record) ~= "table" then
+				db.chars[key] = nil
+			end
+		end
+	end
+	for _, key in ipairs({ "verdictsSize", "settingsSize" }) do
+		local size = db[key]
+		if size ~= nil and not (type(size) == "table" and tonumber(size[1]) and tonumber(size[2])) then
+			db[key] = nil
+		end
+	end
 end
 
 -- -------------------------------------------------------------------- per character
@@ -269,6 +290,21 @@ BagsNastyAPI = {
 	-- here instead of adding a second minimap button and window.
 	OpenSettings = function(key)
 		ns.Settings.Open(key)
+	end,
+	-- True when the last scan looked at this item (verdict or not) and no newer scan is waiting
+	-- (bag or quest change, combat, quest data still loading). PackYerBags never offers an item
+	-- while this is false.
+	Judged = function(itemID)
+		local a = ns.snapshot and ns.snapshot.assessment
+		local scan = ns.scanState
+		if not a or not a.seen or (scan and (scan.queued or scan.waitingForCombat)) then
+			return false
+		end
+		local quest = a.quest and a.quest.state
+		if quest == "idle" or quest == "building" then
+			return false
+		end
+		return a.seen[itemID] == true
 	end,
 }
 
@@ -333,6 +369,7 @@ function ns.ScanNow(reason)
 		return nil
 	end
 	scanState.queued = false
+	scanState.waitingForCombat = false
 	local snapshot = ns.Scanner.Build()
 	if ns.Assess then
 		local ok, err = pcall(ns.Assess.Run, snapshot)
@@ -347,6 +384,14 @@ function ns.ScanNow(reason)
 		snapshot.pendingItems
 	))
 	ns.Notify("SNAPSHOT_UPDATED", snapshot)
+	-- An open PackYerBags swap window (either copy) redoes its choices with the new verdicts.
+	local pyb = ns.PackYerBags()
+	if type(pyb) == "table" and type(pyb.OnVerdictsChanged) == "function" then
+		local ok, err = pcall(pyb.OnVerdictsChanged)
+		if not ok then
+			ns.Fault("PackYerBags: " .. tostring(err))
+		end
+	end
 	return snapshot
 end
 

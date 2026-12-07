@@ -443,25 +443,44 @@ function Verdicts.Sell(itemID, sellPrice, name)
 		ns.Log("Nothing to sell: the vendor closed or the verdict changed.")
 		return false
 	end
-	local i = 0
+	local i, sold, price = 0, 0, 0
+	local function Finish(stopped)
+		if sold > 0 then
+			ns.Log(("Sold %d %s for %s."):format(sold, ns.EscapeText(name or ("item " .. itemID)),
+				ns.Export.Money(price)))
+		end
+		if stopped then
+			ns.Log(("Stopped selling %s: its verdict changed."):format(ns.EscapeText(name or ("item " .. itemID))))
+		end
+		ns.ScanNow("sold")
+		if frame and frame:IsShown() then
+			Verdicts.Show(true)
+		end
+	end
 	local function Step()
+		if ns.scanState and ns.scanState.queued then
+			C_Timer.After(0.2, Step) -- something changed: wait for the new verdicts first
+			return
+		end
 		i = i + 1
 		local s = offer.slots[i]
-		if not s or not Verdicts.merchantOpen then
-			ns.ScanNow("sold")
-			if frame and frame:IsShown() then
-				Verdicts.Show(true)
-			end
+		if not s or not Verdicts.merchantOpen or ns.InCombat() then
+			Finish(false)
+			return
+		end
+		local result = ns.Assess.ForItem(itemID)
+		if not result or result.action ~= "VENDOR" or result.marked then
+			Finish(true) -- a quest wants it now, or the player marked it always keep
 			return
 		end
 		local now = ns.Compat.SlotItem(s.bag, s.slot)
 		if now and now.itemID == itemID then -- still there: nothing moved it meanwhile
-			pcall(use, s.bag, s.slot)
+			if pcall(use, s.bag, s.slot) then
+				sold, price = sold + s.count, price + s.count * sellPrice
+			end
 		end
 		C_Timer.After(0.2, Step)
 	end
-	ns.Log(("Sold %d %s for %s."):format(offer.count,
-		ns.EscapeText(name or ("item " .. itemID)), ns.Export.Money(offer.price)))
 	Step()
 	return true
 end

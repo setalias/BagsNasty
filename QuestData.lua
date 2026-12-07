@@ -243,11 +243,12 @@ QuestData.HAND_LINKS = {
 function QuestData.LinksFor(itemID, clientStartsQuest, depth, name, questClass)
 	local out = {}
 	local seen = {}
-	local function Add(questID, role)
+	-- byName: only a name ties the item to the quest (the engine never lets that free it).
+	local function Add(questID, role, byName)
 		questID = Number(questID)
 		if questID and questID ~= 0 and not seen[questID] then
 			seen[questID] = true
-			out[#out + 1] = { questID, role }
+			out[#out + 1] = { questID, role, byName = byName or nil }
 		end
 	end
 	for _, link in ipairs(index.byItem[itemID] or {}) do
@@ -266,7 +267,8 @@ function QuestData.LinksFor(itemID, clientStartsQuest, depth, name, questClass)
 	-- What the player's own quest log taught us (works without QuestieDB).
 	if ns.Learn then
 		for _, link in ipairs(ns.Learn.LinksFor(itemID)) do
-			Add(link[1], link[2])
+			-- "objective": an item in the bags had the name a quest log objective asked for.
+			Add(link[1], link[2], link[2] == "objective")
 		end
 	end
 	-- Our own list, only when nothing above knows the item: a piece used to make another item
@@ -275,21 +277,21 @@ function QuestData.LinksFor(itemID, clientStartsQuest, depth, name, questClass)
 	if product and (depth or 0) < 3 then
 		-- A piece of a summoning item (Sacred Mallet -> Mallet of Zul'Farrak) is a summoning item too.
 		for _, link in ipairs(QuestData.LinksFor(product, nil, (depth or 0) + 1)) do
-			Add(link[1], link[2] == "summons" and "summons" or "makes")
+			Add(link[1], link[2] == "summons" and "summons" or "makes", link.byName)
 		end
 	end
 	-- A summoning item follows the quests of what the summoned creature drops.
 	local summon = #out == 0 and QuestData.Summon(itemID)
 	if summon and summon.drops and (depth or 0) < 3 then
 		for _, link in ipairs(QuestData.LinksFor(summon.drops, nil, (depth or 0) + 1)) do
-			Add(link[1], "summons")
+			Add(link[1], "summons", link.byName)
 		end
 	end
 	-- Delivered in the same quest as an item QuestieDB does link (sealed supply crates).
 	local same = #out == 0 and ns.ItemData and ns.ItemData.sameAs and ns.ItemData.sameAs[itemID]
 	if same and (depth or 0) < 3 then
 		for _, link in ipairs(QuestData.LinksFor(same, nil, (depth or 0) + 1)) do
-			Add(link[1], link[2])
+			Add(link[1], link[2], link.byName)
 		end
 	end
 	-- Checked by hand: items QuestieDB does not link to the quest that uses them.
@@ -311,7 +313,7 @@ function QuestData.LinksFor(itemID, clientStartsQuest, depth, name, questClass)
 	end
 	if #out == 0 and name then
 		for _, questID in ipairs(QuestData.NamedBy(name, questClass)) do
-			Add(questID, "named")
+			Add(questID, "named", true)
 		end
 	end
 	return out
@@ -713,14 +715,30 @@ function QuestData.Quest(questID)
 	return q
 end
 
+-- A game object a quest is handed in at (a chest, a grave): { name, zoneID, spawns }, or false.
+local objectCache = {}
+local function TurninObject(objectID)
+	local hit = objectCache[objectID]
+	if hit == nil then
+		hit = false
+		if type(ObjectDB) == "table" and type(ObjectDB.GetAll) == "function" then
+			local ok, v = pcall(ObjectDB.GetAll, objectID, { "name", "zoneID", "spawns" })
+			if ok and type(v) == "table" and String(v[1]) then
+				hit = { name = String(v[1]), zoneID = Number(v[2]), spawns = v[3] }
+			end
+		end
+		objectCache[objectID] = hit
+	end
+	return hit
+end
+
 -- Who takes the quest in: { name, subName, zone, x, y } for the first NPC friendly to the
--- player's faction (or the first one listed), or nil.
+-- player's faction, else the first game object it is handed in at (a chest), or nil. Never an
+-- NPC of the other side.
 function QuestData.Turnin(questID, faction)
 	local q = QuestData.StaticQuest(questID)
-	local npcs = q and type(q.finishedBy) == "table" and q.finishedBy[1]
-	if type(npcs) ~= "table" or #npcs == 0 or type(NpcDB) ~= "table" then
-		return nil
-	end
+	local finishers = q and type(q.finishedBy) == "table" and q.finishedBy or {}
+	local npcs = type(finishers[1]) == "table" and type(NpcDB) == "table" and finishers[1] or {}
 	local side = faction == "Horde" and "H" or (faction == "Alliance" and "A" or nil)
 	local best
 	for _, npcID in ipairs(npcs) do
@@ -742,7 +760,14 @@ function QuestData.Turnin(questID, faction)
 				best = npc
 				break
 			end
-			best = best or npc
+		end
+	end
+	if not best then
+		for _, objectID in ipairs(type(finishers[2]) == "table" and finishers[2] or {}) do
+			best = TurninObject(objectID) or nil
+			if best then
+				break
+			end
 		end
 	end
 	if not best then
@@ -840,6 +865,23 @@ function QuestData.Context(snapshot)
 			return "Horde"
 		end
 		return nil
+	end
+	-- The race's name when a race mask lets exactly one race take the quest, else nil.
+	function ctx.RaceName(mask)
+		local masks = LibEnum("raceMaskById")
+		if type(mask) ~= "number" or not masks then
+			return nil
+		end
+		local only
+		for raceID, bit in pairs(masks) do
+			if Number(bit) and ns.Engine.HasBit(mask, bit) then
+				if only then
+					return nil
+				end
+				only = raceID
+			end
+		end
+		return only and ns.Compat.RaceName(only) or nil
 	end
 	function ctx.RaceMask()
 		local raceID = snapshot.character and snapshot.character.raceID

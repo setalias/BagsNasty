@@ -278,7 +278,7 @@ Engine.HAND = {
 	-- Words of the High Chief
 	[13158] = { "DISCARD", "A letter to read, mailed after Words of the High Chief. No quest uses it." },
 	[10664] = { "DISCARD", "Has no use. No quest uses it." }, -- A Note to Magus Rimtori
-	[7389] = { "DISCARD", "Its quest never made it into the game." }, -- Venture Co. Ledger
+	[7389] = { "REVIEW", "Forever's quest We've Been Robbed! asks for a Venture Co. Ledger." }, -- Venture Co. Ledger
 	[5389] = { "DISCARD", "Its quest never made it into the game." }, -- Corrupted Furbolg Totem
 	[7333] = { "DISCARD", "Its quest never made it into the game." }, -- Overseer's Whistle
 	[10818] = { "KEEP", "Summons the Avatar of Hakkar in the Sunken Temple. Not used up." }, -- Yeh'kinya's Scroll
@@ -319,6 +319,25 @@ local EVENT_SORTS = {
 	[-21] = true,
 }
 
+-- Holiday quests QuestieDB files under no holiday sort: Children's Week is under "Special" (-284),
+-- next to one-time Library quests, so the sort alone cannot say. [questID] = the holiday.
+Engine.SEASONAL_QUESTS = {
+	[171] = "Children's Week", -- A Warden of the Alliance
+	[172] = "Children's Week", -- Children's Week (Horde)
+	[558] = "Children's Week", -- Jaina's Autograph
+	[910] = "Children's Week", -- Down at the Docks
+	[911] = "Children's Week", -- Gateway to the Frontier
+	[915] = "Children's Week", -- You Scream, I Scream...
+	[925] = "Children's Week", -- Cairne's Hoofprint
+	[1468] = "Children's Week", -- Children's Week (Alliance)
+	[1479] = "Children's Week", -- The Bough of the Eternals
+	[1558] = "Children's Week", -- The Stonewrought Dam
+	[1687] = "Children's Week", -- Spooky Lighthouse
+	[1800] = "Children's Week", -- Lordaeron Throne Room
+	[4822] = "Children's Week", -- You Scream, I Scream...
+	[5502] = "Children's Week", -- A Warden of the Horde
+}
+
 local SPECIAL_REPEATABLE = 1
 local FLAG_DAILY, FLAG_WEEKLY, FLAG_MONTHLY = 4096, 32768, 65536
 
@@ -340,6 +359,46 @@ end
 -- A quest level QuestieDB really gives: it writes 0 for none and -1 for "your own level".
 local function Level(v)
 	return type(v) == "number" and v > 0 and v or nil
+end
+
+-- True when QuestieDB asks for something: a number other than 0, or a { id, value } pair whose id
+-- is (requiredSkill and requiredMinRep come as pairs).
+local function Required(v)
+	return Nonzero(v) or (type(v) == "table" and Nonzero(v[1]))
+end
+
+-- True when any of the quests is done.
+local function AnyCompleted(ctx, ids)
+	for _, id in ipairs(ids) do
+		if ctx.Quest(id).completed then
+			return true
+		end
+	end
+	return false
+end
+
+-- What stops the character taking a quest now: "level" (below its required level), "skill" or
+-- "rep" (a profession or reputation it asks for), "prereq" (an earlier quest not done), or nil when
+-- nothing known stands in the way.
+local function Unmet(q, ctx)
+	local level = ctx.character and ctx.character.level
+	if level and Level(q.requiredLevel) and level < q.requiredLevel then
+		return "level"
+	elseif Required(q.requiredSkill) then
+		return "skill"
+	elseif Required(q.requiredMinRep) then
+		return "rep"
+	end
+	for _, p in ipairs(type(q.preQuestGroup) == "table" and q.preQuestGroup or {}) do
+		if not ctx.Quest(p).completed then
+			return "prereq"
+		end
+	end
+	local single = type(q.preQuestSingle) == "table" and q.preQuestSingle or {}
+	if #single > 0 and not AnyCompleted(ctx, single) then
+		return "prereq"
+	end
+	return nil
 end
 
 -- How many levels below you a quest stays green before it turns grey, by the classic rules
@@ -365,8 +424,9 @@ end
 -- -------------------------------------------------------------------- quest state
 
 -- The state of one quest for this character (see the list at the top of the file).
--- Returns state, why: why is set for NOT_FOR_YOU ("Alliance", "Horde", "race", "class") and
--- CLOSED ("exclusive", "breadcrumb", "expired", "maxlevel", "prereq"). depth and seen guard the
+-- Returns state, why, race: why is set for NOT_FOR_YOU ("Alliance", "Horde", "race", "class",
+-- "raceclass") and CLOSED ("exclusive", "breadcrumb", "expired", "maxlevel", "prereq"); race is the
+-- one race a "race" quest is for, when the context can name it. depth and seen guard the
 -- prerequisite walk against long or looping chains; callers leave them out.
 function Engine.QuestState(questID, ctx, settings, depth, seen)
 	depth, seen = depth or 0, seen or {}
@@ -383,18 +443,27 @@ function Engine.QuestState(questID, ctx, settings, depth, seen)
 	-- Before repeatable and seasonal: an Alliance-only bounty is not yours to repeat as Horde.
 	local char = ctx.character or {}
 	local raceMask = not UNVERIFIED_RACES[char.raceID or 0] and ctx.RaceMask and ctx.RaceMask() or nil
-	if raceMask and Nonzero(q.requiredRaces) and not HasBit(q.requiredRaces, raceMask) then
-		return "NOT_FOR_YOU", ctx.FactionOnly and ctx.FactionOnly(q.requiredRaces) or "race"
-	end
 	local classMask = ctx.ClassMask and ctx.ClassMask() or nil
-	if classMask and Nonzero(q.requiredClasses) and not HasBit(q.requiredClasses, classMask) then
+	local wrongClass = classMask and Nonzero(q.requiredClasses) and not HasBit(q.requiredClasses, classMask)
+	if raceMask and Nonzero(q.requiredRaces) and not HasBit(q.requiredRaces, raceMask) then
+		-- "Horde-only" only when the player's own side is shut out: a Tauren-only quest is not
+		-- "Horde-only" to an Orc.
+		local side = ctx.FactionOnly and ctx.FactionOnly(q.requiredRaces)
+		if side and side ~= char.faction then
+			return "NOT_FOR_YOU", side
+		elseif wrongClass then
+			return "NOT_FOR_YOU", "raceclass"
+		end
+		return "NOT_FOR_YOU", "race", ctx.RaceName and ctx.RaceName(q.requiredRaces) or nil
+	end
+	if wrongClass then
 		return "NOT_FOR_YOU", "class"
 	end
 	if q.clientRepeatable or HasBit(q.specialFlags, SPECIAL_REPEATABLE) or HasBit(q.questFlags, FLAG_DAILY)
 		or HasBit(q.questFlags, FLAG_WEEKLY) or HasBit(q.questFlags, FLAG_MONTHLY) then
 		return "REPEATABLE"
 	end
-	if EVENT_SORTS[q.zoneOrSort] then
+	if EVENT_SORTS[q.zoneOrSort] or Engine.SEASONAL_QUESTS[questID] then
 		return "SEASONAL"
 	end
 	if q.completed then
@@ -466,6 +535,8 @@ Engine.REASONS = {
 	REPEATABLE_QUEST = { action = "KEEP", veto = true, confidence = "Medium" },
 	SEASONAL_QUEST = { action = "KEEP", veto = true, confidence = "Medium" },
 	QUEST_STARTER = { action = "USE", veto = true, confidence = "Medium" },
+	-- the game says it begins a quest QuestieDB does not know
+	QUEST_STARTER_UNKNOWN = { action = "USE", veto = true, confidence = "Low" },
 	FUTURE_QUEST_REQUIRED = { action = "KEEP", veto = true, confidence = "Medium" },
 	QUEST_KEY = { action = "KEEP", veto = true, confidence = "Medium" },
 	CRAFTING_REAGENT = { action = "KEEP", veto = true, confidence = "Medium" },
@@ -576,6 +647,7 @@ local function Decide(result)
 end
 
 local CLASS_TRADE_GOODS = 7
+local CLASS_CONSUMABLE = 0
 local EVERYDAY_CONSUMABLES = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true, [6] = true, [7] = true }
 
 -- Fishing bait and lures, by their use text ("Attach to your fishing pole", "fishing skill").
@@ -602,22 +674,137 @@ local function Equippable(item)
 end
 Engine.Equippable = Equippable
 
+-- Goods anyone can use: a consumable that does something and that a vendor pays for (a
+-- weightstone, a bomb, a scope), outside the everyday subclasses Material covers. Not a quest
+-- tool (those say "Quest Item" or are worth nothing). A quest it was for never makes it Sell or
+-- Trash: like a material, it gets no quest verdict once the quest is over, only a Keep while the
+-- quest is ahead.
+local function UsableGoods(item)
+	return item.classID == CLASS_CONSUMABLE and not Equippable(item) and item.questItem ~= true
+		and (item.sellPrice or 0) > 0 and (item.useText ~= nil or item.spellName ~= nil)
+end
+
+-- Lowercase text an item's use speaks with: its Use: line and the name of the spell it casts.
+local function UseWords(item)
+	local use = type(item.useText) == "string" and item.useText:lower() or ""
+	local spell = type(item.spellName) == "string" and item.spellName:lower() or ""
+	return use, spell
+end
+
+-- Words of a use that calls up a creature ("Summon Myzrael", "Awaken Kerlonian", "to lure Ishamuhale").
+local SUMMON_WORDS = { "summon", "awaken", "%f[%a]lure", "%f[%a]spawn", "beckon" }
+
+-- "summon" when using the item calls up a creature, "reuse" when its use has a cooldown or is
+-- a disguise (both mean it is not used up), else nil.
+local function Reusable(item)
+	local use, spell = UseWords(item)
+	for _, word in ipairs(SUMMON_WORDS) do
+		if use:find(word) or spell:find(word) then
+			return "summon"
+		end
+	end
+	if use:find("cooldown", 1, true) or spell:find("^illusion") then
+		return "reuse"
+	end
+	return nil
+end
+
+-- True for a key the game files as a quest or misc item: named "... Key" or "... Keystone", or
+-- its use opens a lock.
+local function KeyLike(item)
+	local name = type(item.name) == "string" and item.name or ""
+	local _, spell = UseWords(item)
+	return name:find("%f[%a]Keys?$") ~= nil or name:find("Keystone$") ~= nil
+		or spell:find("^opening") ~= nil or spell:find("^unlock") ~= nil
+end
+
+-- Sell it (VENDOR) when a vendor pays for it, else nil. Soulbound items sell to vendors too.
+local function VendorPays(item)
+	return (item.sellPrice or 0) > 0 and "VENDOR" or nil
+end
+
+-- VENDOR for an item someone else may need (another class or race), only when it is tradable
+-- (or its binding is unknown) and a vendor pays for it. A soulbound one stays the player's call
+-- (Maybe), in case the race or class data is wrong.
+local function TradableSale(item)
+	return item.isBound ~= true and VendorPays(item) or nil
+end
+
+-- True when any linked quest is linked with this role.
+local function HasRole(result, role)
+	for _, q in ipairs(result.quests or {}) do
+		if q.role == role then
+			return true
+		end
+	end
+	return false
+end
+
+-- True when every linked quest is tied to the item by its name alone (QuestData "named" links and
+-- objectives learned from the quest log by name).
+local function ByNameOnly(result)
+	local any = false
+	for _, q in ipairs(result.quests or {}) do
+		if not q.byName then
+			return false
+		end
+		any = true
+	end
+	return any
+end
+
+-- A stack of goods (not a quest item) collected for a Season of Discovery mission ("Hinterlands
+-- Mission X: Star Lotus"). Repeat missions ("More Star Lotus") that QuestieDB does not list ask
+-- for more.
+local function MissionGoods(result, item)
+	if item.classID == CLASS_QUEST or (item.maxStack or 1) <= 1 then
+		return false
+	end
+	for _, q in ipairs(result.quests or {}) do
+		if q.role == "objective" and type(q.name) == "string" and q.name:find(" Mission [IVXL]+:") then
+			return true
+		end
+	end
+	return false
+end
+
 -- What happens to an item whose quests are all over. This is the case BagsNasty exists for:
 -- items the game does not file as quest items but that only mattered for a quest. Anything that
 -- is not gear and not a crafting material is trash, or sold when a vendor buys it. Soulbound gear
 -- far below the character's level is outgrown and goes the same way; other gear is the player's
--- call. Materials were kept by an earlier rule.
+-- call. Materials were kept by an earlier rule. Never trash, the player's call instead: summoning
+-- and reusable items, items tied to the quest by name only, and mission goods. Usable goods get
+-- no action at all (nil), like materials.
 local function AfterQuests(result, item, ctx, settings)
 	-- A summoning item whose quest is done: the summoned creature still drops loot.
-	for _, q in ipairs(result.quests or {}) do
-		if q.role == "summons" then
-			result.afterWhy = "summon"
-			return "REVIEW"
-		end
+	if HasRole(result, "summons") then
+		result.afterWhy = "summon"
+		return "REVIEW"
+	end
+	-- A consumable that does something (a weightstone, a bomb): no verdict, like a material.
+	if UsableGoods(item) then
+		return nil
+	end
+	-- It still does something: calls a creature again (Horn of Echeyakee, Brazier of Beckoning),
+	-- has a cooldown or is a disguise. Some are used up and some are not; the data cannot tell.
+	local reuse = Reusable(item)
+	if reuse then
+		result.afterWhy = reuse
+		return "REVIEW"
+	end
+	-- Only a name ties it to the quest (the quest's text, or a quest log objective of the same
+	-- name): never enough to get rid of it. Grey junk still sells.
+	if ByNameOnly(result) and not (item.quality == QUALITY_POOR and VendorPays(item)) then
+		result.afterWhy = "name"
+		return "REVIEW"
+	end
+	if MissionGoods(result, item) then
+		result.afterWhy = "mission"
+		return "REVIEW"
 	end
 	if item.classID == CLASS_QUEST then
 		result.questClass = true
-		return "DISCARD"
+		return VendorPays(item) or "DISCARD"
 	end
 	if Equippable(item) then
 		-- Soulbound quest gear far below the character's level has been outgrown.
@@ -630,6 +817,7 @@ local function AfterQuests(result, item, ctx, settings)
 			return (item.sellPrice or 0) > 0 and "VENDOR" or "DISCARD"
 		end
 		result.afterWhy = "gear"
+		result.sellPrice = item.sellPrice
 		return "REVIEW"
 	end
 	if (item.sellPrice or 0) > 0 then
@@ -648,11 +836,6 @@ local function NameMatch(ctx, item)
 		return nil
 	end
 	return log[item.name:lower()]
-end
-
--- Sell it (VENDOR) when it can be sold, else nil: not soulbound and a vendor pays for it.
-local function SellableAction(item)
-	return item.isBound ~= true and (item.sellPrice or 0) > 0 and "VENDOR" or nil
 end
 
 -- Adds QUEST_DATA_UNAVAILABLE or QUEST_INDEX_PENDING when quest data cannot answer yet.
@@ -694,13 +877,14 @@ local function PlayerAndLogRules(result, item, ctx)
 	return logged
 end
 
--- Step 2: the quests linked to the item, { {questID, role}, ... }. Materials and everyday
--- consumables are used by countless quests (cloth turn-ins, cooking quests), so a quest only
--- speaks for them while it is in the log. Otherwise they get no verdict.
+-- Step 2: the quests linked to the item, { {questID, role}, ... } (all of them, then the ones that
+-- speak). Materials and everyday consumables are used by countless quests (cloth turn-ins,
+-- cooking quests), so a quest only speaks for them while it is in the log. Otherwise they get no
+-- verdict.
 local function QuestLinks(item, ctx, logged)
 	local links = ctx.Links and ctx.Links(item.itemID, item.startsQuest, item.name, item.classID == CLASS_QUEST) or {}
 	if not Material(item) or logged then
-		return links
+		return links, links
 	end
 	local kept = {}
 	for _, link in ipairs(links) do
@@ -708,7 +892,7 @@ local function QuestLinks(item, ctx, logged)
 			kept[#kept + 1] = link
 		end
 	end
-	return kept
+	return kept, links
 end
 
 -- Records every linked quest's state on result.quests. Returns has (a set of the states seen)
@@ -717,14 +901,17 @@ local function CollectQuests(result, links, ctx, settings)
 	local has, starts = {}, false
 	for _, link in ipairs(links) do
 		local questID, role = link[1], link[2]
-		local state, why = Engine.QuestState(questID, ctx, settings)
+		local state, why, race = Engine.QuestState(questID, ctx, settings)
 		local q = ctx.Quest(questID)
 		result.quests[#result.quests + 1] = {
 			questID = questID,
 			name = q.name,
 			role = role,
+			byName = link.byName, -- only a name ties the item to this quest
 			state = state,
 			why = why,
+			race = race,
+			blocked = state == "OPEN" and role == "starts" and Unmet(q, ctx) or nil,
 			questLevel = Level(q.questLevel),
 			requiredLevel = Level(q.requiredLevel),
 			reputationReward = q.reputationReward,
@@ -736,6 +923,19 @@ local function CollectQuests(result, links, ctx, settings)
 		end
 	end
 	return has, starts
+end
+
+-- The first of the links whose quest the character can still do (in the log, ahead, repeatable,
+-- seasonal, grey, or unknown to QuestieDB), as a result.quests entry, or nil.
+local function OpenQuest(links, ctx, settings)
+	local probe = { quests = {} }
+	CollectQuests(probe, links, ctx, settings)
+	for _, q in ipairs(probe.quests) do
+		if q.state ~= "COMPLETED" and q.state ~= "CLOSED" and q.state ~= "NOT_FOR_YOU" then
+			return q
+		end
+	end
+	return nil
 end
 
 -- Every linked quest is done or closed for good. Items from class quests are often
@@ -751,6 +951,10 @@ local function QuestsOver(result, item, ctx, settings)
 	end
 	if item.classID == CLASS_KEY then
 		Add(result, "QUEST_KEY")
+	elseif KeyLike(item) then
+		-- A key filed as a quest item (Lion-headed Key, cauldron keys): some are used up, some
+		-- still open a door or chest. The player decides.
+		Add(result, "QUEST_KEY", "REVIEW")
 	elseif item.isCraftingReagent then
 		Add(result, "CRAFTING_REAGENT")
 	end
@@ -790,9 +994,10 @@ local function QuestRules(result, item, ctx, settings, links)
 			QuestsOver(result, item, ctx, settings)
 		elseif has.NOT_FOR_YOU then
 			-- Only someone else can turn it in (Troll Tribal Necklaces drop for everyone, but
-			-- only the Alliance takes them). Tradable with a vendor price: sell it. Soulbound:
-			-- the player decides, in case the race or class data is wrong.
-			Add(result, "QUEST_NOT_FOR_YOU", SellableAction(item))
+			-- only the Alliance takes them). Tradable with a vendor price: sell it. Soulbound, a
+			-- consumable that does something, or tied to the quest by name only: the player decides.
+			local sell = not ByNameOnly(result) and not UsableGoods(item) and TradableSale(item) or nil
+			Add(result, "QUEST_NOT_FOR_YOU", sell)
 		end
 	end
 	result.turnin = Engine.TurninFor(result, ctx)
@@ -818,10 +1023,21 @@ local function ItemRules(result, item, ctx)
 			return
 		end
 	end
+	if result.unlinkedQuestItem then
+		if not QuestDataMissing(result, ctx) then
+			Engine.NotInDB(result, item, ctx)
+		end
+		return
+	end
 	-- It looks like a one-off item (not gear, a material or an everyday consumable). A quest
 	-- reward says which quest gave it; anything else says plainly that no quest needs it,
 	-- whether it is soulbound and what a vendor pays.
 	if Engine.Unplaced(item) and not Engine.Rewarded(result, item, ctx) then
+		if item.readable then
+			-- A letter or book: lore far more often than anything else, but Forever may add its quest.
+			Add(result, "QUEST_READ_ONLY")
+			return
+		end
 		Add(result, "NO_QUEST")
 		result.noQuest = {
 			bound = item.isBound == true,
@@ -833,8 +1049,9 @@ end
 
 -- The verdict for one item. Runs the steps above in order, then Decide picks the action.
 -- item = { itemID, name, loaded, classID, subclassID, quality, isBound, sellPrice, isCraftingReagent,
---          equipLoc, reqLevel, maxStack, useText (the tooltip's "Use:" line),
---          startsQuest (client flag), location ("bags" | "keyring" | "bank"), count }
+--          equipLoc, reqLevel, maxStack, useText (the tooltip's "Use:" line), spellName (the spell
+--          it casts), readable, questItem ("Quest Item"), beginsQuest ("This Item Begins a Quest"),
+--          startsQuest (client flag: the quest ID), location ("bags" | "keyring" | "bank"), count }
 -- Returns the result: { action, decidedBy, reasons, confidence, quests, ... }.
 function Engine.Assess(item, ctx, settings)
 	settings = settings or Engine.DEFAULTS
@@ -848,13 +1065,21 @@ function Engine.Assess(item, ctx, settings)
 	end
 
 	local logged = PlayerAndLogRules(result, item, ctx)
-	local links = QuestLinks(item, ctx, logged)
+	local links, all = QuestLinks(item, ctx, logged)
 	if #links > 0 then
 		QuestRules(result, item, ctx, settings, links)
 	elseif item.classID == CLASS_QUEST and not logged and not QuestDataMissing(result, ctx) then
 		Engine.NotInDB(result, item, ctx)
 	end
 	if not result.reasons[1] then
+		-- Another class's item that a quest the character can still do asks for (a rogue's
+		-- Essence of Agony for Unending Torment): never Sell.
+		if item.otherClass and #all > #links then
+			result.openQuest = OpenQuest(all, ctx, settings)
+		end
+		-- The game's own "Quest Item" and "This Item Begins a Quest" lines: a quest item no
+		-- quest we know links, read like the quest class once the game's other facts are heard.
+		result.unlinkedQuestItem = #all == 0 and not logged and (item.questItem == true or item.beginsQuest == true)
 		ItemRules(result, item, ctx)
 	end
 	return Decide(result)
@@ -881,8 +1106,9 @@ Engine.Learnable = Learnable
 -- a key, something to learn (or already learned), loot to open, a class item, a holiday item.
 function Engine.Describe(result, item)
 	if item.otherClass then
-		-- "Classes: Mage" on a Shaman: never theirs to use. Tradable with a price: sell it.
-		local sell = SellableAction(item)
+		-- "Classes: Mage" on a Shaman: never theirs to use. Tradable with a price: sell it, unless
+		-- a quest the character can still do asks for it.
+		local sell = not result.openQuest and TradableSale(item) or nil
 		result.otherClass = { classes = item.classes, sellable = sell ~= nil }
 		Add(result, "OTHER_CLASS", sell)
 	elseif item.classID == CLASS_KEY then
@@ -890,7 +1116,7 @@ function Engine.Describe(result, item)
 	elseif Learnable(item) then
 		result.learnable = true
 		if item.known then
-			Add(result, "ALREADY_KNOWN", SellableAction(item) or "DISCARD")
+			Add(result, "ALREADY_KNOWN", VendorPays(item) or "DISCARD")
 		else
 			Add(result, "LEARNABLE")
 		end
@@ -907,7 +1133,6 @@ end
 -- unplaced one is not worth flagging.
 local ORDINARY_CLASSES = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true, [6] = true, [7] = true,
 	[9] = true, [11] = true, [16] = true, [19] = true }
-local CLASS_CONSUMABLE = 0
 local ODD_CONSUMABLES = { [0] = true, [8] = true } -- devices and "Other"
 
 -- A quest item QuestieDB does not know. If it does something ("Use: Join together the map
@@ -916,7 +1141,7 @@ function Engine.NotInDB(result, item, ctx)
 	local hand = Engine.HAND[item.itemID]
 	if hand then
 		local action = hand[1]
-		if action == "VENDOR" and (item.isBound == true or (item.sellPrice or 0) == 0) then
+		if action == "VENDOR" and not VendorPays(item) then
 			action = "DISCARD"
 		end
 		Add(result, "HAND_NOTE", action)
@@ -924,13 +1149,16 @@ function Engine.NotInDB(result, item, ctx)
 		return
 	end
 	if Engine.RETIRED[item.itemID] then
-		Add(result, "RETIRED_QUEST_ITEM", SellableAction(item) or "DISCARD")
+		Add(result, "RETIRED_QUEST_ITEM", VendorPays(item) or "DISCARD")
 		return
 	end
 	if Engine.Rewarded(result, item, ctx) then
 		return
 	end
-	if item.useText then
+	if item.beginsQuest then
+		-- The game says it begins a quest, but not which (seen on hover, not in the bags).
+		Add(result, "QUEST_STARTER_UNKNOWN")
+	elseif item.useText then
 		Add(result, "QUEST_ITEM_USE")
 		result.useText = item.useText
 	elseif item.readable then
@@ -1005,16 +1233,6 @@ local function NpcList(givers)
 	return type(givers) == "table" and type(givers[1]) == "table" and givers[1] or {}
 end
 
--- True when any of the quests is done.
-local function AnyCompleted(ctx, ids)
-	for _, id in ipairs(ids) do
-		if ctx.Quest(id).completed then
-			return true
-		end
-	end
-	return false
-end
-
 -- A delivery quest not yet taken, that this item finishes on the spot: the item is its only
 -- objective (no kills, objects or anything else), the item does not stack (so one is enough),
 -- the same NPC gives and takes the quest, and nothing the character can't be sure of stands in
@@ -1024,21 +1242,7 @@ function Engine.DeliverNow(questID, item, ctx)
 	if not q or item.maxStack ~= 1 then
 		return false
 	end
-	local level = ctx.character and ctx.character.level
-	if not level or (Level(q.requiredLevel) and level < q.requiredLevel) then
-		return false
-	end
-	if Nonzero(q.requiredSkill) or Nonzero(q.requiredMinRep) then
-		return false
-	end
-	local group = type(q.preQuestGroup) == "table" and q.preQuestGroup or {}
-	for _, p in ipairs(group) do
-		if not ctx.Quest(p).completed then
-			return false
-		end
-	end
-	local single = type(q.preQuestSingle) == "table" and q.preQuestSingle or {}
-	if #single > 0 and not AnyCompleted(ctx, single) then
+	if not (ctx.character and ctx.character.level) or Unmet(q, ctx) then
 		return false
 	end
 	local objectives = q.objectives

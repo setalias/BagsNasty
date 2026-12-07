@@ -37,17 +37,14 @@ end
 --   w.level  the character's level (for quest colors), w.color  false for plain text,
 --   w.main   set by QuestIn to the quest the sentence names (left out of "Also used for:").
 
--- "[43] Storm, Earth, and Fire" in the quest's difficulty color, or "Name" in quotes when the
--- quest level is unknown.
+-- "[43] Storm, Earth, and Fire" in the quest's difficulty color, or just the name when the quest
+-- level is unknown.
 local function QuestNamed(q, w)
-	if not q then
-		return "a quest"
-	end
-	if not q.name then
-		return "quest " .. q.questID
+	if not q or not q.name then
+		return "a quest" -- never "quest 9353": an id means nothing to the player
 	end
 	if not q.questLevel then
-		return "\"" .. Esc(q.name) .. "\""
+		return Esc(q.name)
 	end
 	local text = ("[%d] %s"):format(q.questLevel, Esc(q.name))
 	if w and w.color and w.level then
@@ -76,7 +73,11 @@ local NOT_FOR_YOU_WHO = {
 	Horde = "Horde-only quest:",
 	race = "Quest for other races:",
 	class = "Quest for another class:",
+	raceclass = "Quest for another race and class:",
 }
+
+-- Which ruled-out quest to name first: the one that misses the player by the least.
+local NEAREST = { class = 1, race = 2, raceclass = 3 }
 
 local WHY = {
 	exclusive = "You took another quest that rules it out.",
@@ -89,10 +90,30 @@ local WHY = {
 -- What to do once an item's quests are over, by why the engine chose its action.
 local AFTER = {
 	DISCARD = "Throw away.",
-	VENDOR = "Vendor.",
-	tradable = "Vendor.",
-	auction = "Auction.",
+	VENDOR = "Sell to vendor.",
+	tradable = "Sell to vendor.",
+	auction = "Sell on auction.",
+	name = "Linked to it by name only. Your call.",
+	mission = "Repeat missions may ask for more. Keep it if you want that.",
+	reuse = "It has a use. Keep it if you want that.",
 }
+
+-- What stops the character starting a quest an item begins (Engine Unmet), instead of
+-- "Right-click it to begin".
+local BLOCKED = {
+	prereq = "Finish an earlier quest first.",
+	skill = "It needs a profession first.",
+	rep = "It needs more reputation first.",
+}
+
+-- "Reward from quest:\n[10] Sleep Tight", or "Reward from a quest." when the quest has no name.
+local function RewardFrom(result, w)
+	local q = QuestIn(result, w, "REWARD")
+	if not q or not q.name then
+		return "Reward from a quest."
+	end
+	return "Reward from quest:\n" .. QuestNamed(q, w)
+end
 
 local SENTENCES = {
 	ITEM_DATA_PENDING = function()
@@ -125,7 +146,7 @@ local SENTENCES = {
 			return "A quest in your log asks for it" .. progress .. "."
 		end
 		local q = QuestIn(result, w, "ACTIVE")
-		local named = q and q.name == title and QuestNamed(q, w) or ("\"" .. Esc(title) .. "\"")
+		local named = q and q.name == title and QuestNamed(q, w) or Esc(title)
 		return "A quest in your log asks for it:\n" .. named .. progress
 	end,
 	ACTIVE_QUEST_REQUIRED = function(result, w)
@@ -138,7 +159,17 @@ local SENTENCES = {
 		return ("Used by holiday / event quest:\n%s"):format(QuestNamed(QuestIn(result, w, "SEASONAL"), w))
 	end,
 	QUEST_STARTER = function(result, w)
-		return ("Starts quest:\n%s\nRight-click it to begin."):format(QuestNamed(QuestIn(result, w, "OPEN"), w))
+		local q = QuestIn(result, w, "OPEN")
+		local how = "Right-click it to begin."
+		if q and q.blocked == "level" and q.requiredLevel then
+			how = ("You can start it at level %d."):format(q.requiredLevel)
+		elseif q and BLOCKED[q.blocked] then
+			how = BLOCKED[q.blocked]
+		end
+		return ("Starts quest:\n%s\n%s"):format(QuestNamed(q, w), how)
+	end,
+	QUEST_STARTER_UNKNOWN = function()
+		return "Starts a quest. Right-click it to see if you can take it."
 	end,
 	FUTURE_QUEST_REQUIRED = function(result, w)
 		return ("Needed for unstarted quest:\n%s"):format(QuestNamed(QuestIn(result, w, "OPEN"), w))
@@ -184,8 +215,16 @@ local SENTENCES = {
 		return ("%s low level quest:\n%s"):format(verb, QuestNamed(q, w))
 	end,
 	QUEST_NOT_FOR_YOU = function(result, w)
-		local q = QuestIn(result, w, "NOT_FOR_YOU")
-		local who = q and NOT_FOR_YOU_WHO[q.why] or "Quest your race or class cannot take:"
+		-- The quest nearest to being the player's: the same quest often comes once per race.
+		local q
+		for _, entry in ipairs(result.quests or {}) do
+			if entry.state == "NOT_FOR_YOU" and (not q or (NEAREST[entry.why] or 9) < (NEAREST[q.why] or 9)) then
+				q = entry
+			end
+		end
+		w.main = w.main or (q and q.questID)
+		local who = q and q.why == "race" and q.race and (Esc(q.race) .. "-only quest:")
+			or q and NOT_FOR_YOU_WHO[q.why] or "Quest your race or class cannot take:"
 		local text = who .. "\n" .. QuestNamed(q, w)
 		if result.action == "VENDOR" then
 			text = text .. "\n" .. (result.auction and "Sell on auction." or "Sell to vendor.")
@@ -198,9 +237,6 @@ local SENTENCES = {
 			return ("Used for summon during completed quest:\n%s\nKeep if you want to summon again."):format(
 				QuestNamed(q, w))
 		end
-		if q and result.afterWhy == "gear" then
-			return ("Quest complete:\n%s"):format(QuestNamed(q, w))
-		end
 		local first
 		local sep = "\n"
 		if q then
@@ -211,11 +247,16 @@ local SENTENCES = {
 			first = ("Cannot complete quest:\n%s\n%s"):format(QuestNamed(q, w), WHY[q and q.why] or "It is closed.")
 		end
 		if result.afterWhy == "oldgear" then
-			local verb = result.action == "VENDOR" and "Vendor." or "Throw away."
+			local verb = result.action == "VENDOR" and "Sell to vendor." or "Throw away."
 			return ("%s%sLevel %d (low) gear. %s"):format(first, sep, result.gearLevel or 0, verb)
 		end
-		if result.afterWhy == "gear" or result.afterWhy == "summon" then
-			return first
+		if result.afterWhy == "gear" then
+			-- Wearable: the player picks, but say what the choices are.
+			local choice = (result.sellPrice or 0) > 0 and "Wear it or sell it." or "Wear it or throw it away."
+			return first .. sep .. choice
+		end
+		if result.afterWhy == "summon" then
+			return first .. sep .. "Keep if you want to summon again."
 		end
 		local after = result.auction and "auction" or result.afterWhy or result.action
 		return first .. sep .. (AFTER[after] or "")
@@ -227,7 +268,7 @@ local SENTENCES = {
 		return "Grey item. Sell to vendor."
 	end,
 	CLASS_QUEST_ITEM = function(result)
-		local first = result.classQuestName and ("Used for class quest:\n\"" .. Esc(result.classQuestName) .. "\"")
+		local first = result.classQuestName and ("Used for class quest:\n" .. Esc(result.classQuestName))
 			or "Used for a class quest."
 		return first .. "\nClass quest items often cannot be replaced, keep unless certain."
 	end,
@@ -246,9 +287,12 @@ local SENTENCES = {
 	CLASS_ITEM = function()
 		return "Class item. Keep it to use."
 	end,
-	OTHER_CLASS = function(result)
+	OTHER_CLASS = function(result, w)
 		local f = result.otherClass or {}
 		local first = f.classes and (Esc(f.classes) .. " item. Not for your class.") or "Not for your class."
+		if result.openQuest then
+			return first .. "\nA quest you can take asks for it:\n" .. QuestNamed(result.openQuest, w)
+		end
 		if result.action == "VENDOR" then
 			return first .. "\n" .. (result.auction and "Sell on auction." or "Sell to vendor.")
 		end
@@ -270,11 +314,10 @@ local SENTENCES = {
 		return table.concat(parts, "\n")
 	end,
 	QUEST_REWARD_USE = function(result, w)
-		return ("Reward from quest:\n%s\nNo quest needs it. Keep it for its use."):format(
-			QuestNamed(QuestIn(result, w, "REWARD"), w))
+		return RewardFrom(result, w) .. "\nNo quest needs it. Keep it for its use."
 	end,
 	QUEST_REWARD = function(result, w)
-		return ("Reward from quest:\n%s\nNo quest needs it."):format(QuestNamed(QuestIn(result, w, "REWARD"), w))
+		return RewardFrom(result, w) .. "\nNo quest needs it."
 	end,
 }
 

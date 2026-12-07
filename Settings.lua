@@ -164,12 +164,21 @@ end
 -- Verdicts: low level quests, auction prices, spec names.
 local function BuildVerdicts(page)
 	page:Section("Verdicts")
-	page:Check("Low level quests read Maybe", "Grey quests in your log. Off: they stay Keep.",
+	page:Check("Low level quests read Maybe", "Grey quests you have not started. Off: they stay Keep.",
 		function()
 			return (tonumber(ns.db.outleveledThreshold) or 0) > 0
 		end,
 		function(v)
-			ns.db.outleveledThreshold = v and ns.DEFAULTS.outleveledThreshold or 0
+			local now = tonumber(ns.db.outleveledThreshold) or 0
+			if v then
+				local last = tonumber(ns.db.outleveledLast) or 0
+				ns.db.outleveledThreshold = last > 0 and last or ns.DEFAULTS.outleveledThreshold
+			else
+				if now > 0 then
+					ns.db.outleveledLast = now -- a custom value comes back when it is turned on again
+				end
+				ns.db.outleveledThreshold = 0
+			end
 			ns.RequestScan("options")
 		end)
 	page:Toggle("auction", "Suggest Sell on auction",

@@ -55,7 +55,8 @@ local function FirstBound(stacks)
 	return known
 end
 
--- Adds what the item's tooltip says (Use: line, conjured, class only, already known).
+-- Adds what the item's tooltip says (Use: line, conjured, class only, already known, readable,
+-- quest item, begins a quest, crafting reagent) and the spell it casts.
 local function WithTooltip(item)
 	local tip = item.loaded and ns.Compat.TooltipFacts(item.itemID)
 	if tip then
@@ -66,9 +67,13 @@ local function WithTooltip(item)
 		item.classes = tip.classes
 		item.known = tip.known
 		item.readable = tip.readable
+		item.questItem = item.questItem or tip.questItem
+		item.beginsQuest = tip.beginsQuest
+		item.isCraftingReagent = item.isCraftingReagent or tip.craftingReagent
 	end
 	if item.loaded and item.itemID then
 		item.soldByVendor = ns.QuestData.SoldByVendor(item.itemID)
+		item.spellName = ns.Compat.ItemSpell(item.itemID)
 	end
 	return item
 end
@@ -102,6 +107,7 @@ function Assess.ItemFromGroup(group, location)
 		reqLevel = facts and facts.reqLevel,
 		maxStack = facts and facts.maxStack,
 		startsQuest = quest and quest.questID or nil,
+		questItem = quest and quest.isQuestItem or nil,
 		location = location or first.location,
 		count = group.count,
 		hasLoot = AnyLoot(group.stacks),
@@ -151,6 +157,7 @@ function Assess.Run(snapshot)
 		entries = {},
 		counts = { none = 0 },
 		byItem = {},
+		seen = {}, -- [itemID] = true for every item this scan looked at, verdict or not
 		quest = {
 			state = ns.QuestData.index.state,
 			reason = ns.QuestData.index.reason,
@@ -160,6 +167,7 @@ function Assess.Run(snapshot)
 	}
 	local function Run(groups, location)
 		for _, group in ipairs(groups or {}) do
+			out.seen[group.itemID] = true
 			local item = Assess.ItemFromGroup(group, location)
 			local result = ns.Engine.Assess(item, ctx, settings)
 			Assess.MarkAuction(result, item)

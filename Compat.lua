@@ -596,8 +596,9 @@ local function StartsWith(text, prefix)
 end
 
 -- What an item's own tooltip says that the item API does not: { use (the Use: line),
--- conjured, classRestricted, otherClass, classes, known, learnable }, or nil. Cached per item,
--- except for learnable items, whose "already known" can change.
+-- conjured, classRestricted, otherClass, classes, known, learnable, readable, questItem (the
+-- "Quest Item" line), beginsQuest ("This Item Begins a Quest"), craftingReagent }, or nil.
+-- Cached per item, except for learnable items, whose "already known" can change.
 function Compat.TooltipFacts(itemID)
 	local hit = factsCache[itemID]
 	if hit ~= nil and (hit == false or not hit.learnable) then
@@ -618,6 +619,9 @@ function Compat.TooltipFacts(itemID)
 	local known = String(ITEM_SPELL_KNOWN) or "Already known"
 	local conjured = String(ITEM_CONJURED) or "Conjured Item"
 	local readable = String(ITEM_READABLE) or "<Right Click to Read>"
+	local questItem = String(ITEM_BIND_QUEST) or "Quest Item"
+	local beginsQuest = String(ITEM_STARTS_QUEST) or "This Item Begins a Quest"
+	local reagent = String(PROFESSIONS_USED_IN_COOKING) or "Crafting Reagent"
 	local out = { conjured = false, classRestricted = false, known = false }
 	for _, line in ipairs(data.lines) do
 		local text = type(line) == "table" and Plain(String(line.leftText))
@@ -633,8 +637,15 @@ function Compat.TooltipFacts(itemID)
 				out.classes = text:sub(#classesPrefix + 1)
 			elseif text == known then
 				out.known = true
-			elseif text == readable or text:find("Right Click to Read", 1, true) then
+			elseif text == readable or text:find("Right Click to Read", 1, true) or text:find("can be read", 1, true) then
+				-- Forever's tooltips say "<This item can be read>".
 				out.readable = true
+			elseif text == questItem then
+				out.questItem = true
+			elseif text == beginsQuest then
+				out.beginsQuest = true
+			elseif text == reagent then
+				out.craftingReagent = true
 			end
 		end
 	end
@@ -648,6 +659,18 @@ function Compat.MarkLearnable(itemID)
 	if type(hit) == "table" then
 		hit.learnable = true
 	end
+end
+
+-- The name of the spell an item casts when used ("Summon Myzrael"), or nil. Many quest items
+-- show no Use: line, only this.
+function Compat.ItemSpell(itemID)
+	local fn = Fn("C_Item", "GetItemSpell")
+	if not fn then
+		Note("ItemSpell", "missing")
+		return nil
+	end
+	Note("ItemSpell", "modern")
+	return String((Try("ItemSpell", fn, itemID)))
 end
 
 -- The item's "Use:" line from its tooltip, or nil.
@@ -765,6 +788,12 @@ function Compat.PlayerZone()
 	end
 	local ok, name = pcall(fn)
 	return ok and String(name) or nil
+end
+
+-- A race's name in the client's language ("Tauren"), or nil.
+function Compat.RaceName(raceID)
+	local info = Ask(Fn("C_CreatureInfo", "GetRaceInfo"), raceID)
+	return type(info) == "table" and String(info.raceName) or nil
 end
 
 -- The character's level, class, race, faction, skills and spec slots, secret values left out.
