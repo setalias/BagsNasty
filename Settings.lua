@@ -302,7 +302,7 @@ local function Window()
 			return ns.db
 		end,
 		header = { texture = ns.MEDIA .. "banner", width = BANNER_W, height = BANNER_H, texWidth = 1024,
-			texHeight = 512, margin = 4, x = 8, fadeFrom = 0.5 },
+			texHeight = 512, margin = 4, x = 8, fadeFrom = 0.7 },
 		pages = defs,
 		onError = ns.Fault,
 	})
