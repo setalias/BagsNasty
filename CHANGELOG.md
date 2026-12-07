@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- Settings logo shows more clearly: its background starts at 50% on the left.
+- PackYerBags swap window offers 1 to 10 items (default 3), set on its Swap window page.
+
 ## 2.1.4
 
 Windows open on top of settings.
