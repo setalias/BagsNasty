@@ -2174,8 +2174,34 @@ test("Children's Week whistles are holiday items, Library books under the same s
 	local ns = Mock.Login(state)
 	local why, v = PlainWhy(ns, 18597)
 	eq(v.action, "KEEP")
-	eq(why, "Used by holiday / event quest:\n[60] Children's Week")
+	eq(why, "Children's Week quest:\n[60] Children's Week")
 	eq(Verdict(ns, 90101).action, "DISCARD", "a one-time Library quest is not a holiday")
+end)
+
+test("Darkmoon Faire: ticket turn-ins (even materials) say so, fortunes are judged by hand", function()
+	local state = QuestWorld() -- level 49
+	local quests = state.questieData.quests
+	quests[7899] = { name = "Small Furry Paws", questLevel = 60, zoneOrSort = -364, specialFlags = 1,
+		objectives = { nil, nil, { { 5134 } } } }
+	quests[7889] = { name = "Coarse Weightstone", questLevel = 60, zoneOrSort = -364, specialFlags = 1,
+		objectives = { nil, nil, { { 3240 } } } }
+	Mock.Put(state, 0, 1, 5134, 5, { name = "Small Furry Paw", quality = 0, sellPrice = 26, classID = 15,
+		subclassID = 0, maxStack = 10 })
+	Mock.Put(state, 0, 2, 3240, 10, { name = "Coarse Weightstone", quality = 1, sellPrice = 30, classID = 0,
+		subclassID = 6, maxStack = 20, use = "Increase the damage of a blunt weapon by 2 for 30 minutes." })
+	Mock.Put(state, 0, 3, 19229, 1, { name = "Sayge's Fortune #1", quality = 1, sellPrice = 0, classID = 15,
+		maxStack = 1, tip = { "<This item can be read>" } })
+	Mock.Put(state, 0, 4, 19462, 1, { name = "Unhatched Jubling Egg", quality = 1, sellPrice = 0, classID = 15,
+		maxStack = 1 }, { bound = true })
+	local ns = Mock.Login(state)
+	local why, v = PlainWhy(ns, 5134)
+	eq(v.action, "KEEP", "grey paws are faire tickets, not vendor junk")
+	eq(why, "Darkmoon Faire turn-in:\n[60] Small Furry Paws")
+	why, v = PlainWhy(ns, 3240)
+	eq(v.action, "KEEP", "a material the faire takes")
+	eq(why, "Darkmoon Faire turn-in:\n[60] Coarse Weightstone")
+	eq(Verdict(ns, 19229).action, "DISCARD", "a fortune that starts no quest")
+	eq(Verdict(ns, 19462).action, "KEEP", "the egg hatches")
 end)
 
 test("small wording: no quest ids, no quotes, gear says what to do, starters say when they open", function()

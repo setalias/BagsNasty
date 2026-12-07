@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Darkmoon Faire items say so: paws, tails, plumes, bat eyes, scorpid blood, tickets, decks and cards read "Darkmoon Faire turn-in" with the NPC to hand them to. Crafted turn-ins (weightstones, grinding stones, armor kits, gizmos, widgets, fireworks) and the Dark Iron Ale Mug read Keep too.
+- Sayge's fortunes that start no quest read Throw away. The four that start "Your Fortune Awaits You..." read Keep, and the Darkmoon Faire Fortune reads Use.
+- The Unhatched Jubling Egg reads Keep: it hatches into a pet.
+- Holiday quests name their holiday (Lunar Festival, Midsummer, Children's Week) instead of "holiday / event".
+- The turn-in line always belongs to the quest the tooltip names.
+
 ## 2.1.7
 
 Bag marks in more bag addons.
