@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.2.0
 
 ### Fixed
 - Right-clicking an item in the verdict list opens its menu in front of the list, not behind it. Same for PackYerBags' Never offer menu and the settings lists.
