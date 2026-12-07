@@ -5,6 +5,7 @@
 ### Changed
 - Settings logo shows more clearly: its background starts at 50% on the left.
 - PackYerBags swap window offers 1 to 10 items (default 3), set on its Swap window page.
+- The welcome tour shows only on your very first login, never after an update.
 
 ## 2.1.4
 

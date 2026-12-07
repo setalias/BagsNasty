@@ -1,14 +1,13 @@
--- Welcome: a short tour shown once, a few seconds after the first login with this version of
--- the tour, out of combat. /bn welcome or the Welcome tour button in Settings shows it again.
+-- Welcome: a short tour shown once, a few seconds after a player's very first login with
+-- BagsNasty, out of combat. Updates never show it again; /bn welcome or the Welcome tour button
+-- in Settings does. Patch notes are a separate card, shown once per notes version, only for
+-- releases where we choose to raise Welcome.NOTES.version.
 
 local _, ns = ...
 
 local Welcome = {}
 ns.Welcome = Welcome
 
--- Raise to show the tour again to everyone after big new features.
-Welcome.VERSION = 1
-local NAME = "BagsNastyWelcome"
 local WIDTH = 500
 local DELAY = 6 -- seconds after login
 
@@ -28,11 +27,23 @@ Welcome.POINTS = {
 			.. "can hand in nearby, so you can spot them without hovering." },
 }
 
-local frame
+-- Patch notes that pop up once after an update. Leave version alone for quiet releases; to pop
+-- notes up, write the points and raise version by one. New players never get them (they get the
+-- tour), and /bn notes shows the latest ones again.
+Welcome.NOTES = {
+	version = 0,
+	title = "What's new in BagsNasty",
+	intro = "",
+	points = {}, -- { icon, text }
+}
 
--- Creates the welcome window: logo, one line per tip, and the buttons.
-local function Build()
-	frame = CreateFrame("Frame", NAME, UIParent, "ButtonFrameTemplate")
+
+local cards = {}
+
+-- Builds a card: a window with the logo, an intro line, one line per point (icon + text) and
+-- buttons along the bottom ({ text, width, onClick }; the last one sits on the right).
+local function Card(name, title, intro, points, buttons)
+	local frame = CreateFrame("Frame", name, UIParent, "ButtonFrameTemplate")
 	frame:SetWidth(WIDTH)
 	frame:SetPoint("CENTER", 0, 60)
 	frame:SetFrameStrata("FULLSCREEN_DIALOG") -- above the settings window (DIALOG)
@@ -44,26 +55,26 @@ local function Build()
 	frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
 	frame:SetClampedToScreen(true)
 	frame:Hide()
-	table.insert(UISpecialFrames, NAME)
+	table.insert(UISpecialFrames, name)
 	if type(ButtonFrameTemplate_HidePortrait) == "function" then
 		pcall(ButtonFrameTemplate_HidePortrait, frame)
 	end
 	if frame.SetTitle then
-		frame:SetTitle("Welcome to BagsNasty")
+		frame:SetTitle(title)
 	end
 
 	local logo = frame:CreateTexture(nil, "ARTWORK")
 	logo:SetTexture(ns.MEDIA .. "icon")
 	logo:SetSize(48, 48)
 	logo:SetPoint("TOPLEFT", 18, -32)
-	local intro = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
-	intro:SetPoint("LEFT", logo, "RIGHT", 12, 0)
-	intro:SetPoint("RIGHT", -18, 0)
-	intro:SetJustifyH("LEFT")
-	intro:SetText("Your bags, judged.")
+	local lead = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
+	lead:SetPoint("LEFT", logo, "RIGHT", 12, 0)
+	lead:SetPoint("RIGHT", -18, 0)
+	lead:SetJustifyH("LEFT")
+	lead:SetText(intro)
 
 	local y = -92
-	for _, point in ipairs(Welcome.POINTS) do
+	for _, point in ipairs(points) do
 		local icon = frame:CreateTexture(nil, "ARTWORK")
 		icon:SetTexture(point[1])
 		icon:SetSize(18, 18)
@@ -77,66 +88,107 @@ local function Build()
 	end
 	y = y - 6
 
-	local list = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-	list:SetSize(170, 24)
-	list:SetPoint("BOTTOMLEFT", 16, 12)
-	list:SetText("Show my verdicts")
-	list:SetScript("OnClick", function()
-		frame:Hide()
-		ns.Verdicts.Show()
-	end)
-	local settings = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-	settings:SetSize(110, 24)
-	settings:SetPoint("LEFT", list, "RIGHT", 8, 0)
-	settings:SetText("Settings")
-	settings:SetScript("OnClick", function()
-		frame:Hide()
-		ns.Options.Open()
-	end)
-	local done = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-	done:SetSize(100, 24)
-	done:SetPoint("BOTTOMRIGHT", -16, 12)
-	done:SetText("Got it")
-	done:SetScript("OnClick", function()
-		frame:Hide()
-	end)
+	local previous
+	for i, spec in ipairs(buttons) do
+		local button = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+		button:SetSize(spec[2], 24)
+		if i == #buttons then
+			button:SetPoint("BOTTOMRIGHT", -16, 12)
+		elseif previous then
+			button:SetPoint("LEFT", previous, "RIGHT", 8, 0)
+		else
+			button:SetPoint("BOTTOMLEFT", 16, 12)
+		end
+		button:SetText(spec[1])
+		button:SetScript("OnClick", function()
+			frame:Hide()
+			if spec[3] then
+				spec[3]()
+			end
+		end)
+		previous = button
+	end
 	frame:SetHeight(-y + 44)
+	return frame
 end
 
--- Shows the tour and marks this version of it as seen.
+-- Shows a card, building it on first use.
+local function ShowCard(key, build)
+	cards[key] = cards[key] or build()
+	cards[key]:Show()
+	cards[key]:Raise()
+end
+
+-- Shows the tour and marks it as seen. A player who has seen the tour skips the patch notes
+-- that were current then.
 function Welcome.Show()
-	if not frame then
-		Build()
+	if ns.db then
+		ns.db.welcomed = true
+		ns.db.notesSeen = math.max(tonumber(ns.db.notesSeen) or 0, Welcome.NOTES.version)
+	end
+	ShowCard("welcome", function()
+		return Card("BagsNastyWelcome", "Welcome to BagsNasty", "Your bags, judged.", Welcome.POINTS, {
+			{ "Show my verdicts", 170, function()
+				ns.Verdicts.Show()
+			end },
+			{ "Settings", 110, function()
+				ns.Options.Open()
+			end },
+			{ "Got it", 100 },
+		})
+	end)
+end
+
+-- True when there are patch notes at all.
+function Welcome.HasNotes()
+	return Welcome.NOTES.version > 0 and #Welcome.NOTES.points > 0
+end
+
+-- Shows the latest patch notes and marks them as seen. False when there are none.
+function Welcome.ShowNotes()
+	if not Welcome.HasNotes() then
+		return false
 	end
 	if ns.db then
-		ns.db.welcomed = Welcome.VERSION
+		ns.db.notesSeen = Welcome.NOTES.version
 	end
-	frame:Show()
-	frame:Raise()
+	local notes = Welcome.NOTES
+	ShowCard("notes", function()
+		return Card("BagsNastyNotes", notes.title, notes.intro, notes.points, { { "Got it", 100 } })
+	end)
+	return true
 end
 
--- True when this version of the tour has not been shown yet (the setting is account-wide).
+-- True when this player has never seen the tour (the setting is account-wide). Any earlier
+-- value (true, or a tour version number from older builds) counts as seen.
 function Welcome.Due()
-	return ns.db ~= nil and (tonumber(ns.db.welcomed) or 0) < Welcome.VERSION
+	return ns.db ~= nil and not ns.db.welcomed
 end
 
--- Once per tour version, after login settles, never in combat.
+-- True when there are patch notes this player has not seen.
+function Welcome.NotesDue()
+	return ns.db ~= nil and Welcome.HasNotes() and (tonumber(ns.db.notesSeen) or 0) < Welcome.NOTES.version
+end
+
+-- The card due now, if any: the tour for new players, else unseen patch notes.
+local function ShowDue()
+	if Welcome.Due() then
+		Welcome.Show()
+	elseif Welcome.NotesDue() then
+		Welcome.ShowNotes()
+	end
+end
+
+-- After login settles, never in combat: the tour once ever, or patch notes once per version.
 function Welcome.Setup()
-	if not Welcome.Due() then
+	if not Welcome.Due() and not Welcome.NotesDue() then
 		return
 	end
 	C_Timer.After(DELAY, function()
-		if not Welcome.Due() then
-			return
-		end
 		if ns.InCombat() then
-			ns.On("PLAYER_REGEN_ENABLED", function()
-				if Welcome.Due() then
-					Welcome.Show()
-				end
-			end)
+			ns.On("PLAYER_REGEN_ENABLED", ShowDue)
 			return
 		end
-		Welcome.Show()
+		ShowDue()
 	end)
 end
