@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.1.7
 
 Bag marks in more bag addons.
 
