@@ -154,7 +154,7 @@ local function BuildTooltips(page)
 		end)
 	page:Section("Bags")
 	page:Toggle("bagIcons", "Mark Sell and Trash on bag slots",
-		"A coin or a red X. Game bags, EllesmereUI Bags and Baganator.", Repaint)
+		"A coin or a red X on the bag slot.", Repaint)
 	page:Toggle("zoneIcons", "Mark items you can turn in here",
 		"A yellow ? when the NPC who takes it is in this zone.", Repaint)
 	page:Toggle("openAtVendor", "Open the verdict list at vendors",
