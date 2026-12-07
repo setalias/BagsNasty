@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+Fewer wrong answers.
+
+### Fixed
+- Summoning items and quest keys you may use again read Maybe after their quest, not Trash.
+- Finished quest items a vendor pays for say Sell, not Throw away.
+- Usable goods (weightstones, bombs, scopes) and items an open quest still asks for are never Sell just because another side's or class's quest also uses them.
+- Items the game says begin a quest, and readable items no quest uses, get a verdict on hover too.
+- "Horde-only" and "Alliance-only" only show for the other side. Race and class quests say so.
+- Turn-in lines never point to an NPC of the other side, and quests handed in at an object show where.
+- Children's Week items are kept for the holiday.
+- Selling at a vendor stops if an item's verdict changes partway through.
+- PackYerBags checks again before it deletes, and never offers an item BagsNasty has not checked yet.
+- A damaged settings file loads with sane settings instead of breaking.
+
 ## 2.1.5
 
 Clearer logo, more swap choices.

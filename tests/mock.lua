@@ -602,6 +602,14 @@ local function Install(state)
 			return { type = 0, id = id, lines = lines }
 		end,
 	}
+	-- Race names by raceID (the classic eight, as the client gives them).
+	local RACE_NAMES = { "Human", "Orc", "Dwarf", "Night Elf", "Undead", "Tauren", "Gnome", "Troll" }
+	_G.C_CreatureInfo = {
+		GetRaceInfo = function(raceID)
+			local name = RACE_NAMES[raceID]
+			return name and { raceName = name, clientFileString = name:gsub(" ", ""), raceID = raceID } or nil
+		end,
+	}
 	_G.C_Reputation = {
 		GetFactionDataByID = function(id)
 			local name = state.factions and state.factions[id]
@@ -654,7 +662,7 @@ local function Install(state)
 	if state.questieData then
 		Mock.InstallQuestie(state, state.questieData)
 	else
-		_G.QuestDB, _G.ItemDB, _G.NpcDB = nil, nil, nil
+		_G.QuestDB, _G.ItemDB, _G.NpcDB, _G.ObjectDB = nil, nil, nil, nil
 	end
 	_G.LibQuestieDB = state.questie
 	_G.QuestieLoader = state.questieLoader -- the Questie addon, when a test installs one
@@ -667,8 +675,8 @@ end
 
 -- -------------------------------------------------------------------- QuestieDB
 
--- A QuestieDB stand-in with its public API: LibQuestieDB, QuestDB, ItemDB, NpcDB.
--- data = { quests = { [id] = { field = value } }, items = {...}, npcs = {...},
+-- A QuestieDB stand-in with its public API: LibQuestieDB, QuestDB, ItemDB, NpcDB, ObjectDB.
+-- data = { quests = { [id] = { field = value } }, items = {...}, npcs = {...}, objects = {...},
 --          raceMaskById = {...}, classKeys = {...}, contract = 5 }
 local function Entity(rows)
 	return {
@@ -721,6 +729,7 @@ function Mock.InstallQuestie(state, data)
 	_G.QuestDB = Entity(data.quests or {})
 	_G.ItemDB = Entity(data.items or {})
 	_G.NpcDB = Entity(data.npcs or {})
+	_G.ObjectDB = Entity(data.objects or {})
 end
 
 -- -------------------------------------------------------------------- boot

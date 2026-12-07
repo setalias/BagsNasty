@@ -804,7 +804,7 @@ test("outleveled means grey in the quest log, nothing else", function()
 	local v, info = At(-1)
 	eq(v.decidedBy, "FUTURE_QUEST_REQUIRED")
 	hasnt(info.why, "[-1]")
-	has(info.why, "\"Arcanic Systems Manual\"")
+	has(info.why, "Needed for unstarted quest:\nArcanic Systems Manual", "no level: the name alone, no quotes")
 	v, info = At(0)
 	eq(v.decidedBy, "FUTURE_QUEST_REQUIRED")
 	hasnt(info.why, "[0]")
@@ -828,7 +828,7 @@ test("quest items are trash once their quest is done; other items are not", func
 	eq(Verdict(ns, 5001).action, "DISCARD")
 	eq(Verdict(ns, 5001).confidence, "High")
 	has(ns.Assess.Explain(Verdict(ns, 5001)).why, "Quest complete:\n|cff808080[30] Tokens of the Past|r\nThrow away.")
-	has(ns.Assess.Explain(Verdict(ns, 5002)).why, "Vendor.")
+	has(ns.Assess.Explain(Verdict(ns, 5002)).why, "Sell to vendor.")
 	eq(Verdict(ns, 5002).action, "VENDOR", "bound, sells: vendor, not discard")
 	eq(Verdict(ns, 5002).confidence, "Medium")
 end)
@@ -847,7 +847,7 @@ test("a finished quest's soulbound item is trash even when not filed as a quest 
 	eq(v.action, "DISCARD")
 	has(ns.Assess.Explain(v).why, "Quest complete:\n|cff808080[35] Crystal in the Mountains|r\nLevel 30 (low) gear. Throw away.")
 	eq(Verdict(ns, 5008).action, "REVIEW", "gear near your level is your call")
-	eq(ns.Assess.Explain(Verdict(ns, 5008)).why, "Quest complete:\n|cff808080[30] A Gift of Gear|r")
+	eq(ns.Assess.Explain(Verdict(ns, 5008)).why, "Quest complete:\n|cff808080[30] A Gift of Gear|r\nWear it or throw it away.")
 end)
 
 local function AuctionatorWith(prices)
@@ -866,10 +866,10 @@ test("a tradable non-quest item whose quest is done reads sell, on auction when 
 	Mock.Put(state, 0, 1, 5002, 1, TROPHY, { bound = false })
 	local ns = Mock.Login(state)
 	eq(Verdict(ns, 5002).action, "VENDOR")
-	has(ns.Assess.Explain(Verdict(ns, 5002)).why, "Quest complete:\n|cff808080[30] Old Trophies|r\nVendor.")
+	has(ns.Assess.Explain(Verdict(ns, 5002)).why, "Quest complete:\n|cff808080[30] Old Trophies|r\nSell to vendor.")
 	state.auctionator = AuctionatorWith({ [5002] = { 100000, 0 } })
 	ns = Mock.Login(state)
-	has(ns.Assess.Explain(Verdict(ns, 5002)).why, "Quest complete:\n|cff808080[30] Old Trophies|r\nAuction.")
+	has(ns.Assess.Explain(Verdict(ns, 5002)).why, "Quest complete:\n|cff808080[30] Old Trophies|r\nSell on auction.")
 end)
 
 test("repeatable quests keep their items", function()
@@ -945,7 +945,7 @@ test("the quest log keeps a Forever quest item QuestieDB does not know", functio
 	local v = Verdict(ns, 7001)
 	eq(v.action, "KEEP")
 	eq(v.decidedBy, "QUEST_LOG_OBJECTIVE")
-	has(ns.Assess.Explain(v).why, "\"A Forever Quest\" (4/4)")
+	has(ns.Assess.Explain(v).why, "A quest in your log asks for it:\nA Forever Quest (4/4)")
 end)
 
 test("grey junk reads vendor and plain items get no verdict", function()
@@ -1293,7 +1293,7 @@ test("a piece QuestieDB does not know follows the quest of what it makes (our ow
 
 	state.completed = { [2882] = true }
 	ns = Mock.Login(state)
-	eq(Verdict(ns, 9252).action, "DISCARD", "map quest done: the fragments can go")
+	eq(Verdict(ns, 9252).action, "VENDOR", "map quest done: the fragments can go, and a vendor pays for them")
 end)
 
 local function MalletWorld(race)
@@ -1330,7 +1330,9 @@ test("a summoning item follows the quest of what the summoned creature drops", f
 	eq(v.action, "REVIEW", "quest done, but the Goliath still drops loot")
 	has(ns.Assess.Explain(v).why, "Used for summon during completed quest:\n|cffffd100[33] The Giant in the Den|r\nKeep if you want to summon again.")
 
-	ns = Mock.Login(MalletWorld({ "Human", "Human", 1 }))
+	state = MalletWorld({ "Human", "Human", 1 })
+	state.faction = "Alliance"
+	ns = Mock.Login(state)
 	v = Verdict(ns, 216483)
 	eq(v.action, "REVIEW", "Alliance: the quest is Horde only")
 	has(ns.Assess.Explain(v).why, "Horde-only quest:")
@@ -1921,6 +1923,290 @@ test("an item from a finished class quest is never trash", function()
 	has(ns.Assess.Explain(v).why, "Class quest items often cannot be replaced")
 end)
 
+-- ---------------------------------------------------------------- 2026-12 sweep fixes (real item and quest shapes)
+
+-- The plain sentence for an item: from the bags when carried, else worked out as on hover.
+local function PlainWhy(ns, itemID)
+	local v = Verdict(ns, itemID) or ns.Assess.ForItem(itemID)
+	return v and ns.Assess.Explain(v, nil, true).why, v
+end
+
+test("Forever's \"<This item can be read>\" line marks a readable item: Maybe, something to read", function()
+	local state = QuestWorld()
+	Mock.Put(state, 0, 1, 227658, 1, { name = "Shadowsworn Note", quality = 1, sellPrice = 0, classID = 12,
+		maxStack = 1, tip = { "Binds when picked up", "<This item can be read>" } }, { bound = true })
+	Mock.Put(state, 0, 2, 21130, 1, { name = "Diary of Weavil", quality = 1, sellPrice = 0, classID = 15,
+		subclassID = 0, maxStack = 1, tip = { "Binds when picked up", "<This item can be read>" } }, { bound = true })
+	local ns = Mock.Login(state)
+	for _, id in ipairs({ 227658, 21130 }) do
+		local why, v = PlainWhy(ns, id)
+		eq(v.action, "REVIEW", "readable " .. id)
+		eq(v.decidedBy, "QUEST_READ_ONLY", "readable " .. id)
+		eq(why, "Something to read. No known quest uses it.")
+	end
+end)
+
+test("a summoning or reusable quest item reads Maybe after its quest, never Trash", function()
+	local state = QuestWorld()
+	local quests = state.questieData.quests
+	quests[881] = { name = "Echeyakee", questLevel = 16, sourceItemId = 10327 }
+	quests[656] = { name = "Summoning the Princess", questLevel = 50, sourceItemId = 4472 }
+	quests[6570] = { name = "Emberstrife", questLevel = 60, sourceItemId = 16787 }
+	state.completed = { [881] = true, [656] = true, [6570] = true, [1001] = true }
+	Mock.Put(state, 0, 1, 10327, 1, { name = "Horn of Echeyakee", quality = 1, sellPrice = 0, classID = 12, maxStack = 1,
+		tip = { "Quest Item", "Unique" }, use = "Blow near Echeyakee's Lair. (30 Sec Cooldown)", spellID = 12189,
+		spellName = "Summon Echeyakee" })
+	-- No Use: line at all, only the spell it casts.
+	Mock.Put(state, 0, 2, 4472, 1, { name = "Scroll of Myzrael", quality = 1, sellPrice = 0, classID = 12, maxStack = 1,
+		tip = { "Quest Item", "Unique" }, spellID = 4954, spellName = "Summon Myzrael" })
+	Mock.Put(state, 0, 3, 16787, 1, { name = "Amulet of Draconic Subversion", quality = 1, sellPrice = 0, classID = 12,
+		maxStack = 1, equipLoc = "INVTYPE_NECK", tip = { "Quest Item", "Unique" },
+		use = "Use to disguise yourself as a member of the Black Dragonflight.", spellID = 16739,
+		spellName = "Illusion: Black Dragonkin" })
+	Mock.Put(state, 0, 4, 5001, 1, TOKEN)
+	local ns = Mock.Login(state)
+	local why, v = PlainWhy(ns, 10327)
+	eq(v.action, "REVIEW")
+	eq(why, "Used for summon during completed quest:\n[16] Echeyakee\nKeep if you want to summon again.")
+	why, v = PlainWhy(ns, 4472)
+	eq(v.action, "REVIEW", "the spell name alone says it summons")
+	has(why, "Keep if you want to summon again.")
+	why, v = PlainWhy(ns, 16787)
+	eq(v.action, "REVIEW", "a disguise is not used up")
+	eq(why, "Quest complete:\n[60] Emberstrife\nIt has a use. Keep it if you want that.")
+	eq(Verdict(ns, 5001).action, "DISCARD", "a plain finished quest item is still Trash")
+end)
+
+test("a quest key the game files as a quest item reads Maybe after its quest, never Trash", function()
+	local state = QuestWorld()
+	state.questieData.quests[3845] = { name = "It's a Secret to Everybody", questLevel = 52,
+		objectives = { nil, nil, { { 11106 } } } }
+	state.questieData.quests[5216] = { name = "Target: Felstone Field", questLevel = 53,
+		objectives = { nil, nil, { { 13194 } } } }
+	state.questieData.quests[90200] = { name = "Leg Day", questLevel = 30, objectives = { nil, nil, { { 90201 } } } }
+	state.completed = { [3845] = true, [5216] = true, [90200] = true }
+	Mock.Put(state, 0, 1, 11106, 1, { name = "Lion-headed Key", quality = 1, sellPrice = 0, classID = 12, maxStack = 1,
+		tip = { "Quest Item", "Unique" } })
+	Mock.Put(state, 0, 2, 13194, 1, { name = "Felstone Field Cauldron Key", quality = 1, sellPrice = 0, classID = 12,
+		maxStack = 1, tip = { "Quest Item", "Unique" } })
+	Mock.Put(state, 0, 3, 90201, 1, { name = "Turkey Leg", quality = 1, sellPrice = 0, classID = 12, maxStack = 1 })
+	local ns = Mock.Login(state)
+	for _, id in ipairs({ 11106, 13194 }) do
+		local why, v = PlainWhy(ns, id)
+		eq(v.action, "REVIEW", "key " .. id)
+		eq(v.decidedBy, "QUEST_KEY")
+		eq(why, "Key, quest complete but may still open something.")
+	end
+	eq(Verdict(ns, 90201).action, "DISCARD", "\"Turkey\" is not a key")
+end)
+
+test("on hover, the game's Quest Item and Begins a Quest lines give a verdict QuestieDB cannot", function()
+	local state = QuestWorld()
+	state.items[241655] = { name = "Mishandled Healing Potion", quality = 1, sellPrice = 25, classID = 0, subclassID = 8,
+		maxStack = 5, reqLevel = 60, tip = { "This Item Begins a Quest", "Requires Level 60", "\"A truly disgusting potion.\"" } }
+	state.items[6852] = { name = "Eternal Eye", quality = 1, sellPrice = 0, classID = 0, subclassID = 8, maxStack = 20,
+		tip = { "Quest Item" } }
+	state.items[19911] = { name = "Whipweed Heart", quality = 1, sellPrice = 0, classID = 15, subclassID = 0, maxStack = 5,
+		tip = { "Quest Item" } }
+	state.items[11085] = { name = "Customer of the Month Coffer Key", quality = 1, sellPrice = 0, classID = 13,
+		subclassID = 0, maxStack = 1, tip = { "Quest Item", "Unique" } }
+	local ns = Mock.Login(state)
+	local why, v = PlainWhy(ns, 241655)
+	eq(v.action, "USE")
+	eq(why, "Starts a quest. Right-click it to see if you can take it.")
+	for _, id in ipairs({ 6852, 19911 }) do
+		why, v = PlainWhy(ns, id)
+		eq(v and v.action, "REVIEW", "quest item " .. id)
+		eq(why, "Unknown quest item")
+	end
+	why, v = PlainWhy(ns, 11085)
+	eq(v.action, "KEEP", "a key keeps its own answer")
+	eq(why, "Key. It may still open something.")
+end)
+
+test("a quest for one race of your own side is not called Horde-only", function()
+	local state = QuestWorld() -- an Orc Shaman, Horde
+	state.questieData.raceMaskById = { [1] = 1, [2] = 2, [5] = 16, [6] = 32 }
+	state.questieData.classKeys = { SHAMAN = 64, WARRIOR = 1, MAGE = 128, ROGUE = 8 }
+	local quests = state.questieData.quests
+	quests[748] = { name = "Poison Water", questLevel = 5, requiredRaces = 32, objectives = { nil, nil, { { 4758 } } } }
+	quests[1999] = { name = "Tools of the Trade", questLevel = 20, requiredRaces = 16, requiredClasses = 8,
+		objectives = { nil, nil, { { 5060 } } } }
+	quests[1004].requiredRaces = 77
+	Mock.Put(state, 0, 1, 4758, 1, { name = "Prairie Wolf Paw", quality = 1, sellPrice = 0, classID = 12, maxStack = 1 })
+	Mock.Put(state, 0, 2, 5060, 1, { name = "Thieves' Tools", quality = 1, sellPrice = 0, classID = 12, maxStack = 1 })
+	Mock.Put(state, 0, 3, 5004, 1, TOKEN)
+	local ns = Mock.Login(state)
+	eq(PlainWhy(ns, 4758), "Tauren-only quest:\n[5] Poison Water")
+	eq(PlainWhy(ns, 5060), "Quest for another race and class:\n[20] Tools of the Trade")
+	eq(PlainWhy(ns, 5004), "Alliance-only quest:\n[45] Alliance Only", "the other side's quest still says so")
+end)
+
+test("a turn-in NPC of the other side is never shown", function()
+	local function Line(faction, race)
+		local state = QuestWorld()
+		state.faction, state.race = faction, race
+		state.areas[616] = "Mount Hyjal"
+		state.questieData.quests[92335] = { name = "Ashes of the Legion Ascent", questLevel = 59, requiredLevel = 54,
+			objectives = { nil, nil, { { 253239 } } }, finishedBy = { { 256222 } } }
+		state.questieData.npcs[256222] = { name = "Ketharas", zoneID = 616, spawns = { [616] = { { 73.3, 81.9 } } },
+			friendlyToFaction = "A" }
+		Mock.Put(state, 0, 1, 253239, 1, { name = "Azgalor's Ashes", quality = 1, sellPrice = 0, classID = 12, maxStack = 1 })
+		local ns = Mock.Login(state)
+		return ns.Assess.TurninLine(Verdict(ns, 253239))
+	end
+	eq(Line("Horde", { "Orc", "Orc", 2 }), nil, "Horde: no Alliance NPC")
+	eq(table.concat(Line("Alliance", { "Human", "Human", 1 }), "\n"), "Ketharas\nMount Hyjal 73.3, 81.9")
+end)
+
+test("a quest handed in at a game object says which object and where", function()
+	local state = QuestWorld()
+	state.areas[40] = "Westfall"
+	state.questieData.quests[136] = { name = "Captain Sander's Hidden Treasure", questLevel = 16, requiredLevel = 10,
+		startedBy = { nil, nil, { 1357 } }, finishedBy = { nil, { 35 } } }
+	state.questieData.objects = { [35] = { name = "Captain's Footlocker", zoneID = 40,
+		spawns = { [40] = { { 25.91, 47.75 } } } } }
+	Mock.Put(state, 0, 1, 1357, 1, { name = "Captain Sander's Treasure Map", quality = 1, sellPrice = 0, classID = 12,
+		maxStack = 1 })
+	local ns = Mock.Login(state)
+	eq(table.concat(ns.Assess.TurninLine(Verdict(ns, 1357)), "\n"), "Captain's Footlocker\nWestfall 25.9, 47.8")
+end)
+
+test("another class's item that an open quest asks for reads Maybe, not Sell", function()
+	local state = QuestWorld() -- a Shaman
+	state.level = 20
+	state.questieData.quests[97291] = { name = "Unending Torment", questLevel = 21, requiredLevel = 15,
+		requiredRaces = 178, objectives = { nil, nil, { { 8923, 1 } } } }
+	state.questieData.items[8923] = { name = "Essence of Agony", vendors = { 3090 } }
+	Mock.Put(state, 0, 1, 8923, 5, { name = "Essence of Agony", quality = 1, sellPrice = 50, classID = 15, subclassID = 1,
+		maxStack = 20, tip = { "Classes: Rogue", "\"Used by rogues to brew poison.\"" } }, { bound = false })
+	local ns = Mock.Login(state)
+	local why, v = PlainWhy(ns, 8923)
+	eq(v.action, "REVIEW")
+	eq(why, "Rogue item. Not for your class.\nA quest you can take asks for it:\n[21] Unending Torment")
+	state.completed = { [97291] = true }
+	ns = Mock.Login(state)
+	eq(Verdict(ns, 8923).action, "VENDOR", "quest done: sell it as before")
+end)
+
+test("usable goods are never Sell or Trash because of a quest; mission goods read Maybe", function()
+	local state = QuestWorld()
+	local quests = state.questieData.quests
+	quests[96026] = { name = "Step Two: More Rock", questLevel = 41, objectives = { nil, nil, { { 3241 } } } }
+	quests[81833] = { name = "Hinterlands Mission X: Star Lotus", questLevel = 52, objectives = { nil, nil, { { 219454 } } } }
+	quests[862] = { name = "Dig Rat Stew", questLevel = 23, objectives = { nil, nil, { { 5051 } } } }
+	local STONE = { name = "Heavy Weightstone", quality = 1, sellPrice = 40, classID = 0, subclassID = 8, maxStack = 20,
+		use = "Increase the damage of a blunt weapon by 4 for 30 minutes. (1 Sec Cooldown)" }
+	Mock.Put(state, 0, 1, 3241, 5, STONE, { bound = false })
+	Mock.Put(state, 0, 2, 219454, 5, { name = "Star Lotus", quality = 1, sellPrice = 300, classID = 15, subclassID = 0,
+		maxStack = 20, tip = { "\"Ephemeral and unstable.\"" } }, { bound = false })
+	Mock.Put(state, 0, 3, 5051, 5, { name = "Dig Rat", quality = 1, sellPrice = 1, classID = 12, maxStack = 20,
+		tip = { "Crafting Reagent" } }, { bound = false })
+	local ns = Mock.Login(state)
+	eq(Verdict(ns, 3241).decidedBy, "FUTURE_QUEST_REQUIRED", "still kept while its quest is ahead")
+	state.completed = { [96026] = true, [81833] = true, [862] = true }
+	ns = Mock.Login(state)
+	eq(Verdict(ns, 3241), nil, "quest done: a weightstone is a weightstone")
+	local why, v = PlainWhy(ns, 219454)
+	eq(v.action, "REVIEW")
+	eq(why, "Quest complete:\n[52] Hinterlands Mission X: Star Lotus\nRepeat missions may ask for more. Keep it if you want that.")
+	eq(Verdict(ns, 5051).decidedBy, "CRAFTING_REAGENT", "the tooltip's Crafting Reagent line counts")
+	-- A quest only the other side takes: never Sell.
+	state.completed = {}
+	quests[96026].requiredRaces = 77
+	ns = Mock.Login(state)
+	eq(Verdict(ns, 3241).action, "REVIEW")
+	eq(PlainWhy(ns, 3241), "Alliance-only quest:\n[41] Step Two: More Rock")
+end)
+
+test("a finished quest's leftover a vendor pays for reads Sell, soulbound or not", function()
+	local state = QuestWorld()
+	state.questieData.quests[8928] = { name = "A Shifty Merchant", questLevel = 60, objectives = { nil, nil, { { 21939 } } } }
+	state.questieData.quests[8961] = { name = "Three Kings of Flame", questLevel = 60,
+		objectives = { nil, nil, { { 22014 } } } }
+	state.completed = { [8928] = true, [8961] = true }
+	Mock.Put(state, 0, 1, 21939, 1, { name = "Fel Elemental Rod", quality = 1, sellPrice = 100000, classID = 12,
+		maxStack = 1, tip = { "Unique" } }, { bound = false })
+	Mock.Put(state, 0, 2, 22014, 1, { name = "Hallowed Brazier", quality = 1, sellPrice = 333333, classID = 12,
+		maxStack = 1, tip = { "Binds when picked up", "Unique" } }, { bound = true })
+	Mock.Put(state, 0, 3, 10450, 2, { name = "Undamaged Hippogryph Feather", quality = 1, sellPrice = 396,
+		classID = 12 }, { bound = true })
+	local ns = Mock.Login(state)
+	local why, v = PlainWhy(ns, 21939)
+	eq(v.action, "VENDOR")
+	eq(why, "Quest complete:\n[60] A Shifty Merchant\nSell to vendor.")
+	why, v = PlainWhy(ns, 22014)
+	eq(v.action, "VENDOR", "soulbound items sell to vendors too")
+	eq(why, "Quest complete:\n[60] Three Kings of Flame\nSell to vendor.")
+	eq(Verdict(ns, 10450).action, "VENDOR", "a retired soulbound item with a price sells")
+end)
+
+test("a link by name only never makes an item Sell or Trash", function()
+	local state = QuestWorld()
+	state.questieData.quests[594] = { name = "Message in a Bottle", questLevel = 45 }
+	state.questieData.quests[9318] = { name = "Blessed Charm", questLevel = 60, requiredRaces = 77 }
+	state.completed = { [594] = true }
+	Mock.Put(state, 0, 1, 6307, 1, { name = "Message in a Bottle", quality = 1, sellPrice = 0, classID = 15,
+		subclassID = 0, maxStack = 1 })
+	Mock.Put(state, 0, 2, 9319, 1, { name = "Blessed Charm", quality = 1, sellPrice = 40, classID = 15,
+		subclassID = 0, maxStack = 1 }, { bound = false })
+	local ns = Mock.Login(state)
+	local why, v = PlainWhy(ns, 6307)
+	eq(v.action, "REVIEW")
+	eq(why, "Quest complete:\n[45] Message in a Bottle\nLinked to it by name only. Your call.")
+	why, v = PlainWhy(ns, 9319)
+	eq(v.action, "REVIEW", "another side's quest by name only: no Sell")
+	eq(why, "Alliance-only quest:\n[60] Blessed Charm")
+end)
+
+test("Children's Week whistles are holiday items, Library books under the same sort are not", function()
+	local state = QuestWorld()
+	state.questieData.quests[172] = { name = "Children's Week", questLevel = 60, zoneOrSort = -284,
+		requiredRaces = 178, sourceItemId = 18597 }
+	state.questieData.quests[90100] = { name = "Friend of the Library", questLevel = 30, zoneOrSort = -284,
+		objectives = { nil, nil, { { 90101 } } } }
+	state.completed = { [172] = true, [90100] = true }
+	Mock.Put(state, 0, 1, 18597, 1, { name = "Orcish Orphan Whistle", quality = 1, sellPrice = 0, classID = 15,
+		subclassID = 0, maxStack = 1, spellID = 23012, spellName = "Summon Orphan",
+		tip = { "Binds when picked up", "Unique", "Duration: 2 days" } }, { bound = true })
+	Mock.Put(state, 0, 2, 90101, 1, { name = "Old Library Book", quality = 1, sellPrice = 0, classID = 12, maxStack = 1 },
+		{ bound = true })
+	local ns = Mock.Login(state)
+	local why, v = PlainWhy(ns, 18597)
+	eq(v.action, "KEEP")
+	eq(why, "Used by holiday / event quest:\n[60] Children's Week")
+	eq(Verdict(ns, 90101).action, "DISCARD", "a one-time Library quest is not a holiday")
+end)
+
+test("small wording: no quest ids, no quotes, gear says what to do, starters say when they open", function()
+	local state = QuestWorld() -- level 49
+	local quests = state.questieData.quests
+	quests[8856] = { name = "Desert Survival Kits", requiredLevel = 60, sourceItemId = 20807 }
+	quests[6607] = { name = "Nat Pagle, Angler Extreme", questLevel = 45, objectives = { nil, nil, { { 16967 } } } }
+	quests[4903] = { name = "Warlord's Command", questLevel = 60, requiredLevel = 55, startedBy = { nil, nil, { 12563 } } }
+	quests[379] = { name = "Slake That Thirst", questLevel = 46, requiredLevel = 38 }
+	quests[654] = { name = "Tanaris Field Sampling", questLevel = 46, requiredLevel = 38, preQuestSingle = { 379 },
+		startedBy = { nil, nil, { 8524 } } }
+	state.questieData.items[23224] = { name = "Summer Gift Package", questRewards = { 9353 } }
+	state.completed = { [6607] = true }
+	Mock.Put(state, 0, 1, 23224, 1, { name = "Summer Gift Package", quality = 1, sellPrice = 0, classID = 0, subclassID = 8,
+		maxStack = 1 }, { bound = true })
+	Mock.Put(state, 0, 2, 20807, 1, { name = "Logistics Task Briefing I", quality = 2, sellPrice = 0, classID = 12,
+		maxStack = 1 }, { bound = true })
+	Mock.Put(state, 0, 3, 16967, 1, { name = "Feralas Ahi", quality = 1, sellPrice = 0, classID = 15, subclassID = 0,
+		maxStack = 1, equipLoc = "INVTYPE_HOLDABLE", tip = { "Quest Item", "Unique", "Held In Off-hand" } })
+	Mock.Put(state, 0, 4, 12563, 1, { name = "Warlord Goretooth's Command", quality = 1, sellPrice = 0, classID = 12,
+		maxStack = 1 }, { bound = true })
+	Mock.Put(state, 0, 5, 8524, 1, { name = "Model 4711-FTZ Power Source", quality = 2, sellPrice = 0, classID = 12,
+		maxStack = 1 }, { bound = true })
+	local ns = Mock.Login(state)
+	eq(PlainWhy(ns, 23224), "Reward from a quest.\nNo quest needs it.")
+	eq(PlainWhy(ns, 20807), "Needed for unstarted quest:\nDesert Survival Kits")
+	eq(PlainWhy(ns, 16967), "Quest complete:\n[45] Nat Pagle, Angler Extreme\nWear it or throw it away.")
+	eq(PlainWhy(ns, 12563), "Starts quest:\n[60] Warlord's Command\nYou can start it at level 55.")
+	eq(PlainWhy(ns, 8524), "Starts quest:\n[46] Tanaris Field Sampling\nFinish an earlier quest first.")
+end)
+
 -- ---------------------------------------------------------------- items no quest explains
 
 local MALLET = { name = "Witherbark Mallet", quality = 1, sellPrice = 0, classID = 0, subclassID = 8, maxStack = 1,
@@ -2022,7 +2308,7 @@ test("without QuestieDB: a logged notice, and a learned item whose quest is done
 	has(ns.Diagnostics.Report(ns.snapshot), "learned from your quest log: 1 items across 1 quests")
 end)
 
-test("with QuestieDB, a learned Forever quest it does not know frees its item after turn-in", function()
+test("with QuestieDB, a learned Forever quest's item reads Maybe after turn-in: only its name tied it", function()
 	local state = QuestWorld()
 	state.quests = { { questID = 90050, title = "A Forever Errand", level = 48, objectives = {
 		{ text = "Forever Token: 0/1", type = "item", finished = false },
@@ -2033,8 +2319,8 @@ test("with QuestieDB, a learned Forever quest it does not know frees its item af
 	state.completed = { [90050] = true }
 	ns.ScanNow("test")
 	local v = Verdict(ns, 90501)
-	eq(v.action, "DISCARD")
-	has(ns.Assess.Explain(v).why, "\"A Forever Errand\"")
+	eq(v.action, "REVIEW", "learned by name only: never Trash")
+	eq(ns.Assess.Explain(v).why, "Quest complete:\nA Forever Errand\nLinked to it by name only. Your call.")
 end)
 
 test("items handed out right after accepting a quest are learned; ordinary loot is not", function()
@@ -2063,7 +2349,8 @@ test("what was learned is kept between sessions", function()
 	state.completed = { [90050] = true }
 	Mock.Put(state, 0, 1, 90501, 1, CUSTOM_TOKEN)
 	local ns = Mock.Login(state)
-	eq(Verdict(ns, 90501).action, "DISCARD")
+	eq(Verdict(ns, 90501).action, "REVIEW")
+	eq(Verdict(ns, 90501).decidedBy, "QUEST_COMPLETED")
 end)
 
 -- ---------------------------------------------------------------- spec slots
@@ -2223,6 +2510,28 @@ test("right-click Sell at a vendor sells every carried stack of a Sell item, not
 	eq(ns.Verdicts.SellOffer(5002, price), nil, "vendor closed: no Sell")
 end)
 
+test("selling stops when the verdict changes between stacks", function()
+	local state = QuestWorld()
+	state.completed = { [1002] = true }
+	for slot = 1, 3 do
+		Mock.Put(state, 0, slot, 5002, 1, TROPHY, { bound = false })
+	end
+	local ns = Mock.Login(state)
+	local sold = {}
+	_G.C_Container.UseContainerItem = function(bag, slot)
+		sold[#sold + 1] = bag .. ":" .. slot
+		if #sold == 1 then -- a quest now wants it (here: the player marks it always keep)
+			ns.Assess.ToggleMark(5002, ns.Assess.ForItem(5002), "Trophy")
+			ns.RequestScan("test")
+		end
+	end
+	Mock.Fire("MERCHANT_SHOW")
+	ok(ns.Verdicts.Sell(5002, TROPHY.sellPrice, "Trophy"))
+	Mock.RunTimers()
+	eq(table.concat(sold, ","), "0:1", "only the stack sold before the change")
+	has(table.concat(ns.db.log or {}, "\n"), "Stopped selling Trophy")
+end)
+
 test("at a vendor the verdict list shows only what you carry, not the bank", function()
 	local state = QuestWorld()
 	state.completed = { [1002] = true }
@@ -2364,6 +2673,36 @@ test("a new player gets the tour, not the patch notes", function()
 	ok(_G.BagsNastyWelcome and _G.BagsNastyWelcome.shown, "tour")
 	ok(not _G.BagsNastyNotes, "no notes")
 	eq(ns.db.notesSeen, ns.Welcome.NOTES.version)
+end)
+
+test("PackYerBags hears when an item has been judged and when verdicts change", function()
+	local state = QuestWorld()
+	state.completed = { [1002] = true }
+	Mock.Put(state, 0, 1, 5002, 1, TROPHY, { bound = false })
+	local ns = Mock.Login(state)
+	ok(BagsNastyAPI.Judged(5002), "judged by the last scan")
+	ok(not BagsNastyAPI.Judged(5003), "never seen: not judged")
+	ns.RequestScan("test")
+	ok(not BagsNastyAPI.Judged(5002), "a scan is waiting: hold")
+	local heard = 0
+	_G.PackYerBags = { OnVerdictsChanged = function() heard = heard + 1 end }
+	Mock.RunTimers()
+	ok(BagsNastyAPI.Judged(5002), "judged again")
+	eq(heard, 1, "told once per scan")
+	_G.PackYerBags = nil
+end)
+
+test("a damaged saved file loads with sane settings", function()
+	local state = Mock.DefaultState()
+	state.savedDB = { version = 1, welcomed = true, chars = "oops", verdictsSize = { 300 }, tooltips = "yes",
+		wayKey = false }
+	local ns = Mock.Login(state)
+	eq(ns.db.tooltips, true, "wrong type back to the default")
+	eq(ns.db.wayKey, false, "waypoint key turned off stays off")
+	eq(ns.db.verdictsSize, nil, "half a size dropped")
+	eq(type(ns.db.chars), "table", "character records rebuilt")
+	SlashCmdList.BAGSNASTY("list")
+	ok(_G.BagsNastyVerdicts and _G.BagsNastyVerdicts.shown, "the verdict list opens")
 end)
 
 test("/bn report on the last hovered item opens a copyable report", function()
