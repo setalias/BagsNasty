@@ -90,6 +90,14 @@ To change PackYerBags or the kit: change it in packyerbags, push, then run
 `tools/sync-to-bagsnasty.sh ../bagsnasty` there and commit the result here. CI's
 `tools/check-bundle.sh` fails when `Libs/` differs from the commit in `Libs/PackYerBags/SOURCE`.
 
+The other way round, standalone PackYerBags carries a copy of this addon's decision engine
+(`Compat`, `Scanner`, `ItemData`, `QuestData`, `Learn`, `Engine`, `Assess`, `Marks`) in its
+`Libs/BagsNastyEngine` and runs it when BagsNasty is not installed, so both make the same calls.
+These files stay free of UI and of other modules (only the helpers its `Brain.lua` hosts: see
+there). After changing any of them, push here, then run `tools/sync-to-packyerbags.sh
+../packyerbags` and commit the result there. Its CI's `tools/check-engine.sh` fails when the copy
+differs from the commit in its `Libs/BagsNastyEngine/SOURCE`.
+
 ## Testing in the game
 
 Copy the addon files into `World of Warcraft\_forever_\Interface\AddOns\BagsNasty\` (the TOC at
