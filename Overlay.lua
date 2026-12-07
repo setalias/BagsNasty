@@ -1,7 +1,9 @@
 -- Overlay: a small icon on the bag slot of every item BagsNasty says to Sell or Trash, so bags
 -- can be read at a glance. Keep, Use and Maybe get no icon, except a quest-turn-in "?" when the
--- NPC who takes the item is in the zone the player is in. Works with the game's own bags,
--- EllesmereUI Bags (its overlay API, bags and bank) and Baganator (its corner widgets).
+-- NPC who takes the item is in the zone the player is in. Works with the game's own bags and the
+-- bag addons people use on Forever: EllesmereUI Bags (overlay API), Baganator (corner widgets),
+-- Bagnon and Combuctor (their item class), BetterBags (its item messages) and ArkInventory (its
+-- item frame hook). Each hook is guarded: a missing or changed addon is simply skipped.
 -- Each painted button is remembered with its item, so a new scan repaints the icons without
 -- asking the bag addon to redraw.
 
@@ -76,6 +78,11 @@ local function TextureOn(button, parent)
 		textures[button] = texture
 	end
 	return texture
+end
+
+-- The icon texture BagsNasty put on a button, or nil (for tests and diagnostics).
+function Overlay.TextureOf(button)
+	return textures[button]
 end
 
 -- Every known icon again, for the items they were painted for (after a scan or a mark).
@@ -180,6 +187,95 @@ local function HookBaganator()
 	return ok
 end
 
+-- ----------------------------------------------------------------- Bagnon and Combuctor
+
+-- Both are built on the same item class (BagBrother): every slot redraws its border in
+-- UpdateBorder, with the item in self.info. Returns the names hooked.
+local function HookBagBrother()
+	if type(hooksecurefunc) ~= "function" then
+		return false
+	end
+	local hooked = false
+	for _, name in ipairs({ "Bagnon", "Combuctor", "Bagnonium" }) do
+		local addon = _G[name]
+		local Item = type(addon) == "table" and addon.Item
+		if type(Item) == "table" and type(Item.UpdateBorder) == "function" then
+			hooksecurefunc(Item, "UpdateBorder", function(button)
+				local info = type(button) == "table" and button.info
+				Paint(TextureOn(button), type(info) == "table" and ns.Number(info.itemID) or nil)
+			end)
+			hooked = true
+		end
+	end
+	return hooked
+end
+
+-- ----------------------------------------------------------------- BetterBags
+
+-- Its item messages: item/Updated for every drawn slot (free slots too), item/Clearing when a
+-- button is emptied. The icon goes on the visible button (decoration).
+local function HookBetterBags()
+	local ace = type(LibStub) == "table" and LibStub("AceAddon-3.0", true)
+	local addon = ace and ace:GetAddon("BetterBags", true)
+	local events = addon and type(addon.GetModule) == "function" and addon:GetModule("Events", true)
+	if type(events) ~= "table" or type(events.RegisterMessage) ~= "function" then
+		return false
+	end
+	local function ItemOf(item)
+		if type(item) ~= "table" or item.isFreeSlot or type(item.GetItemData) ~= "function" then
+			return nil
+		end
+		local ok, data = pcall(item.GetItemData, item)
+		local info = ok and type(data) == "table" and not data.isItemEmpty and data.itemInfo
+		return type(info) == "table" and ns.Number(info.itemID) or nil
+	end
+	events:RegisterMessage("item/Updated", function(_, item, decoration)
+		local button = decoration or (type(item) == "table" and item.button)
+		if button then
+			Paint(TextureOn(button), ItemOf(item))
+		end
+	end)
+	events:RegisterMessage("item/Clearing", function(_, item, decoration)
+		local button = decoration or (type(item) == "table" and item.button)
+		if button and textures[button] then
+			Paint(textures[button], nil)
+		end
+	end)
+	return true
+end
+
+-- ----------------------------------------------------------------- ArkInventory
+
+-- Its API hook ItemFrameUpdated(frame, loc_id, bag_id, slot_id) runs for every slot it draws.
+-- Its bag numbers are its own: turned into the game's with its converter.
+local function HookArkInventory()
+	local ark = _G.ArkInventory
+	local api = type(ark) == "table" and ark.API
+	if type(api) ~= "table" or type(api.ItemFrameUpdated) ~= "function" or type(hooksecurefunc) ~= "function" then
+		return false
+	end
+	local convert = api.InternalIdToBlizzardBagId or ark.InternalIdToBlizzardBagId
+	hooksecurefunc(api, "ItemFrameUpdated", function(frame, locID, bagID, slotID)
+		if type(frame) ~= "table" then
+			return
+		end
+		local itemID
+		if type(api.ItemFrameItemTableGet) == "function" then
+			local ok, item = pcall(api.ItemFrameItemTableGet, frame)
+			local link = ok and type(item) == "table" and item.h
+			itemID = type(link) == "string" and tonumber(link:match("item:(%d+)")) or nil
+		end
+		if not itemID and type(convert) == "function" and slotID then
+			local ok, bag = pcall(convert, locID, bagID)
+			if ok and bag then
+				itemID = ns.Compat.ItemIDAt(bag, slotID)
+			end
+		end
+		Paint(TextureOn(frame), itemID)
+	end)
+	return true
+end
+
 -- ----------------------------------------------------------------- setup
 
 -- At login: hooks every bag addon found, and repaints after each scan and on zone changes.
@@ -188,6 +284,9 @@ function Overlay.Setup()
 		blizzard = HookBlizzard(),
 		ellesmere = HookEllesmere(),
 		baganator = HookBaganator(),
+		bagbrother = HookBagBrother(),
+		betterbags = HookBetterBags(),
+		arkinventory = HookArkInventory(),
 	}
 	local function RefreshAll()
 		Overlay.Refresh()

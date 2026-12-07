@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+Bag marks in more bag addons.
+
+### Changed
+- Sell, Trash and turn-in marks now also show in Bagnon, Combuctor, BetterBags and ArkInventory, on top of the game's bags, Baganator and EllesmereUI Bags.
+
 ## 2.1.6
 
 Fewer wrong answers.

@@ -2466,6 +2466,108 @@ test("bag slot icons only for Sell and Trash, through EllesmereUI Bags' overlay 
 	eq(ns.Overlay.TextureFor(5001), nil, "setting off: no icons")
 end)
 
+-- A world with a Trash item (5001), a Sell item (5002) and a Maybe (209847) in the bags.
+local function MarksWorld()
+	local state = QuestWorld()
+	state.completed = { [1001] = true, [1002] = true }
+	Mock.Put(state, 0, 1, 5001, 1, TOKEN)
+	Mock.Put(state, 0, 2, 5002, 1, TROPHY, { bound = false })
+	Mock.Put(state, 0, 3, 209847, 1, { name = "Arcanic Systems Manual", quality = 1, sellPrice = 0, classID = 12,
+		maxStack = 1 })
+	return state
+end
+
+-- hooksecurefunc as the game has it: runs the hook after the original.
+local function WithHooks()
+	_G.hooksecurefunc = function(t, name, hook)
+		if type(t) == "string" then
+			t, name, hook = _G, t, name
+		end
+		local original = t[name]
+		t[name] = function(...)
+			local r = { original(...) }
+			hook(...)
+			return unpack(r)
+		end
+	end
+end
+
+-- True when BagsNasty's icon on a button is showing.
+local function Marked(ns, button)
+	local texture = ns.Overlay.TextureOf(button)
+	return texture ~= nil and texture.shown == true
+end
+
+test("bag slot marks in Bagnon and Combuctor through their item class", function()
+	WithHooks()
+	local Item = { UpdateBorder = function() end }
+	_G.Bagnon = { Item = Item }
+	_G.Combuctor = { Item = { UpdateBorder = function() end } }
+	local ns = Mock.Login(MarksWorld())
+	ok(ns.Overlay.hooks.bagbrother, "hooked")
+	local function Slot(itemID, class)
+		local button = CreateFrame("Button")
+		button.info = { itemID = itemID }
+		;(class or Item).UpdateBorder(button)
+		return button
+	end
+	ok(Marked(ns, Slot(5001)), "Trash marked in Bagnon")
+	ok(Marked(ns, Slot(5002, _G.Combuctor.Item)), "Sell marked in Combuctor")
+	ok(not Marked(ns, Slot(209847)), "Maybe: no mark")
+	ok(not Marked(ns, Slot(nil)), "empty slot: no mark")
+	_G.Bagnon, _G.Combuctor, _G.hooksecurefunc = nil, nil, nil
+end)
+
+test("bag slot marks in BetterBags through its item messages", function()
+	local ns = Mock.Boot(MarksWorld())
+	local handlers = {}
+	local events = { RegisterMessage = function(_, name, fn) handlers[name] = fn end }
+	local ace = LibStub:NewLibrary("AceAddon-3.0", 1)
+	function ace:GetAddon(name)
+		return name == "BetterBags" and { GetModule = function(_, m) return m == "Events" and events or nil end } or nil
+	end
+	Mock.Fire("PLAYER_LOGIN")
+	Mock.RunTimers()
+	ok(ns.Overlay.hooks.betterbags, "hooked")
+	local function Draw(itemID, free)
+		local item = { isFreeSlot = free, GetItemData = function()
+			return { itemInfo = { itemID = itemID } }
+		end }
+		local decoration = CreateFrame("Button")
+		handlers["item/Updated"](nil, item, decoration)
+		return item, decoration
+	end
+	local item, button = Draw(5001)
+	ok(Marked(ns, button), "Trash marked")
+	handlers["item/Clearing"](nil, item, button)
+	ok(not Marked(ns, button), "cleared")
+	local _, sell = Draw(5002)
+	ok(Marked(ns, sell), "Sell marked")
+	local _, free = Draw(5001, true)
+	ok(not Marked(ns, free), "free slot: no mark")
+end)
+
+test("bag slot marks in ArkInventory through its item frame hook", function()
+	WithHooks()
+	local links = {}
+	_G.ArkInventory = { API = {
+		ItemFrameUpdated = function() end,
+		ItemFrameItemTableGet = function(frame) return { h = links[frame] } end,
+	} }
+	local ns = Mock.Login(MarksWorld())
+	ok(ns.Overlay.hooks.arkinventory, "hooked")
+	local function Frame(itemID)
+		local frame = CreateFrame("Button")
+		links[frame] = itemID and ("|Hitem:" .. itemID .. "::::|h[x]|h") or nil
+		_G.ArkInventory.API.ItemFrameUpdated(frame, 1, 1, 1)
+		return frame
+	end
+	ok(Marked(ns, Frame(5001)), "Trash marked")
+	ok(not Marked(ns, Frame(209847)), "Maybe: no mark")
+	ok(not Marked(ns, Frame(nil)), "empty: no mark")
+	_G.ArkInventory, _G.hooksecurefunc = nil, nil
+end)
+
 test("the verdict list opens beside a vendor when there is something to sell, and closes with it", function()
 	local state = QuestWorld()
 	state.completed = { [1002] = true }
