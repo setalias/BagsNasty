@@ -250,6 +250,7 @@ local function BuildCommands(page)
 		{ "/bn diag", "What the game and your other addons report" },
 		{ "/bn log", "Swaps, sales and errors" },
 		{ "/bn welcome", "The welcome tour again" },
+		{ "/bn notes", "The latest patch notes" },
 		{ "/bn help", "All commands in chat" },
 	})
 end

@@ -7,6 +7,7 @@
 --   /bn keep       always keep the last item hovered (again to undo)
 --   /bn report     a short report on the last item hovered, for a GitHub issue
 --   /bn welcome    the welcome tour
+--   /bn notes      the latest patch notes
 --   /bn pack on|off   PackYerBags: offer a swap when bags are full while looting
 --   /bn debug on|off
 --   /bn help
@@ -189,6 +190,7 @@ function Commands.Help()
 	ns.Print("/bn keep - always keep the last item you hovered (again to undo)")
 	ns.Print("/bn report - a short report on the last item you hovered, to paste into a bug report")
 	ns.Print("/bn welcome - the welcome tour again")
+	ns.Print("/bn notes - the latest patch notes")
 	ns.Print("/bn pack on|off - PackYerBags: offer a swap when your bags are full while looting")
 	ns.Print("/bn tooltip on|off - verdict lines on item tooltips")
 	ns.Print("/bn spec 1 resto - name a spec slot (/bn spec 2 clear forgets it)")
@@ -257,6 +259,11 @@ local ROUTES = {
 	end,
 	welcome = function()
 		ns.Welcome.Show()
+	end,
+	notes = function()
+		if not ns.Welcome.ShowNotes() then
+			ns.Print("No patch notes right now.")
+		end
 	end,
 	help = Commands.Help,
 }

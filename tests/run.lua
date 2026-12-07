@@ -2317,13 +2317,53 @@ test("the welcome tour shows once, then only on /bn welcome", function()
 	local state = Mock.DefaultState()
 	local ns = Mock.Login(state)
 	ok(_G.BagsNastyWelcome and _G.BagsNastyWelcome.shown, "shown on first login")
-	eq(ns.db.welcomed, ns.Welcome.VERSION)
+	eq(ns.db.welcomed, true)
 	_G.BagsNastyWelcome.shown = false
 	state.savedDB = ns.db
 	Mock.Login(state)
 	ok(not _G.BagsNastyWelcome.shown, "not again")
 	SlashCmdList.BAGSNASTY("welcome")
 	ok(_G.BagsNastyWelcome.shown, "/bn welcome shows it")
+end)
+
+-- Logs in with patch notes raised to one version above what ships.
+local function LoginWithNotes(state)
+	local ns = Mock.Boot(state)
+	local notes = ns.Welcome.NOTES
+	notes.version, notes.points = notes.version + 1, { { "x", "A new thing." } }
+	Mock.Fire("PLAYER_LOGIN")
+	Mock.RunTimers()
+	return ns
+end
+
+test("an update never brings the tour back; patch notes show once when raised", function()
+	local state = Mock.DefaultState()
+	state.savedDB = { version = 1, welcomed = 1 } -- seen with an older build
+	_G.BagsNastyWelcome, _G.BagsNastyNotes = nil, nil
+	local ns = Mock.Login(state)
+	ok(not (_G.BagsNastyWelcome and _G.BagsNastyWelcome.shown), "no tour after an update")
+	ok(not (_G.BagsNastyNotes and _G.BagsNastyNotes.shown), "no notes while there are none")
+	SlashCmdList.BAGSNASTY("notes")
+	ok(not (_G.BagsNastyNotes and _G.BagsNastyNotes.shown), "/bn notes: none yet")
+	state.savedDB = ns.db
+	ns = LoginWithNotes(state)
+	ok(not _G.BagsNastyWelcome, "still no tour")
+	ok(_G.BagsNastyNotes and _G.BagsNastyNotes.shown, "notes shown once")
+	eq(ns.db.notesSeen, ns.Welcome.NOTES.version)
+	_G.BagsNastyNotes.shown = false
+	state.savedDB = ns.db
+	LoginWithNotes(state)
+	ok(not _G.BagsNastyNotes.shown, "not again")
+	SlashCmdList.BAGSNASTY("notes")
+	ok(_G.BagsNastyNotes.shown, "/bn notes shows them")
+end)
+
+test("a new player gets the tour, not the patch notes", function()
+	_G.BagsNastyWelcome, _G.BagsNastyNotes = nil, nil
+	local ns = LoginWithNotes(Mock.DefaultState())
+	ok(_G.BagsNastyWelcome and _G.BagsNastyWelcome.shown, "tour")
+	ok(not _G.BagsNastyNotes, "no notes")
+	eq(ns.db.notesSeen, ns.Welcome.NOTES.version)
 end)
 
 test("/bn report on the last hovered item opens a copyable report", function()
