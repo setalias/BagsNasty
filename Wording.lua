@@ -33,6 +33,9 @@ function Assess.QuestColor(questLevel, level)
 	return Assess.QUEST_COLORS.grey
 end
 
+-- Link roles where the quest takes the item (or what it makes) from the player.
+local TURNED_IN = { objective = true, required = true, makes = true }
+
 -- Each Explain call builds its sentence with its own state table w:
 --   w.level  the character's level (for quest colors), w.color  false for plain text,
 --   w.main   set by QuestIn to the quest the sentence names (left out of "Also used for:").
@@ -156,7 +159,17 @@ local SENTENCES = {
 		return ("Used by repeatable quest:\n%s"):format(QuestNamed(QuestIn(result, w, "REPEATABLE"), w))
 	end,
 	SEASONAL_QUEST = function(result, w)
-		return ("Used by holiday / event quest:\n%s"):format(QuestNamed(QuestIn(result, w, "SEASONAL"), w))
+		local q = QuestIn(result, w, "SEASONAL")
+		local event = q and q.why
+		if not event then
+			return ("Used by holiday / event quest:\n%s"):format(QuestNamed(q, w))
+		elseif q.role == "starts" then
+			return ("Starts %s quest:\n%s"):format(event, QuestNamed(q, w))
+		elseif TURNED_IN[q.role] then
+			-- "Darkmoon Faire turn-in:" for paws, tickets, armor kits, decks and their cards.
+			return ("%s turn-in:\n%s"):format(event, QuestNamed(q, w))
+		end
+		return ("%s quest:\n%s"):format(event, QuestNamed(q, w))
 	end,
 	QUEST_STARTER = function(result, w)
 		local q = QuestIn(result, w, "OPEN")
@@ -511,7 +524,7 @@ function Assess.OtherQuestLines(result, main, w)
 		end
 	end
 	for _, q in ipairs(result.quests or {}) do
-		local words = STATE_WORDS[q.state]
+		local words = q.state == "SEASONAL" and q.why or STATE_WORDS[q.state]
 		local key = q.name or q.questID
 		if q.questID ~= main and words and not seen[key] then
 			seen[key] = true
