@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 2.1.5
+
+Clearer logo, more swap choices.
 
 ### Changed
 - Settings logo shows more clearly: its background starts at 70% on the left.
