@@ -5,6 +5,8 @@
 
 local _, ns = ...
 
+local Kit = LibStub("ForeverKit-1")
+
 local Verdicts = {}
 ns.Verdicts = Verdicts
 
@@ -510,12 +512,8 @@ function Verdicts.ItemMenu(row)
 	local offer = Verdicts.SellOffer(itemID, price)
 	local marked = ns.Assess.Marked(itemID)
 	local keepText = marked and "Stop always keeping" or "Always keep"
-	local M = _G.MenuUtil
-	if type(M) ~= "table" or type(M.CreateContextMenu) ~= "function" then
-		Verdicts.ToggleMark(itemID, result, name) -- no menus on this client: right-click marks
-		return
-	end
-	M.CreateContextMenu(row, function(_, root)
+	-- Kit.ContextMenu lifts the menu above this window (both would sit in FULLSCREEN_DIALOG).
+	local opened = Kit.ContextMenu(row, function(_, root)
 		root:CreateTitle(name or ("item " .. itemID))
 		if offer then
 			root:CreateButton(("Sell %d (%s)"):format(offer.count, ns.Export.Money(offer.price)), function()
@@ -529,6 +527,9 @@ function Verdicts.ItemMenu(row)
 			ns.Report.Show(itemID)
 		end)
 	end)
+	if not opened then
+		Verdicts.ToggleMark(itemID, result, name) -- no menus on this client: right-click marks
+	end
 end
 
 -- Fills the window from a snapshot, without scanning again.

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Fixed
+- Right-clicking an item in the verdict list opens its menu in front of the list, not behind it. Same for PackYerBags' Never offer menu and the settings lists.
+
+## 2.1.9
+
 ### Added
 - PackYerBags "Darkmoon Faire turn-ins" setting (off by default): turn it on to let paws, tails, plumes and crafted ticket goods be offered. Tickets, decks and cards are never offered.
 
