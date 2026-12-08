@@ -641,6 +641,7 @@ local function Fill(snap, keepPlace)
 	local offset = frame.scroll:GetVerticalScroll()
 	Verdicts.Render(data)
 	frame.scroll:SetVerticalScroll(keepPlace and offset or 0)
+	frame.scroll.Update()
 	return data
 end
 
