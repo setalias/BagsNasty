@@ -2691,6 +2691,22 @@ test("at a vendor the verdict list shows only what you carry, not the bank", fun
 	eq(Ids(ns.Verdicts.Build(snap)), "5001", "and everywhere else too")
 end)
 
+test("BagsNastyAPI.Keep puts an item on Always keep at once, and Judged comes from Assess", function()
+	local state = QuestWorld()
+	state.completed = { [1002] = true }
+	Mock.Put(state, 0, 1, 5002, 1, TROPHY, { bound = false })
+	local ns = Mock.Login(state)
+	eq(BagsNastyAPI.Judged(5002), ns.Assess.Judged(5002))
+	eq(BagsNastyAPI.Judged(5002), true)
+	eq(BagsNastyAPI.IsKept(5002), false)
+	eq(BagsNastyAPI.Keep(5002, "Tusk Trophy"), true)
+	eq(BagsNastyAPI.IsKept(5002), true, "kept at once")
+	eq(BagsNastyAPI.Verdict(5002).action, "KEEP", "and the verdict follows")
+	eq(BagsNastyAPI.Keep(5002, "Tusk Trophy"), true, "again: still kept, not toggled off")
+	eq(BagsNastyAPI.IsKept(5002), true)
+	eq(BagsNastyAPI.Keep(nil), false)
+end)
+
 test("the verdict list leads with Turn in, and a left-click on a row sets its waypoint", function()
 	local state = QuestWorld()
 	state.zone = "Undercity"

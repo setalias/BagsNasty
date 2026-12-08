@@ -217,20 +217,21 @@ BagsNastyAPI = {
 	OpenSettings = function(key)
 		ns.Settings.Open(key)
 	end,
-	-- True when the last scan looked at this item (verdict or not) and no newer scan is waiting
-	-- (bag or quest change, combat, quest data still loading). PackYerBags never offers an item
-	-- while this is false.
+	-- True when the last scan looked at this item (verdict or not) and no newer scan is waiting.
+	-- PackYerBags never offers an item while this is false. (Assess.Judged)
 	Judged = function(itemID)
-		local a = ns.snapshot and ns.snapshot.assessment
-		local scan = ns.scanState
-		if not a or not a.seen or (scan and (scan.queued or scan.waitingForCombat)) then
+		return ns.Assess ~= nil and ns.Assess.Judged(itemID)
+	end,
+	-- Puts the item on Always keep, as the verdict list's right-click does, and rescans. In
+	-- effect at once: IsKept(itemID) is true when this returns. Returns true when it is kept.
+	Keep = function(itemID, name)
+		if type(itemID) ~= "number" or not ns.Assess or not ns.db then
 			return false
 		end
-		local quest = a.quest and a.quest.state
-		if quest == "idle" or quest == "building" then
-			return false
+		if not ns.Assess.Marked(itemID) then
+			ns.Verdicts.ToggleMark(itemID, ns.Assess.ForItem(itemID), name)
 		end
-		return a.seen[itemID] == true
+		return ns.Assess.Marked(itemID)
 	end,
 }
 
