@@ -19,7 +19,7 @@
 | `Export.lua` | Plain-text reports from a snapshot. Pure. |
 | `Diagnostics.lua` | `/bn diag`. |
 | `Harvest.lua` | `/bn harvest`, the one-time tool that collects item facts for `ItemData.lua`. |
-| `Window.lua` | The copyable text window. |
+| `Window.lua` | The copyable text window (the kit's, named for BagsNasty). |
 | `Verdicts.lua` | The verdict list window. |
 | `Tooltip.lua` | Verdict lines on item tooltips. |
 | `Overlay.lua` | Sell, Trash and turn-in marks on bag slots. |
@@ -29,7 +29,7 @@
 | `Commands.lua` | Slash commands. |
 | `Settings.lua` | The settings window: BagsNasty's pages, plus PackYerBags' heading and pages, in a kit window. |
 | `Options.lua` | Minimap button, AddOn Compartment, the Options > AddOns entry and status lines. |
-| `Libs/` | Copied from [setalias/packyerbags](https://github.com/setalias/packyerbags), never edited here: LibStub, ForeverKit (the shared kit: settings window and widgets, item reads, log, money) and the bundled PackYerBags. |
+| `Libs/` | Copied in, never edited here: LibStub and ForeverKit (the shared kit: settings window and widgets, the panel and text windows, minimap button, item reads, log, money) from [setalias/ForeverKit](https://github.com/setalias/ForeverKit), and the bundled PackYerBags from [setalias/packyerbags](https://github.com/setalias/packyerbags). |
 | `tests/mock.lua` | A stand-in for the game client. |
 | `tests/run.lua` | The test suite. |
 | `tools/` | Development checks. Not shipped. |
@@ -67,6 +67,7 @@ lua5.1 tests/run.lua
 node tools/forever-api/api-lint.js . Libs/ForeverKit Libs/PackYerBags
 node tools/check-events.js .
 tools/check-bundle.sh
+tools/check-kit.sh
 ```
 
 On Debian or Ubuntu: `sudo apt-get install lua5.1 lua-check nodejs`. CI runs all four on every
@@ -87,9 +88,17 @@ in `BagsNastyDB.pyb`); it stays asleep when the standalone PackYerBags addon is 
 that one runs. Either way `ns.PackYerBags()` returns the running copy, and PackYerBags reads
 BagsNasty's verdicts and Always keep list through the global `BagsNastyAPI`.
 
-To change PackYerBags or the kit: change it in packyerbags, push, then run
-`tools/sync-to-bagsnasty.sh ../bagsnasty` there and commit the result here. CI's
-`tools/check-bundle.sh` fails when `Libs/` differs from the commit in `Libs/PackYerBags/SOURCE`.
+To change PackYerBags: change it in packyerbags, push, then run `tools/sync-to-bagsnasty.sh
+../bagsnasty` there and commit the result here. CI's `tools/check-bundle.sh` fails when
+`Libs/PackYerBags` differs from the commit in `Libs/PackYerBags/SOURCE`.
+
+To change the kit: change it in ForeverKit (raise `MINOR` in `Kit.lua`), push, then run
+`tools/sync-to.sh ../bagsnasty` there and commit the result here. CI's `tools/check-kit.sh` fails
+when `Libs/ForeverKit` or `Libs/LibStub` differs from the commit in `Libs/ForeverKit/SOURCE`. A new
+kit file also needs its line in `BagsNasty.toc`.
+
+Windows other than the settings window (the verdict list, the welcome tour, text windows) are kit
+panels (`Kit.NewPanel`), so they share the settings window's look.
 
 The other way round, standalone PackYerBags carries a copy of this addon's decision engine
 (`Compat`, `Scanner`, `ItemData`, `QuestData`, `Learn`, `HandData`, `Engine`, `Assess`, `Marks`) in its

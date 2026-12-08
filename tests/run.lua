@@ -2749,7 +2749,7 @@ test("Sell rows sort by value; at a vendor right-click sells and Sell all takes 
 	eq(f.data.sellable, 3)
 	eq(f.data.sellValue, 645)
 	eq(f.sellAll.shown, true, "Sell all offered")
-	has(f.sellAll.text, "Sell all 3")
+	has(f.sellAll.label.text, "Sell all 3")
 	-- Shift + right-click is the menu, never a sale.
 	ns.Verdicts.RowClick({ itemID = 9001, sellPrice = 5, itemName = "Broken Fang" }, "RightButton", true)
 	Mock.RunTimers()
@@ -2766,7 +2766,7 @@ test("Sell rows sort by value; at a vendor right-click sells and Sell all takes 
 	sold = {}
 	ns.Verdicts.SellAllClick()
 	eq(#sold, 0, "first click sells nothing")
-	has(f.sellAll.text, "Click again")
+	has(f.sellAll.label.text, "Click again")
 	ns.Verdicts.SellAllClick()
 	Mock.RunTimers()
 	-- The mock's sale removes nothing from the bags, so all three rows are still there to sell.

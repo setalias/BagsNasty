@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Changed
+- The minimap button's clicks swapped: left-click opens the verdict list, right-click opens settings.
+- The verdict list leads with a Turn in section: what an NPC takes right now, this zone first. Left-click a row for a waypoint to who takes it.
+- At a vendor, right-click a Sell row to sell it at once (Shift + right-click for the menu), or use Sell all (two clicks). Sell rows are listed most valuable first.
+- The verdict list, welcome tour and text windows share the settings window's look.
+- Settings pages regrouped: Display (tooltips, bag marks, minimap button) and Help (tools and commands).
+
 ### Fixed
 - The Sell coin no longer doubles up on bag slots when the game or another addon (Scrap, EllesmereUI Bags' Junk Marker, Baganator's junk plugins) already shows a junk coin there. The red X and turn-in "?" still show.
 

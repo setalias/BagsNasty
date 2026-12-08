@@ -17,6 +17,7 @@ ignore:
   - docs
   - media/logo.png
   - Libs/PackYerBags/SOURCE
+  - Libs/ForeverKit/SOURCE
   - media/banner.png
   - CONTRIBUTING.md
   - .github

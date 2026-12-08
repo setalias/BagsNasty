@@ -2,6 +2,7 @@
 -- Nothing reads the game at file scope: setup waits for PLAYER_LOGIN.
 
 local ADDON, ns = ...
+local Kit = LibStub("ForeverKit-1")
 
 ns.ADDON = ADDON
 ns.TITLE = "BagsNasty"
@@ -9,47 +10,19 @@ ns.DB_VERSION = 1
 
 -- -------------------------------------------------------------------- helpers
 
+-- Shared with the kit (Libs/ForeverKit/Kit.lua), under the names BagsNasty's files use.
 -- Midnight-era clients can hand addons "secret" values that may not be compared or used in
--- arithmetic. BagsNasty treats every secret value as unknown.
-function ns.IsSecret(value)
-	return type(issecretvalue) == "function" and issecretvalue(value) == true
-end
-
--- The value, or nil when it is secret.
-function ns.Known(value)
-	if ns.IsSecret(value) then
-		return nil
-	end
-	return value
-end
-
--- A known number, or nil.
-function ns.Number(value)
-	value = ns.Known(value)
-	if type(value) == "number" then
-		return value
-	end
-	return nil
-end
-
--- A known, non-empty string, or nil.
-function ns.String(value)
-	value = ns.Known(value)
-	if type(value) == "string" and value ~= "" then
-		return value
-	end
-	return nil
-end
-
--- Escape "|" so text typed by a player or read from the game is shown as typed.
-function ns.EscapeText(text)
-	return (tostring(text):gsub("|", "||"))
-end
-
--- True while the player is in combat. BagsNasty reads nothing and opens nothing then.
-function ns.InCombat()
-	return type(InCombatLockdown) == "function" and InCombatLockdown() == true
-end
+-- arithmetic; BagsNasty treats every secret value as unknown (Known, Number and String turn
+-- them into nil).
+ns.IsSecret = Kit.IsSecret
+ns.Known = Kit.Known
+ns.Number = Kit.Number
+ns.String = Kit.String
+ns.EscapeText = Kit.EscapeText -- "|" escaped, so text shows as typed
+ns.StripColors = Kit.StripColors -- "|cffff0000Red|r" -> "Red"
+ns.PlainText = Kit.PlainText -- for the log: links become their [name], colors and icons go
+ns.InCombat = Kit.InCombat -- BagsNasty reads nothing and opens nothing in combat
+ns.Now = Kit.Now -- seconds since the client started
 
 -- Where the addon's textures live: ns.MEDIA .. "keep" and so on.
 ns.MEDIA = "Interface\\AddOns\\BagsNasty\\media\\"
@@ -64,10 +37,6 @@ function ns.GroupName(group)
 	return (group.item and group.item.name) or ("item " .. group.itemID)
 end
 
--- Text with the game's color codes taken out ("|cffff0000Red|r" -> "Red").
-function ns.StripColors(text)
-	return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn[^:]*:", ""):gsub("|r", ""))
-end
 
 -- A value for a report line: escaped text, or "?" when unknown.
 function ns.TextOrUnknown(value)
@@ -86,42 +55,20 @@ function ns.Count(t)
 	return n
 end
 
--- Seconds since the client started, or 0 where the game will not say.
-function ns.Now()
-	return type(GetTime) == "function" and GetTime() or 0
-end
 
 -- Saves where a window sits as ns.db[key] = { point, relativePoint, x, y }.
 function ns.SavePoint(frame, key)
-	local point, _, relativePoint, x, y = frame:GetPoint(1)
-	if point and ns.db then
-		ns.db[key] = { point, relativePoint, x, y }
-	end
+	Kit.SavePoint(ns.db, frame, key)
 end
 
 -- Puts a window back where ns.SavePoint left it. Returns true when there was a saved place.
 function ns.RestorePoint(frame, key)
-	local p = ns.db and ns.db[key]
-	if type(p) ~= "table" or not p[1] then
-		return false
-	end
-	frame:ClearAllPoints()
-	frame:SetPoint(p[1], UIParent, p[2], p[3], p[4])
-	return true
+	return Kit.RestorePoint(ns.db, frame, key)
 end
 
 -- The addon's version from the TOC, or "dev" in an unpackaged copy.
 function ns.Version()
-	local version
-	local A = C_AddOns
-	if type(A) == "table" and type(A.GetAddOnMetadata) == "function" then
-		local ok, v = pcall(A.GetAddOnMetadata, ADDON, "Version")
-		version = ok and ns.String(v) or nil
-	end
-	if not version or version:sub(1, 1) == "@" then
-		return "dev"
-	end
-	return version
+	return Kit.Version(ADDON)
 end
 
 -- -------------------------------------------------------------------- chat
@@ -133,33 +80,12 @@ function ns.Print(message)
 	DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. message)
 end
 
--- Plain text for the log: links become their [name], colors and icons go.
-function ns.PlainText(text)
-	text = tostring(text):gsub("|H.-|h(.-)|h", "%1"):gsub("|T.-|t", "")
-	return ns.StripColors(text)
-end
-
-ns.LOG_MAX = 500
+ns.LOG_MAX = Kit.LOG_MAX
 
 -- Adds a line to the log (/bn log), newest last, at most LOG_MAX lines, account-wide. Swaps,
 -- sales and errors go here instead of chat. The same line twice in a row is kept once.
 function ns.Log(message)
-	local db = ns.db
-	if not db then
-		return
-	end
-	local text = ns.PlainText(message)
-	if db.logLast == text then
-		return
-	end
-	db.logLast = text
-	local log = type(db.log) == "table" and db.log or {}
-	db.log = log
-	local stamp = type(date) == "function" and date("%Y-%m-%d %H:%M:%S") or "?"
-	log[#log + 1] = stamp .. "  " .. text
-	while #log > ns.LOG_MAX do
-		table.remove(log, 1)
-	end
+	Kit.Log(ns.db, message)
 end
 
 -- Records an error: the last one shows in /bn diag, every one goes to the log.

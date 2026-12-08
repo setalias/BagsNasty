@@ -4,6 +4,7 @@
 -- releases where we choose to raise Welcome.NOTES.version.
 
 local _, ns = ...
+local Kit = LibStub("ForeverKit-1")
 
 local Welcome = {}
 ns.Welcome = Welcome
@@ -21,7 +22,7 @@ Welcome.POINTS = {
 			.. "Settings." },
 	{ "Interface\\Icons\\INV_Misc_Bag_08",
 		"Click the minimap button for the verdict list: everything judged, most urgent first, and "
-			.. "how many slots you can free. It opens on its own at vendors." },
+			.. "how many slots you can free. It opens on its own at vendors, where a right-click sells a row." },
 	{ ns.MEDIA .. "sell",
 		"Sell and Trash items get a coin or a red X right on their bag slot, and a yellow ? shows what you "
 			.. "can hand in nearby, so you can spot them without hovering." },
@@ -40,75 +41,60 @@ Welcome.NOTES = {
 
 local cards = {}
 
--- Builds a card: a window with the logo, an intro line, one line per point (icon + text) and
--- buttons along the bottom ({ text, width, onClick }; the last one sits on the right).
+-- Builds a card: a kit panel with the logo, an intro line, one line per point (icon + text) and
+-- buttons along the bottom ({ text, width, onClick }; the last one sits on the right, where the
+-- panel's Close would be).
 local function Card(name, title, intro, points, buttons)
-	local frame = CreateFrame("Frame", name, UIParent, "ButtonFrameTemplate")
-	frame:SetWidth(WIDTH)
-	frame:SetPoint("CENTER", 0, 60)
-	frame:SetFrameStrata("FULLSCREEN_DIALOG") -- above the settings window (DIALOG)
-	frame:SetToplevel(true)
-	frame:SetMovable(true)
-	frame:EnableMouse(true)
-	frame:RegisterForDrag("LeftButton")
-	frame:SetScript("OnDragStart", frame.StartMoving)
-	frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
-	frame:SetClampedToScreen(true)
-	frame:Hide()
-	table.insert(UISpecialFrames, name)
-	if type(ButtonFrameTemplate_HidePortrait) == "function" then
-		pcall(ButtonFrameTemplate_HidePortrait, frame)
+	local C = Kit.COLORS
+	local defs = {}
+	for i = 1, #buttons - 1 do
+		defs[i] = buttons[i]
 	end
-	if frame.SetTitle then
-		frame:SetTitle(title)
-	end
-
-	local logo = frame:CreateTexture(nil, "ARTWORK")
-	logo:SetTexture(ns.MEDIA .. "icon")
-	logo:SetSize(48, 48)
-	logo:SetPoint("TOPLEFT", 18, -32)
-	local lead = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
-	lead:SetPoint("LEFT", logo, "RIGHT", 12, 0)
-	lead:SetPoint("RIGHT", -18, 0)
-	lead:SetJustifyH("LEFT")
-	lead:SetText(intro)
-
-	local y = -92
-	for _, point in ipairs(points) do
-		local icon = frame:CreateTexture(nil, "ARTWORK")
-		icon:SetTexture(point[1])
-		icon:SetSize(18, 18)
-		icon:SetPoint("TOPLEFT", 22, y)
-		local fs = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-		fs:SetPoint("TOPLEFT", 50, y)
-		fs:SetWidth(WIDTH - 72)
-		fs:SetJustifyH("LEFT")
-		fs:SetText(point[2])
-		y = y - math.max(fs:GetStringHeight(), 18) - 12
-	end
-	y = y - 6
-
-	local previous
-	for i, spec in ipairs(buttons) do
-		local button = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-		button:SetSize(spec[2], 24)
-		if i == #buttons then
-			button:SetPoint("BOTTOMRIGHT", -16, 12)
-		elseif previous then
-			button:SetPoint("LEFT", previous, "RIGHT", 8, 0)
-		else
-			button:SetPoint("BOTTOMLEFT", 16, 12)
-		end
-		button:SetText(spec[1])
+	local panel = Kit.NewPanel({ name = name, title = title, width = WIDTH, height = 300, y = 60,
+		buttons = defs, close = false })
+	local frame = panel.frame
+	local last = buttons[#buttons]
+	local done = Kit.FlatButton(panel.footer, last[1], last[2], last[3])
+	done:SetHeight(24)
+	done:SetPoint("RIGHT", -Kit.Panel.PAD, 0)
+	panel.buttons[#buttons] = done
+	-- Every button closes the card first, then does its own thing.
+	for i, button in ipairs(panel.buttons) do
+		local spec = buttons[i]
 		button:SetScript("OnClick", function()
 			frame:Hide()
 			if spec[3] then
 				spec[3]()
 			end
 		end)
-		previous = button
 	end
-	frame:SetHeight(-y + 44)
+
+	local body = panel.body
+	local logo = body:CreateTexture(nil, "ARTWORK")
+	logo:SetTexture(ns.MEDIA .. "icon")
+	logo:SetSize(48, 48)
+	logo:SetPoint("TOPLEFT", 4, -4)
+	local lead = Kit.Text(body, 16, C.text)
+	lead:SetPoint("LEFT", logo, "RIGHT", 12, 0)
+	lead:SetPoint("RIGHT", -4, 0)
+	lead:SetText(intro)
+
+	local y = -68
+	local textWidth = WIDTH - 2 * Kit.Panel.PAD - 36
+	for _, point in ipairs(points) do
+		local icon = body:CreateTexture(nil, "ARTWORK")
+		icon:SetTexture(point[1])
+		icon:SetSize(18, 18)
+		icon:SetPoint("TOPLEFT", 6, y)
+		local fs = Kit.Text(body, 12, C.text)
+		fs:SetPoint("TOPLEFT", 34, y)
+		fs:SetWidth(textWidth)
+		fs:SetSpacing(2)
+		fs:SetText(point[2])
+		y = y - math.max(fs:GetStringHeight() or 0, 18) - 12
+	end
+	-- As tall as its points: header, the body's margins, the points, footer.
+	frame:SetHeight(Kit.Panel.HEADER_H + 8 - y + 6 + Kit.Panel.FOOTER_H)
 	return frame
 end
 
