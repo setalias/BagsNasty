@@ -3,6 +3,7 @@
 -- shown on its Overview page.
 
 local _, ns = ...
+local Kit = LibStub("ForeverKit-1")
 
 local Options = {}
 ns.Options = Options
@@ -90,25 +91,10 @@ end
 
 -- ----------------------------------------------------------------- minimap button
 
--- Puts the minimap button at its saved angle around the minimap.
-local function Place(button)
-	local angle = math.rad(tonumber(ns.db.minimapAngle) or 200)
-	local radius = (Minimap:GetWidth() / 2) + 5
-	button:ClearAllPoints()
-	button:SetPoint("CENTER", Minimap, "CENTER", math.cos(angle) * radius, math.sin(angle) * radius)
-end
-
 -- Shows or hides the minimap button per the setting.
 function Options.UpdateMinimap()
-	local b = Options.minimapButton
-	if not b then
-		return
-	end
-	if ns.db.minimapHide then
-		b:Hide()
-	else
-		Place(b)
-		b:Show()
+	if Options.minimap then
+		Options.minimap:Update()
 	end
 end
 
@@ -122,71 +108,43 @@ local function FillTooltip(tooltip)
 		tooltip:AddLine(payoff:sub(1, 1):upper() .. payoff:sub(2) .. ".", 1, 0.82, 0, true)
 	end
 	tooltip:AddLine(" ")
-	tooltip:AddLine("Left-click: settings", 0.7, 0.7, 0.7)
-	tooltip:AddLine("Right-click: verdict list", 0.7, 0.7, 0.7)
+	tooltip:AddLine("Left-click: verdict list", 0.7, 0.7, 0.7)
+	tooltip:AddLine("Right-click: settings", 0.7, 0.7, 0.7)
 end
 Options.FillTooltip = FillTooltip
 
--- Creates the minimap button: left-click settings, right-click the verdict list, drag to move.
+-- A click on the minimap button or the AddOn Compartment entry: left the verdict list (the
+-- main window), right the settings.
+local function Click(button)
+	if button == "RightButton" then
+		Options.Open()
+	else
+		ns.Verdicts.Show()
+	end
+end
+
+-- Creates the minimap button with the kit (through LibDBIcon when another addon loaded it, so
+-- button collectors pick it up; else its own round button, dragged around the minimap).
 function Options.CreateMinimap()
-	if type(Minimap) ~= "table" or Options.minimapButton then
+	if Options.minimap then
 		return
 	end
-	local b = CreateFrame("Button", "BagsNastyMinimapButton", Minimap)
-	b:SetSize(31, 31)
-	b:SetFrameStrata("MEDIUM")
-	b:SetFrameLevel(8)
-	b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-	b:RegisterForDrag("LeftButton")
-	local border = b:CreateTexture(nil, "OVERLAY")
-	border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
-	border:SetSize(53, 53)
-	border:SetPoint("TOPLEFT")
-	local icon = b:CreateTexture(nil, "ARTWORK")
-	icon:SetTexture(ICON)
-	icon:SetSize(20, 20)
-	icon:SetPoint("TOPLEFT", 7, -6)
-	b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
-	b:SetScript("OnClick", function(_, button)
-		if button == "RightButton" then
-			ns.Verdicts.Show()
-		else
-			Options.Open()
-		end
-	end)
-	b:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-		FillTooltip(GameTooltip)
-		GameTooltip:Show()
-	end)
-	b:SetScript("OnLeave", function()
-		GameTooltip:Hide()
-	end)
-	b:SetScript("OnDragStart", function(self)
-		self:SetScript("OnUpdate", function()
-			local mx, my = Minimap:GetCenter()
-			local px, py = GetCursorPosition()
-			local scale = Minimap:GetEffectiveScale()
-			ns.db.minimapAngle = math.deg(math.atan2(py / scale - my, px / scale - mx))
-			Place(self)
-		end)
-	end)
-	b:SetScript("OnDragStop", function(self)
-		self:SetScript("OnUpdate", nil)
-	end)
-	Options.minimapButton = b
-	Options.UpdateMinimap()
+	Options.minimap = Kit.NewMinimapButton({
+		name = "BagsNasty",
+		icon = ICON,
+		db = function()
+			return ns.db
+		end,
+		onClick = Click,
+		tooltip = FillTooltip,
+	})
 end
 
 -- ----------------------------------------------------------------- AddOn Compartment (TOC globals)
 
--- Same as the minimap button: left-click settings, right-click the verdict list.
+-- Same as the minimap button: left-click the verdict list, right-click settings.
 function BagsNasty_OnCompartmentClick(_, button)
-	if button == "RightButton" then
-		ns.Verdicts.Show()
-	else
-		Options.Open()
-	end
+	Click(button)
 end
 
 -- AddOn Compartment hover (named in the TOC).

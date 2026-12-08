@@ -44,9 +44,9 @@ idata = {'makes': {}, 'summons': {}, 'sameAs': {}}
 for line in open('itemdata.tsv'):
     k, a, b = line.split('\t'); idata[k][int(a)] = int(b)
 learned = {int(x) for x in open('learned.txt') if x.strip()}
-eng = open(os.path.join(REPO, 'Engine.lua')).read()
+eng = open(os.path.join(REPO, 'HandData.lua')).read()
 def table_ids(name):
-    m = re.search(r'Engine\.%s = \{(.*?)\n\}' % name, eng, re.S)
+    m = re.search(r'Data\.%s = \{(.*?)\n\}' % name, eng, re.S)
     return {int(x) for x in re.findall(r'\[(\d+)\]', m.group(1))} if m else set()
 protected, retired = table_ids('PROTECTED'), table_ids('RETIRED')
 hand = table_ids('HAND')

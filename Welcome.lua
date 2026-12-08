@@ -20,7 +20,7 @@ Welcome.POINTS = {
 		"Alt + right-click a quest item to get a waypoint to whoever takes it in. Change the key in "
 			.. "Settings." },
 	{ "Interface\\Icons\\INV_Misc_Bag_08",
-		"Right-click the minimap button for the verdict list: everything judged, most urgent first, and "
+		"Click the minimap button for the verdict list: everything judged, most urgent first, and "
 			.. "how many slots you can free. It opens on its own at vendors." },
 	{ ns.MEDIA .. "sell",
 		"Sell and Trash items get a coin or a red X right on their bag slot, and a yellow ? shows what you "

@@ -99,7 +99,7 @@ end
 -- ----------------------------------------------------------------- page content
 
 
--- Overview: the main windows, what BagsNasty can see, and the tools.
+-- Overview: the main windows and what BagsNasty can see.
 local function BuildOverview(page)
 	page:Buttons({
 		{ "Open verdict list", 150, function()
@@ -108,41 +108,17 @@ local function BuildOverview(page)
 		{ "Welcome tour", 120, function()
 			ns.Welcome.Show()
 		end },
-		{ "Log", 80, function()
-			ns.Commands.Log()
-		end },
 	})
 	page:Section("Status")
 	local status = page:Text("", 12, C.text)
 	status.refresh = function()
 		status.fs:SetText(table.concat(ns.Options.StatusLines(), "\n"))
 	end
-	page:Section("Tools")
-	page:Buttons({
-		{ "Rescan bags", 120, function()
-			ns.ScanNow("options")
-			page:Refresh()
-		end },
-		{ "Report an item", 130, function()
-			ns.Report.Show()
-		end },
-		{ "Diagnostics", 120, function()
-			ns.Commands.Diag()
-		end },
-		{ "Export as text", 130, function()
-			ns.Commands.Export()
-		end },
-		{ "Completed quests", 140, function()
-			ns.Commands.Quests()
-		end },
-	})
-	page:Text("Report an item: the last item you hovered, for when a verdict is wrong. "
-		.. "Diagnostics and Export: text to paste into a bug report. "
-		.. "Completed quests: every quest you turned in, by zone.")
 end
 
--- Tooltips and bags: tooltip lines, bag slot marks, the verdict list at vendors.
-local function BuildTooltips(page)
+-- Display: everything BagsNasty shows on its own: tooltip lines, bag slot marks, the verdict
+-- list at vendors and the minimap button.
+local function BuildDisplay(page)
 	local function Repaint()
 		ns.Overlay.Refresh()
 	end
@@ -157,8 +133,18 @@ local function BuildTooltips(page)
 		"A coin or a red X on the bag slot.", Repaint)
 	page:Toggle("zoneIcons", "Mark items you can turn in here",
 		"A yellow ? when the NPC who takes it is in this zone.", Repaint)
+	page:Section("Verdict list")
 	page:Toggle("openAtVendor", "Open the verdict list at vendors",
 		"Only when there's something to sell. Right-click a row to sell it.")
+	page:Section("Minimap")
+	page:Check("Minimap button", "Left-click: verdict list. Right-click: settings. Drag to move.",
+		function()
+			return not ns.db.minimapHide
+		end,
+		function(v)
+			ns.db.minimapHide = not v
+			ns.Options.UpdateMinimap()
+		end)
 end
 
 -- Verdicts: low level quests, auction prices, spec names.
@@ -220,26 +206,45 @@ local function BuildKeep(page)
 	})
 end
 
--- Waypoint and minimap: the waypoint key and the minimap button.
+-- Waypoint: the waypoint key.
 local function BuildWaypoint(page)
 	page:Section("Waypoint")
 	page:Row("Waypoint key", "Hover a quest item and press it to mark who takes it. Click to change, "
 		.. "right-click to turn off.", KeyPickerControl)
 	page:Text("Works only while an item tooltip shows, so even W is safe. Uses TomTom if you have it. "
 		.. "Alt is the safest modifier for clicks.")
-	page:Section("Minimap")
-	page:Check("Minimap button", "Left-click: settings. Right-click: verdict list. Drag to move.",
-		function()
-			return not ns.db.minimapHide
-		end,
-		function(v)
-			ns.db.minimapHide = not v
-			ns.Options.UpdateMinimap()
-		end)
 end
 
--- Commands: every slash command, for reference.
-local function BuildCommands(page)
+-- Help: the tools for when something looks wrong, then every slash command for reference.
+local function BuildHelp(page)
+	page:Section("Tools")
+	page:Buttons({
+		{ "Report an item", 130, function()
+			ns.Report.Show()
+		end },
+		{ "Export as text", 130, function()
+			ns.Commands.Export()
+		end },
+		{ "Diagnostics", 120, function()
+			ns.Commands.Diag()
+		end },
+		{ "Log", 80, function()
+			ns.Commands.Log()
+		end },
+	})
+	page:Buttons({
+		{ "Completed quests", 140, function()
+			ns.Commands.Quests()
+		end },
+		{ "Rescan bags", 120, function()
+			ns.ScanNow("options")
+			page:Refresh()
+		end },
+	})
+	page:Text("Report an item: the last item you hovered, for when a verdict is wrong. "
+		.. "Diagnostics and Export: text to paste into a bug report. "
+		.. "Completed quests: every quest you turned in, by zone.")
+	page:Section("Commands")
 	page:Table({
 		{ "/bn", "Summary of your bags, quest log and verdicts" },
 		{ "/bn list", "The verdict list" },
@@ -270,14 +275,14 @@ local PAGES = {
 	{ group = "BagsNasty" },
 	{ key = "overview", label = "Overview", subtitle = "Which quest items to keep, which to dump.",
 		build = BuildOverview },
-	{ key = "tooltips", label = "Tooltips & bags", subtitle = "What shows on tooltips and bag slots.",
-		build = BuildTooltips },
+	{ key = "display", label = "Display", subtitle = "Tooltips, bag marks, the verdict list and the minimap button.",
+		build = BuildDisplay },
 	{ key = "verdicts", label = "Verdicts", subtitle = "How items are judged.", build = BuildVerdicts },
 	{ key = "keep", label = "Always keep", subtitle = "Items BagsNasty never tells you to dump.",
 		build = BuildKeep },
-	{ key = "waypoint", label = "Waypoint & minimap", subtitle = "The waypoint key and the minimap button.",
+	{ key = "waypoint", label = "Waypoint", subtitle = "A key that points you to who takes an item.",
 		build = BuildWaypoint },
-	{ key = "commands", label = "Commands", subtitle = "Type these in chat.", build = BuildCommands },
+	{ key = "help", label = "Help", subtitle = "Tools for bug reports, and every command.", build = BuildHelp },
 }
 
 -- ----------------------------------------------------------------- the window

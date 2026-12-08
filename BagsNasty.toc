@@ -29,6 +29,7 @@ Scanner.lua
 ItemData.lua
 QuestData.lua
 Learn.lua
+HandData.lua
 Engine.lua
 Assess.lua
 Marks.lua
