@@ -23,6 +23,7 @@ jobs:
           node tools/forever-api/api-lint.js . Libs/ForeverKit Libs/PackYerBags
           node tools/check-events.js .
           tools/check-bundle.sh
+          tools/check-kit.sh
       - name: Package and upload
         uses: BigWigsMods/packager@v2
         env:

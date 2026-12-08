@@ -20,4 +20,4 @@ jobs:
           node tools/forever-api/api-lint.js . Libs/ForeverKit Libs/PackYerBags
           node tools/check-events.js .
       - name: Bundled PackYerBags matches its repository
-        run: tools/check-bundle.sh
+        run: tools/check-bundle.sh && tools/check-kit.sh

@@ -13,12 +13,14 @@ local Verdicts = {}
 ns.Verdicts = Verdicts
 
 local NAME = "BagsNastyVerdicts"
--- A plain, compact panel in the Pack Yer Bags style: counts and payoff on top, the list, one
--- line of notes and two small buttons. No title bar or close button: Close (or Esc) closes it.
-local PAD, WIDTH = 8, 480
+-- A compact kit panel (the settings window's look): counts and payoff in the header, the list,
+-- one line of notes, and Export, Sell all and Close in the footer.
+local WIDTH = 480
 local ROW = 20
-local TOP = 30 -- below the counts line and its divider
-local BOTTOM = 34 -- the buttons
+local NOTE_H = 18 -- the note line under the list
+local EDGE = 2 * Kit.Panel.PAD + 6 -- what the panel's margins and the scroll thumb take off the width
+-- Everything around the list: header, the body's margins, the note line and the footer.
+local CHROME = Kit.Panel.HEADER_H + 8 + NOTE_H + 6 + Kit.Panel.FOOTER_H
 local MAX_ROWS = 18 -- taller lists scroll
 local MIN_W, MIN_H, MAX_W, MAX_H = 360, 180, 1200, 1000 -- drag-resize limits
 local COLUMNS = { icon = 4, name = 24 } -- the why column starts where the name column ends
@@ -154,138 +156,70 @@ end
 
 -- ----------------------------------------------------------------- frames
 
--- A one-line font string in a row, at x and width wide.
-local function Text(parent, template, x, width, justify)
-	local fs = parent:CreateFontString(nil, "OVERLAY", template)
-	fs:SetPoint("LEFT", x, 0)
-	fs:SetWidth(width)
-	fs:SetJustifyH(justify or "LEFT")
-	fs:SetWordWrap(false)
-	return fs
-end
+local C = Kit.COLORS
+local panel
 
--- Creates the window: backdrop, scroll list, the corner size grip and the Export and Close
--- buttons.
+-- Creates the window: a kit panel with the counts and payoff in its header, the scrolling list,
+-- the note line, and Export, Sell all and Close in its footer. A grip sizes it.
 local function BuildFrame()
-	frame = CreateFrame("Frame", NAME, UIParent, "BackdropTemplate")
-	frame:SetSize(WIDTH, 200)
-	frame:SetPoint("CENTER")
-	if frame.SetBackdrop then
-		frame:SetBackdrop({
-			bgFile = "Interface\\Buttons\\WHITE8X8",
-			edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-			edgeSize = 12,
-			insets = { left = 3, right = 3, top = 3, bottom = 3 },
-		})
-		frame:SetBackdropColor(0.05, 0.05, 0.05, 0.92)
-		frame:SetBackdropBorderColor(0.5, 0.5, 0.5, 1)
-	end
-	frame:SetFrameStrata("FULLSCREEN_DIALOG") -- above the settings window (DIALOG)
-	frame:SetToplevel(true)
-	frame:SetMovable(true)
-	frame:EnableMouse(true)
-	frame:RegisterForDrag("LeftButton")
-	frame:SetScript("OnDragStart", frame.StartMoving)
-	frame:SetScript("OnDragStop", function(self)
-		self:StopMovingOrSizing()
-		-- Remembered across sessions, for every open (at a vendor too).
-		ns.SavePoint(self, "verdictsPoint")
-	end)
-	frame:SetClampedToScreen(true)
-	frame:Hide()
-	table.insert(UISpecialFrames, NAME)
-	frame:SetResizable(true)
-	if frame.SetResizeBounds then
-		frame:SetResizeBounds(MIN_W, MIN_H, MAX_W, MAX_H)
-	end
-	local size = ns.db and ns.db.verdictsSize
-	if type(size) == "table" and size[1] then
-		frame:SetSize(math.max(size[1], MIN_W), math.max(size[2], MIN_H))
-	end
+	panel = Kit.NewPanel({
+		name = NAME,
+		width = WIDTH,
+		height = 200,
+		db = function()
+			return ns.db
+		end,
+		pointKey = "verdictsPoint", -- remembered across sessions, for every open (at a vendor too)
+		sizeKey = "verdictsSize",
+		resize = { MIN_W, MIN_H, MAX_W, MAX_H },
+		buttons = {
+			{ "Export", 70, function()
+				ns.Commands.Export()
+			end },
+			-- At a vendor with something to sell: everything in the Sell section in two clicks
+			-- (the second confirms, since Buyback only holds the last 12 items).
+			{ "", 170, function()
+				Verdicts.SellAllClick()
+			end },
+		},
+	})
+	frame = panel.frame
+	frame.panel = panel
 
-	-- Top: "1 Sell  1 Maybe  29 Keep" on the left, what clearing it gives on the right.
-	local payoff = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-	payoff:SetPoint("TOPRIGHT", -PAD - 2, -PAD - 4)
+	-- Header: "1 Sell  1 Maybe  29 Keep" on the left, what clearing it gives on the right.
+	local payoff = Kit.Text(panel.header, 11, C.gold)
+	payoff:SetPoint("RIGHT", panel.closeX, "LEFT", -6, 0)
 	payoff:SetJustifyH("RIGHT")
 	frame.payoff = payoff
-	local counts = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-	counts:SetPoint("TOPLEFT", PAD + 2, -PAD - 3)
+	local counts = Kit.Text(panel.header, 12, C.text)
+	counts:SetPoint("LEFT", Kit.Panel.PAD, 0)
 	counts:SetPoint("RIGHT", payoff, "LEFT", -8, 0)
-	counts:SetJustifyH("LEFT")
 	counts:SetWordWrap(false)
 	frame.counts = counts
 
-	local divider = frame:CreateTexture(nil, "ARTWORK")
-	divider:SetColorTexture(1, 1, 1, 0.15)
-	divider:SetHeight(1)
-	divider:SetPoint("TOPLEFT", PAD, -TOP + 4)
-	divider:SetPoint("TOPRIGHT", -PAD, -TOP + 4)
-
-	local scroll = CreateFrame("ScrollFrame", NAME .. "Scroll", frame, "UIPanelScrollFrameTemplate")
-	scroll:SetPoint("TOPLEFT", PAD, -TOP)
-	scroll:SetPoint("BOTTOMRIGHT", -PAD - 22, BOTTOM + 14)
-	local content = CreateFrame("Frame", nil, scroll)
-	content:SetSize(WIDTH - PAD * 2 - 24, 10)
-	scroll:SetScrollChild(content)
-	frame.scroll, frame.content = scroll, content
-	frame.rows = {}
-	-- Off-screen ruler for the longest item name (sets the name column's width).
-	frame.measure = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	frame.measure:Hide()
-
 	-- One line for what matters now: how to sell at a vendor, or why verdicts read Maybe.
-	local note = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-	note:SetPoint("BOTTOMLEFT", PAD, BOTTOM - 2)
-	note:SetPoint("RIGHT", -PAD, 0)
+	local note = Kit.Text(panel.body, 10, C.dim)
+	note:SetPoint("BOTTOMLEFT")
+	note:SetPoint("BOTTOMRIGHT")
 	note:SetJustifyH("CENTER")
 	frame.note = note
 
-	-- Bottom-right grip: drag to size the window; the size is remembered.
-	local grip = CreateFrame("Button", nil, frame)
-	grip:SetSize(16, 16)
-	grip:SetPoint("BOTTOMRIGHT", -3, 3)
-	grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
-	grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
-	grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
-	grip:SetScript("OnMouseDown", function()
-		frame.sizing = true
-		frame:StartSizing("BOTTOMRIGHT")
-	end)
-	grip:SetScript("OnMouseUp", function()
-		frame:StopMovingOrSizing()
-		frame.sizing = nil
-		Verdicts.SaveSize()
-	end)
+	local list = CreateFrame("Frame", nil, panel.body)
+	list:SetPoint("TOPLEFT")
+	list:SetPoint("BOTTOMRIGHT", 0, NOTE_H)
+	frame.scroll, frame.content = Kit.ScrollArea(list)
+	frame.rows = {}
+	-- Off-screen ruler for the longest item name (sets the name column's width).
+	frame.measure = Kit.Text(frame, 11, C.text)
+	frame.measure:Hide()
+
+	frame.sellAll = panel.buttons[2]
+	frame.sellAll:Hide()
 	frame:SetScript("OnSizeChanged", function()
 		if frame.data then
 			Verdicts.Render(frame.data)
 		end
 	end)
-
-	local export = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-	export:SetSize(70, 22)
-	export:SetPoint("BOTTOMLEFT", PAD + 2, PAD + 2)
-	export:SetText("Export")
-	export:SetScript("OnClick", function()
-		ns.Commands.Export()
-	end)
-	local close = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-	close:SetSize(70, 22)
-	close:SetPoint("BOTTOMRIGHT", -PAD - 18, PAD + 2)
-	close:SetText("Close")
-	close:SetScript("OnClick", function()
-		frame:Hide()
-	end)
-	-- At a vendor with something to sell: everything in the Sell section in two clicks (the
-	-- second confirms, since Buyback only holds the last 12 items).
-	local sellAll = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-	sellAll:SetSize(150, 22)
-	sellAll:SetPoint("BOTTOM", 0, PAD + 2)
-	sellAll:SetScript("OnClick", function()
-		Verdicts.SellAllClick()
-	end)
-	sellAll:Hide()
-	frame.sellAll = sellAll
 end
 
 -- A row is either a section heading or an item line. Rows are reused between shows.
@@ -295,18 +229,20 @@ local function RowFrame(i)
 		return row
 	end
 	row = CreateFrame("Button", nil, frame.content)
-	row:SetSize(WIDTH - PAD * 2 - 24, ROW)
+	row:SetSize(WIDTH - EDGE, ROW)
 	row.icon = row:CreateTexture(nil, "ARTWORK")
 	row.icon:SetSize(ROW - 4, ROW - 4)
 	row.icon:SetPoint("TOPLEFT", COLUMNS.icon, -2)
 	-- Name and why wrap onto more lines when the window is narrow; the row grows to fit.
-	row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	row.name = Kit.Text(row, 11, C.text)
 	row.name:SetPoint("TOPLEFT", COLUMNS.name, -4)
-	row.name:SetJustifyH("LEFT")
-	row.why = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-	row.why:SetJustifyH("LEFT")
-	row.heading = Text(row, "GameFontNormal", 4, WIDTH - PAD * 2 - 32)
-	row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+	row.why = Kit.Text(row, 11, C.dim)
+	row.heading = Kit.Text(row, 12, C.text)
+	row.heading:SetPoint("LEFT", 4, 0)
+	row.heading:SetWordWrap(false)
+	local glow = row:CreateTexture(nil, "HIGHLIGHT")
+	glow:SetColorTexture(1, 0.9, 0.7, 0.07)
+	glow:SetAllPoints()
 	row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	row:SetScript("OnEnter", function(self)
 		if self.itemID then
@@ -380,7 +316,7 @@ end
 -- column is as wide as the longest name shown (up to half the list), so the why column starts
 -- right after it and gets all the room that is left before anything wraps.
 local function Widths(data, collapsed)
-	local list = math.max((frame:GetWidth() or WIDTH) - PAD * 2 - 24, 100)
+	local list = math.max((frame:GetWidth() or WIDTH) - EDGE, 100)
 	local widest = 0
 	for _, section in ipairs(data.sections) do
 		if not collapsed[section.action] then
@@ -435,9 +371,10 @@ function Verdicts.Render(data)
 	frame.content:SetWidth(list)
 	frame.content:SetHeight(math.max(y, 10))
 	-- Until the player sizes it: as tall as the list, up to MAX_ROWS rows; longer lists scroll.
-	if not (ns.db and ns.db.verdictsSize) and not frame.sizing then
-		frame:SetHeight(TOP + math.max(math.min(y, MAX_ROWS * ROW), 2 * ROW) + BOTTOM + 20)
+	if not (ns.db and ns.db.verdictsSize) and not panel.sizing then
+		frame:SetHeight(CHROME + math.max(math.min(y, MAX_ROWS * ROW), 2 * ROW))
 	end
+	frame.scroll.Update()
 	return i
 end
 
@@ -598,9 +535,9 @@ function Verdicts.PaintSellAll()
 		return
 	end
 	if armed then
-		b:SetText(("Click again to sell %d"):format(n))
+		b.label:SetText(("Click again to sell %d"):format(n))
 	else
-		b:SetText(("Sell all %d: %s"):format(n, Kit.MoneyText(data.sellValue)))
+		b.label:SetText(("Sell all %d: %s"):format(n, Kit.MoneyText(data.sellValue)))
 	end
 	b:Show()
 end
