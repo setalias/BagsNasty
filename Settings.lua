@@ -145,6 +145,13 @@ local function BuildDisplay(page)
 			ns.db.minimapHide = not v
 			ns.Options.UpdateMinimap()
 		end)
+	page:Check("Swap the minimap button's clicks", "Left-click: settings. Right-click: verdict list.",
+		function()
+			return ns.db.minimapSwap == true
+		end,
+		function(v)
+			ns.db.minimapSwap = v and true or false
+		end)
 end
 
 -- Verdicts: low level quests, auction prices, spec names.

@@ -111,6 +111,7 @@ local DEFAULTS = {
 	outleveledThreshold = 10, -- above 0: grey (low level) quests read REVIEW; 0 turns it off
 	auction = true, -- "Sell on auction" from Auctionator's prices
 	minimapHide = false,
+	minimapSwap = false, -- true: left-click settings, right-click the verdict list
 	hideQuestieItems = true, -- leave out Questie's quest lines on item tooltips (ours cover them)
 	bagIcons = true, -- coin / cross on the bag slot of Sell and Trash items
 	zoneIcons = true, -- "?" on the bag slot when the item's turn-in NPC is in this zone

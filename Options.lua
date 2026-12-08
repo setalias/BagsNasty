@@ -108,15 +108,21 @@ local function FillTooltip(tooltip)
 		tooltip:AddLine(payoff:sub(1, 1):upper() .. payoff:sub(2) .. ".", 1, 0.82, 0, true)
 	end
 	tooltip:AddLine(" ")
-	tooltip:AddLine("Left-click: verdict list", 0.7, 0.7, 0.7)
-	tooltip:AddLine("Right-click: settings", 0.7, 0.7, 0.7)
+	local swapped = ns.db and ns.db.minimapSwap
+	tooltip:AddLine("Left-click: " .. (swapped and "settings" or "verdict list"), 0.7, 0.7, 0.7)
+	tooltip:AddLine("Right-click: " .. (swapped and "verdict list" or "settings"), 0.7, 0.7, 0.7)
 end
 Options.FillTooltip = FillTooltip
 
 -- A click on the minimap button or the AddOn Compartment entry: left the verdict list (the
--- main window), right the settings.
+-- main window), right the settings. The "Swap the minimap button's clicks" setting turns
+-- them around.
 local function Click(button)
-	if button == "RightButton" then
+	local right = button == "RightButton"
+	if ns.db and ns.db.minimapSwap then
+		right = not right
+	end
+	if right then
 		Options.Open()
 	else
 		ns.Verdicts.Show()

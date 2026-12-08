@@ -1527,6 +1527,15 @@ test("the settings window: every page builds, and the minimap, compartment and A
 	ok(ns.Settings.IsShown(), "/bn options opens it")
 	button.scripts.OnClick(button, "LeftButton")
 	eq(_G.BagsNastyVerdicts and _G.BagsNastyVerdicts.shown, true, "left-click opens the verdict window")
+	-- The swap setting turns the clicks around.
+	ns.Settings.frame:Hide()
+	_G.BagsNastyVerdicts.shown = false
+	ns.db.minimapSwap = true
+	button.scripts.OnClick(button, "LeftButton")
+	ok(ns.Settings.IsShown(), "swapped: left-click opens settings")
+	button.scripts.OnClick(button, "RightButton")
+	eq(_G.BagsNastyVerdicts.shown, true, "swapped: right-click opens the verdict list")
+	ns.db.minimapSwap = false
 	ns.Commands.Run("minimap")
 	eq(button.shown, false, "/bn minimap hides it")
 	eq(ns.db.minimapHide, true)

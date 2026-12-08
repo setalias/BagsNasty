@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Changed
-- The minimap button's clicks swapped: left-click opens the verdict list, right-click opens settings.
+- The minimap button's clicks swapped: left-click opens the verdict list, right-click opens settings. Settings > Display has "Swap the minimap button's clicks" to turn them back.
 - The verdict list leads with a Turn in section: what an NPC takes right now, this zone first. Left-click a row for a waypoint to who takes it.
 - At a vendor, right-click a Sell row to sell it at once (Shift + right-click for the menu), or use Sell all (two clicks). Sell rows are listed most valuable first.
 - The verdict list, welcome tour and text windows share the settings window's look.
