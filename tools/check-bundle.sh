@@ -13,7 +13,7 @@ git init -q "$TMP"
 git -C "$TMP" fetch -q --depth 1 https://github.com/setalias/packyerbags.git "$SHA"
 git -C "$TMP" checkout -q FETCH_HEAD
 status=0
-for f in Core.lua Rules.lua Swap.lua Pages.lua Options.lua; do
+for f in Core.lua Skill.lua Pawn.lua Rules.lua Loot.lua Window.lua Swap.lua Pages.lua Options.lua; do
   cmp "$TMP/$f" "Libs/PackYerBags/$f" || status=1
 done
 # Only the .tga textures are bundled (source pictures like banner.png stay in packyerbags).

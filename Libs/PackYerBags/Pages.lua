@@ -6,70 +6,56 @@ local _, ns = ...
 local PYB = ns.PYB
 local Kit = LibStub("ForeverKit-1")
 
-local Pack = PYB
-
 -- PackYerBags' saved settings, for page widgets.
 local function DB()
 	return PYB.db
 end
 
--- Swap window: when it opens and how big it is.
+-- Swap window: when it opens, how it looks, and the game's own loot window.
 local function BuildSwap(page)
-	page:Section("Swap")
+	page:Section("When it opens")
 	page:Toggle("makeRoom", "Also for quest rewards, mail and purchases", "Frees one slot, then you try again.")
-	page:Toggle("lootMove", "Drag the game's loot window", "By its title. It opens where you left it.")
 	page:Section("Window")
 	page:Slider("Window size", nil, 50, 150, 5,
 		function()
-			return math.floor(Pack.Scale() * 100 + 0.5)
+			return math.floor(PYB.Scale() * 100 + 0.5)
 		end,
 		function(v)
-			Pack.SetScale(v / 100)
+			PYB.SetScale(v / 100)
 		end,
 		function(v)
 			return v .. "%"
 		end)
-	page:Slider("Items offered", "How many items from your bags the window shows.", 1, Pack.CHOICES_MAX, 1,
+	page:Slider("Items offered", "How many items from your bags the window shows.", 1, PYB.CHOICES_MAX, 1,
 		function()
-			return Pack.ChoiceCount()
+			return PYB.ChoiceCount()
 		end,
 		function(v)
 			PYB.db.choices = v
 		end,
 		tostring)
 	page:Buttons({ { "Preview swap", 120, function()
-		Pack.Preview()
+		PYB.Preview()
 	end } })
 	page:Text(("Delete & Loot key: Key Bindings > AddOns > %s."):format(PYB.standalone and "PackYerBags" or "BagsNasty"))
+	page:Section("The game's loot window")
+	page:Toggle("lootMove", "Drag the game's loot window", "By its title. It opens where you left it.")
 end
 
--- What can be offered: gear by quality and the other kinds of items.
-local function BuildOffer(page)
-	page:Section("Gear")
-	page:ToggleRow("Quality", "Never epic or better, upgrades, equipment sets or looks you haven't collected.", {
-		{ "gear0", "|cff9d9d9dGrey|r" },
-		{ "gear1", "|cffffffffWhite|r" },
-		{ "gear2", "|cff1eff00Green|r" },
-		{ "gear3", "|cff0070ddBlue|r" },
-	})
-	page:Toggle("gearDungeon", "Only in dungeons and raids", "Out in the world, gear is left alone.")
-	page:Section("Other items")
-	page:Toggle("tradeGoods", "Trade goods and cooking",
-		"White cloth, herbs, ore, leather, meat, fish. Never ones that still give skill points.")
-	page:Toggle("consumables", "Consumables", "White food, drink, potions and scrolls.")
-	if PYB.HasBagsNasty() then
-		page:Toggle("dump", "Junk, Sell and Trash", "Grey junk and items BagsNasty says to Sell or Trash.")
-		page:Toggle("dumpRare", "Blue Sell and Trash items", "Off: blue items other than gear stay.")
-	else
-		page:Toggle("dump", "Junk and quest leftovers", "Grey junk, and quest items you are done with (needs QuestieDB).")
-		page:Toggle("dumpRare", "Blue quest leftovers", "Off: blue items other than gear stay.")
-	end
-	page:Toggle("dumpFaire", "Darkmoon Faire turn-ins",
-		"Off: paws, tails, plumes and crafted ticket goods stay. Tickets, decks and cards always stay.")
-	-- "Always keep" opens BagsNasty's Always keep page (when it is in the same window).
-	local never = "Never offered: quest items you still need, keys, bags, recipes, gems, pets, mounts, and anything "
-	page:Text(never .. (PYB.HasBagsNasty() and ("you've set to \"" .. page:PageLink("keep", "Always keep") .. "\".")
-		or "on your never offer list."))
+-- True when any gear quality may be offered.
+local function AnyGear()
+	local db = PYB.db
+	return db.gear0 ~= false or db.gear1 ~= false or db.gear2 == true or db.gear3 == true
+end
+
+-- True when Pawn upgrades are marked and Pawn is there to ask.
+local function PawnOn()
+	return PYB.db.upgrades ~= false and PYB.PawnReady()
+end
+
+-- True when junk and Sell and Trash items may be offered (the blue ones depend on it).
+local function JunkOn()
+	return PYB.db.dump ~= false
 end
 
 -- The choices for a Pawn scale menu: { { value, label } }, empty without Pawn. optional: the
@@ -77,7 +63,7 @@ end
 local function ScaleList(optional)
 	return function()
 		local out = {}
-		local scales = Pack.PawnScales()
+		local scales = PYB.PawnScales()
 		if #scales == 0 then
 			return out
 		end
@@ -95,18 +81,49 @@ local function ScaleMenu(page, label, note, key, optional)
 		return PYB.db[key] or ""
 	end, function(v)
 		PYB.db[key] = v ~= "" and v or nil
-	end, "Needs Pawn")
+	end, "Needs Pawn", PawnOn)
 end
 
--- Upgrades and never offer: Pawn scales and the never-offer list.
+-- What can be offered: gear by quality and the other kinds of items.
+local function BuildOffer(page)
+	page:Section("Gear")
+	page:ToggleRow("Quality", "Never epic or better, upgrades, equipment sets or looks you haven't collected.", {
+		{ "gear0", "|cff9d9d9dGrey|r" },
+		{ "gear1", "|cffffffffWhite|r" },
+		{ "gear2", "|cff1eff00Green|r" },
+		{ "gear3", "|cff0070ddBlue|r" },
+	})
+	page:Toggle("gearDungeon", "Only in dungeons and raids", "Out in the world, gear is left alone.", nil, AnyGear)
+	page:Toggle("upgrades", "Keep Pawn upgrades", "Upgrades in your bags stay. One on the corpse always gets a pick.")
+	ScaleMenu(page, "Pawn scale 1", nil, "pawn1", false)
+	ScaleMenu(page, "Pawn scale 2", "Optional, for your other spec.", "pawn2", true)
+	page:Section("Other items")
+	page:Toggle("tradeGoods", "Trade goods and cooking",
+		"White cloth, herbs, ore, leather, meat, fish. Never ones that still give skill points.")
+	page:Toggle("consumables", "Consumables", "White food, drink, potions and scrolls.")
+	if PYB.HasBagsNasty() then
+		page:Toggle("dump", "Junk, Sell and Trash", "Grey junk and items BagsNasty says to Sell or Trash.")
+		page:Toggle("dumpRare", "Blue Sell and Trash items", "Off: blue items other than gear stay.", nil, JunkOn)
+	else
+		page:Toggle("dump", "Junk and quest leftovers", "Grey junk, and quest items you are done with (needs QuestieDB).")
+		page:Toggle("dumpRare", "Blue quest leftovers", "Off: blue items other than gear stay.", nil, JunkOn)
+	end
+	page:Toggle("dumpFaire", "Darkmoon Faire turn-ins",
+		"Off: paws, tails, plumes and crafted ticket goods stay. Tickets, decks and cards always stay.")
+	-- "Always keep" opens BagsNasty's Always keep page (when it is in the same window).
+	local never = "Never offered: quest items you still need, keys, bags, recipes, gems, pets, mounts, and anything "
+	page:Text(never .. (PYB.HasBagsNasty() and ("you've set to \"" .. page:PageLink("keep", "Always keep") .. "\".")
+		or "on your never offer list."))
+end
+
+-- Never offer: the items the player took out of the window by right-click.
 local function BuildNever(page)
-	page:Section("Gear upgrades (Pawn)")
-	page:Toggle("upgrades", "Mark gear upgrades", "Upgrades on your scales always get a swap picked.")
-	ScaleMenu(page, "Scale 1", nil, "pawn1", false)
-	ScaleMenu(page, "Scale 2", "Optional, for your other spec.", "pawn2", true)
-	page:Section("Never offer")
+	if PYB.HasBagsNasty() then
+		page:Text("With BagsNasty, right-click in the swap window adds to \"" .. page:PageLink("keep", "Always keep")
+			.. "\" instead. Items already here stay protected.")
+	end
 	PYB.neverRows = page:ItemList({ -- for tests
-		map = Pack.Never,
+		map = PYB.Never,
 		name = function(id, name)
 			return Kit.ItemName(id, type(name) == "string" and name or nil)
 		end,
@@ -123,7 +140,7 @@ function PYB.StatusLines()
 	local auctionator = type(Auctionator) == "table" and type(Auctionator.API) == "table"
 	local lines = {
 		auctionator and "Auctionator: found, auction prices count" or "Auctionator: not installed, vendor prices only",
-		Pack.PawnReady() and "Pawn: found, upgrades are kept" or "Pawn: not installed",
+		PYB.PawnReady() and "Pawn: found, upgrades are kept" or "Pawn: not installed",
 		_G.BagsNastyAPI and "BagsNasty: found, its Sell and Trash items can be offered" or "BagsNasty: not installed",
 	}
 	-- Without BagsNasty, PackYerBags' copy of its engine reads QuestieDB itself.
@@ -139,7 +156,7 @@ end
 local function BuildGeneral(page)
 	page:Buttons({
 		{ "Preview swap", 130, function()
-			Pack.Preview()
+			PYB.Preview()
 		end },
 		{ "Log", 80, function()
 			PYB.ShowLog()
@@ -176,14 +193,14 @@ PYB.PAGES = {
 		build = BuildSwap, db = DB },
 	{ key = "offer", label = "What can be offered", subtitle = "Nothing is deleted until you press Delete & Loot.",
 		build = BuildOffer, db = DB },
-	{ key = "never", label = "Upgrades & never offer", subtitle = "Pawn upgrades and items never offered.",
+	{ key = "never", label = "Never offer", subtitle = "Items the swap window never shows.",
 		build = BuildNever, db = DB },
 }
 
 -- The nav heading over PackYerBags' pages, with the power button that turns all of it on or off.
 PYB.GROUP = { group = "PackYerBags", power = {
 	get = function()
-		return Pack.Enabled()
+		return PYB.Enabled()
 	end,
 	set = function(on)
 		PYB.SetEnabled(on)
