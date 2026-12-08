@@ -48,7 +48,11 @@ Report.lua
 Welcome.lua
 Waypoint.lua
 Libs\PackYerBags\Core.lua
+Libs\PackYerBags\Skill.lua
+Libs\PackYerBags\Pawn.lua
 Libs\PackYerBags\Rules.lua
+Libs\PackYerBags\Loot.lua
+Libs\PackYerBags\Window.lua
 Libs\PackYerBags\Swap.lua
 Libs\PackYerBags\Pages.lua
 Libs\PackYerBags\Options.lua
