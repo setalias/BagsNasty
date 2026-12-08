@@ -30,7 +30,7 @@ Built for WoW: Forever.
 2. Log in and hover any quest item. Alt + right-click it for a waypoint to the turn-in.
 3. Open your bank once on each character so BagsNasty can see it.
 
-Settings: left-click the minimap button, or type `/bn options`.
+Settings: right-click the minimap button, or type `/bn options`.
 
 ## Commands
 

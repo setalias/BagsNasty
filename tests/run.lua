@@ -1494,7 +1494,7 @@ test("the settings window: every page builds, and the minimap, compartment and A
 		found = found or name == "BagsNastySettings"
 	end
 	ok(found, "Escape closes it")
-	for _, key in ipairs({ "overview", "tooltips", "verdicts", "keep", "waypoint", "commands", "swap", "offer",
+	for _, key in ipairs({ "overview", "display", "verdicts", "keep", "waypoint", "help", "swap", "offer",
 		"never" }) do
 		ns.Settings.Open(key)
 		eq(ns.lastError, nil, key .. " builds without errors")
@@ -1508,25 +1508,25 @@ test("the settings window: every page builds, and the minimap, compartment and A
 	local status = ns.Options.StatusLines()
 	has(status[#status], "Version", "version last")
 	-- A setting that depends on another greys out with it.
-	ns.Settings.Open("tooltips")
-	local tooltips, hide = ns.Settings.pages.tooltips.items[2], ns.Settings.pages.tooltips.items[3]
+	ns.Settings.Open("display")
+	local tooltips, hide = ns.Settings.pages.display.items[2], ns.Settings.pages.display.items[3]
 	tooltips.check.scripts.OnClick(tooltips.check)
 	eq(ns.db.tooltips, false, "tooltips off")
 	eq(hide.check.enabled, false, "Questie line setting greyed out")
 	ns.Settings.frame:Hide()
 	local button = _G.BagsNastyMinimapButton
 	eq(button.shown, true, "minimap button shown by default")
-	button.scripts.OnClick(button, "LeftButton")
-	ok(ns.Settings.IsShown(), "left-click opens the window")
-	eq(ns.db.settingsPage, "tooltips", "on the last page")
+	button.scripts.OnClick(button, "RightButton")
+	ok(ns.Settings.IsShown(), "right-click opens the window")
+	eq(ns.db.settingsPage, "display", "on the last page")
 	ns.Settings.frame:Hide()
-	_G.BagsNasty_OnCompartmentClick()
+	_G.BagsNasty_OnCompartmentClick(nil, "RightButton")
 	ok(ns.Settings.IsShown(), "the compartment opens it too")
 	ns.Settings.frame:Hide()
 	ns.Commands.Run("options")
 	ok(ns.Settings.IsShown(), "/bn options opens it")
-	button.scripts.OnClick(button, "RightButton")
-	eq(_G.BagsNastyVerdicts and _G.BagsNastyVerdicts.shown, true, "right-click opens the verdict window")
+	button.scripts.OnClick(button, "LeftButton")
+	eq(_G.BagsNastyVerdicts and _G.BagsNastyVerdicts.shown, true, "left-click opens the verdict window")
 	ns.Commands.Run("minimap")
 	eq(button.shown, false, "/bn minimap hides it")
 	eq(ns.db.minimapHide, true)
@@ -2689,6 +2689,88 @@ test("at a vendor the verdict list shows only what you carry, not the bank", fun
 	snap = ns.ScanNow("test")
 	eq(Ids(ns.Verdicts.Build(snap, true)), "", "at a vendor: always-keep items are hidden")
 	eq(Ids(ns.Verdicts.Build(snap)), "5001", "and everywhere else too")
+end)
+
+test("the verdict list leads with Turn in, and a left-click on a row sets its waypoint", function()
+	local state = QuestWorld()
+	state.zone = "Undercity"
+	state.questieData.quests[78145].startedBy = { { 211022 }, { 409700 } }
+	Mock.Put(state, 0, 1, 209847, 1, BOOK, { bound = true })
+	state.items[209847].maxStack = 1
+	state.completed = { [1002] = true }
+	Mock.Put(state, 0, 2, 5002, 1, TROPHY, { bound = false })
+	local ns = Mock.Login(state)
+	local data = ns.Verdicts.Show()
+	local first = data.sections[1]
+	eq(first.action, ns.Verdicts.TURNIN, "Turn in comes first")
+	eq(first.label, "Turn in")
+	eq(first.rows[1].itemID, 209847)
+	has(first.rows[1].why, "Owen Thadd, Undercity 73.2, 33.6")
+	has(data.counts, "1 Turn in")
+	for i = 2, #data.sections do
+		for _, row in ipairs(data.sections[i].rows) do
+			ok(row.itemID ~= 209847, "listed once, not again under its verdict")
+		end
+	end
+	-- Left-click: a waypoint when the item has a place, nothing otherwise.
+	local asked = {}
+	local real = ns.Waypoint.ForItem
+	ns.Waypoint.ForItem = function(id)
+		asked[#asked + 1] = id
+	end
+	ns.Verdicts.RowClick({ itemID = 209847 }, "LeftButton")
+	ns.Verdicts.RowClick({ itemID = 5002 }, "LeftButton")
+	ns.Waypoint.ForItem = real
+	eq(table.concat(asked, ","), "209847", "only the item with a turn-in place")
+end)
+
+test("Sell rows sort by value; at a vendor right-click sells and Sell all takes two clicks", function()
+	local state = QuestWorld()
+	state.completed = { [1002] = true }
+	Mock.Put(state, 0, 1, 5002, 1, TROPHY, { bound = false }) -- 40c
+	Mock.Put(state, 0, 2, 9001, 1, FANG) -- grey, 5c
+	Mock.Put(state, 0, 3, 9002, 2, { name = "Aged Bill", quality = 0, sellPrice = 300, classID = 15 })
+	local ns = Mock.Login(state)
+	local sold = {}
+	_G.C_Container.UseContainerItem = function(bag, slot)
+		sold[#sold + 1] = bag .. ":" .. slot
+	end
+	Mock.Fire("MERCHANT_SHOW")
+	local f = _G.BagsNastyVerdicts
+	local names = {}
+	for _, section in ipairs(f.data.sections) do
+		if section.action == "VENDOR" then
+			for _, row in ipairs(section.rows) do
+				names[#names + 1] = row.name
+			end
+		end
+	end
+	eq(table.concat(names, ","), "Aged Bill,Tusk Trophy,Broken Fang", "most valuable stack first")
+	eq(f.data.sellable, 3)
+	eq(f.data.sellValue, 645)
+	eq(f.sellAll.shown, true, "Sell all offered")
+	has(f.sellAll.text, "Sell all 3")
+	-- Shift + right-click is the menu, never a sale.
+	ns.Verdicts.RowClick({ itemID = 9001, sellPrice = 5, itemName = "Broken Fang" }, "RightButton", true)
+	Mock.RunTimers()
+	eq(#sold, 0, "Shift + right-click sells nothing")
+	if ns.Assess.Marked(9001) then -- the mock has no menus, so the menu fell back to marking
+		ns.Assess.ToggleMark(9001)
+		ns.ScanNow("test")
+	end
+	-- A plain right-click sells that row.
+	ns.Verdicts.RowClick({ itemID = 9001, sellPrice = 5, itemName = "Broken Fang" }, "RightButton", false)
+	Mock.RunTimers()
+	eq(table.concat(sold, ","), "0:2", "right-click sold the row")
+	-- Sell all: the first click only arms it.
+	sold = {}
+	ns.Verdicts.SellAllClick()
+	eq(#sold, 0, "first click sells nothing")
+	has(f.sellAll.text, "Click again")
+	ns.Verdicts.SellAllClick()
+	Mock.RunTimers()
+	-- The mock's sale removes nothing from the bags, so all three rows are still there to sell.
+	eq(table.concat(sold, ","), "0:3,0:1,0:2", "second click sold every Sell row, most valuable first")
 end)
 
 test("the verdict list opens where it was dragged, at a vendor too, across sessions", function()

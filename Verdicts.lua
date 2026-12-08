@@ -1,7 +1,9 @@
 -- Verdicts: a readable window of everything BagsNasty judged in your bags, keyring and bank.
--- Opened with a right-click on the minimap button (or /bn list). The most actionable verdicts
--- come first: Trash, Sell, Maybe, Use, Keep. Hovering a row shows the item's full tooltip.
--- The Export button opens the copyable text version.
+-- Opened with a click on the minimap button (or /bn list). The most actionable rows come first:
+-- Turn in (what an NPC takes right now, this zone first), then Trash, Sell (most valuable
+-- first), Maybe, Use, Keep. Hovering a row shows the item's full tooltip, a left-click sets a
+-- waypoint to who takes it, a right-click opens its menu (at a vendor it sells a Sell row; Shift
+-- + right-click is the menu there). The Export button opens the copyable text version.
 
 local _, ns = ...
 
@@ -21,6 +23,10 @@ local MAX_ROWS = 18 -- taller lists scroll
 local MIN_W, MIN_H, MAX_W, MAX_H = 360, 180, 1200, 1000 -- drag-resize limits
 local COLUMNS = { icon = 4, name = 24 } -- the why column starts where the name column ends
 Verdicts.ORDER = { "DISCARD", "VENDOR", "REVIEW", "USE", "KEEP" }
+-- The section above them all: items an NPC takes right now. Not a verdict of its own (they are
+-- Keep or Use), so it has its own key, label and color (the turn-in "?" yellow).
+Verdicts.TURNIN = "TURNIN"
+local TURNIN_LABEL, TURNIN_COLOR = "Turn in", { 1, 0.9, 0.2 }
 local WHERE = { bags = "Bags", bank = "Bank", keyring = "Keyring" }
 
 local frame
@@ -54,19 +60,33 @@ function Verdicts.Build(snapshot, carriedOnly)
 		return not (carriedOnly and e.location == "bank")
 	end
 	local function Add(e)
-		local list = byAction[e.result.action] or {}
-		byAction[e.result.action] = list
-		local info = ns.Assess.Explain(e.result, snapshot, true)
+		-- Carried and an NPC takes it now: the Turn in section, saying who and where.
+		local turnin = e.location ~= "bank" and ns.Assess.TurninReady(e.result)
+			and ns.Assess.TurninLine(e.result) or nil
+		local key = turnin and Verdicts.TURNIN or e.result.action
+		local list = byAction[key] or {}
+		byAction[key] = list
+		local why
+		if turnin then
+			why = turnin[2] and (turnin[1] .. ", " .. turnin[2]) or turnin[1]
+		else
+			why = ns.Assess.OneLine(ns.Assess.Explain(e.result, snapshot, true).why)
+		end
+		local price = e.group.item and e.group.item.sellPrice
 		list[#list + 1] = {
 			itemID = e.group.itemID,
 			name = ns.GroupName(e.group),
 			count = e.group.countUnknown and "?" or tostring(e.group.count or 1),
 			where = WHERE[e.location or "bags"] or tostring(e.location),
-			why = ns.Assess.OneLine(info.why),
+			why = why,
 			icon = IconFor(e),
 			quality = e.group.item and e.group.item.quality,
 			result = e.result,
-			sellPrice = e.group.item and e.group.item.sellPrice,
+			sellPrice = price,
+			-- What the whole stack sells for (0 when unknown): the Sell section's order.
+			value = (price or 0) * (e.group.countUnknown and 1 or (e.group.count or 1)),
+			here = turnin and ns.Assess.TurninHere(e.result) or false,
+			carried = e.location ~= "bank",
 		}
 	end
 	for _, e in ipairs(a.entries) do
@@ -75,24 +95,53 @@ function Verdicts.Build(snapshot, carriedOnly)
 		end
 	end
 	local parts = {}
+	local function ByName(x, y)
+		return x.name < y.name
+	end
+	local SORTS = {
+		-- Sell: the most valuable stack first.
+		VENDOR = function(x, y)
+			if x.value ~= y.value then
+				return x.value > y.value
+			end
+			return x.name < y.name
+		end,
+		-- Turn in: this zone first, then zone by zone (the why starts "NPC, Zone").
+		[Verdicts.TURNIN] = function(x, y)
+			if x.here ~= y.here then
+				return x.here
+			end
+			local zx, zy = x.why:match(", (.*)") or "", y.why:match(", (.*)") or ""
+			if zx ~= zy then
+				return zx < zy
+			end
+			return x.name < y.name
+		end,
+	}
+	local order = { Verdicts.TURNIN }
 	for _, action in ipairs(Verdicts.ORDER) do
+		order[#order + 1] = action
+	end
+	for _, action in ipairs(order) do
 		local rows = byAction[action]
 		if rows and #rows > 0 then
-			table.sort(rows, function(x, y)
-				return x.name < y.name
-			end)
-			local color = ns.Assess.COLORS[action] or { 1, 1, 1 }
-			local label = ns.Assess.LABELS[action] or action
+			table.sort(rows, SORTS[action] or ByName)
+			local turnin = action == Verdicts.TURNIN
+			local color = turnin and TURNIN_COLOR or ns.Assess.COLORS[action] or { 1, 1, 1 }
+			local label = turnin and TURNIN_LABEL or ns.Assess.LABELS[action] or action
 			out.sections[#out.sections + 1] = { action = action, label = label, color = color, rows = rows }
 			parts[#parts + 1] = ("%s%d %s|r"):format(ns.ColorCode(color), #rows, label)
 		end
 	end
 	out.counts = #parts > 0 and table.concat(parts, "    ") or "No quest items or junk found."
 	out.payoff = ns.Assess.PayoffText(snapshot, carriedOnly)
-	out.sellable = 0
-	for _, e in ipairs(a.entries) do
-		if e.result.action == "VENDOR" and e.location ~= "bank" then
+	-- What a vendor would take: carried Sell rows with a vendor price that are not Sell on
+	-- auction. sellable counts them, sellValue adds them up (the Sell all button).
+	out.sellable, out.sellValue = 0, 0
+	for _, row in ipairs(byAction.VENDOR or {}) do
+		if row.carried and row.value > 0 and not row.result.auction then
 			out.sellable = out.sellable + 1
+			out.sellValue = out.sellValue + row.value
 		end
 	end
 	if a.quest and a.quest.state == "building" then
@@ -227,6 +276,16 @@ local function BuildFrame()
 	close:SetScript("OnClick", function()
 		frame:Hide()
 	end)
+	-- At a vendor with something to sell: everything in the Sell section in two clicks (the
+	-- second confirms, since Buyback only holds the last 12 items).
+	local sellAll = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+	sellAll:SetSize(150, 22)
+	sellAll:SetPoint("BOTTOM", 0, PAD + 2)
+	sellAll:SetScript("OnClick", function()
+		Verdicts.SellAllClick()
+	end)
+	sellAll:Hide()
+	frame.sellAll = sellAll
 end
 
 -- A row is either a section heading or an item line. Rows are reused between shows.
@@ -260,11 +319,7 @@ local function RowFrame(i)
 		GameTooltip:Hide()
 	end)
 	row:SetScript("OnClick", function(self, button)
-		if self.action then
-			Verdicts.Toggle(self.action)
-		elseif self.itemID and button == "RightButton" then
-			Verdicts.ItemMenu(self)
-		end
+		Verdicts.RowClick(self, button, type(IsShiftKeyDown) == "function" and IsShiftKeyDown())
 	end)
 	frame.rows[i] = row
 	return row
@@ -395,7 +450,7 @@ function Verdicts.Toggle(action)
 	end
 end
 
-Verdicts.VENDOR_HINT = "Right-click a Sell row to sell it."
+Verdicts.VENDOR_HINT = "Right-click a Sell row to sell it. Shift + right-click for more."
 
 -- The bag slots (never the bank or the keyring) holding an item, unlocked: { { bag, slot, count } }.
 local function CarriedSlots(itemID)
@@ -437,12 +492,15 @@ function Verdicts.SellOffer(itemID, sellPrice)
 end
 
 -- Sells every carried stack of an item to the open vendor, one stack at a time. The vendor's
--- Buyback tab undoes it.
-function Verdicts.Sell(itemID, sellPrice, name)
+-- Buyback tab undoes it. done: called when the selling ended, however it ended.
+function Verdicts.Sell(itemID, sellPrice, name, done)
 	local offer = Verdicts.SellOffer(itemID, sellPrice)
 	local use = type(C_Container) == "table" and C_Container.UseContainerItem
 	if not offer or type(use) ~= "function" then
 		ns.Log("Nothing to sell: the vendor closed or the verdict changed.")
+		if done then
+			done()
+		end
 		return false
 	end
 	local i, sold, price = 0, 0, 0
@@ -457,6 +515,9 @@ function Verdicts.Sell(itemID, sellPrice, name)
 		ns.ScanNow("sold")
 		if frame and frame:IsShown() then
 			Verdicts.Show(true)
+		end
+		if done then
+			done()
 		end
 	end
 	local function Step()
@@ -487,6 +548,104 @@ function Verdicts.Sell(itemID, sellPrice, name)
 	return true
 end
 
+-- The rows the Sell all button would sell now: carried Sell rows a vendor pays for.
+local function SellAllRows()
+	local out = {}
+	for _, section in ipairs(frame and frame.data and frame.data.sections or {}) do
+		if section.action == "VENDOR" then
+			for _, row in ipairs(section.rows) do
+				if Verdicts.SellOffer(row.itemID, row.sellPrice) then
+					out[#out + 1] = row
+				end
+			end
+		end
+	end
+	return out
+end
+
+-- Sells every row of the Sell section to the open vendor, one item after another. Each item is
+-- checked again just before it sells (Verdicts.Sell), so a changed verdict is skipped. Returns
+-- how many items were queued.
+function Verdicts.SellAll()
+	local rows = SellAllRows()
+	local i = 0
+	local function Next()
+		i = i + 1
+		local row = rows[i]
+		if row and Verdicts.merchantOpen then
+			Verdicts.Sell(row.itemID, row.sellPrice, row.name, Next)
+		end
+	end
+	Next()
+	return #rows
+end
+
+local CONFIRM_FOR = 4 -- seconds the Sell all button waits for its second click
+local armed -- a token while Sell all waits for its second click
+
+-- Paints the Sell all button: hidden away from vendors or with fewer than two things to sell,
+-- else "Sell all 3: 1g 20s 0c", or "Click again to sell 3" while it waits for the second click.
+function Verdicts.PaintSellAll()
+	local b = frame and frame.sellAll
+	if not b then
+		return
+	end
+	local data = frame.data
+	local n = Verdicts.merchantOpen and data and data.sellable or 0
+	if n < 2 then -- one item: its own right-click is already one click
+		armed = nil
+		b:Hide()
+		return
+	end
+	if armed then
+		b:SetText(("Click again to sell %d"):format(n))
+	else
+		b:SetText(("Sell all %d: %s"):format(n, Kit.MoneyText(data.sellValue)))
+	end
+	b:Show()
+end
+
+-- A click on Sell all: the first arms it for a few seconds, the second sells.
+function Verdicts.SellAllClick()
+	if not (frame and frame.sellAll) then
+		return
+	end
+	if not armed then
+		local token = {}
+		armed = token
+		Verdicts.PaintSellAll()
+		C_Timer.After(CONFIRM_FOR, function()
+			if armed == token then
+				armed = nil
+				Verdicts.PaintSellAll()
+			end
+		end)
+		return
+	end
+	armed = nil
+	Verdicts.SellAll()
+	Verdicts.PaintSellAll()
+end
+
+-- A click on a row. A heading folds its section. On an item: left-click sets a waypoint to who
+-- takes it (when BagsNasty knows a place), right-click opens the menu. At a vendor a right-click
+-- on a Sell row sells it at once, and Shift + right-click opens the menu instead.
+function Verdicts.RowClick(row, button, shift)
+	if row.action then
+		Verdicts.Toggle(row.action)
+	elseif not row.itemID then
+		return
+	elseif button == "RightButton" then
+		if not shift and Verdicts.SellOffer(row.itemID, row.sellPrice) then
+			Verdicts.Sell(row.itemID, row.sellPrice, row.itemName)
+		else
+			Verdicts.ItemMenu(row)
+		end
+	elseif ns.Waypoint and ns.Waypoint.Target(row.itemID) then
+		ns.Waypoint.ForItem(row.itemID)
+	end
+end
+
 -- Marks or unmarks an item to always keep, logs it and shows the new verdicts. Returns the
 -- message, for callers that answer in chat (/bn keep).
 function Verdicts.ToggleMark(itemID, result, name)
@@ -506,7 +665,7 @@ function Verdicts.ToggleMark(itemID, result, name)
 	return message
 end
 
--- Right-click on an item row: always keep (or undo), report a wrong verdict.
+-- The menu on an item row: sell (at a vendor), always keep (or undo), report a wrong verdict.
 function Verdicts.ItemMenu(row)
 	local itemID, result, name, price = row.itemID, row.result, row.itemName, row.sellPrice
 	local offer = Verdicts.SellOffer(itemID, price)
@@ -541,6 +700,7 @@ local function Fill(snap, keepPlace)
 	frame.payoff:SetText(payoff or (data.empty and "" or "Nothing to clear"))
 	local note = data.note or (Verdicts.merchantOpen and (data.sellable or 0) > 0 and Verdicts.VENDOR_HINT) or ""
 	frame.note:SetText(note)
+	Verdicts.PaintSellAll()
 	local offset = frame.scroll:GetVerticalScroll()
 	Verdicts.Render(data)
 	frame.scroll:SetVerticalScroll(keepPlace and offset or 0)

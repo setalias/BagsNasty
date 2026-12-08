@@ -2,7 +2,7 @@
 
 Writes `docs/unknown-quest-items.tsv`: every quest-class item in a `/bn harvest` that BagsNasty
 would show as "Unknown quest item". Paste it into a sheet to review. Items found to be dead go in
-`Engine.RETIRED`; rerun to keep the list current.
+`Engine.RETIRED` (in `HandData.lua`); rerun to keep the list current.
 
 In an empty work folder:
 
