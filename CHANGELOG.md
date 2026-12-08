@@ -9,6 +9,8 @@
 - The verdict list, welcome tour and text windows share the settings window's look.
 - Settings pages regrouped: Display (tooltips, bag marks, minimap button) and Help (tools and commands).
 
+## 2.2.1
+
 ### Fixed
 - The Sell coin no longer doubles up on bag slots when the game or another addon (Scrap, EllesmereUI Bags' Junk Marker, Baganator's junk plugins) already shows a junk coin there. The red X and turn-in "?" still show.
 
