@@ -36,15 +36,14 @@ Assess.lua
 Marks.lua
 Wording.lua
 Export.lua
-Diagnostics.lua
 #@do-not-package@
+Diagnostics.lua
 Harvest.lua
 #@end-do-not-package@
 Window.lua
 Verdicts.lua
 Tooltip.lua
 Overlay.lua
-Report.lua
 Welcome.lua
 Waypoint.lua
 Libs\PackYerBags\Core.lua

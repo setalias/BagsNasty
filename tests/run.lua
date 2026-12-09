@@ -2460,11 +2460,6 @@ test("always keep: a Trash item reads Keep, says what BagsNasty said, and undoes
 	eq(ns.Assess.Explain(v).why, "You marked it to always keep.\nBagsNasty said: Trash.")
 	eq(ns.db.keep[5001].was, "DISCARD", "remembers what it said")
 	eq(ns.db.keep[5001].why, "QUEST_COMPLETED")
-	local report = ns.Report.Build(5001)
-	has(report, "Item: Dented Token (5001)")
-	has(report, "You marked it to always keep. BagsNasty said Trash (QUEST_COMPLETED).")
-	has(report, "Dented Token (5001): BagsNasty said Trash (QUEST_COMPLETED)")
-	has(report, "Paste this in a comment on BagsNasty's CurseForge page.")
 	SlashCmdList.BAGSNASTY("keep")
 	eq(Verdict(ns, 5001).action, "DISCARD", "undone")
 	eq(ns.db.keep[5001], nil)
@@ -2948,20 +2943,6 @@ test("a damaged saved file loads with sane settings", function()
 	eq(type(ns.db.chars), "table", "character records rebuilt")
 	SlashCmdList.BAGSNASTY("list")
 	ok(_G.BagsNastyVerdicts and _G.BagsNastyVerdicts.shown, "the verdict list opens")
-end)
-
-test("/bn report on the last hovered item opens a copyable report", function()
-	local state = QuestWorld()
-	Mock.Put(state, 0, 1, 213545, 1, { name = "Scroll: PEATCHY ATTAX", quality = 1, sellPrice = 15, classID = 0,
-		subclassID = 8, maxStack = 1, tip = { "Classes: Mage" } })
-	local ns = Mock.Login(state)
-	ns.Tooltip.lastItemID = 213545
-	SlashCmdList.BAGSNASTY("report")
-	local text = _G.BagsNastyTextWindowText.text
-	has(text, "Item: Scroll: PEATCHY ATTAX (213545)")
-	has(text, "Verdict: Sell (OTHER_CLASS)")
-	has(text, "classes Mage")
-	has(text, "What should it say instead?")
 end)
 
 test("Settings lists always-keep items with Remove and Clear all", function()

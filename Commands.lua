@@ -1,11 +1,10 @@
 -- Slash commands. Each command has one job.
 --   /bn            short summary of your bags and quest log
 --   /bn export     verdicts, inventory, bank and quest log as copyable text
---   /bn diag       what the client and optional addons answered
+--   /bn diag       what the client and optional addons answered (dev builds only)
 --   /bn log        swaps, sales and errors as copyable text (/bn log clear)
 --   /bn way        waypoint to the NPC of the last item hovered
 --   /bn keep       always keep the last item hovered (again to undo)
---   /bn report     a short report on the last item hovered, to paste into a bug report
 --   /bn welcome    the welcome tour
 --   /bn notes      the latest patch notes
 --   /bn pack on|off   PackYerBags: offer a swap when bags are full while looting
@@ -188,14 +187,12 @@ function Commands.Help()
 	ns.Print("/bn quests - every quest you have completed, by zone, as text you can copy")
 	ns.Print("/bn way - waypoint for the last item you hovered (or set a key in Settings > Waypoint)")
 	ns.Print("/bn keep - always keep the last item you hovered (again to undo)")
-	ns.Print("/bn report - a short report on the last item you hovered, to paste into a bug report")
 	ns.Print("/bn welcome - the welcome tour again")
 	ns.Print("/bn notes - the latest patch notes")
 	ns.Print("/bn pack on|off - PackYerBags: offer a swap when your bags are full while looting")
 	ns.Print("/bn tooltip on|off - verdict lines on item tooltips")
 	ns.Print("/bn spec 1 resto - name a spec slot (/bn spec 2 clear forgets it)")
 	ns.Print("/bn minimap - show or hide the minimap button")
-	ns.Print("/bn diag - what the game and your other addons report, for bug reports")
 	ns.Print("/bn log - swaps, sales and errors, as text you can copy (/bn log clear empties it)")
 	ns.Print("/bn debug on|off - extra chat messages for troubleshooting")
 end
@@ -231,9 +228,9 @@ local ROUTES = {
 	export = Commands.Export,
 	quests = Commands.Quests,
 	completed = Commands.Quests,
-	diag = Commands.Diag,
+	diag = ns.Diagnostics and Commands.Diag, -- dev builds only: Diagnostics.lua is not packaged
 	log = Commands.Log,
-	diagnostics = Commands.Diag,
+	diagnostics = ns.Diagnostics and Commands.Diag,
 	debug = Commands.Debug,
 	tooltip = Commands.Tooltip,
 	spec = Commands.Spec,
@@ -254,9 +251,6 @@ local ROUTES = {
 	end,
 	keep = Commands.Keep,
 	pack = Commands.Pack,
-	report = function()
-		ns.Report.Show()
-	end,
 	welcome = function()
 		ns.Welcome.Show()
 	end,
