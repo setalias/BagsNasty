@@ -5,7 +5,7 @@
 --   /bn log        swaps, sales and errors as copyable text (/bn log clear)
 --   /bn way        waypoint to the NPC of the last item hovered
 --   /bn keep       always keep the last item hovered (again to undo)
---   /bn report     a short report on the last item hovered, for a GitHub issue
+--   /bn report     a short report on the last item hovered, to paste into a bug report
 --   /bn welcome    the welcome tour
 --   /bn notes      the latest patch notes
 --   /bn pack on|off   PackYerBags: offer a swap when bags are full while looting

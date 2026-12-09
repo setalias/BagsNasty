@@ -1,4 +1,4 @@
--- Report: a short, copyable report on one item, for a GitHub issue when a verdict looks wrong.
+-- Report: a short, copyable report on one item, to paste into a bug report when a verdict looks wrong.
 -- Addons cannot send anything out of the game, so the player pastes it. It lists what
 -- BagsNasty read about the item and why it decided, plus every "always keep" mark (each one is a
 -- place where the player disagreed). No character name or realm.
@@ -8,7 +8,6 @@ local _, ns = ...
 local Report = {}
 ns.Report = Report
 
-Report.ISSUES = "https://github.com/setalias/BagsNasty/issues/new"
 
 local Text = ns.TextOrUnknown
 
@@ -106,7 +105,7 @@ function Report.Build(itemID)
 		end
 		lines[#lines + 1] = ""
 	end
-	lines[#lines + 1] = "Paste this into a new issue: " .. Report.ISSUES
+	lines[#lines + 1] = "Paste this in a comment on BagsNasty's CurseForge page."
 	return table.concat(lines, "\n")
 end
 
