@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Removed
+- `/bn report`, the "Report a wrong verdict" menu item and the Report an item button. Found a wrong verdict? Leave a comment on the CurseForge page.
+- `/bn diag` and the Diagnostics button.
+
 ## 2.3.0
 
 A cleaner list, faster selling.

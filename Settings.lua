@@ -226,14 +226,8 @@ end
 local function BuildHelp(page)
 	page:Section("Tools")
 	page:Buttons({
-		{ "Report an item", 130, function()
-			ns.Report.Show()
-		end },
 		{ "Export as text", 130, function()
 			ns.Commands.Export()
-		end },
-		{ "Diagnostics", 120, function()
-			ns.Commands.Diag()
 		end },
 		{ "Log", 80, function()
 			ns.Commands.Log()
@@ -248,8 +242,7 @@ local function BuildHelp(page)
 			page:Refresh()
 		end },
 	})
-	page:Text("Report an item: the last item you hovered, for when a verdict is wrong. "
-		.. "Diagnostics and Export: text to paste into a bug report. "
+	page:Text("Export: every verdict, then your bags, bank and quests, as text you can copy. "
 		.. "Completed quests: every quest you turned in, by zone.")
 	page:Section("Commands")
 	page:Table({
@@ -259,7 +252,6 @@ local function BuildHelp(page)
 		false,
 		{ "/bn way", "Waypoint for the last item you hovered (for macros)" },
 		{ "/bn keep", "Always keep the last item you hovered (again to undo)" },
-		{ "/bn report", "A short report on the last item you hovered" },
 		false,
 		{ "/bn pack on|off", "PackYerBags on or off" },
 		{ "/bn tooltip on|off", "Verdict lines on item tooltips" },
@@ -268,7 +260,6 @@ local function BuildHelp(page)
 		false,
 		{ "/bn export", "Every verdict, then your bags, bank and quests, as text" },
 		{ "/bn quests", "Every quest you have completed, by zone" },
-		{ "/bn diag", "What the game and your other addons report" },
 		{ "/bn log", "Swaps, sales and errors" },
 		{ "/bn welcome", "The welcome tour again" },
 		{ "/bn notes", "The latest patch notes" },
@@ -289,7 +280,7 @@ local PAGES = {
 		build = BuildKeep },
 	{ key = "waypoint", label = "Waypoint", subtitle = "A key that points you to who takes an item.",
 		build = BuildWaypoint },
-	{ key = "help", label = "Help", subtitle = "Tools for bug reports, and every command.", build = BuildHelp },
+	{ key = "help", label = "Help", subtitle = "Tools, and every command.", build = BuildHelp },
 }
 
 -- ----------------------------------------------------------------- the window

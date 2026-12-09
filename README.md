@@ -17,11 +17,10 @@ Built for WoW: Forever.
 * **PackYerBags included.** Bags full while looting? A small window shows the loot and your three cheapest offerable items. Press Delete & Loot to swap, or Cancel to leave it. Nothing is ever deleted without that press. One power button in the settings turns it off. Also available on its own as PackYerBags on CurseForge.
 * **You choose what can go.** Gear by quality (grey and white on, green and blue off, epic never), gear only in dungeons, trade goods and cooking, white consumables, and junk. Never Pawn upgrades, equipment set pieces, looks you haven't collected, or materials that still give skill points.
 * **Smart about loot.** Loot a quest needs or a Pawn upgrade always gets a pick. Several items on the corpse? Click the loot to switch. Profession bags are understood.
-* **Always keep.** Disagree with a verdict? Right-click it in the list, or type `/bn keep`. It remembers what it said before, so a report shows where it was wrong.
+* **Always keep.** Disagree with a verdict? Right-click it in the list, or type `/bn keep`.
 * **Learns as you play.** Remembers which items each quest asked for or handed you, so Forever's own quests are covered once you've done them.
 * **Remembers your bank.** Seen each time you open it, per character.
 * **Stays out of the way.** Reads nothing in combat. Tooltip lines sit at the bottom. Chat stays quiet: swaps, sales and errors go to a log (`/bn log`).
-* **Easy bug reports.** `/bn report` gives a short report on one item, ready to paste.
 * **Minimap button and AddOn Compartment entry.**
 
 ## Getting started
@@ -39,12 +38,10 @@ Settings: right-click the minimap button, or type `/bn options`.
 * `/bn list` opens the verdict list
 * `/bn way` sets a waypoint for the last item you hovered (for macros)
 * `/bn keep` always keeps the last item you hovered (again to undo)
-* `/bn report` makes a short report on the last item you hovered
 * `/bn pack on` / `off` turns PackYerBags on or off
 * `/bn tooltip on` / `off` turns verdict tooltips on or off
 * `/bn export` copies every verdict, your bags, bank and quests as text
 * `/bn log` shows swaps, sales and errors (last 500 lines)
-* `/bn diag` shows what the game and your other addons report
 * `/bn welcome` shows the welcome tour again
 * `/bn help` lists every command
 

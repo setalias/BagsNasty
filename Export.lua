@@ -1,5 +1,5 @@
--- Export: plain-text reports built from a snapshot, for copying out of the game into a bug
--- report or for checking a recommendation elsewhere. Pure: reads only the snapshot.
+-- Export: plain-text reports built from a snapshot, for copying out of the game
+-- or for checking a recommendation elsewhere. Pure: reads only the snapshot.
 -- Character name and realm are left out on purpose.
 
 local _, ns = ...

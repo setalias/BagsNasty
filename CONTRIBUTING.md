@@ -23,7 +23,6 @@
 | `Verdicts.lua` | The verdict list window. |
 | `Tooltip.lua` | Verdict lines on item tooltips. |
 | `Overlay.lua` | Sell, Trash and turn-in marks on bag slots. |
-| `Report.lua` | `/bn report`, a short report on one item. |
 | `Welcome.lua` | The welcome tour. |
 | `Waypoint.lua` | The waypoint key and `/bn way`. |
 | `Commands.lua` | Slash commands. |

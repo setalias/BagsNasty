@@ -602,7 +602,7 @@ function Verdicts.ToggleMark(itemID, result, name)
 	return message
 end
 
--- The menu on an item row: sell (at a vendor), always keep (or undo), report a wrong verdict.
+-- The menu on an item row: sell (at a vendor), always keep (or undo).
 function Verdicts.ItemMenu(row)
 	local itemID, result, name, price = row.itemID, row.result, row.itemName, row.sellPrice
 	local offer = Verdicts.SellOffer(itemID, price)
@@ -618,9 +618,6 @@ function Verdicts.ItemMenu(row)
 		end
 		root:CreateButton(keepText, function()
 			Verdicts.ToggleMark(itemID, result, name)
-		end)
-		root:CreateButton("Report a wrong verdict", function()
-			ns.Report.Show(itemID)
 		end)
 	end)
 	if not opened then
