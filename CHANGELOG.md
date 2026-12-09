@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 2.3.0
+
+A cleaner list, faster selling.
 
 ### Changed
 - The minimap button's clicks swapped: left-click opens the verdict list, right-click opens settings. Settings > Display has "Swap the minimap button's clicks" to turn them back.
@@ -8,6 +10,8 @@
 - At a vendor, right-click a Sell row to sell it at once (Shift + right-click for the menu), or use Sell all (two clicks). Sell rows are listed most valuable first.
 - The verdict list, welcome tour and text windows share the settings window's look.
 - Settings pages regrouped: Display (tooltips, bag marks, minimap button) and Help (tools and commands).
+- PackYerBags' swap window is redesigned: junk is offered first, each item says what it is (Trash, Junk, Sell, Material, Consumable, Gear), < > arrows step through the loot, and it matches the settings window's look.
+- Right-click in the swap window adds to the Always keep list, so there is one list.
 
 ## 2.2.1
 
