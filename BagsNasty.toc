@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: BagsNasty
 ## Notes: Tells you which quest items to keep and which to dump, and why. Sells only what you pick at a vendor, deletes only when you press Delete & Loot in PackYerBags. /bn
-## Author: setalias
+## Author: rooster
 ## Version: @project-version@
 ## Category: Inventory
 ## X-Curse-Project-ID: 1852354
