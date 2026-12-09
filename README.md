@@ -21,7 +21,7 @@ Built for WoW: Forever.
 * **Learns as you play.** Remembers which items each quest asked for or handed you, so Forever's own quests are covered once you've done them.
 * **Remembers your bank.** Seen each time you open it, per character.
 * **Stays out of the way.** Reads nothing in combat. Tooltip lines sit at the bottom. Chat stays quiet: swaps, sales and errors go to a log (`/bn log`).
-* **Easy bug reports.** `/bn report` gives a short report on one item to paste into a GitHub issue.
+* **Easy bug reports.** `/bn report` gives a short report on one item, ready to paste.
 * **Minimap button and AddOn Compartment entry.**
 
 ## Getting started
@@ -59,10 +59,6 @@ Settings: right-click the minimap button, or type `/bn options`.
 **Why do my cloth and herbs have no verdict?** BagsNasty judges quest items and junk. Materials only get a note while a quest in your log asks for them.
 
 **Does the export include my character's name?** No. Just your level, race, class, faction and the client version.
-
-## Feedback
-
-Found a bug or have an idea? Open an [issue on GitHub](https://github.com/setalias/BagsNasty/issues). For a wrong verdict, hover the item and type `/bn report`.
 
 ## License
 

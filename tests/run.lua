@@ -2464,7 +2464,7 @@ test("always keep: a Trash item reads Keep, says what BagsNasty said, and undoes
 	has(report, "Item: Dented Token (5001)")
 	has(report, "You marked it to always keep. BagsNasty said Trash (QUEST_COMPLETED).")
 	has(report, "Dented Token (5001): BagsNasty said Trash (QUEST_COMPLETED)")
-	has(report, "https://github.com/setalias/BagsNasty/issues/new")
+	has(report, "Paste this in a comment on BagsNasty's CurseForge page.")
 	SlashCmdList.BAGSNASTY("keep")
 	eq(Verdict(ns, 5001).action, "DISCARD", "undone")
 	eq(ns.db.keep[5001], nil)

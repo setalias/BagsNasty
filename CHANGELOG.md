@@ -169,7 +169,7 @@ Your bags at a glance: marks on bag slots, a turn-in alert, always keep, and a w
 - The verdict list and the minimap tooltip say what clearing gives you, e.g. "8 slots to free, 1g 20s from vendors".
 - At a vendor with something to sell, the verdict list opens beside the vendor and closes with it. Settings > Bags turns it off. Bags Nasty still never sells for you.
 - A welcome tour on first login. `/bn welcome` or Settings > Tools shows it again.
-- `/bn report`: a short report on the last item you hovered (or right-click it in the list), with your always-keep marks, to paste into a GitHub issue.
+- `/bn report`: a short report on the last item you hovered (or right-click it in the list), with your always-keep marks, to paste into a bug report.
 
 ## 1.0.3
 
