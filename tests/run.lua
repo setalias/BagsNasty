@@ -1527,6 +1527,16 @@ test("the settings window: every page builds, and the minimap, compartment and A
 	ok(ns.Settings.IsShown(), "/bn options opens it")
 	button.scripts.OnClick(button, "LeftButton")
 	eq(_G.BagsNastyVerdicts and _G.BagsNastyVerdicts.shown, true, "left-click opens the verdict window")
+	-- The same click again closes what it opened.
+	button.scripts.OnClick(button, "LeftButton")
+	eq(_G.BagsNastyVerdicts.shown, false, "left-click again closes the verdict list")
+	button.scripts.OnClick(button, "LeftButton")
+	eq(_G.BagsNastyVerdicts.shown, true, "and once more opens it")
+	ok(ns.Settings.IsShown(), "settings still open from /bn options")
+	button.scripts.OnClick(button, "RightButton")
+	ok(not ns.Settings.IsShown(), "right-click closes the open settings")
+	button.scripts.OnClick(button, "RightButton")
+	ok(ns.Settings.IsShown(), "and once more opens them")
 	-- The swap setting turns the clicks around.
 	ns.Settings.frame:Hide()
 	_G.BagsNastyVerdicts.shown = false
