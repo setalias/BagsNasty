@@ -116,14 +116,16 @@ Options.FillTooltip = FillTooltip
 
 -- A click on the minimap button or the AddOn Compartment entry: left the verdict list (the
 -- main window), right the settings. The "Swap the minimap button's clicks" setting turns
--- them around.
+-- them around. The same click again closes what it opened.
 local function Click(button)
 	local right = button == "RightButton"
 	if ns.db and ns.db.minimapSwap then
 		right = not right
 	end
 	if right then
-		Options.Open()
+		ns.Settings.Toggle()
+	elseif ns.Verdicts.IsShown() then
+		ns.Verdicts.Hide()
 	else
 		ns.Verdicts.Show()
 	end
