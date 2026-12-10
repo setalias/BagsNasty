@@ -24,8 +24,8 @@ Welcome.POINTS = {
 		"Click the minimap button for the verdict list: everything judged, most urgent first, and "
 			.. "how many slots you can free. It opens on its own at vendors, where a right-click sells a row." },
 	{ ns.MEDIA .. "sell",
-		"Sell and Trash items get a coin or a red X right on their bag slot, and a yellow ? shows what you "
-			.. "can hand in nearby, so you can spot them without hovering." },
+		"Sell and Trash items get a coin or a red X right on their bag slot. A ? marks what you can hand "
+			.. "in now: yellow when the NPC is in your zone, grey when they are elsewhere." },
 }
 
 -- Patch notes that pop up once after an update. Leave version alone for quiet releases; to pop

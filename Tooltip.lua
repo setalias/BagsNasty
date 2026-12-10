@@ -41,6 +41,7 @@ Tooltip.ICONS = {
 	VENDOR = Icon(MEDIA .. "sell"), -- gold coin
 	DISCARD = Icon(MEDIA .. "trash"), -- red X
 	UNKNOWN = Icon(MEDIA .. "unknown"), -- grey ?
+	TURNIN = Icon(MEDIA .. "turnin"), -- yellow ?: ready to hand in
 }
 
 -- Lines to add for an item id: { { text, r, g, b }, ... }, or nil. The first line is the verdict in
@@ -58,12 +59,16 @@ function Tooltip.LinesFor(itemID)
 		return nil
 	end
 	local color = ns.Assess.COLORS[info.action] or WHITE
+	local icon = Tooltip.ICONS[info.action] or ""
+	if info.turnin then
+		color, icon = ns.Assess.TURNIN_COLOR, Tooltip.ICONS.TURNIN
+	end
 	-- The sentence can run over several lines ("Used by repeatable quest:" then the quest).
 	local lines = {}
 	for part in info.why:gmatch("[^\n]+") do
 		local wrap = true
 		if #lines == 0 then
-			part = (Tooltip.ICONS[info.action] or "") .. ns.ColorCode(color) .. info.label .. ":|r " .. part
+			part = icon .. ns.ColorCode(color) .. info.label .. ":|r " .. part
 		else
 			wrap = not Tooltip.Short(part)
 			part = Tooltip.INDENT .. part

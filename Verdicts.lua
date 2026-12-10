@@ -28,7 +28,7 @@ Verdicts.ORDER = { "DISCARD", "VENDOR", "REVIEW", "USE", "KEEP" }
 -- The section above them all: items an NPC takes right now. Not a verdict of its own (they are
 -- Keep or Use), so it has its own key, label and color (the turn-in "?" yellow).
 Verdicts.TURNIN = "TURNIN"
-local TURNIN_LABEL, TURNIN_COLOR = "Turn in", { 1, 0.9, 0.2 }
+local TURNIN_LABEL, TURNIN_COLOR = ns.Assess.TURNIN_LABEL, ns.Assess.TURNIN_COLOR
 local WHERE = { bags = "Bags", bank = "Bank", keyring = "Keyring" }
 
 local frame
