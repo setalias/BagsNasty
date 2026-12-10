@@ -32,14 +32,14 @@ Welcome.POINTS = {
 -- version alone for quiet releases; to announce one, write the points and raise version by one.
 -- New players never get it (they get the tour), and /bn notes shows it again.
 -- One short line per point, never wrapped. GOLD marks the words the eye should land on.
-local GOLD, GREY = "|cfff2c259", "|cff9e9180"
+local GOLD, GREY = "|cfff2c259", "|cff9a9a9a"
+local MARK = "|T" .. ns.MEDIA .. "turnin:13:13:0:-1|t" -- the bag slot's ? itself
 Welcome.NOTES = {
 	version = 1,
 	points = {
-		"A " .. GOLD .. "?|r on a bag slot marks a quest item you can " .. GOLD .. "turn in now|r",
-		GOLD .. "Yellow|r: the NPC is in your zone. " .. GREY .. "Grey|r: they are somewhere else",
+		"A " .. MARK .. " marks items you can " .. GOLD .. "turn in now|r",
+		GOLD .. "Yellow|r: NPC in your zone. " .. GREY .. "Grey|r: elsewhere",
 		GOLD .. "Alt + Right-click|r the item to mark that NPC on your map",
-		"Its tooltip now reads " .. GOLD .. "Turn in|r, with who takes it and where",
 	},
 }
 
@@ -136,6 +136,7 @@ end
 
 local MARK_W, MARK_H = 104, 30 -- media/wordmark on the card (it uses 442x128 of 512x128)
 local NOTE_PAD, NOTE_LINE = 14, 17
+local NOTE_BG, NOTE_WASH = { 0.045, 0.05, 0.045, 0.97 }, { 0.16, 0.62, 0.2 }
 local notes, fadeIn, fadeOut
 
 -- Makes region (text or texture) turn gold under the mouse and dim again after it.
@@ -200,10 +201,12 @@ local function BuildNotes()
 	if UISpecialFrames then
 		table.insert(UISpecialFrames, "BagsNastyNotes")
 	end
-	Kit.Tex(notes, C.bg):SetAllPoints()
+	-- A darker, more neutral ground than the settings window's leather, so the green wash stays
+	-- green (on the brown it read olive) and sits cleanly against the gold.
+	Kit.Tex(notes, NOTE_BG):SetAllPoints()
 	Kit.Outline(notes, { C.border[1], C.border[2], C.border[3], 0.6 })
 
-	local wash = Fade(notes, C.accent, 0.2)
+	local wash = Fade(notes, NOTE_WASH, 0.2)
 	wash:SetPoint("TOPLEFT", 1, -1)
 	wash:SetPoint("BOTTOMLEFT", 1, 1)
 	local edge = Kit.Tex(notes, C.gold, "BORDER")
