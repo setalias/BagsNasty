@@ -2879,7 +2879,7 @@ end)
 local function LoginWithNotes(state)
 	local ns = Mock.Boot(state)
 	local notes = ns.Welcome.NOTES
-	notes.version, notes.points = notes.version + 1, { { "x", "A new thing." } }
+	notes.version, notes.points = notes.version + 1, { "A new thing." }
 	Mock.Fire("PLAYER_LOGIN")
 	Mock.RunTimers()
 	return ns
@@ -2887,13 +2887,13 @@ end
 
 test("an update never brings the tour back; patch notes show once when raised", function()
 	local state = Mock.DefaultState()
-	state.savedDB = { version = 1, welcomed = 1 } -- seen with an older build
+	-- Seen with an older build, and already up to date with the notes that ship.
+	state.savedDB = { version = 1, welcomed = 1, notesSeen = 99 }
 	_G.BagsNastyWelcome, _G.BagsNastyNotes = nil, nil
 	local ns = Mock.Login(state)
 	ok(not (_G.BagsNastyWelcome and _G.BagsNastyWelcome.shown), "no tour after an update")
-	ok(not (_G.BagsNastyNotes and _G.BagsNastyNotes.shown), "no notes while there are none")
-	SlashCmdList.BAGSNASTY("notes")
-	ok(not (_G.BagsNastyNotes and _G.BagsNastyNotes.shown), "/bn notes: none yet")
+	ok(not (_G.BagsNastyNotes and _G.BagsNastyNotes.shown), "no notes when they were seen")
+	ns.db.notesSeen = ns.Welcome.NOTES.version
 	state.savedDB = ns.db
 	ns = LoginWithNotes(state)
 	ok(not _G.BagsNastyWelcome, "still no tour")
