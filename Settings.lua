@@ -131,8 +131,8 @@ local function BuildDisplay(page)
 	page:Section("Bags")
 	page:Toggle("bagIcons", "Mark Sell and Trash on bag slots",
 		"A coin or a red X on the bag slot.", Repaint)
-	page:Toggle("zoneIcons", "Mark items you can turn in here",
-		"A yellow ? when the NPC who takes it is in this zone.", Repaint)
+	page:Toggle("zoneIcons", "Mark items you can turn in now",
+		"A yellow ? when the NPC who takes it is in this zone, a grey ? when elsewhere.", Repaint)
 	page:Section("Verdict list")
 	page:Toggle("openAtVendor", "Open the verdict list at vendors",
 		"Only when there's something to sell. Right-click a row to sell it.")

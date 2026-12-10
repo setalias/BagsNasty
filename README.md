@@ -10,7 +10,7 @@ Built for WoW: Forever.
 * **Catches what the game misses.** Soulbound leftovers like the Pendant of Myzrael, outgrown quest gear and quest-giving letters are judged by their quests, not their item type.
 * **Knows what pieces make.** Map fragments, card sets and doll pieces follow the quest of what they make. Summoning items say what they summon and where.
 * **Never guesses.** An item it can't place reads "Unknown quest item", never Trash. Class quest items are never Trash, since many can't be replaced.
-* **Marks on your bag slots.** A coin on Sell items, a red X on Trash, and a yellow ? when you can hand an item in right now in this zone. Works in the game's bags and the popular bag addons: Bagnon, Baganator, BetterBags, ArkInventory, Combuctor and EllesmereUI Bags.
+* **Marks on your bag slots.** A coin on Sell items, a red X on Trash, and a ? on items you can hand in right now (yellow when the NPC is in your zone, grey when elsewhere). Works in the game's bags and the popular bag addons: Bagnon, Baganator, BetterBags, ArkInventory, Combuctor and EllesmereUI Bags.
 * **Waypoint to the turn-in.** Alt + right-click a quest item for a waypoint to whoever takes it in (change the key in the settings). Uses TomTom when installed, otherwise the game's map pin.
 * **Verdict list.** Everything in your bags, keyring and bank, most urgent first, with what clearing it gives you ("8 slots to free, 1g 20s from vendors"). Drag it, size it, fold sections.
 * **Sell at a vendor.** The list opens beside the vendor when you have something to sell. Right-click a Sell row to sell every stack you carry. Never from the bank, and Buyback undoes it.

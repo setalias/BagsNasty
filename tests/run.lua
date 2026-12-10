@@ -2975,11 +2975,19 @@ test("a yellow ? on the slot when a library book can be handed in here, and (you
 	local ns = Mock.Login(state)
 	local v = Verdict(ns, 209847)
 	eq(v.action, "REVIEW")
-	eq(ns.Overlay.TextureFor(209847), nil, "elsewhere: no icon")
+	local path, away = ns.Overlay.TextureFor(209847)
+	eq(path, ns.Overlay.TEXTURES.HERE, "elsewhere: the turn-in icon")
+	eq(away, true, "drawn grey: the NPC is in another zone")
 	hasnt(table.concat(ns.Assess.Explain(v).lines, "\n"), "you are here")
+	-- The tooltip says what to do, with the turn-in icon, whatever the zone.
+	local tip = ns.Tooltip.LinesFor(209847)
+	has(tip[1][1], "Turn in:")
+	has(tip[1][1], "turnin")
 	state.zone = "Undercity"
 	Mock.Fire("ZONE_CHANGED_NEW_AREA")
-	eq(ns.Overlay.TextureFor(209847), ns.Overlay.TEXTURES.HERE, "in Undercity: turn-in icon")
+	path, away = ns.Overlay.TextureFor(209847)
+	eq(path, ns.Overlay.TEXTURES.HERE, "in Undercity: turn-in icon")
+	eq(away, false, "yellow: the NPC is here")
 	has(table.concat(ns.Assess.Explain(v, nil, true).lines, "\n"), "Undercity 73.2, 33.6 (you are here)")
 	ns.db.zoneIcons = false
 	eq(ns.Overlay.TextureFor(209847), nil, "setting off")
@@ -3045,6 +3053,15 @@ test("a ? for an item whose quest in the log is complete, none while it is not",
 		end
 	end
 	eq(green, 2, "two green lines on the tooltip")
+	has(tip[1][1], "Turn in:")
+	has(tip[1][1], "Quest ready:")
+	eq(Verdict(ns, 5001).action, "KEEP", "the verdict itself is still Keep")
+	-- In another zone the same item keeps its mark, grey.
+	state.zone = "The Barrens"
+	Mock.Fire("ZONE_CHANGED_NEW_AREA")
+	local path, away = ns.Overlay.TextureFor(5001)
+	eq(path, ns.Overlay.TEXTURES.HERE)
+	eq(away, true, "ready, but the NPC is elsewhere: grey")
 end)
 
 

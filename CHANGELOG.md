@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Changed
+- Items you can hand in now get their ? on the bag slot in every zone: yellow when the NPC who takes them is in your zone, grey when they are elsewhere. Before, the ? only showed in the NPC's zone.
+- The tooltip of an item you can hand in now reads "Turn in" with the ?, not "Keep".
+
+## 2.3.1
+
 ### Removed
 - `/bn report`, the "Report a wrong verdict" menu item and the Report an item button. Found a wrong verdict? Leave a comment on the CurseForge page.
 - `/bn diag` and the Diagnostics button.

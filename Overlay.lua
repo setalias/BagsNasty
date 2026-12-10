@@ -1,6 +1,7 @@
 -- Overlay: a small icon on the bag slot of every item BagsNasty says to Sell or Trash, so bags
 -- can be read at a glance. Keep, Use and Maybe get no icon, except a quest-turn-in "?" when the
--- NPC who takes the item is in the zone the player is in. Works with the game's own bags and the
+-- item can be handed in now: yellow when the NPC who takes it is in the zone the player is in,
+-- grey when the NPC is elsewhere. Works with the game's own bags and the
 -- bag addons people use on Forever: EllesmereUI Bags (overlay API), Baganator (corner widgets),
 -- Bagnon and Combuctor (their item class), BetterBags (its item messages) and ArkInventory (its
 -- item frame hook). Each hook is guarded: a missing or changed addon is simply skipped.
@@ -40,7 +41,9 @@ function Overlay.ZoneEnabled()
 	return ns.db ~= nil and ns.db.zoneIcons ~= false
 end
 
--- Which icon an item gets: a texture path, or nil for none.
+-- Which icon an item gets: a texture path, or nil for none. The second value is true for a
+-- turn-in "?" whose NPC is in another zone (drawn grey): the item can be handed in now, just not
+-- here. Both follow Engine.ReadyTurnin, so neither is ever a guess.
 function Overlay.TextureFor(itemID)
 	if not itemID then
 		return nil
@@ -52,11 +55,14 @@ function Overlay.TextureFor(itemID)
 	end
 	local path = Overlay.Enabled() and Overlay.TEXTURES[result.action] or nil
 	if not path and Overlay.ZoneEnabled() and result.action ~= "VENDOR" and result.action ~= "DISCARD"
-		and ns.Assess.TurninHere(result) then
-		path = Overlay.TEXTURES.HERE
+		and result.readyTurnin ~= nil then
+		return Overlay.TEXTURES.HERE, not ns.Assess.TurninHere(result)
 	end
 	return path
 end
+
+-- How a "?" for another zone is drawn: grey and a little see-through.
+Overlay.AWAY = { 0.75, 0.75, 0.75, 0.8 }
 
 -- Shows or hides a slot's icon for the item in it, and remembers the pair for Refresh.
 -- otherCoin: another addon already shows a junk coin there, so ours stays off.
@@ -64,12 +70,16 @@ end
 local function Paint(texture, itemID, otherCoin)
 	painted[texture] = itemID or false
 	coinElsewhere[texture] = otherCoin or nil
-	local path = Overlay.TextureFor(itemID)
+	local path, away = Overlay.TextureFor(itemID)
 	if path == Overlay.TEXTURES.VENDOR and otherCoin then
 		path = nil
 	end
 	if path then
 		texture:SetTexture(path)
+		-- Our own textures are reused between items, so the grey is always set or cleared.
+		local c = Overlay.AWAY
+		texture:SetDesaturated(away == true)
+		texture:SetVertexColor(away and c[1] or 1, away and c[2] or 1, away and c[3] or 1, away and c[4] or 1)
 		texture:Show()
 	else
 		texture:Hide()

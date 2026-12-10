@@ -560,8 +560,12 @@ function Assess.OneLine(text)
 	return out or ""
 end
 
+-- What the tooltip and the verdict list call an item that can be handed in now.
+Assess.TURNIN_LABEL = "Turn in"
+Assess.TURNIN_COLOR = { 1, 0.9, 0.2 } -- the turn-in "?" yellow
+
 -- Everything worth saying about a verdict: { action, label, why = sentence, lines = { ... },
--- ready }. plain: no color codes (for /bn export).
+-- ready, turnin }. plain: no color codes (for /bn export).
 function Assess.Explain(result, snapshot, plain)
 	snapshot = snapshot or ns.snapshot
 	local w = { level = snapshot and snapshot.character and snapshot.character.level, color = not plain }
@@ -592,12 +596,20 @@ function Assess.Explain(result, snapshot, plain)
 	end
 	Line(Assess.RewardLine(result))
 	Line(Assess.OtherQuestLines(result, w.main or (result.turnin and result.turnin.questID), w))
+	-- Ready to hand in: the tooltip says "Turn in", which is what to do, where the verdict
+	-- (Keep, Use or Maybe) only says the item is safe. The verdict itself is unchanged.
+	local label = Assess.LABELS[result.action] or result.action
+	if ready then
+		label = Assess.TURNIN_LABEL
+		why = why:gsub("^A quest in your log asks for it", "Quest ready")
+	end
 	return {
 		action = result.action,
-		label = Assess.LABELS[result.action] or result.action,
+		label = label,
 		why = why,
 		lines = lines,
 		ready = ready, -- line numbers of the turn-in lines when it can be handed in now
+		turnin = ready ~= nil, -- the label is "Turn in"
 	}
 end
 
