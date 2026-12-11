@@ -39,13 +39,13 @@ Welcome.NOTES = {
 	version = 2,
 	-- A point that starts with SUB is a detail under the point above it: indented and quieter.
 	points = {
-		GOLD .. "One-of-a-kind items|r are now always a " .. GOLD .. "Keep|r",
+		GOLD .. "One of a kind items|r are now tracked and marked as " .. GOLD .. "Keep|r",
 		SUB .. "Quest rewards you only get once: " .. GOLD .. "Luffa|r, " .. GOLD .. "Carrot on a Stick|r, "
 			.. GOLD .. "Linken's Boomerang|r",
 		SUB .. "Rare drops: " .. GOLD .. "Tidal Charm|r, " .. GOLD .. "Orb of Deception|r, "
 			.. GOLD .. "Piccolo of the Flaming Fire|r",
 		SUB .. "Fishing prizes, PvP insignias, dungeon keys, the Philosopher's Stone",
-		SUB .. "The tooltip says why in one line, and they are never offered to sell or delete",
+		SUB .. "Tooltip gives succinct details of why",
 	},
 }
 
