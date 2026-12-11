@@ -113,24 +113,6 @@ local function BuildOverview(page)
 			ns.Welcome.Show()
 		end },
 	})
-	-- What each verdict means, with the icon it wears on tooltips, bag slots and the list.
-	page:Section(L["What the verdicts mean"])
-	local A, I = ns.Assess, ns.Tooltip.ICONS
-	local function Verdict(action, meaning)
-		local c = A.COLORS[action]
-		return { ("%s|cff%02x%02x%02x%s|r"):format(I[action], c[1] * 255, c[2] * 255, c[3] * 255, A.LABELS[action]),
-			meaning }
-	end
-	page:Table({
-		Verdict("KEEP", L["You still need it."]),
-		Verdict("USE", L["Click it: it starts a quest, opens, or teaches you something."]),
-		Verdict("REVIEW", L["Your call. Usually its quest is too low to be worth much."]),
-		Verdict("VENDOR", L["Nothing needs it any more. A vendor pays for it."]),
-		Verdict("DISCARD", L["Nothing needs it any more, and no vendor takes it."]),
-		false,
-		{ I.TURNIN .. L["Turn in"], L["Someone takes it right now."] },
-		{ I.UNKNOWN .. L["Unknown"], L["BagsNasty can't place it. It never reads Trash."] },
-	})
 	page:Section(L["Status"])
 	local status = page:Text("", 12, C.text)
 	status.refresh = function()
