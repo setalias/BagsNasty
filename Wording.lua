@@ -50,6 +50,10 @@ local function QuestNamed(q, w)
 		return Esc(q.name)
 	end
 	local text = ("[%d] %s"):format(q.questLevel, Esc(q.name))
+	if w and w.color and w.deliver then
+		-- Handed in on the spot: how hard the quest would be does not matter, so no difficulty color.
+		return "|cffffd100" .. text .. "|r"
+	end
 	if w and w.color and w.level then
 		return Assess.QuestColor(q.questLevel, w.level) .. text .. "|r"
 	end
@@ -587,6 +591,13 @@ function Assess.Explain(result, snapshot, plain)
 	if result.takeFromBank and not banked then
 		Line("In bank")
 	end
+	-- A quest not yet taken that the item finishes on the spot (a library book): see below.
+	local r = result.readyTurnin
+	for _, q in ipairs(r and result.quests or {}) do
+		if q.questID == r.questID and q.state ~= "ACTIVE" then
+			w.deliver = true
+		end
+	end
 	local why = Assess.Sentence(result.decidedBy or result.reasons[1], result, w)
 	Line(Assess.MakesLine(result))
 	Line(Assess.SummonLine(result))
@@ -608,6 +619,9 @@ function Assess.Explain(result, snapshot, plain)
 		label = Assess.TURNIN_LABEL
 		why = why:gsub("^A quest in your log asks for it",
 			banked and "Take it out of your bank and the quest is ready" or "Quest ready")
+		-- Nothing to start first: the NPC below takes it and the quest is done.
+		why = why:gsub("^Needed for unstarted quest", "Hand it in now for")
+		why = why:gsub("^Used for low level quest", "Hand it in now for")
 	end
 	return {
 		action = result.action,
