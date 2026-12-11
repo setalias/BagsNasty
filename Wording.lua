@@ -165,7 +165,12 @@ local SENTENCES = {
 		return L["A quest in your log asks for it:"] .. "\n" .. QuestNamed(QuestIn(result, w, "ACTIVE"), w)
 	end,
 	REPEATABLE_QUEST = function(result, w)
-		return (L["Used by repeatable quest:\n%s"]):format(QuestNamed(QuestIn(result, w, "REPEATABLE"), w))
+		local q = QuestIn(result, w, "REPEATABLE")
+		if q and q.stepOf then
+			-- Not a quest to farm: it only repeats until the quest it is a step of is done.
+			return (L["Needed until you finish:\n%s"]):format(QuestNamed(q.stepOf, w))
+		end
+		return (L["Used by repeatable quest:\n%s"]):format(QuestNamed(q, w))
 	end,
 	SEASONAL_QUEST = function(result, w)
 		local q = QuestIn(result, w, "SEASONAL")

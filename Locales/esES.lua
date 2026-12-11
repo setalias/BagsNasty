@@ -116,6 +116,7 @@ ns.AddLocale("esES", {
 	["Summons %s"] = "Invoca a %s",
 	["Use it to make %s"] = "Úsalo para hacer %s",
 	["+ %d %s rep"] = "+ %d de reputación con %s",
+	["Needed until you finish:\n%s"] = "Necesario hasta que termines:\n%s",
 	["Reward: %s"] = "Recompensa: %s",
 	["+ %d rep"] = "+ %d de reputación",
 	["Unknown quest item"] = "Objeto de misión desconocido",

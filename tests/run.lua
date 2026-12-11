@@ -3090,6 +3090,26 @@ test("Settings lists always-keep items with Remove and Clear all", function()
 	eq(rawget(rows[2], "itemID"), nil, "second row emptied")
 end)
 
+test("a repeatable step of another quest is needed only until that quest is done", function()
+	local function World(done)
+		local state = QuestWorld()
+		state.questieData.quests[348] = { name = "Stranglethorn Fever", questLevel = 45, requiredLevel = 40,
+			objectives = { nil, nil, { { 2797 } } } }
+		state.questieData.quests[349] = { name = "Stranglethorn Fever", questLevel = 45, requiredLevel = 32,
+			objectives = { nil, nil, { { 2799 } } }, specialFlags = 1, parentQuest = 348 }
+		state.completed = done and { [348] = true } or {}
+		Mock.Put(state, 0, 1, 2799, 2, { name = "Gorilla Fang", quality = 1, sellPrice = 162, classID = 15,
+			subclassID = 0, maxStack = 10 })
+		return Mock.Login(state)
+	end
+	local ns = World(false)
+	local v = Verdict(ns, 2799)
+	eq(v.action, "KEEP")
+	eq(ns.Assess.Explain(v, nil, true).why, "Needed until you finish:\n[45] Stranglethorn Fever")
+	ns = World(true)
+	eq(Verdict(ns, 2799).action, "VENDOR", "the quest it was a step of is done")
+end)
+
 test("the tooltip names what a quest hands out, above its reputation", function()
 	local state = QuestWorld()
 	state.questieData.items = {

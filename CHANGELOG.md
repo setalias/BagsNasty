@@ -7,6 +7,7 @@
 - Settings: "Reset page" at the bottom of the window puts the settings on the open page back to their defaults. The button then reads "Undo" until you leave the page.
 - Now in German, French and Spanish. Verdicts, tooltips, windows, settings and chat replies follow your game language. English stays the fallback.
 - License: from this version on, the addon is all rights reserved. Earlier versions keep their MIT license.
+- A repeatable quest that is only a step of another quest (a Gorilla Fang for Witch Doctor Unbagwa, to call Mokk for Stranglethorn Fever) reads "Needed until you finish" with that quest, not "Used by repeatable quest". Once that quest is done its items are no longer a Keep. 34 quests.
 - Tooltips name what a quest hands out ("Reward: Gadgetzan Water Co. Care Package"), above its reputation, so you can tell if a repeatable is worth doing. Shown when the quest data lists a reward item.
 
 ## 2.5.1
