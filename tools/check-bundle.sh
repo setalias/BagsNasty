@@ -19,6 +19,7 @@ done
 # Only the .tga textures are bundled (source pictures like banner.png stay in packyerbags).
 rm -f "$TMP"/media/*.png
 diff -r "$TMP/media" Libs/PackYerBags/media || status=1
+diff -r "$TMP/Locales" Libs/PackYerBags/Locales || status=1
 if [ "$status" -ne 0 ]; then
   echo "Libs/PackYerBags differs from packyerbags $SHA: run tools/sync-to-bagsnasty.sh in packyerbags" >&2
   exit 1

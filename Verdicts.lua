@@ -8,6 +8,7 @@
 local _, ns = ...
 
 local Kit = LibStub("ForeverKit-1")
+local L = ns.L
 
 local Verdicts = {}
 ns.Verdicts = Verdicts
@@ -29,7 +30,7 @@ Verdicts.ORDER = { "DISCARD", "VENDOR", "REVIEW", "USE", "KEEP" }
 -- Keep or Use), so it has its own key, label and color (the turn-in "?" yellow).
 Verdicts.TURNIN = "TURNIN"
 local TURNIN_LABEL, TURNIN_COLOR = ns.Assess.TURNIN_LABEL, ns.Assess.TURNIN_COLOR
-local WHERE = { bags = "Bags", bank = "Bank", keyring = "Keyring" }
+local WHERE = { bags = L["Bags"], bank = L["Bank"], keyring = L["Keyring"] }
 
 local frame
 
@@ -50,7 +51,7 @@ function Verdicts.Build(snapshot, carriedOnly)
 	local a = snapshot and snapshot.assessment
 	local out = { sections = {} }
 	if not a then
-		out.empty = "Nothing judged yet. Open your bags once, or wait a moment after logging in."
+		out.empty = L["Nothing judged yet. Open your bags once, or wait a moment after logging in."]
 		return out
 	end
 	local byAction = {}
@@ -135,7 +136,7 @@ function Verdicts.Build(snapshot, carriedOnly)
 			parts[#parts + 1] = ("%s%d %s|r"):format(ns.ColorCode(color), #rows, label)
 		end
 	end
-	out.counts = #parts > 0 and table.concat(parts, "    ") or "No quest items or junk found."
+	out.counts = #parts > 0 and table.concat(parts, "    ") or L["No quest items or junk found."]
 	out.payoff = ns.Assess.PayoffText(snapshot, carriedOnly)
 	-- What a vendor would take: carried Sell rows with a vendor price that are not Sell on
 	-- auction. sellable counts them, sellValue adds them up (the Sell all button).
@@ -147,9 +148,9 @@ function Verdicts.Build(snapshot, carriedOnly)
 		end
 	end
 	if a.quest and a.quest.state == "building" then
-		out.note = "Quest data is still loading, so some quest items read Maybe for now."
+		out.note = L["Quest data is still loading, so some quest items read Maybe for now."]
 	elseif a.quest and a.quest.state == "unavailable" then
-		out.note = "QuestieDB is not available, so quest items read Maybe."
+		out.note = L["QuestieDB is not available, so quest items read Maybe."]
 	end
 	return out
 end
@@ -173,7 +174,7 @@ local function BuildFrame()
 		sizeKey = "verdictsSize",
 		resize = { MIN_W, MIN_H, MAX_W, MAX_H },
 		buttons = {
-			{ "Export", 70, function()
+			{ L["Export"], 70, function()
 				ns.Commands.Export()
 			end },
 			-- At a vendor with something to sell: everything in the Sell section in two clicks
@@ -387,7 +388,7 @@ function Verdicts.Toggle(action)
 	end
 end
 
-Verdicts.VENDOR_HINT = "Right-click a Sell row to sell it. Shift + right-click for more."
+Verdicts.VENDOR_HINT = L["Right-click a Sell row to sell it. Shift + right-click for more."]
 
 -- The bag slots (never the bank or the keyring) holding an item, unlocked: { { bag, slot, count } }.
 local function CarriedSlots(itemID)
@@ -434,7 +435,7 @@ function Verdicts.Sell(itemID, sellPrice, name, done)
 	local offer = Verdicts.SellOffer(itemID, sellPrice)
 	local use = type(C_Container) == "table" and C_Container.UseContainerItem
 	if not offer or type(use) ~= "function" then
-		ns.Log("Nothing to sell: the vendor closed or the verdict changed.")
+		ns.Log(L["Nothing to sell: the vendor closed or the verdict changed."])
 		if done then
 			done()
 		end
@@ -443,11 +444,11 @@ function Verdicts.Sell(itemID, sellPrice, name, done)
 	local i, sold, price = 0, 0, 0
 	local function Finish(stopped)
 		if sold > 0 then
-			ns.Log(("Sold %d %s for %s."):format(sold, ns.EscapeText(name or ("item " .. itemID)),
+			ns.Log((L["Sold %d %s for %s."]):format(sold, ns.EscapeText(name or L["item %d"]:format(itemID)),
 				ns.Export.Money(price)))
 		end
 		if stopped then
-			ns.Log(("Stopped selling %s: its verdict changed."):format(ns.EscapeText(name or ("item " .. itemID))))
+			ns.Log((L["Stopped selling %s: its verdict changed."]):format(ns.EscapeText(name or L["item %d"]:format(itemID))))
 		end
 		ns.ScanNow("sold")
 		if frame and frame:IsShown() then
@@ -535,9 +536,9 @@ function Verdicts.PaintSellAll()
 		return
 	end
 	if armed then
-		b.label:SetText(("Click again to sell %d"):format(n))
+		b.label:SetText((L["Click again to sell %d"]):format(n))
 	else
-		b.label:SetText(("Sell all %d: %s"):format(n, Kit.MoneyText(data.sellValue)))
+		b.label:SetText((L["Sell all %d: %s"]):format(n, Kit.MoneyText(data.sellValue)))
 	end
 	b:Show()
 end
@@ -587,9 +588,9 @@ end
 -- message, for callers that answer in chat (/bn keep).
 function Verdicts.ToggleMark(itemID, result, name)
 	local marked = ns.Assess.ToggleMark(itemID, result, name)
-	local label = ns.EscapeText(name or ("item " .. itemID))
-	local message = marked and ("Always keeping %s."):format(label)
-		or ("%s is no longer marked to keep."):format(label)
+	local label = ns.EscapeText(name or L["item %d"]:format(itemID))
+	local message = marked and (L["Always keeping %s."]):format(label)
+		or (L["%s is no longer marked to keep."]):format(label)
 	ns.Log(message)
 	if frame and frame:IsShown() then
 		Verdicts.Show(true)
@@ -607,12 +608,12 @@ function Verdicts.ItemMenu(row)
 	local itemID, result, name, price = row.itemID, row.result, row.itemName, row.sellPrice
 	local offer = Verdicts.SellOffer(itemID, price)
 	local marked = ns.Assess.Marked(itemID)
-	local keepText = marked and "Stop always keeping" or "Always keep"
+	local keepText = marked and L["Stop always keeping"] or L["Always keep"]
 	-- Kit.ContextMenu lifts the menu above this window (both would sit in FULLSCREEN_DIALOG).
 	local opened = Kit.ContextMenu(row, function(_, root)
-		root:CreateTitle(name or ("item " .. itemID))
+		root:CreateTitle(name or L["item %d"]:format(itemID))
 		if offer then
-			root:CreateButton(("Sell %d (%s)"):format(offer.count, ns.Export.Money(offer.price)), function()
+			root:CreateButton((L["Sell %d (%s)"]):format(offer.count, ns.Export.Money(offer.price)), function()
 				Verdicts.Sell(itemID, price, name)
 			end)
 		end
@@ -631,7 +632,7 @@ local function Fill(snap, keepPlace)
 	frame.data = data
 	frame.counts:SetText(data.empty or data.counts)
 	local payoff = data.payoff and (data.payoff:sub(1, 1):upper() .. data.payoff:sub(2))
-	frame.payoff:SetText(payoff or (data.empty and "" or "Nothing to clear"))
+	frame.payoff:SetText(payoff or (data.empty and "" or L["Nothing to clear"]))
 	local note = data.note or (Verdicts.merchantOpen and (data.sellable or 0) > 0 and Verdicts.VENDOR_HINT) or ""
 	frame.note:SetText(note)
 	Verdicts.PaintSellAll()

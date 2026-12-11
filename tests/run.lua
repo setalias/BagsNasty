@@ -1553,7 +1553,9 @@ test("a repeatable quest for the other faction is not yours", function()
 end)
 
 test("the settings window: every page builds, and the minimap, compartment and AddOns page open it", function()
-	local ns = Mock.Login(QuestWorld())
+	local world = QuestWorld()
+	Mock.Put(world, 0, 1, 5001, 1, { name = "Old Token", quality = 1, classID = 12, sellPrice = 0 })
+	local ns = Mock.Login(world)
 	eq(ns.lastError, nil, "options and minimap built without errors")
 	eq(#Mock.settings.categories, 1, "one entry under AddOns")
 	eq(Mock.settings.subcategories, nil, "no Pack Yer Bags subpage any more")
@@ -1561,13 +1563,13 @@ test("the settings window: every page builds, and the minimap, compartment and A
 	eq(category.name, "BagsNasty")
 	ns.Options.openButton.scripts.OnClick(ns.Options.openButton)
 	ok(ns.Settings.IsShown(), "Open settings opens the window")
-	eq(ns.db.settingsPage, "overview", "first page")
+	eq(ns.db.settingsPage, "display", "first page")
 	local found = false
 	for _, name in ipairs(UISpecialFrames) do
 		found = found or name == "BagsNastySettings"
 	end
 	ok(found, "Escape closes it")
-	for _, key in ipairs({ "overview", "display", "verdicts", "keep", "waypoint", "help", "swap", "offer",
+	for _, key in ipairs({ "display", "turnins", "verdicts", "keep", "help", "swap", "offer",
 		"never" }) do
 		ns.Settings.Open(key)
 		eq(ns.lastError, nil, key .. " builds without errors")
@@ -1582,10 +1584,36 @@ test("the settings window: every page builds, and the minimap, compartment and A
 	has(status[#status], "Version", "version last")
 	-- A setting that depends on another greys out with it.
 	ns.Settings.Open("display")
-	local tooltips, hide = ns.Settings.pages.display.items[2], ns.Settings.pages.display.items[3]
+	local tooltips, hide = ns.Settings.pages.display.items[4], ns.Settings.pages.display.items[5]
+	-- The preview strip shows an item from the bags as its tooltip and bag slot show it.
+	local preview = ns.Settings.preview
+	ok(preview.frame and preview.name.text ~= "", "the preview names an item")
+	has(preview.lines[1].text, "|T", "its verdict line, icon first")
 	tooltips.check.scripts.OnClick(tooltips.check)
 	eq(ns.db.tooltips, false, "tooltips off")
+	eq(preview.lines[1].text, "Tooltip lines are off.", "the preview follows the switch")
 	eq(hide.check.enabled, false, "Questie line setting greyed out")
+	-- Reset page: the display page's settings go back, other pages' stay; Undo returns them.
+	ns.db.minimapHide, ns.db.wayKey, ns.db.mapPins = true, "ALT-W", false
+	local win = ns.Settings.Window()
+	local reset = win.resetButton
+	reset.scripts.OnClick(reset)
+	eq(ns.db.tooltips, true, "tooltips back on")
+	eq(ns.db.minimapHide, false, "minimap button back")
+	eq(ns.db.wayKey, "ALT-W", "the Turn-ins page is untouched")
+	eq(ns.db.mapPins, false)
+	eq(preview.lines[1].text ~= "Tooltip lines are off.", true, "the preview follows the reset")
+	reset.scripts.OnClick(reset)
+	eq(ns.db.tooltips, false, "undo")
+	eq(ns.db.minimapHide, true)
+	ns.Settings.Open("turnins")
+	reset.scripts.OnClick(reset)
+	eq(ns.db.wayKey, "ALT-BUTTON2", "the key picker resets too")
+	eq(ns.db.mapPins, true)
+	eq(win.resetSaid.text, "2 settings are back to their defaults.")
+	ns.db.minimapHide, ns.db.tooltips = false, false
+	ns.Options.UpdateMinimap()
+	ns.Settings.Open("display")
 	ns.Settings.frame:Hide()
 	local button = _G.BagsNastyMinimapButton
 	eq(button.shown, true, "minimap button shown by default")
@@ -1629,9 +1657,10 @@ test("the waypoint key is Alt + Right click by default; turning it off sticks", 
 	local ns = Mock.Login(state)
 	eq(ns.db.wayKey, "ALT-BUTTON2", "on out of the box")
 	eq(ns.Waypoint.Label(ns.db.wayKey), "Alt + Right click")
-	ns.Settings.Open("waypoint")
+	ns.Settings.Open("waypoint") -- the old key: the Waypoint page is part of Turn-ins now
+	eq(ns.db.settingsPage, "turnins")
 	local picker
-	for _, it in ipairs(ns.Settings.pages.waypoint.items) do
+	for _, it in ipairs(ns.Settings.pages.turnins.items) do
 		local c = rawget(it, "control")
 		picker = picker or (c and rawget(c, "label") and c)
 	end
@@ -1646,6 +1675,29 @@ test("the waypoint key is Alt + Right click by default; turning it off sticks", 
 	state.savedDB = { version = ns.DB_VERSION, wayKey = "ALT-W" }
 	ns = Mock.Login(state)
 	eq(ns.db.wayKey, "ALT-W", "a key picked before stays")
+end)
+
+test("settings search looks through BagsNasty's and PackYerBags' pages; the menu shows the version", function()
+	local ns = Mock.Login(QuestWorld())
+	ns.Settings.Open("display")
+	local S = ns.Settings.Window()
+	local box = S.searchBox
+	box:SetText("waypoint key")
+	box.scripts.OnTextChanged(box)
+	ok(S.searching, "searching")
+	eq(S.hits[1].key, "turnins", "the waypoint key is on Turn-ins")
+	box.scripts.OnEnterPressed(box)
+	eq(ns.db.settingsPage, "turnins", "Enter opens it")
+	box:SetText("pawn")
+	box.scripts.OnTextChanged(box)
+	local pack = false
+	for _, hit in ipairs(S.hits) do
+		pack = pack or hit.key == "offer"
+	end
+	ok(pack, "PackYerBags' pages are searched too")
+	box.scripts.OnEscapePressed(box)
+	eq(ns.lastError, nil, "every page built for the search")
+	eq(S.version, "dev", "version at the foot of the menu")
 end)
 
 test("turning off Sell on auction makes Sell say vendor", function()
@@ -3238,7 +3290,7 @@ test("PackYerBags bundled stays asleep when the PackYerBags addon is installed",
 	eq(BagsNastyDB.pyb, nil, "no settings of its own")
 	SlashCmdList.BAGSNASTY("pack off")
 	ok(chatHas("isn't running"), "/bn pack says so (the standalone addon is not loaded in tests)")
-	ns.Settings.Open("overview")
+	ns.Settings.Open("display")
 	eq(ns.Settings.pages.swap, nil, "no PackYerBags pages without a running copy")
 end)
 
@@ -3304,8 +3356,8 @@ test("Settings: PackYerBags pages under a PackYerBags heading with a power butto
 	has(ns.Settings.frame.subtitle.text, "PackYerBags is off")
 	Mock.Fire("UI_ERROR_MESSAGE", 3, ERR_INV_FULL)
 	ok(not ns.PYB.IsShown(), "no swap window while off")
-	ns.Settings.Open("overview")
-	eq(S.pages.overview.blocker.shown, false, "BagsNasty's pages are untouched")
+	ns.Settings.Open("display")
+	eq(S.pages.display.blocker.shown, false, "BagsNasty's pages are untouched")
 	SlashCmdList.BAGSNASTY("pack on")
 	eq(ns.PYB.db.enabled, true, "/bn pack on")
 	ok(chatHas("PackYerBags is on"), "answers")

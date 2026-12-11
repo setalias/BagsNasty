@@ -107,6 +107,10 @@ read_globals = {
 	"bit",
 }
 
+-- Translations: one text per line, however long. In the code, a translated text stays one
+-- string too (the translation table is keyed by it): mark such a line "-- luacheck: no max line length".
+files["Locales/**"] = { max_line_length = false }
+
 files["tests/**"] = {
 	globals = { "_G" },
 	allow_defined_top = true,

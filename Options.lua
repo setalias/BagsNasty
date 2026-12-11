@@ -1,9 +1,10 @@
 -- Options: the minimap button, the AddOn Compartment entry and a small page under Options >
 -- AddOns. All three open BagsNasty's own settings window (Settings.lua). Also the status lines
--- shown on its Overview page.
+-- shown on its Help page.
 
 local _, ns = ...
 local Kit = LibStub("ForeverKit-1")
+local L = ns.L
 
 local Options = {}
 ns.Options = Options
@@ -24,14 +25,14 @@ end
 function Options.StatusLines()
 	local lines = {}
 	local ok, why = ns.QuestData.Provider()
-	lines[#lines + 1] = ok and "QuestieDB: ready, quest verdicts on"
-		or ("QuestieDB: |cffff6060%s|r Quest items read Maybe until it is installed."):format(why or "missing.")
+	lines[#lines + 1] = ok and L["QuestieDB: ready, quest verdicts on"]
+		or L["QuestieDB: |cffff6060%s|r Quest items read Maybe until it is installed."]:format(L[why or "missing."])
 	local auctionator = type(Auctionator) == "table" and type(Auctionator.API) == "table"
-	lines[#lines + 1] = auctionator and "Auctionator: found, prices used for Sell on auction"
-		or "Auctionator: not installed, Sell always means vendor"
+	lines[#lines + 1] = auctionator and L["Auctionator: found, prices used for Sell on auction"]
+		or L["Auctionator: not installed, Sell always means vendor"]
 	local counts = ns.Assess.CountsText(ns.snapshot)
-	lines[#lines + 1] = "Your bags: " .. (counts or "nothing judged yet")
-	lines[#lines + 1] = ("Version %s"):format(ns.Version())
+	lines[#lines + 1] = L["Your bags: %s"]:format(counts or L["nothing judged yet"])
+	lines[#lines + 1] = L["Version %s"]:format(ns.Version())
 	return lines
 end
 
@@ -54,11 +55,11 @@ function Options.Create()
 	title:SetText("BagsNasty")
 	local info = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 	info:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -10)
-	info:SetText("Settings have their own window. Also on the minimap button and /bn options.")
+	info:SetText(L["Settings have their own window. Also on the minimap button and /bn options."])
 	local open = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
 	open:SetSize(160, 26)
 	open:SetPoint("TOPLEFT", info, "BOTTOMLEFT", 0, -14)
-	open:SetText("Open settings")
+	open:SetText(L["Open settings"])
 	-- Closing the game's settings from addon code is blocked, so the window opens on top of it.
 	open:SetScript("OnClick", function()
 		ns.Settings.Open()
@@ -102,15 +103,15 @@ end
 local function FillTooltip(tooltip)
 	tooltip:AddLine("BagsNasty")
 	local counts = ns.Assess.CountsText(ns.snapshot)
-	tooltip:AddLine(counts and ("Your bags: " .. counts) or "Nothing judged yet.", 1, 1, 1, true)
+	tooltip:AddLine(counts and L["Your bags: %s"]:format(counts) or L["Nothing judged yet."], 1, 1, 1, true)
 	local payoff = ns.Assess.PayoffText(ns.snapshot)
 	if payoff then
 		tooltip:AddLine(payoff:sub(1, 1):upper() .. payoff:sub(2) .. ".", 1, 0.82, 0, true)
 	end
 	tooltip:AddLine(" ")
 	local swapped = ns.db and ns.db.minimapSwap
-	tooltip:AddLine("Left-click: " .. (swapped and "settings" or "verdict list"), 0.7, 0.7, 0.7)
-	tooltip:AddLine("Right-click: " .. (swapped and "verdict list" or "settings"), 0.7, 0.7, 0.7)
+	tooltip:AddLine(swapped and L["Left-click: settings"] or L["Left-click: verdict list"], 0.7, 0.7, 0.7)
+	tooltip:AddLine(swapped and L["Right-click: verdict list"] or L["Right-click: settings"], 0.7, 0.7, 0.7)
 end
 Options.FillTooltip = FillTooltip
 
@@ -137,6 +138,12 @@ function Options.CreateMinimap()
 	if Options.minimap then
 		return
 	end
+	-- The other Forever addons' settings windows offer this one at the foot of their menu.
+	Kit.RegisterSuite({ key = "BagsNasty", title = "BagsNasty", icon = ICON, open = function()
+		ns.Settings.Open()
+	end, window = function()
+		return ns.Settings.Window()
+	end })
 	Options.minimap = Kit.NewMinimapButton({
 		name = "BagsNasty",
 		icon = ICON,
@@ -152,11 +159,17 @@ end
 
 -- Same as the minimap button: left-click the verdict list, right-click settings.
 function BagsNasty_OnCompartmentClick(_, button)
+	if Kit.IsBlocked() then
+		return
+	end
 	Click(button)
 end
 
 -- AddOn Compartment hover (named in the TOC).
 function BagsNasty_OnCompartmentEnter(_, frame)
+	if Kit.IsBlocked() then
+		return
+	end
 	GameTooltip:SetOwner(frame, "ANCHOR_LEFT")
 	FillTooltip(GameTooltip)
 	GameTooltip:Show()
