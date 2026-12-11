@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- Luffa is a Keep: it removes bleeds, so it is never offered for sale.
+
 ## 2.5.0
 
 Turn-ins on the map and in the bank.
