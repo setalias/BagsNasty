@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Changed
-- Luffa is a Keep: it removes bleeds, so it is never offered for sale.
+- About 55 one-of-a-kind items are always a Keep, each with one line saying why: one-time quest rewards with a unique use (Luffa, Carrot on a Stick, Linken's Boomerang, Barov Peasant Caller), rare drops (Tidal Charm, Orb of Deception, Piccolo of the Flaming Fire), fishing prizes, PvP and Alterac Valley insignias, profession tools you can't buy (Philosopher's Stone, Salt Shaker), dungeon keys, the Evergreen Pouch and Dartol's Rod of Transformation.
 
 ## 2.5.0
 

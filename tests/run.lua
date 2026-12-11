@@ -777,6 +777,27 @@ test("Luffa is kept, with one line saying why", function()
 	eq(#info.lines, 0)
 end)
 
+test("one-of-a-kind items are kept even after the quest they came with is done", function()
+	local state = QuestWorld()
+	state.questieData.quests[4321] = { name = "Morrowgrain Research", questLevel = 50, requiredLevel = 45,
+		sourceItemId = 11020 }
+	state.completed = { [4321] = true }
+	Mock.Put(state, 0, 1, 11020, 1, { name = "Evergreen Pouch", quality = 1, sellPrice = 0, classID = 12,
+		maxStack = 1 }, { bound = true })
+	Mock.Put(state, 0, 2, 12382, 1, { name = "Key to the City", quality = 2, sellPrice = 0, classID = 13, maxStack = 1 })
+	local ns = Mock.Login(state)
+	local v = Verdict(ns, 11020)
+	eq(v.action, "KEEP")
+	eq(ns.Assess.Explain(v).why, "Grows Morrowgrain, again and again.")
+	eq(Verdict(ns, 12382).action, "KEEP")
+	has(ns.Assess.Explain(Verdict(ns, 12382)).why, "A key, attunement or travel item")
+	-- Every entry is protected and has a line of its own.
+	for itemID, why in pairs(ns.Engine.KEPT_FOR) do
+		ok(ns.Engine.PROTECTED[itemID], "protected " .. itemID)
+		ok(type(why) == "string" and #why < 60, "short line " .. itemID)
+	end
+end)
+
 test("a banked item is ready when the log lists nothing else open, in either objective wording", function()
 	for _, objectives in ipairs({ {}, { { text = "0/1 Seed of Life", type = "item", finished = false } } }) do
 		local state = QuestWorld()
