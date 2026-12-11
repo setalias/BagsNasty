@@ -7,6 +7,7 @@ Know what you can hand in.
 ### Changed
 - Items you can hand in now get their ? on the bag slot in every zone: yellow when the NPC who takes them is in your zone, grey when they are elsewhere. Before, the ? only showed in the NPC's zone.
 - The tooltip of an item you can hand in now reads "Turn in" with the ?, not "Keep".
+- An item in your bank gets the ? too when taking it out is all its quest still needs. Its tooltip says to take it out of your bank.
 - A small what's-new card shows once after this update. `/bn notes` shows it again.
 
 ## 2.3.1
