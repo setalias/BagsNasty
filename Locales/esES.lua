@@ -295,8 +295,6 @@ ns.AddLocale("esES", {
 	["The welcome tour again"] = "Volver a ver la bienvenida",
 	["The latest patch notes"] = "Las últimas notas del parche",
 	["All commands in chat"] = "Todos los comandos en el chat",
-	["Overview"] = "Resumen",
-	["Which quest items to keep, which to dump."] = "Qué objetos de misión guardar y cuáles tirar.",
 	["Display"] = "Visualización",
 	["Tooltips, bag marks, the verdict list and the minimap button."] = "Descripciones, marcas en las bolsas, la lista de veredictos y el botón del minimapa.",
 	["How items are judged."] = "Cómo se juzgan los objetos.",
