@@ -3038,6 +3038,21 @@ test("Settings lists always-keep items with Remove and Clear all", function()
 	eq(rawget(rows[2], "itemID"), nil, "second row emptied")
 end)
 
+test("the tooltip names what a quest hands out, above its reputation", function()
+	local state = QuestWorld()
+	state.questieData.items = {
+		[8484] = { name = "Gadgetzan Water Co. Care Package", questRewards = { 78145 } },
+		[8485] = { name = "Something Else", questRewards = { 1001 } },
+	}
+	Mock.Put(state, 0, 1, 209847, 1, BOOK, { bound = true })
+	local ns = Mock.Login(state)
+	Mock.RunTimers()
+	eq(ns.QuestData.rewards.state, "ready")
+	local lines = table.concat(ns.Assess.Explain(Verdict(ns, 209847), nil, true).lines, "\n")
+	has(lines, "Reward: Gadgetzan Water Co. Care Package\n+ 250 Undercity rep")
+	eq(ns.QuestData.RewardItems(1002), nil, "no reward listed: nothing said")
+end)
+
 test("world map pins: one per NPC who takes something carried now, never for the bank", function()
 	local state = QuestWorld()
 	state.questieData.quests[78145].startedBy = { { 211022 }, { 409700 } }
