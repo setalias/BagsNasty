@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Now in German, French and Spanish. Verdicts, tooltips, windows, settings and chat replies follow your game language. English stays the fallback.
+
 ## 2.5.1
 
 One of a kind items are tracked and kept.
