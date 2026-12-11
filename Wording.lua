@@ -132,7 +132,11 @@ local SENTENCES = {
 	USER_REVIEW = function()
 		return "You marked this item to look at yourself."
 	end,
-	PROTECTED_ITEM = function()
+	PROTECTED_ITEM = function(result)
+		local why = result and ns.Engine.KEPT_FOR[result.itemID]
+		if why then
+			return why -- a one-of-a-kind item with its own line
+		end
 		return "A key, attunement or travel item that stays useful. Never delete."
 	end,
 	CLASS_TOOL = function()
