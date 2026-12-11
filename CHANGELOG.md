@@ -1,9 +1,15 @@
 # Changelog
 
-## Unreleased
+## 2.5.1
+
+One-of-a-kind items are safe.
 
 ### Changed
 - About 55 one-of-a-kind items are always a Keep, each with one line saying why: one-time quest rewards with a unique use (Luffa, Carrot on a Stick, Linken's Boomerang, Barov Peasant Caller), rare drops (Tidal Charm, Orb of Deception, Piccolo of the Flaming Fire), fishing prizes, PvP and Alterac Valley insignias, profession tools you can't buy (Philosopher's Stone, Salt Shaker), dungeon keys, the Evergreen Pouch and Dartol's Rod of Transformation.
+- A small what's-new card shows once after this update. `/bn notes` shows it again.
+
+### Fixed
+- Evergreen Pouch and Dartol's Rod of Transformation no longer read Trash once their quests are done.
 
 ## 2.5.0
 

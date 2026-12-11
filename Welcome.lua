@@ -35,11 +35,11 @@ Welcome.POINTS = {
 local GOLD, GREY = "|cfff2c259", "|cff9a9a9a"
 local MARK = "|T" .. ns.MEDIA .. "turnin:13:13:0:-1|t" -- the bag slot's ? itself
 Welcome.NOTES = {
-	version = 1,
+	version = 2,
 	points = {
-		"A " .. MARK .. " marks items you can " .. GOLD .. "turn in now|r",
-		GOLD .. "Yellow|r: NPC in your zone. " .. GREY .. "Grey|r: elsewhere",
-		GOLD .. "Alt + Right-click|r the item to mark that NPC on your map",
+		GOLD .. "One-of-a-kind items|r are always a " .. GOLD .. "Keep|r " .. GREY .. "(Luffa, Tidal Charm...)|r",
+		MARK .. " on the " .. GOLD .. "world map|r where you can turn in now " .. GREY .. "(off with Questie)|r",
+		MARK .. " on " .. GOLD .. "bank items|r that are ready to turn in",
 	},
 }
 
@@ -263,7 +263,7 @@ local function BuildNotes()
 	Hover(settings, label)
 	settings:SetScript("OnClick", function()
 		notes:Hide()
-		ns.Options.Open("waypoint")
+		ns.Options.Open("display")
 	end)
 
 	notes:SetSize(widest, y + 2 + 14 + 7)
