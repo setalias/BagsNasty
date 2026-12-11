@@ -4,6 +4,8 @@ Bags get nasty when you don't know what to keep and what to dump. Hover any ques
 
 Built for WoW: Forever.
 
+Languages: English, Deutsch, Français, Español.
+
 ## Features
 
 * **A verdict on every quest item.** Hover any item for Keep, Use, Maybe, Sell or Trash, with the reason: the quest, who takes it in, where, and any reputation reward.
