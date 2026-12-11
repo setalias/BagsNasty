@@ -43,6 +43,7 @@ return {
 			out[#out + 1] = reason
 		end
 		out[#out + 1] = "missing."
+		out[#out + 1] = "QuestieDB did not list its quests."
 		return out
 	end,
 }

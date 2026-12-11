@@ -659,7 +659,7 @@ function Assess.ExportLines(snapshot)
 		lines[#lines + 1] = (L["Quest data still loading (%d of %d quests); quest items read Maybe until done."]):format(
 			q.position or 0, q.total or 0)
 	elseif q.state == "unavailable" then
-		lines[#lines + 1] = L["Quest data not available: %s Quest items read Maybe."]:format(q.reason or "unknown")
+		lines[#lines + 1] = L["Quest data not available: %s Quest items read Maybe."]:format(L[q.reason or "unknown"])
 	end
 	local entries = {}
 	for _, e in ipairs(a.entries) do

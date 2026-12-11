@@ -88,6 +88,7 @@ for _, code in ipairs(LOCALES) do
 			got[k] = v
 		end
 	end
+	ns.PYB = { AddLocale = ns.AddLocale } -- PackYerBags keeps its table on ns.PYB
 	local chunk = assert(loadfile("Locales/" .. code .. ".lua"))
 	chunk("Addon", ns)
 	local missing, extra = 0, 0
