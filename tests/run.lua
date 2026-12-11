@@ -1567,7 +1567,7 @@ test("the settings window: every page builds, and the minimap, compartment and A
 		found = found or name == "BagsNastySettings"
 	end
 	ok(found, "Escape closes it")
-	for _, key in ipairs({ "overview", "display", "verdicts", "keep", "waypoint", "help", "swap", "offer",
+	for _, key in ipairs({ "overview", "display", "turnins", "verdicts", "keep", "help", "swap", "offer",
 		"never" }) do
 		ns.Settings.Open(key)
 		eq(ns.lastError, nil, key .. " builds without errors")
@@ -1629,9 +1629,10 @@ test("the waypoint key is Alt + Right click by default; turning it off sticks", 
 	local ns = Mock.Login(state)
 	eq(ns.db.wayKey, "ALT-BUTTON2", "on out of the box")
 	eq(ns.Waypoint.Label(ns.db.wayKey), "Alt + Right click")
-	ns.Settings.Open("waypoint")
+	ns.Settings.Open("waypoint") -- the old key: the Waypoint page is part of Turn-ins now
+	eq(ns.db.settingsPage, "turnins")
 	local picker
-	for _, it in ipairs(ns.Settings.pages.waypoint.items) do
+	for _, it in ipairs(ns.Settings.pages.turnins.items) do
 		local c = rawget(it, "control")
 		picker = picker or (c and rawget(c, "label") and c)
 	end
@@ -1646,6 +1647,29 @@ test("the waypoint key is Alt + Right click by default; turning it off sticks", 
 	state.savedDB = { version = ns.DB_VERSION, wayKey = "ALT-W" }
 	ns = Mock.Login(state)
 	eq(ns.db.wayKey, "ALT-W", "a key picked before stays")
+end)
+
+test("settings search looks through BagsNasty's and PackYerBags' pages; the menu shows the version", function()
+	local ns = Mock.Login(QuestWorld())
+	ns.Settings.Open("overview")
+	local S = ns.Settings.Window()
+	local box = S.searchBox
+	box:SetText("waypoint key")
+	box.scripts.OnTextChanged(box)
+	ok(S.searching, "searching")
+	eq(S.hits[1].key, "turnins", "the waypoint key is on Turn-ins")
+	box.scripts.OnEnterPressed(box)
+	eq(ns.db.settingsPage, "turnins", "Enter opens it")
+	box:SetText("pawn")
+	box.scripts.OnTextChanged(box)
+	local pack = false
+	for _, hit in ipairs(S.hits) do
+		pack = pack or hit.key == "offer"
+	end
+	ok(pack, "PackYerBags' pages are searched too")
+	box.scripts.OnEscapePressed(box)
+	eq(ns.lastError, nil, "every page built for the search")
+	eq(S.version, "dev", "version at the foot of the menu")
 end)
 
 test("turning off Sell on auction makes Sell say vendor", function()

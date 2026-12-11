@@ -138,6 +138,12 @@ function Options.CreateMinimap()
 	if Options.minimap then
 		return
 	end
+	-- The other Forever addons' settings windows offer this one at the foot of their menu.
+	Kit.RegisterSuite({ key = "BagsNasty", title = "BagsNasty", icon = ICON, open = function()
+		ns.Settings.Open()
+	end, window = function()
+		return ns.Settings.Window()
+	end })
 	Options.minimap = Kit.NewMinimapButton({
 		name = "BagsNasty",
 		icon = ICON,
