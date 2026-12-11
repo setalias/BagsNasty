@@ -1,10 +1,19 @@
 ## Interface: 16001
 ## Title: BagsNasty
 ## Notes: Tells you which quest items to keep and which to dump, and why. Sells only what you pick at a vendor, deletes only when you press Delete & Loot in PackYerBags. /bn
+## Notes-deDE: Sagt dir, welche Questgegenstände du behältst und welche weg können, und warum. Verkauft nur, was du beim Händler auswählst, löscht nur, wenn du in PackYerBags Löschen & Plündern drückst. /bn
+## Notes-frFR: Vous dit quels objets de quête garder et lesquels jeter, et pourquoi. Ne vend que ce que vous choisissez chez un marchand, ne détruit que quand vous appuyez sur Détruire et ramasser dans PackYerBags. /bn
+## Notes-esES: Te dice qué objetos de misión guardar y cuáles tirar, y por qué. Solo vende lo que eliges en un vendedor y solo borra cuando pulsas Borrar y despojar en PackYerBags. /bn
+## Notes-esMX: Te dice qué objetos de misión guardar y cuáles tirar, y por qué. Solo vende lo que eliges en un vendedor y solo borra cuando pulsas Borrar y despojar en PackYerBags. /bn
 ## Author: rooster808
 ## Version: @project-version@
 ## Category: Inventory
+## Category-deDE: Inventar
+## Category-frFR: Inventaire
+## Category-esES: Inventario
+## Category-esMX: Inventario
 ## X-Curse-Project-ID: 1852354
+## X-Localizations: enUS, deDE, frFR, esES, esMX
 ## IconTexture: Interface\AddOns\BagsNasty\media\icon
 ## OptionalDeps: QuestieDB, Auctionator, Pawn, Baganator, TomTom, EllesmereUIBags
 #@debug@
@@ -25,6 +34,9 @@ Libs\ForeverKit\Panel.lua
 Libs\ForeverKit\TextWindow.lua
 Libs\ForeverKit\Minimap.lua
 Core.lua
+Locales\deDE.lua
+Locales\frFR.lua
+Locales\esES.lua
 Compat.lua
 Scanner.lua
 ItemData.lua
@@ -48,6 +60,9 @@ Welcome.lua
 Waypoint.lua
 MapPins.lua
 Libs\PackYerBags\Core.lua
+Libs\PackYerBags\Locales\deDE.lua
+Libs\PackYerBags\Locales\frFR.lua
+Libs\PackYerBags\Locales\esES.lua
 Libs\PackYerBags\Skill.lua
 Libs\PackYerBags\Pawn.lua
 Libs\PackYerBags\Rules.lua

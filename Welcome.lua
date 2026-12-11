@@ -4,6 +4,7 @@
 -- for releases where we choose to raise Welcome.NOTES.version.
 
 local _, ns = ...
+local L = ns.L
 local Kit = LibStub("ForeverKit-1")
 
 local Welcome = {}
@@ -15,17 +16,13 @@ local DELAY = 6 -- seconds after login
 -- { icon, text }: the things worth knowing on day one.
 Welcome.POINTS = {
 	{ ns.MEDIA .. "keep",
-		"Hover any quest item and BagsNasty returns a verdict and explanation, along with who takes it "
-			.. "in and where." },
+		L["Hover any quest item and BagsNasty returns a verdict and explanation, along with who takes it in and where."] },
 	{ "Interface\\Icons\\INV_Misc_Map_01",
-		"Alt + right-click a quest item to get a waypoint to whoever takes it in. Change the key in "
-			.. "Settings." },
+		L["Alt + right-click a quest item to get a waypoint to whoever takes it in. Change the key in Settings."] },
 	{ "Interface\\Icons\\INV_Misc_Bag_08",
-		"Click the minimap button for the verdict list: everything judged, most urgent first, and "
-			.. "how many slots you can free. It opens on its own at vendors, where a right-click sells a row." },
+		L["Click the minimap button for the verdict list: everything judged, most urgent first, and how many slots you can free. It opens on its own at vendors, where a right-click sells a row."] }, -- luacheck: no max line length
 	{ ns.MEDIA .. "sell",
-		"Sell and Trash items get a coin or a red X right on their bag slot. A ? marks what you can hand "
-			.. "in now: yellow when the NPC is in your zone, grey when they are elsewhere." },
+		L["Sell and Trash items get a coin or a red X right on their bag slot. A ? marks what you can hand in now: yellow when the NPC is in your zone, grey when they are elsewhere."] }, -- luacheck: no max line length
 }
 
 -- What's new: a small card shown once per account after an update that carries notes. Leave
@@ -39,13 +36,13 @@ Welcome.NOTES = {
 	version = 2,
 	-- A point that starts with SUB is a detail under the point above it: indented and quieter.
 	points = {
-		GOLD .. "One of a kind items|r are now tracked and marked as " .. GOLD .. "Keep|r",
-		SUB .. "Quest rewards you only get once: " .. GOLD .. "Luffa|r, " .. GOLD .. "Carrot on a Stick|r, "
-			.. GOLD .. "Linken's Boomerang|r",
-		SUB .. "Rare drops: " .. GOLD .. "Tidal Charm|r, " .. GOLD .. "Orb of Deception|r, "
-			.. GOLD .. "Piccolo of the Flaming Fire|r",
-		SUB .. "Fishing prizes, PvP insignias, dungeon keys, the Philosopher's Stone",
-		SUB .. "Tooltip gives succinct details of why",
+		L["%sOne of a kind items|r are now tracked and marked as %sKeep|r"]:format(GOLD, GOLD),
+		SUB .. L["Quest rewards you only get once: %s"]:format(GOLD .. "Luffa|r, " .. GOLD .. "Carrot on a Stick|r, "
+			.. GOLD .. "Linken's Boomerang|r"),
+		SUB .. L["Rare drops: %s"]:format(GOLD .. "Tidal Charm|r, " .. GOLD .. "Orb of Deception|r, "
+			.. GOLD .. "Piccolo of the Flaming Fire|r"),
+		SUB .. L["Fishing prizes, PvP insignias, dungeon keys, the Philosopher's Stone"],
+		SUB .. L["Tooltip gives succinct details of why"],
 	},
 }
 
@@ -123,14 +120,14 @@ function Welcome.Show()
 		ns.db.notesSeen = math.max(tonumber(ns.db.notesSeen) or 0, Welcome.NOTES.version)
 	end
 	ShowCard("welcome", function()
-		return Card("BagsNastyWelcome", "Welcome to BagsNasty", "Your bags, judged.", Welcome.POINTS, {
-			{ "Show my verdicts", 170, function()
+		return Card("BagsNastyWelcome", L["Welcome to BagsNasty"], L["Your bags, judged."], Welcome.POINTS, {
+			{ L["Show my verdicts"], 170, function()
 				ns.Verdicts.Show()
 			end },
-			{ "Settings", 110, function()
+			{ L["Settings"], 110, function()
 				ns.Options.Open()
 			end },
-			{ "Got it", 100 },
+			{ L["Got it"], 100 },
 		})
 	end)
 end
@@ -268,7 +265,7 @@ local function BuildNotes()
 	local settings = CreateFrame("Button", nil, notes)
 	local label = Kit.Text(settings, 10, C.dim)
 	label:SetPoint("CENTER")
-	label:SetText("open settings")
+	label:SetText(L["open settings"])
 	settings:SetSize(math.ceil(tonumber((label:GetStringWidth())) or 70) + 4, 14)
 	settings:SetPoint("BOTTOMRIGHT", -NOTE_PAD + 2, 7)
 	Hover(settings, label)

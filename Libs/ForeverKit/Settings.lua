@@ -13,11 +13,19 @@
 --     onError = fn(text),                 -- a page that fails to build
 --     colors = { bg = {r,g,b,a}, ... },   -- optional: this window's own palette (see BASE below)
 --     onShow = fn(), onHide = fn(),       -- optional: the window opened / closed
+--     version = "v1.2.3",                 -- optional: shown quietly at the foot of the left column
+--     suite = "MyAddon",                  -- optional: this window's Kit.RegisterSuite key (see below)
+--     search = false,                     -- optional: no search box (it is there by default)
+--     defaults = DEFAULTS,                -- optional: the saved settings' defaults; adds "Reset page"
+--     onReset = fn(pageKey),              -- optional: settings changed under you (reset or undo): apply them
 --   })
 --
 -- A page def may also carry: shown(page) and hidden(page) (the page came up / went away, also
 -- with the window), tick(page) (once a second while it shows), and pinned = { height, build =
--- fn(frame, page) } for an area that stays at the top of the page and does not scroll.
+-- fn(frame, page) } for an area that stays at the top of the page and does not scroll, and
+-- aliases = { "oldkey" } for keys that used to name a page of their own. "Reset page": a page
+-- with its own db brings its own defaults (and onReset); reset = { db = fn, defaults = table }
+-- names another saved table to reset in; reset = false leaves the button out.
 --   S:Open(key)  S:Toggle()  S:IsShown()  S:Refresh()  S.pages[key]  S.frame
 --
 -- A page is a list of items stacked top to bottom. Each item has place(y, width), which
@@ -29,6 +37,16 @@
 --
 -- A group with power = { get = fn() -> on, set = fn(on) } gets a power button on its heading.
 -- While it is off, the group's nav entries and pages are greyed out and its pages take no clicks.
+--
+-- Finding things. The search box over the nav looks through every page's rows, headings, buttons
+-- and tables; a click on a result opens its page, scrolls to the row and flashes it. Under the
+-- page that is open, the nav lists that page's sections when it is long enough to scroll: a
+-- click jumps there, and the one in view is marked. A long page gets a thumb on its right edge
+-- that can be dragged.
+--
+-- The family. Kit.RegisterSuite({ key, title, icon, open = fn(), window = fn() -> window }) names
+-- an addon's settings window. Every kit window shows the other registered addons as small icons
+-- at the foot of its left column; a click opens that addon's window in the same spot.
 
 local _, ns = ...
 local Kit = ns.ForeverKitLoading
@@ -36,10 +54,12 @@ if not Kit then
 	return
 end
 
-local W, H = 780, 560
+local W, H = 780, 600
 local MIN_W, MIN_H, MAX_W, MAX_H = 660, 500, 1200, 900
 local HEADER_H, NAV_W, FOOTER_H = 92, 220, 46 -- HEADER_H: the default; opts.headerHeight changes it
 local ROW_H, PAD = 30, 20
+local SEARCH_H, FOOT_H, OUTLINE_H = 44, 32, 20 -- the search box strip, the nav's foot, a section entry
+local MAX_HITS = 60
 -- Font sizes, close to EllesmereUI's scale (sandy 2026-12-06: ours read too large).
 local F = { title = 20, subtitle = 11, nav = 12, heading = 12, label = 12, note = 10, section = 10, button = 11 }
 
@@ -142,6 +162,70 @@ local function HeightOf(fs)
 	return math.ceil(fs:GetStringHeight() or 12)
 end
 
+-- value when it is a number, else fallback.
+local function Num(value, fallback)
+	return type(value) == "number" and value or fallback
+end
+
+-- Text without color codes, pictures and links, in lower case: what the search compares.
+local function Plain(text)
+	if type(text) ~= "string" then
+		return ""
+	end
+	text = text:gsub("|T.-|t", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h", ""):gsub("|h", "")
+	return text:lower()
+end
+
+-- How far content can scroll inside scroll.
+local function MostScroll(scroll, content)
+	return math.max(0, Num(content:GetHeight(), 0) - Num(scroll:GetHeight(), 0))
+end
+
+-- Scrolls a wheel-scrolled frame by delta notches.
+local function WheelScroll(scroll, content, delta)
+	local at = Num(scroll:GetVerticalScroll(), 0) - Num(delta, 0) * 40
+	scroll:SetVerticalScroll(math.min(MostScroll(scroll, content), math.max(0, at)))
+end
+
+-- The game's own menu sounds on our controls, so the window answers a click the way the game's
+-- menus do: a checkbox going on or off, a page picked in the menu.
+local SOUNDS = { on = "IG_MAINMENU_OPTION_CHECKBOX_ON", off = "IG_MAINMENU_OPTION_CHECKBOX_OFF",
+	tab = "IG_CHARACTER_INFO_TAB" }
+local function Sound(kind)
+	local id = type(SOUNDKIT) == "table" and SOUNDKIT[SOUNDS[kind]]
+	if id and type(PlaySound) == "function" then
+		pcall(PlaySound, id)
+	end
+end
+
+-- Fades frame in from alpha `from` to 1 over `seconds`. One hidden frame drives every fade and
+-- rests when there is none; a frame hidden meanwhile is left at full alpha.
+local fading, fader = {}, nil
+local function FadeIn(frame, seconds, from)
+	if not fader then
+		fader = CreateFrame("Frame")
+		fader:SetScript("OnUpdate", function(_, dt)
+			local any = false
+			for f, st in pairs(fading) do
+				st.t = st.t + (dt or 0)
+				if st.t >= st.len or not f:IsShown() then
+					f:SetAlpha(1)
+					fading[f] = nil
+				else
+					f:SetAlpha(st.from + (1 - st.from) * st.t / st.len)
+					any = true
+				end
+			end
+			if not any then
+				fader:Hide()
+			end
+		end)
+	end
+	fading[frame] = { t = 0, len = seconds, from = from }
+	frame:SetAlpha(from)
+	fader:Show()
+end
+
 -- ----------------------------------------------------------------- controls
 
 -- A flat button with a thin border that turns gold on hover.
@@ -191,6 +275,7 @@ local function Checkbox(parent, get, set, enabled)
 	b:SetScript("OnClick", function()
 		set(not get())
 		b.Paint()
+		Sound(get() and "on" or "off")
 	end)
 	b:SetScript("OnEnter", function()
 		paint(C.gold)
@@ -200,6 +285,7 @@ local function Checkbox(parent, get, set, enabled)
 	end)
 	b.get = get -- for tests
 	b.isCheck = true
+	b.Value = get -- what the setting is now (for "Reset page")
 	return b
 end
 Kit.Checkbox = Checkbox
@@ -263,6 +349,7 @@ local function SliderControl(parent, min, max, step, get, set, format)
 		holder.Refresh()
 	end)
 	holder.slider = sl
+	holder.Value = get -- what the setting is now (for "Reset page")
 	return holder
 end
 
@@ -311,6 +398,7 @@ local function DropdownControl(parent, list, get, set, emptyText, width)
 			end
 		end)
 	end)
+	b.Value = get -- what the setting is now (for "Reset page")
 	return b
 end
 
@@ -345,6 +433,7 @@ local function EditControl(parent, width, maxLetters, get, apply)
 			box:SetText(get())
 		end
 	end
+	box.Value = get -- what the setting is now (for "Reset page")
 	return box
 end
 
@@ -388,6 +477,7 @@ local function CyclerControl(parent, list, get, set, width)
 	end
 	box.Refresh = dd.Refresh
 	box.dropdown = dd
+	box.Value = get -- what the setting is now (for "Reset page")
 	return box
 end
 
@@ -435,6 +525,7 @@ local function ColorControl(parent, get, set)
 			end,
 		})
 	end)
+	b.Value = get -- what the setting is now (for "Reset page")
 	return b
 end
 
@@ -450,14 +541,43 @@ function Page:Add(item)
 	return item
 end
 
--- Places every item top to bottom and sizes the scroll content to fit.
+-- Places every item top to bottom and sizes the scroll content to fit. Each item remembers
+-- where it starts (item.y), for jumps from the search and the nav's section list.
 function Page:Layout()
 	local width = WidthOf(self.content, W - NAV_W - 2 * PAD)
 	local y = 0
 	for _, it in ipairs(self.items) do
+		it.y = y
 		y = it.place(y, width)
 	end
 	self.content:SetHeight(y + 12)
+	if self.UpdateThumb then
+		self.UpdateThumb()
+	end
+end
+
+-- Notes label (and note) as something the search can find; a click on the result goes to item.
+function Page:Index(label, note, item)
+	if self.index and type(label) == "string" and label ~= "" then
+		self.index[#self.index + 1] = { label = label, note = type(note) == "string" and note or nil,
+			section = self.section, item = item }
+	end
+end
+
+-- Scrolls so that y (pixels from the top of the page) is at the top, as far as the page goes.
+function Page:ScrollTo(y)
+	self.scroll:SetVerticalScroll(math.min(MostScroll(self.scroll, self.content), math.max(0, Num(y, 0))))
+	self:Scrolled()
+end
+
+-- After the page moved: the thumb and the nav's section list follow.
+function Page:Scrolled()
+	if self.UpdateThumb then
+		self.UpdateThumb()
+	end
+	if self.window.current == self.def.key then
+		self.window:PaintOutline()
+	end
 end
 
 -- Reloads every item's value, then lays the page out again. Wrapped text measures right only
@@ -472,6 +592,9 @@ function Page:Refresh()
 	C_Timer.After(0, function()
 		if self.scroll:IsVisible() then
 			self:Layout()
+			if self.window.current == self.def.key then
+				self.window:LayoutNav() -- the section list depends on how tall the page came out
+			end
 		end
 	end)
 end
@@ -490,7 +613,8 @@ function Page:Section(label, aside)
 	local line = Tex(self.content, C.line, "ARTWORK")
 	line:SetHeight(1)
 	local first = #self.items == 0
-	return self:Add({
+	self.section = label
+	local item = self:Add({
 		place = function(y)
 			local top = first and 0 or 14
 			fs:ClearAllPoints()
@@ -501,6 +625,11 @@ function Page:Section(label, aside)
 			return y + top + 22
 		end,
 	})
+	if self.sections then
+		self.sections[#self.sections + 1] = { label = label, item = item }
+	end
+	self:Index(label, aside, item)
+	return item
 end
 
 -- A row: label (and a grey note under it) on the left, the control made by make(row) on the
@@ -552,9 +681,32 @@ function Page:Row(label, note, make, enabled)
 		blocker:Hide()
 	end
 	local load = control and (control.Refresh or control.Paint) or nil
-	return self:Add({
+	if control and type(control.Value) == "function" then
+		self.probes[#self.probes + 1] = control.Value
+	end
+	-- A gold wash that pulses twice: how a row found by the search says "here".
+	local glow
+	local function Flash()
+		if not glow then
+			glow = Tex(r, { C.gold[1], C.gold[2], C.gold[3], 0.22 })
+			glow:SetAllPoints()
+		end
+		glow:Show()
+		local t = 0
+		r:SetScript("OnUpdate", function(_, dt)
+			t = t + (dt or 0)
+			if t >= 1.6 then
+				glow:Hide()
+				r:SetScript("OnUpdate", nil)
+				return
+			end
+			glow:SetAlpha(0.5 - 0.5 * math.cos(t * math.pi * 2 / 0.8))
+		end)
+	end
+	local item = self:Add({
 		frame = r,
 		control = control,
+		flash = Flash,
 		place = function(y, width)
 			local textW = math.max(80, width - 32 - (control and WidthOf(control, 0) or 0))
 			r.label:SetWidth(textW)
@@ -594,6 +746,8 @@ function Page:Row(label, note, make, enabled)
 			end
 		end or nil,
 	})
+	self:Index(label, note, item)
+	return item
 end
 
 -- A checkbox row for any setting. After set(value), the open page refreshes (so settings that
@@ -614,6 +768,7 @@ end
 -- onChange(value) runs after the setting is saved.
 function Page:Toggle(key, label, note, onChange, enabled)
 	local db = self.db
+	self.toggleKeys[key] = true
 	return self:Check(label, note, function()
 		return db()[key] ~= false
 	end, function(v)
@@ -653,6 +808,16 @@ function Page:ToggleRow(label, note, items)
 			for _, b in ipairs(boxes) do
 				b.check.Paint()
 			end
+		end
+		holder.Value = function()
+			local states = {}
+			for i, b in ipairs(boxes) do
+				states[i] = db()[b.key] ~= false
+			end
+			return states
+		end
+		for _, it in ipairs(items) do
+			self.toggleKeys[it[1]] = true
 		end
 		return holder
 	end)
@@ -738,7 +903,7 @@ function Page:Buttons(defs)
 	for i, d in ipairs(defs) do
 		buttons[i] = FlatButton(self.content, d[1], d[2], d[3])
 	end
-	return self:Add({
+	local item = self:Add({
 		buttons = buttons, -- for tests
 		place = function(y, width)
 			local x, top = 10, y + 8
@@ -754,6 +919,10 @@ function Page:Buttons(defs)
 			return top + 26 + 10
 		end,
 	})
+	for _, d in ipairs(defs) do
+		self:Index(d[1], nil, item)
+	end
+	return item
 end
 
 -- Two lined-up columns: { { left, right }, ... }, gold on the left, wrapping text on the right.
@@ -773,7 +942,7 @@ function Page:Table(rows)
 			cells[i] = false
 		end
 	end
-	return self:Add({
+	local item = self:Add({
 		place = function(y, width)
 			local keyW = 0
 			for _, c in ipairs(cells) do
@@ -798,6 +967,12 @@ function Page:Table(rows)
 			return y + 6
 		end,
 	})
+	for _, r in ipairs(rows) do
+		if r then
+			self:Index(r[1], r[2], item)
+		end
+	end
+	return item
 end
 
 -- A list of items with a Remove button each and a Clear all button (two clicks within a few
@@ -823,7 +998,7 @@ function Page:ItemList(opts)
 		r.name = Text(r, F.label, C.text)
 		r.name:SetPoint("LEFT", r.icon, "RIGHT", 8, 0)
 		r.name:SetWordWrap(false)
-		r.remove = FlatButton(r, "Remove", 76, function()
+		r.remove = FlatButton(r, Kit.L["Remove"], 76, function()
 			local id = r.itemID
 			if id then
 				opts.map()[id] = nil
@@ -840,19 +1015,19 @@ function Page:ItemList(opts)
 		rows[i] = r
 		return r
 	end
-	local clearAll = FlatButton(page.content, "Clear all", 110, nil)
+	local clearAll = FlatButton(page.content, Kit.L["Clear all"], 110, nil)
 	clearAll:SetScript("OnClick", function(button)
 		if not button.armed then
 			button.armed = true
-			button.label:SetText("Click again")
+			button.label:SetText(Kit.L["Click again"])
 			C_Timer.After(3, function()
 				button.armed = nil
-				button.label:SetText("Clear all")
+				button.label:SetText(Kit.L["Clear all"])
 			end)
 			return
 		end
 		button.armed = nil
-		button.label:SetText("Clear all")
+		button.label:SetText(Kit.L["Clear all"])
 		wipe(opts.map())
 		opts.changed()
 		page:Refresh()
@@ -917,6 +1092,13 @@ function Window:PageDef(key)
 			return def
 		end
 	end
+	for _, def in ipairs(self.defs) do
+		for _, old in ipairs(def.key and type(def.aliases) == "table" and def.aliases or {}) do
+			if old == key then
+				return def
+			end
+		end
+	end
 	return nil
 end
 
@@ -955,7 +1137,7 @@ function Window:PaintPower()
 		page.content:SetAlpha(off and 0.35 or 1)
 		page.blocker:SetShown(off)
 		self.frame.subtitle:SetText(off
-			and (self:GroupOf(page.def).group .. " is off. Turn it on with the power button in the menu.")
+			and Kit.L["%s is off. Turn it on with the power button in the menu."]:format(self:GroupOf(page.def).group)
 			or (page.def.subtitle or ""))
 	end
 	for i, d in ipairs(self.footer or {}) do
@@ -996,8 +1178,8 @@ function Window:NewPage(def)
 			self:Select(key)
 		end
 	end)
-	local page = setmetatable({ def = def, items = {}, scroll = scroll, content = content, window = self,
-		db = def.db or self.db }, Page)
+	local page = setmetatable({ def = def, items = {}, sections = {}, index = {}, probes = {},
+		toggleKeys = {}, scroll = scroll, content = content, window = self, db = def.db or self.db }, Page)
 	scroll:SetScript("OnSizeChanged", function(_, width)
 		if width and width > 0 then
 			content:SetWidth(width)
@@ -1006,9 +1188,10 @@ function Window:NewPage(def)
 	end)
 	scroll:EnableMouseWheel(true)
 	scroll:SetScript("OnMouseWheel", function(f, delta)
-		local most = math.max(0, (content:GetHeight() or 0) - (f:GetHeight() or 0))
-		f:SetVerticalScroll(math.min(most, math.max(0, (f:GetVerticalScroll() or 0) - delta * 40)))
+		WheelScroll(f, content, delta)
+		page:Scrolled()
 	end)
+	self:AddThumb(page)
 	-- Over the page while its group is switched off: takes the clicks, so nothing changes.
 	local blocker = CreateFrame("Frame", nil, scroll)
 	blocker:SetAllPoints()
@@ -1056,24 +1239,26 @@ function Window:Select(key)
 	local def = self:PageDef(key) or self:FirstPage()
 	local pages = self.pages
 	local old = self.current and pages[self.current]
+	-- Coming back from the search: the old page already heard that it went away.
+	local fromSearch = self.searching
+	if fromSearch then
+		self:EndSearch(true)
+	end
 	if old then
 		old.scroll:Hide()
-		if old.def ~= def and old.def.hidden then
+		if old.def ~= def and old.def.hidden and not fromSearch then
 			old.def.hidden(old)
 		end
 	end
-	if not pages[def.key] then
-		local page = self:NewPage(def)
-		local ok, err = pcall(def.build, page)
-		if not ok and self.onError then
-			self.onError("settings page " .. def.key .. ": " .. tostring(err))
-		end
-	end
+	self:Built(def)
 	self.current = def.key
 	self.db().settingsPage = def.key
 	local page = pages[def.key]
 	page.scroll:Show()
 	page.scroll:SetVerticalScroll(0)
+	if page ~= old or fromSearch then
+		FadeIn(page.scroll, 0.15, 0.25) -- a new page eases in
+	end
 	self.frame.title:SetText(def.title or def.label)
 	self.frame.subtitle:SetText(def.subtitle or "")
 	for k, b in pairs(self.navButtons) do
@@ -1081,18 +1266,101 @@ function Window:Select(key)
 	end
 	page:Refresh()
 	self:PaintPower()
+	self:LayoutNav()
+	self:PaintReset(true)
 	if def.shown then
 		def.shown(page)
 	end
 end
 
--- One nav button at y (pixels from the top of the nav).
-function Window:NavButton(nav, def, y)
+-- The page for def, built the first time it is asked for. A page that fails to build is
+-- reported to onError and left as far as it got.
+function Window:Built(def)
+	local page = self.pages[def.key]
+	if not page then
+		page = self:NewPage(def)
+		local ok, err = pcall(def.build, page)
+		if not ok and self.onError then
+			self.onError("settings page " .. def.key .. ": " .. tostring(err))
+		end
+	end
+	return page
+end
+
+-- A thin thumb on the page's right edge, shown only when there is something to scroll. It
+-- follows the wheel and can be dragged.
+function Window.AddThumb(_, page)
+	local C = theme
+	local scroll, content = page.scroll, page.content
+	local bar = CreateFrame("Button", nil, scroll)
+	bar:SetWidth(8)
+	bar:SetFrameLevel((content:GetFrameLevel() or 1) + 5)
+	local thumb = Tex(bar, C.border, "OVERLAY")
+	thumb:SetPoint("TOPRIGHT")
+	thumb:SetPoint("BOTTOMRIGHT")
+	thumb:SetWidth(3)
+	bar:Hide()
+	local dragging = false
+	-- Colors the thumb: gold under the mouse or while dragged.
+	local function Paint(hot)
+		local c = (hot or dragging) and C.gold or C.border
+		thumb:SetColorTexture(c[1], c[2], c[3], c[4] or 1)
+	end
+	page.UpdateThumb = function()
+		local view, most = Num(scroll:GetHeight(), 0), MostScroll(scroll, content)
+		local at = math.min(most, math.max(0, Num(scroll:GetVerticalScroll(), 0)))
+		if at ~= scroll:GetVerticalScroll() then
+			scroll:SetVerticalScroll(at) -- the page got shorter
+		end
+		if most <= 0 or view <= 0 then
+			bar:Hide()
+			return
+		end
+		local height = math.max(24, view * view / (view + most))
+		bar:SetHeight(height)
+		bar:ClearAllPoints()
+		bar:SetPoint("TOPRIGHT", scroll, "TOPRIGHT", 0, -(view - height) * (at / most))
+		bar:Show()
+	end
+	-- Lets go of the thumb.
+	local function Drop()
+		dragging = false
+		bar:SetScript("OnUpdate", nil)
+		Paint(false)
+	end
+	bar:SetScript("OnMouseDown", function()
+		local scale = Num(bar:GetEffectiveScale(), 1)
+		local _, startY = GetCursorPosition()
+		local startAt = Num(scroll:GetVerticalScroll(), 0)
+		startY = Num(startY, 0) / scale
+		dragging = true
+		Paint(true)
+		bar:SetScript("OnUpdate", function()
+			local _, y = GetCursorPosition()
+			local most = MostScroll(scroll, content)
+			local track = Num(scroll:GetHeight(), 0) - Num(bar:GetHeight(), 0)
+			if track > 0 and most > 0 then
+				local at = startAt + (startY - Num(y, 0) / scale) * most / track
+				scroll:SetVerticalScroll(math.min(most, math.max(0, at)))
+				page:Scrolled()
+			end
+		end)
+	end)
+	bar:SetScript("OnMouseUp", Drop)
+	bar:SetScript("OnHide", Drop)
+	bar:SetScript("OnEnter", function()
+		Paint(true)
+	end)
+	bar:SetScript("OnLeave", function()
+		Paint(false)
+	end)
+end
+
+-- One nav button. Window:LayoutNav places it.
+function Window:NavButton(nav, def)
 	local C = theme
 	local b = CreateFrame("Button", nil, nav)
 	b:SetHeight(30)
-	b:SetPoint("TOPLEFT", 0, -y)
-	b:SetPoint("TOPRIGHT", -1, -y)
 	local sel = Fade(b, { C.accent[1], C.accent[2], C.accent[3], 0.45 })
 	sel:SetPoint("TOPLEFT")
 	sel:SetPoint("BOTTOMLEFT")
@@ -1130,9 +1398,11 @@ function Window:NavButton(nav, def, y)
 		hover:Hide()
 	end)
 	b:SetScript("OnClick", function()
+		Sound("tab")
 		self:Select(def.key)
 	end)
 	self.navButtons[def.key] = b
+	return b
 end
 
 -- Moves the window by dragging frame, saving where it ends up.
@@ -1236,11 +1506,10 @@ end
 
 -- The power button on a group heading: on or off for the whole group. A click saves it, then
 -- the nav and the page showing reload (greyed out while off).
-function Window:PowerButton(nav, def, y)
+function Window:PowerButton(nav, def)
 	local C = theme
 	local b = CreateFrame("Button", nil, nav)
 	b:SetSize(20, 20)
-	b:SetPoint("TOPRIGHT", -12, -y)
 	local icon = b:CreateTexture(nil, "ARTWORK")
 	icon:SetTexture(Kit.MEDIA .. "power")
 	icon:SetAllPoints()
@@ -1255,8 +1524,8 @@ function Window:PowerButton(nav, def, y)
 		hover = true
 		b.Paint()
 		GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
-		GameTooltip:AddLine(def.group .. (def.power.get() and " is on" or " is off"))
-		GameTooltip:AddLine(def.power.get() and "Click to turn it off." or "Click to turn it on.", 1, 1, 1)
+		GameTooltip:AddLine((def.power.get() and Kit.L["%s is on"] or Kit.L["%s is off"]):format(def.group))
+		GameTooltip:AddLine(def.power.get() and Kit.L["Click to turn it off."] or Kit.L["Click to turn it on."], 1, 1, 1)
 		GameTooltip:Show()
 	end)
 	b:SetScript("OnLeave", function()
@@ -1274,7 +1543,8 @@ function Window:PowerButton(nav, def, y)
 	return b
 end
 
--- The left nav, under the logo: a group label over each group's pages.
+-- The left nav, under the logo: the search box, then a group label over each group's pages
+-- (scrolled with the wheel when the list is taller than the window), then the foot.
 function Window:CreateNav()
 	local C = theme
 	local nav = CreateFrame("Frame", nil, self.frame)
@@ -1282,21 +1552,613 @@ function Window:CreateNav()
 	nav:SetPoint("BOTTOMLEFT")
 	nav:SetWidth(NAV_W)
 	Tex(nav, { 0, 0, 0, 0.25 }):SetAllPoints() -- no edge line: sandy wants a smooth join
-	local y = 6
+	local top = self.noSearch and 0 or self:CreateSearch(nav)
+	local foot = self:CreateNavFoot(nav)
+	local scroll = CreateFrame("ScrollFrame", nil, nav)
+	scroll:SetPoint("TOPLEFT", 0, -top)
+	scroll:SetPoint("BOTTOMRIGHT", 0, foot)
+	local content = CreateFrame("Frame", nil, scroll)
+	content:SetSize(NAV_W, 10)
+	scroll:SetScrollChild(content)
+	scroll:EnableMouseWheel(true)
+	-- A small arrow at the bottom while the list goes on below.
+	local more = CreateFrame("Frame", nil, nav)
+	more:SetPoint("BOTTOMLEFT", 0, foot)
+	more:SetPoint("BOTTOMRIGHT", 0, foot)
+	more:SetHeight(14)
+	more:SetFrameLevel((scroll:GetFrameLevel() or 1) + 10)
+	Tex(more, { 0, 0, 0, 0.55 }):SetAllPoints()
+	local arrow = more:CreateTexture(nil, "ARTWORK")
+	arrow:SetTexture(Kit.MEDIA .. "chevron")
+	arrow:SetSize(12, 12)
+	arrow:SetPoint("CENTER")
+	arrow:SetVertexColor(C.dim[1], C.dim[2], C.dim[3])
+	more:Hide()
+	self.PaintNavMore = function()
+		more:SetShown(MostScroll(scroll, content) - Num(scroll:GetVerticalScroll(), 0) > 1)
+	end
+	scroll:SetScript("OnMouseWheel", function(f, delta)
+		WheelScroll(f, content, delta)
+		self.PaintNavMore()
+	end)
+	scroll:SetScript("OnSizeChanged", function()
+		self.PaintNavMore()
+	end)
+	self.navScroll, self.navContent = scroll, content
+	self.navItems, self.outline = {}, {}
 	for _, def in ipairs(self.defs) do
 		if def.group then
-			local fs = Text(nav, F.heading, C.gold)
+			local fs = Text(content, F.heading, C.gold)
 			fs:SetText(def.group)
-			fs:SetPoint("TOPLEFT", 18, -(y + 12))
-			if def.power then
-				self:PowerButton(nav, def, y + 8).heading = fs
+			local power = def.power and self:PowerButton(content, def) or nil
+			if power then
+				power.heading = fs
+			end
+			self.navItems[#self.navItems + 1] = { group = def, heading = fs, power = power }
+		else
+			self.navItems[#self.navItems + 1] = { def = def, button = self:NavButton(content, def) }
+		end
+	end
+	self:LayoutNav()
+end
+
+-- True when the nav lists page's sections: it has several and is long enough to scroll.
+function Window.HasOutline(_, page)
+	return #page.sections >= 2 and MostScroll(page.scroll, page.content) > 0
+end
+
+-- Entry i of the section list under the open page, made the first time it is needed:
+-- { button, label, tick, section }.
+function Window:OutlineEntry(i)
+	local C = theme
+	local e = self.outline[i]
+	if e then
+		return e
+	end
+	local b = CreateFrame("Button", nil, self.navContent)
+	b:SetHeight(OUTLINE_H)
+	local tick = Tex(b, C.gold, "ARTWORK")
+	tick:SetSize(2, 10)
+	tick:SetPoint("LEFT", 20, 0)
+	local label = Text(b, F.note + 1, C.dim)
+	label:SetPoint("LEFT", 30, 0)
+	label:SetPoint("RIGHT", -8, 0)
+	label:SetWordWrap(false)
+	e = { button = b, label = label, tick = tick, active = false }
+	-- Dim, brighter under the mouse, bright with a gold tick for the section in view.
+	e.Paint = function(hot)
+		local c = (e.active or hot) and C.text or C.dim
+		label:SetTextColor(c[1], c[2], c[3], e.active and 1 or (hot and 0.95 or 0.8))
+		tick:SetShown(e.active)
+	end
+	b:SetScript("OnEnter", function()
+		e.Paint(true)
+	end)
+	b:SetScript("OnLeave", function()
+		e.Paint(false)
+	end)
+	b:SetScript("OnClick", function()
+		local page = self.current and self.pages[self.current]
+		if page and e.section then
+			page:ScrollTo(e.section.item.y)
+		end
+	end)
+	self.outline[i] = e
+	return e
+end
+
+-- Places the nav top to bottom: headings, page buttons and, under the open page, its sections.
+function Window:LayoutNav()
+	if not self.navItems then
+		return
+	end
+	local page = not self.searching and self.current and self.pages[self.current] or nil
+	local y, used = 4, 0
+	for _, it in ipairs(self.navItems) do
+		if it.group then
+			it.heading:ClearAllPoints()
+			it.heading:SetPoint("TOPLEFT", 18, -(y + 12))
+			if it.power then
+				it.power:ClearAllPoints()
+				it.power:SetPoint("TOPRIGHT", -12, -(y + 8))
 			end
 			y = y + 32
 		else
-			self:NavButton(nav, def, y)
+			it.button:ClearAllPoints()
+			it.button:SetPoint("TOPLEFT", 0, -y)
+			it.button:SetPoint("TOPRIGHT", -1, -y)
 			y = y + 31
+			if page and page.def == it.def and self:HasOutline(page) then
+				for _, section in ipairs(page.sections) do
+					used = used + 1
+					local e = self:OutlineEntry(used)
+					e.section = section
+					e.label:SetText(section.label)
+					e.button:ClearAllPoints()
+					e.button:SetPoint("TOPLEFT", 0, -y)
+					e.button:SetPoint("TOPRIGHT", -1, -y)
+					e.button:Show()
+					y = y + OUTLINE_H
+				end
+				y = y + 6
+			end
 		end
 	end
+	for i = used + 1, #self.outline do
+		self.outline[i].button:Hide()
+		self.outline[i].section = nil
+	end
+	self.outlineUsed = used
+	self.navContent:SetHeight(y + 8)
+	WheelScroll(self.navScroll, self.navContent, 0) -- pulls the nav back when it got shorter
+	self.PaintNavMore()
+	self:PaintOutline()
+end
+
+-- Marks the section in view in the nav's section list.
+function Window:PaintOutline()
+	local used = self.outlineUsed or 0
+	local page = self.current and self.pages[self.current]
+	if used == 0 or not page then
+		return
+	end
+	local at, most = Num(page.scroll:GetVerticalScroll(), 0), MostScroll(page.scroll, page.content)
+	local active = 1
+	for i = 1, used do
+		local section = self.outline[i].section
+		if section and Num(section.item.y, 0) <= at + 24 then
+			active = i
+		end
+	end
+	if most > 0 and at >= most - 1 then
+		active = used -- at the bottom, the last section may never reach the top
+	end
+	for i = 1, used do
+		local e = self.outline[i]
+		e.active = i == active
+		e.Paint(false)
+	end
+end
+
+-- ----------------------------------------------------------------- search
+
+-- The search box over the nav. Returns the height it takes.
+function Window:CreateSearch(nav)
+	local C = theme
+	local box = CreateFrame("EditBox", nil, nav)
+	box:SetPoint("TOPLEFT", 12, -10)
+	box:SetPoint("TOPRIGHT", -12, -10)
+	box:SetHeight(24)
+	box:SetAutoFocus(false)
+	box:SetFontObject("GameFontHighlightSmall")
+	box:SetTextInsets(26, 24, 0, 0)
+	box:SetMaxLetters(40)
+	Tex(box, C.box):SetAllPoints()
+	local paint = Outline(box, C.border)
+	local glass = box:CreateTexture(nil, "OVERLAY")
+	glass:SetTexture("Interface\\Common\\UI-Searchbox-Icon")
+	glass:SetSize(14, 14)
+	glass:SetPoint("LEFT", 7, -2)
+	glass:SetVertexColor(C.dim[1], C.dim[2], C.dim[3])
+	local hint = Text(box, F.label - 1, C.dim)
+	hint:SetPoint("LEFT", 26, 0)
+	hint:SetText(Kit.L["Search"])
+	local clear = CreateFrame("Button", nil, box)
+	clear:SetSize(20, 20)
+	clear:SetPoint("RIGHT", -2, 0)
+	local x = clear:CreateTexture(nil, "ARTWORK")
+	x:SetTexture(Kit.MEDIA .. "close")
+	x:SetSize(10, 10)
+	x:SetPoint("CENTER")
+	x:SetVertexColor(C.dim[1], C.dim[2], C.dim[3], 0.7)
+	clear:Hide()
+	local quiet = false -- true while the box is emptied from code
+	-- Empties the box without starting a search.
+	local function Empty()
+		quiet = true
+		if (box:GetText() or "") ~= "" then
+			box:SetText("")
+		end
+		quiet = false
+		hint:Show()
+		clear:Hide()
+	end
+	box:SetScript("OnTextChanged", function(f, typed)
+		local text = f:GetText() or ""
+		hint:SetShown(text == "")
+		clear:SetShown(text ~= "")
+		-- Only what the player typed searches, never text set from code.
+		if not quiet and typed ~= false then
+			self:Search(text)
+		end
+	end)
+	box:SetScript("OnEscapePressed", function(f)
+		self:EndSearch()
+		f:ClearFocus()
+	end)
+	box:SetScript("OnEnterPressed", function(f)
+		local first = self.hits and self.hits[1]
+		f:ClearFocus()
+		if self.searching and first then
+			self:Jump(first.key, first.item)
+		end
+	end)
+	box:SetScript("OnEditFocusGained", function()
+		paint(C.gold)
+	end)
+	box:SetScript("OnEditFocusLost", function()
+		paint(C.border)
+	end)
+	clear:SetScript("OnClick", function()
+		self:EndSearch()
+		box:ClearFocus()
+	end)
+	self.searchBox, self.EmptySearch = box, Empty
+	return SEARCH_H
+end
+
+-- The words of a search, lower case. Nothing for a single letter.
+local function Words(text)
+	local words, letters = {}, 0
+	for word in Plain(text):gmatch("%S+") do
+		words[#words + 1] = word
+		letters = letters + #word
+	end
+	return letters >= 2 and words or {}
+end
+
+-- True when every word is somewhere in hay.
+local function Matches(hay, words)
+	for _, word in ipairs(words) do
+		if not hay:find(word, 1, true) then
+			return false
+		end
+	end
+	return true
+end
+
+-- label with the first search word in gold, when the label is plain text.
+local function Marked(label, words, gold)
+	if label:find("|", 1, true) then
+		return label
+	end
+	local from, to = label:lower():find(words[1], 1, true)
+	if not from then
+		return label
+	end
+	return ("%s|cff%02x%02x%02x%s|r%s"):format(label:sub(1, from - 1), gold[1] * 255, gold[2] * 255, gold[3] * 255,
+		label:sub(from, to), label:sub(to + 1))
+end
+
+-- Everything on every page that matches text: { { key, def, label, note, section, item } },
+-- in page order. A page whose own name matches comes first, with no item.
+function Window:Find(text)
+	local words = Words(text)
+	local hits = {}
+	if #words == 0 then
+		return hits, words
+	end
+	for _, def in ipairs(self.defs) do
+		if def.key and #hits < MAX_HITS then
+			local page = self:Built(def)
+			if Matches(Plain(def.label), words) then
+				hits[#hits + 1] = { key = def.key, def = def, label = def.label, note = def.subtitle }
+			end
+			for _, e in ipairs(page.index) do
+				e.hay = e.hay or (Plain(e.label) .. " " .. Plain(e.note) .. " " .. Plain(e.section))
+				if #hits < MAX_HITS and Matches(e.hay, words) then
+					hits[#hits + 1] = { key = def.key, def = def, label = e.label, note = e.note,
+						section = e.section ~= e.label and e.section or nil, item = e.item }
+				end
+			end
+		end
+	end
+	return hits, words
+end
+
+-- The results list, in place of the page, made the first time it is needed.
+function Window:ResultsView()
+	local C = theme
+	if self.results then
+		return self.results
+	end
+	local scroll = CreateFrame("ScrollFrame", nil, self.frame.body)
+	scroll:SetPoint("TOPLEFT", PAD, -14)
+	scroll:SetPoint("BOTTOMRIGHT", -PAD, 8)
+	local content = CreateFrame("Frame", nil, scroll)
+	content:SetSize(W - NAV_W - 2 * PAD, 10)
+	scroll:SetScrollChild(content)
+	scroll:SetScript("OnSizeChanged", function(_, width)
+		if width and width > 0 then
+			content:SetWidth(width)
+		end
+	end)
+	scroll:EnableMouseWheel(true)
+	scroll:SetScript("OnMouseWheel", function(f, delta)
+		WheelScroll(f, content, delta)
+	end)
+	local none = Text(content, F.label, C.dim)
+	none:SetPoint("TOPLEFT", 10, -10)
+	none:SetPoint("TOPRIGHT", -10, -10)
+	none:SetWordWrap(true)
+	scroll:Hide()
+	self.results = { scroll = scroll, content = content, none = none, rows = {}, heads = {} }
+	return self.results
+end
+
+-- Result row i: a button with the setting's name, its note under it and its section on the right.
+function Window:ResultRow(i)
+	local C = theme
+	local view = self:ResultsView()
+	local row = view.rows[i]
+	if row then
+		return row
+	end
+	local b = CreateFrame("Button", nil, view.content)
+	b:SetHeight(36)
+	local hover = Tex(b, C.row)
+	hover:SetAllPoints()
+	hover:Hide()
+	-- The section's name sits in the right 130 pixels; the texts stop before it.
+	local where = Text(b, F.note, C.dim)
+	where:SetPoint("RIGHT", -10, 0)
+	where:SetWidth(120)
+	where:SetJustifyH("RIGHT")
+	where:SetWordWrap(false)
+	local label = Text(b, F.label, C.text)
+	label:SetPoint("TOPLEFT", 10, -5)
+	label:SetPoint("TOPRIGHT", -140, -5)
+	label:SetWordWrap(false)
+	local note = Text(b, F.note, C.dim)
+	note:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -2)
+	note:SetPoint("TOPRIGHT", label, "BOTTOMRIGHT", 0, -2)
+	note:SetWordWrap(false)
+	row = { button = b, label = label, note = note, where = where }
+	b:SetScript("OnEnter", function()
+		hover:Show()
+	end)
+	b:SetScript("OnLeave", function()
+		hover:Hide()
+	end)
+	b:SetScript("OnClick", function()
+		if row.hit then
+			self:Jump(row.hit.key, row.hit.item)
+		end
+	end)
+	view.rows[i] = row
+	return row
+end
+
+-- Page heading i of the results: small gold capitals over a thin line, like a section.
+function Window:ResultHead(i)
+	local C = theme
+	local view = self:ResultsView()
+	local head = view.heads[i]
+	if not head then
+		local fs = Text(view.content, F.section, C.gold)
+		local line = Tex(view.content, C.line, "ARTWORK")
+		line:SetHeight(1)
+		head = { fs = fs, line = line }
+		view.heads[i] = head
+	end
+	return head
+end
+
+-- Shows what matches text in place of the page. Fewer than two letters ends the search.
+function Window:Search(text)
+	if not self.frame then
+		return
+	end
+	local hits, words = self:Find(text)
+	if #words == 0 then
+		self:EndSearch(false, true) -- too short to search: the page comes back, the letter stays
+		return
+	end
+	local view = self:ResultsView()
+	if not self.searching then
+		self.searching = true
+		self:PaintReset(true)
+		FadeIn(view.scroll, 0.15, 0.25)
+		local old = self.current and self.pages[self.current]
+		if old then
+			old.scroll:Hide()
+			if old.def.hidden then
+				old.def.hidden(old)
+			end
+		end
+		for _, b in pairs(self.navButtons) do
+			b.SetSelected(false)
+		end
+		self:LayoutNav()
+	end
+	self.hits = hits
+	local C = theme
+	local y, heads, last = 0, 0, nil
+	for i, hit in ipairs(hits) do
+		if hit.def ~= last then
+			last = hit.def
+			heads = heads + 1
+			local head = self:ResultHead(heads)
+			local top = heads == 1 and 0 or 14
+			local group = self:GroupOf(hit.def)
+			head.fs:SetText(((group and group.group .. "  \194\183  " or "") .. Plain(hit.def.label)):upper())
+			head.fs:ClearAllPoints()
+			head.fs:SetPoint("TOPLEFT", 4, -(y + top))
+			head.line:ClearAllPoints()
+			head.line:SetPoint("TOPLEFT", 0, -(y + top + 16))
+			head.line:SetPoint("TOPRIGHT", 0, -(y + top + 16))
+			head.fs:Show()
+			head.line:Show()
+			y = y + top + 22
+		end
+		local row = self:ResultRow(i)
+		row.hit = hit
+		row.label:SetText(Marked(hit.label, words, C.gold))
+		row.note:SetText(hit.note or "")
+		row.where:SetText(hit.section or "")
+		row.button:ClearAllPoints()
+		row.button:SetPoint("TOPLEFT", 0, -y)
+		row.button:SetPoint("TOPRIGHT", 0, -y)
+		row.button:Show()
+		y = y + 38
+	end
+	for i = #hits + 1, #view.rows do
+		view.rows[i].button:Hide()
+		view.rows[i].hit = nil
+	end
+	for i = heads + 1, #view.heads do
+		view.heads[i].fs:Hide()
+		view.heads[i].line:Hide()
+	end
+	local shown = (text or ""):gsub("^%s+", ""):gsub("%s+$", "")
+	view.none:SetText(Kit.L["Nothing found for \"%s\". Try another word."]:format(Kit.EscapeText(shown)))
+	view.none:SetShown(#hits == 0)
+	view.content:SetHeight(y + 12)
+	view.scroll:SetVerticalScroll(0)
+	view.scroll:Show()
+	self.frame.title:SetText(Kit.L["Search"])
+	self.frame.subtitle:SetText(#hits == 0 and "" or (#hits == 1 and Kit.L["1 setting found. Click it to go there."]
+		or Kit.L["%d settings found. Click one to go there."]:format(#hits)))
+end
+
+-- Leaves the search: empties the box (not with keepText) and brings the page back (not with
+-- stay, for a caller that shows a page itself).
+function Window:EndSearch(stay, keepText)
+	if self.EmptySearch and not keepText then
+		self.EmptySearch()
+		self.searchBox:ClearFocus()
+	end
+	if not self.searching then
+		return
+	end
+	self.searching = false
+	self.hits = nil
+	if self.results then
+		self.results.scroll:Hide()
+	end
+	if not stay then
+		self:Select(self.current)
+	end
+end
+
+-- Opens page key and, with item, scrolls to it and flashes it (a search result was clicked).
+function Window:Jump(key, item)
+	self:Select(key)
+	local page = self.pages[self.current]
+	if not (page and item) then
+		return
+	end
+	local function Go()
+		page:ScrollTo(Num(item.y, 0) - 36) -- a little above, so its heading shows too
+	end
+	Go()
+	-- The page lays out once more on the next frame; go again after it.
+	C_Timer.After(0, function()
+		if self.current == page.def.key and not self.searching and page.scroll:IsVisible() then
+			Go()
+		end
+	end)
+	if item.flash then
+		item.flash()
+	end
+end
+
+-- ----------------------------------------------------------------- the family
+
+-- Names an addon's settings window, so the other addons' kit windows can offer it:
+-- { key = "MyAddon", title = "MyAddon", icon = texture, open = fn(), window = fn() -> window }.
+-- window (optional) returns the Kit.NewSettings window, so it can open where the last one was.
+function Kit.RegisterSuite(entry)
+	Kit.suite = Kit.suite or {}
+	if type(entry) ~= "table" or type(entry.key) ~= "string" or type(entry.open) ~= "function" then
+		return
+	end
+	for i, e in ipairs(Kit.suite) do
+		if e.key == entry.key then
+			Kit.suite[i] = entry
+			return
+		end
+	end
+	Kit.suite[#Kit.suite + 1] = entry
+end
+
+-- Closes this window and opens another addon's in the same spot.
+function Window:SwitchTo(entry)
+	local win = self.frame
+	local left, top = win:GetLeft(), win:GetTop()
+	self:Close()
+	entry.open()
+	local other = entry.window and entry.window()
+	if type(other) == "table" and other.frame and other.frame:IsShown() and type(left) == "number"
+		and type(top) == "number" then
+		other.frame:ClearAllPoints()
+		other.frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+		Kit.SavePoint(other.db(), other.frame, "settingsPoint")
+	end
+end
+
+-- The foot of the left column: the version on the left, the other registered addons' icons on
+-- the right. Returns the height it takes (0 with neither).
+function Window:CreateNavFoot(nav)
+	local C = theme
+	local others = {}
+	for _, e in ipairs(Kit.suite or {}) do
+		if e.key ~= self.suite then
+			others[#others + 1] = e
+		end
+	end
+	if #others == 0 and not self.version then
+		return 0
+	end
+	local foot = CreateFrame("Frame", nil, nav)
+	foot:SetPoint("BOTTOMLEFT")
+	foot:SetPoint("BOTTOMRIGHT")
+	foot:SetHeight(FOOT_H)
+	local line = Tex(foot, C.line, "ARTWORK")
+	line:SetHeight(1)
+	line:SetPoint("TOPLEFT", 12, 0)
+	line:SetPoint("TOPRIGHT", -12, 0)
+	if self.version then
+		local fs = Text(foot, F.note, C.dim)
+		fs:SetPoint("LEFT", 18, 0)
+		fs:SetText(self.version)
+		fs:SetAlpha(0.8)
+	end
+	self.suiteButtons = {} -- for tests
+	for i, e in ipairs(others) do
+		local b = CreateFrame("Button", nil, foot)
+		b:SetSize(20, 20)
+		b:SetPoint("RIGHT", -(12 + (i - 1) * 26), 0)
+		local icon = b:CreateTexture(nil, "ARTWORK")
+		icon:SetAllPoints()
+		local texture = e.icon or "Interface\\Icons\\INV_Misc_QuestionMark"
+		icon:SetTexture(texture)
+		-- The game's own icons carry a border; an addon's painted icon does not.
+		if type(texture) ~= "string" or texture:lower():find("interface\\icons\\", 1, true) then
+			icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+		end
+		icon:SetAlpha(0.7)
+		local paint = Outline(b, C.border)
+		b:SetScript("OnEnter", function()
+			paint(C.gold)
+			icon:SetAlpha(1)
+			GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
+			GameTooltip:AddLine(e.title or e.key)
+			GameTooltip:AddLine(Kit.L["Click to open its settings."], 1, 1, 1)
+			GameTooltip:Show()
+		end)
+		b:SetScript("OnLeave", function()
+			paint(C.border)
+			icon:SetAlpha(0.7)
+			GameTooltip:Hide()
+		end)
+		b:SetScript("OnClick", function()
+			GameTooltip:Hide()
+			self:SwitchTo(e)
+		end)
+		self.suiteButtons[i] = b
+	end
+	return FOOT_H
 end
 
 -- The footer: the window's own buttons, then Close on the right.
@@ -1311,7 +2173,7 @@ function Window:CreateFooter()
 	line:SetHeight(1)
 	line:SetPoint("TOPLEFT")
 	line:SetPoint("TOPRIGHT")
-	local last = FlatButton(footer, "Close", 110, function()
+	local last = FlatButton(footer, Kit.L["Close"], 110, function()
 		win:Hide()
 	end)
 	last:SetPoint("RIGHT", -PAD, 0)
@@ -1323,7 +2185,251 @@ function Window:CreateFooter()
 		win.footerButtons[i] = b
 		last = b
 	end
+	self:CreateReset(footer, last)
 	return footer
+end
+
+-- ------------------------------------------------------------ reset page
+--
+-- "Reset page" in the footer puts the settings shown on the open page back to their defaults.
+-- It needs no list of keys: every saved value that differs from its default is tried in turn,
+-- and it stays reset only when a control on this page then shows something else. Whatever the
+-- page does not show (lists, saved spots, other pages) is left alone. The same button then
+-- reads "Undo" until the page or the window goes away.
+
+-- A deep copy of a saved value.
+local function Copy(value)
+	if type(value) ~= "table" then
+		return value
+	end
+	local out = {}
+	for k, v in pairs(value) do
+		out[k] = Copy(v)
+	end
+	return out
+end
+
+-- True when two saved values are the same, tables compared by content.
+local function Same(a, b)
+	if type(a) ~= "table" or type(b) ~= "table" then
+		return a == b
+	end
+	for k, v in pairs(a) do
+		if not Same(v, b[k]) then
+			return false
+		end
+	end
+	for k in pairs(b) do
+		if a[k] == nil then
+			return false
+		end
+	end
+	return true
+end
+
+-- Collects into out every saved value in db that differs from defaults: { t = table, k = key,
+-- d = default }. Tables of named settings are walked; lists and empty tables count as one value.
+local function Differing(defaults, db, out, depth)
+	for k, d in pairs(defaults) do
+		local v = db[k]
+		if type(d) == "table" and next(d) ~= nil and d[1] == nil and depth < 4 then
+			if type(v) == "table" then
+				Differing(d, v, out, depth + 1)
+			else
+				out[#out + 1] = { t = db, k = k, d = d }
+			end
+		elseif not Same(v, d) then
+			out[#out + 1] = { t = db, k = k, d = d }
+		end
+	end
+end
+
+-- The saved table "Reset page" works on and its defaults, or nil when the page cannot be
+-- reset. A page def's reset = { db = fn, defaults = table } names both; reset = false turns it
+-- off. Otherwise a page with its own db needs its own defaults (the window's are for the
+-- window's db and would not fit), and any other page uses the window's.
+function Page:ResetScope()
+	local def, window = self.def, self.window
+	local db, defaults
+	if def.reset == false then
+		return nil
+	elseif type(def.reset) == "table" then
+		db, defaults = def.reset.db, def.reset.defaults
+	elseif def.db then
+		db, defaults = def.db, def.defaults
+	else
+		db, defaults = window.db, def.defaults or window.defaults
+	end
+	if type(defaults) == "function" then
+		defaults = defaults()
+	end
+	if type(db) == "function" then
+		db = db()
+	end
+	if type(db) ~= "table" or type(defaults) ~= "table" then
+		return nil
+	end
+	return db, defaults
+end
+
+-- True when this page can be reset: it has defaults and controls that show saved values.
+function Page:CanReset()
+	return #self.probes > 0 and self:ResetScope() ~= nil
+end
+
+-- What every control on the page shows now.
+function Page:Values()
+	local out = {}
+	for i, probe in ipairs(self.probes) do
+		local ok, value = pcall(probe)
+		if ok then
+			out[i] = Copy(value)
+		end
+	end
+	return out
+end
+
+-- Puts the settings this page shows back to their defaults. Returns the undo list:
+-- { { t = table, k = key, v = old value } }, empty when the page was at its defaults already.
+function Page:ResetToDefaults()
+	local undo = {}
+	local db, defaults = self:ResetScope()
+	if not db then
+		return undo
+	end
+	local tries = {}
+	Differing(defaults, db, tries, 0)
+	-- An on/off setting with no default listed is on until it is saved as off.
+	if db == self.db() then
+		for key in pairs(self.toggleKeys) do
+			if defaults[key] == nil and rawget(db, key) == false then
+				tries[#tries + 1] = { t = db, k = key }
+			end
+		end
+	end
+	local count = #self.probes
+	local before = self:Values()
+	-- Twice: a setting can be hidden behind another one until that one is back.
+	for _ = 1, 2 do
+		for _, try in ipairs(tries) do
+			if not try.done then
+				local old = rawget(try.t, try.k)
+				try.t[try.k] = Copy(try.d)
+				local after = self:Values()
+				local changed = false
+				for i = 1, count do
+					if not Same(before[i], after[i]) then
+						changed = true
+						break
+					end
+				end
+				if changed then
+					try.done = true
+					undo[#undo + 1] = { t = try.t, k = try.k, v = old }
+					before = after
+				else
+					try.t[try.k] = old
+				end
+			end
+		end
+	end
+	return undo
+end
+
+-- The footer's "Reset page" button and the quiet line beside it. before is the footer button
+-- the line must stop short of.
+function Window:CreateReset(footer, before)
+	local C = theme
+	local b = FlatButton(footer, Kit.L["Reset page"], 110, function()
+		self:ResetPage()
+	end)
+	b:SetPoint("LEFT", PAD, 0)
+	b.label:SetTextColor(C.dim[1], C.dim[2], C.dim[3])
+	b:HookScript("OnEnter", function()
+		b.label:SetTextColor(C.text[1], C.text[2], C.text[3])
+		GameTooltip:SetOwner(b, "ANCHOR_TOP")
+		if self.undo then
+			GameTooltip:AddLine(Kit.L["Undo"])
+			GameTooltip:AddLine(Kit.L["Brings back the settings you just reset."], 1, 1, 1, true)
+		else
+			GameTooltip:AddLine(Kit.L["Reset page"])
+			GameTooltip:AddLine(Kit.L["Puts every setting on this page back to its default. Lists and positions stay."],
+				1, 1, 1, true)
+		end
+		GameTooltip:Show()
+	end)
+	b:HookScript("OnLeave", function()
+		if not self.undo then
+			b.label:SetTextColor(C.dim[1], C.dim[2], C.dim[3])
+		end
+		GameTooltip:Hide()
+	end)
+	local said = Text(footer, F.note, C.dim)
+	said:SetPoint("LEFT", b, "RIGHT", 10, 0)
+	said:SetPoint("RIGHT", before, "LEFT", -10, 0)
+	said:SetWordWrap(false)
+	self.resetButton, self.resetSaid = b, said
+end
+
+-- Shows "Reset page" or "Undo", or neither on a page with nothing to reset. forget drops a
+-- pending undo and the line beside the button (the page or the window went away).
+function Window:PaintReset(forget)
+	local b = self.resetButton
+	if not b then
+		return
+	end
+	local C = theme
+	if forget then
+		self.undo = nil
+		self.resetSaid:SetText("")
+	end
+	local page = self.current and self.pages[self.current]
+	b:SetShown(not self.searching and page ~= nil and page:CanReset())
+	b.label:SetText(self.undo and Kit.L["Undo"] or Kit.L["Reset page"])
+	local color = self.undo and C.gold or C.dim
+	b.label:SetTextColor(color[1], color[2], color[3])
+end
+
+-- Tells the addon that saved settings changed under it, then shows them.
+function Window:AfterReset(page)
+	local changed = page.def.onReset or self.onReset
+	if changed then
+		local ok, err = pcall(changed, page.def.key)
+		if not ok and self.onError then
+			self.onError("settings reset " .. tostring(page.def.key) .. ": " .. tostring(err))
+		end
+	end
+	self:Refresh()
+end
+
+-- The footer button was clicked: reset the open page, or undo the reset just made.
+function Window:ResetPage()
+	local page = self.current and self.pages[self.current]
+	if not page or self.searching then
+		return
+	end
+	Sound("on")
+	if self.undo then
+		for i = #self.undo, 1, -1 do
+			local u = self.undo[i]
+			u.t[u.k] = u.v
+		end
+		self.undo = nil
+		self.resetSaid:SetText(Kit.L["Your settings are back."])
+	else
+		local undo = page:ResetToDefaults()
+		if #undo == 0 then
+			self.resetSaid:SetText(Kit.L["This page is already at its defaults."])
+			self:PaintReset()
+			return
+		end
+		self.undo = undo
+		self.resetSaid:SetText(#undo == 1 and Kit.L["1 setting is back to its default."]
+			or Kit.L["%d settings are back to their defaults."]:format(#undo))
+	end
+	FadeIn(self.resetSaid, 0.3, 0)
+	self:AfterReset(page)
+	self:PaintReset()
 end
 
 -- The resize grip, bottom right: three short diagonal lines. Remembers the size.
@@ -1360,6 +2466,7 @@ function Window:CreateGrip(footer)
 		win:StopMovingOrSizing()
 		self.db().settingsSize = { math.floor((win:GetWidth() or W) + 0.5), math.floor((win:GetHeight() or H) + 0.5) }
 		Kit.SavePoint(self.db(), win, "settingsPoint")
+		self:LayoutNav() -- a taller window may no longer need the section list
 	end)
 end
 
@@ -1414,8 +2521,14 @@ function Window:Create()
 		end
 	end)
 	win:SetScript("OnHide", function()
+		-- A search does not outlive the window; its page already heard that it went away.
+		local searching = self.searching
+		if searching then
+			self:EndSearch(true)
+		end
+		self:PaintReset(true) -- an undo does not outlive the window
 		local page = self.current and self.pages[self.current]
-		if page and page.def.hidden then
+		if page and page.def.hidden and not searching then
 			page.def.hidden(page)
 		end
 		if self.onHide then
@@ -1429,6 +2542,9 @@ end
 function Window:Open(key)
 	if not self.frame then
 		self:Create()
+	end
+	if not self.frame:IsShown() then
+		FadeIn(self.frame, 0.12, 0.2)
 	end
 	self.frame:Show()
 	self:Select(key or self.current or self.db().settingsPage)
@@ -1458,7 +2574,13 @@ end
 -- Reloads the page showing (after a slash command or another window changes a setting).
 function Window:Refresh()
 	local page = self.current and self.pages[self.current]
-	if page and self:IsShown() then
+	if self.searching then
+		-- The results stay; only the power buttons follow.
+		for def, b in pairs(self.powerButtons) do
+			b.Paint()
+			b.heading:SetAlpha(def.power.get() and 1 or 0.45)
+		end
+	elseif page and self:IsShown() then
 		page:Refresh()
 		self:PaintPower()
 	end
@@ -1476,6 +2598,11 @@ function Kit.NewSettings(opts)
 		onError = opts.onError,
 		onShow = opts.onShow,
 		onHide = opts.onHide,
+		defaults = opts.defaults,
+		onReset = opts.onReset,
+		version = type(opts.version) == "string" and opts.version ~= "" and opts.version or nil,
+		suite = opts.suite,
+		noSearch = opts.search == false,
 		-- The window's own palette: its colors over the kit's, or the kit's.
 		colors = type(opts.colors) == "table" and setmetatable(opts.colors, { __index = BASE }) or BASE,
 		pages = {},
@@ -1485,13 +2612,14 @@ function Kit.NewSettings(opts)
 end
 
 -- Building, showing and refreshing run with the window's own palette as the theme.
-for _, name in ipairs({ "Create", "Select", "Refresh" }) do
+for _, name in ipairs({ "Create", "Select", "Refresh", "Search", "EndSearch", "Jump", "LayoutNav",
+	"PaintOutline", "PaintReset", "ResetPage" }) do
 	local raw = Window[name]
 	Window[name] = function(self, ...)
 		Themed(self, raw, self, ...)
 	end
 end
-for _, name in ipairs({ "Layout", "Refresh" }) do
+for _, name in ipairs({ "Layout", "Refresh", "ScrollTo", "Scrolled" }) do
 	local raw = Page[name]
 	Page[name] = function(self, ...)
 		Themed(self.window, raw, self, ...)
