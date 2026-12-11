@@ -399,4 +399,8 @@ ns.AddLocale("esES", {
 	["BagsNasty can't place it. It never reads Trash."] = "BagsNasty no sabe ubicarlo. Nunca dice Tirar.",
 	["Turn-ins"] = "Entregas",
 	["Who takes an item, and how to get there."] = "Quién acepta un objeto y cómo llegar.",
+	["Preview"] = "Vista previa",
+	["Another item"] = "Otro objeto",
+	["Tooltip lines are off."] = "Las líneas en la descripción están desactivadas.",
+	["Nothing in your bags has a verdict yet."] = "Nada en tus bolsas tiene veredicto todavía.",
 })

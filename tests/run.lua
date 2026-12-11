@@ -1553,7 +1553,9 @@ test("a repeatable quest for the other faction is not yours", function()
 end)
 
 test("the settings window: every page builds, and the minimap, compartment and AddOns page open it", function()
-	local ns = Mock.Login(QuestWorld())
+	local world = QuestWorld()
+	Mock.Put(world, 0, 1, 5001, 1, { name = "Old Token", quality = 1, classID = 12, sellPrice = 0 })
+	local ns = Mock.Login(world)
 	eq(ns.lastError, nil, "options and minimap built without errors")
 	eq(#Mock.settings.categories, 1, "one entry under AddOns")
 	eq(Mock.settings.subcategories, nil, "no Pack Yer Bags subpage any more")
@@ -1582,9 +1584,14 @@ test("the settings window: every page builds, and the minimap, compartment and A
 	has(status[#status], "Version", "version last")
 	-- A setting that depends on another greys out with it.
 	ns.Settings.Open("display")
-	local tooltips, hide = ns.Settings.pages.display.items[2], ns.Settings.pages.display.items[3]
+	local tooltips, hide = ns.Settings.pages.display.items[3], ns.Settings.pages.display.items[4]
+	-- The preview strip shows an item from the bags as its tooltip and bag slot show it.
+	local preview = ns.Settings.preview
+	ok(preview.frame and preview.name.text ~= "", "the preview names an item")
+	has(preview.lines[1].text, "|T", "its verdict line, icon first")
 	tooltips.check.scripts.OnClick(tooltips.check)
 	eq(ns.db.tooltips, false, "tooltips off")
+	eq(preview.lines[1].text, "Tooltip lines are off.", "the preview follows the switch")
 	eq(hide.check.enabled, false, "Questie line setting greyed out")
 	ns.Settings.frame:Hide()
 	local button = _G.BagsNastyMinimapButton
