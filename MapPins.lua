@@ -36,7 +36,7 @@ function MapPins.List()
 			end
 			local facts = e.group.item
 			pin.items[#pin.items + 1] = ns.String(type(facts) == "table" and facts.name) or e.group.link
-				or ("item " .. tostring(e.group.itemID))
+				or ns.L["item %d"]:format(e.group.itemID)
 		end
 	end
 	return out
@@ -95,7 +95,7 @@ local function Frame(i, canvas)
 		GameTooltip:AddLine(ns.EscapeText(pin.name), 1, 0.9, 0.2)
 		GameTooltip:AddLine(("%s %.1f, %.1f"):format(pin.zone or "", pin.x, pin.y), 0.7, 0.7, 0.7)
 		for _, item in ipairs(pin.items) do
-			GameTooltip:AddLine("Turn in: " .. item, 1, 1, 1)
+			GameTooltip:AddLine(ns.L["Turn in: %s"]:format(item), 1, 1, 1)
 		end
 		GameTooltip:Show()
 	end)

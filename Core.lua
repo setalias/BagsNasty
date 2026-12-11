@@ -6,6 +6,9 @@ local Kit = LibStub("ForeverKit-1")
 
 ns.ADDON = ADDON
 ns.TITLE = "BagsNasty"
+-- Translations: L["English text"] gives the client's language (Locales/*.lua fill it), or the
+-- English text itself.
+ns.L, ns.AddLocale = Kit.NewLocale()
 ns.DB_VERSION = 1
 
 -- -------------------------------------------------------------------- helpers
@@ -34,7 +37,7 @@ end
 
 -- A group's item name, or "item 12345" while the client has not loaded it.
 function ns.GroupName(group)
-	return (group.item and group.item.name) or ("item " .. group.itemID)
+	return (group.item and group.item.name) or ns.L["item %d"]:format(group.itemID)
 end
 
 
