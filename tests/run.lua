@@ -736,6 +736,7 @@ end)
 
 test("an item in the bank for an active quest: keep it and take it out", function()
 	local state = QuestWorld()
+	state.faction = "Alliance" -- the test world's turn-in NPC is Alliance
 	state.bags[6] = { size = 28, family = 0, slots = {} }
 	state.purchasedTabs = { 6 }
 	Mock.Put(state, 6, 1, 17760, 1, SEED)
@@ -751,13 +752,37 @@ test("an item in the bank for an active quest: keep it and take it out", functio
 	ok(v.takeFromBank, "take it from the bank")
 	local info = ns.Assess.Explain(v)
 	has(info.why, "Seed of Life")
-	has(table.concat(info.lines, "\n"), "In bank")
+	-- Taking it out finishes the quest, so it is marked like any item ready to hand in.
+	ok(v.readyTurnin and v.readyTurnin.fromBank, "ready once it is out of the bank")
+	eq(info.label, "Turn in")
+	has(info.why, "Take it out of your bank")
+	eq((ns.Overlay.TextureFor(17760)), ns.Overlay.TEXTURES.HERE)
 	-- Seen later from the saved copy: still keep, still in the bank.
 	Mock.Fire("BANKFRAME_CLOSED")
 	ns.ScanNow("test")
 	eq(ns.snapshot.bank.status, "saved")
 	eq(Verdict(ns, 17760).action, "KEEP")
 	ok(Verdict(ns, 17760).takeFromBank)
+end)
+
+test("a banked item gets no turn-in mark while the quest still needs something else", function()
+	local state = QuestWorld()
+	state.faction = "Alliance" -- the test world's turn-in NPC is Alliance
+	state.bags[6] = { size = 28, family = 0, slots = {} }
+	state.purchasedTabs = { 6 }
+	Mock.Put(state, 6, 1, 17760, 1, SEED)
+	state.quests = { { questID = 7066, title = "Seed of Life", level = 52, objectives = {
+		{ text = "Seed of Life: 0/1", type = "item", finished = false },
+		{ text = "Ancient Petal: 0/1", type = "item", finished = false },
+	} } }
+	local ns = Mock.Login(state)
+	Mock.Fire("BANKFRAME_OPENED")
+	Mock.RunTimers()
+	local v = Verdict(ns, 17760)
+	eq(v.readyTurnin, nil)
+	eq(ns.Assess.Explain(v).label, "Keep")
+	has(table.concat(ns.Assess.Explain(v).lines, "\n"), "In bank")
+	eq((ns.Overlay.TextureFor(17760)), nil)
 end)
 
 test("an outleveled library book reads review and says who takes it, with the reward", function()

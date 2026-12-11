@@ -579,7 +579,8 @@ function Assess.Explain(result, snapshot, plain)
 			lines[#lines + 1] = text
 		end
 	end
-	if result.takeFromBank then
+	local banked = result.readyTurnin and result.readyTurnin.fromBank
+	if result.takeFromBank and not banked then
 		Line("In bank")
 	end
 	local why = Assess.Sentence(result.decidedBy or result.reasons[1], result, w)
@@ -601,7 +602,8 @@ function Assess.Explain(result, snapshot, plain)
 	local label = Assess.LABELS[result.action] or result.action
 	if ready then
 		label = Assess.TURNIN_LABEL
-		why = why:gsub("^A quest in your log asks for it", "Quest ready")
+		why = why:gsub("^A quest in your log asks for it",
+			banked and "Take it out of your bank and the quest is ready" or "Quest ready")
 	end
 	return {
 		action = result.action,
