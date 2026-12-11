@@ -1,6 +1,6 @@
 -- Options: the minimap button, the AddOn Compartment entry and a small page under Options >
 -- AddOns. All three open BagsNasty's own settings window (Settings.lua). Also the status lines
--- shown on its Overview page.
+-- shown on its Help page.
 
 local _, ns = ...
 local Kit = LibStub("ForeverKit-1")

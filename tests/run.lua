@@ -1563,13 +1563,13 @@ test("the settings window: every page builds, and the minimap, compartment and A
 	eq(category.name, "BagsNasty")
 	ns.Options.openButton.scripts.OnClick(ns.Options.openButton)
 	ok(ns.Settings.IsShown(), "Open settings opens the window")
-	eq(ns.db.settingsPage, "overview", "first page")
+	eq(ns.db.settingsPage, "display", "first page")
 	local found = false
 	for _, name in ipairs(UISpecialFrames) do
 		found = found or name == "BagsNastySettings"
 	end
 	ok(found, "Escape closes it")
-	for _, key in ipairs({ "overview", "display", "turnins", "verdicts", "keep", "help", "swap", "offer",
+	for _, key in ipairs({ "display", "turnins", "verdicts", "keep", "help", "swap", "offer",
 		"never" }) do
 		ns.Settings.Open(key)
 		eq(ns.lastError, nil, key .. " builds without errors")
@@ -1584,7 +1584,7 @@ test("the settings window: every page builds, and the minimap, compartment and A
 	has(status[#status], "Version", "version last")
 	-- A setting that depends on another greys out with it.
 	ns.Settings.Open("display")
-	local tooltips, hide = ns.Settings.pages.display.items[3], ns.Settings.pages.display.items[4]
+	local tooltips, hide = ns.Settings.pages.display.items[4], ns.Settings.pages.display.items[5]
 	-- The preview strip shows an item from the bags as its tooltip and bag slot show it.
 	local preview = ns.Settings.preview
 	ok(preview.frame and preview.name.text ~= "", "the preview names an item")
@@ -1679,7 +1679,7 @@ end)
 
 test("settings search looks through BagsNasty's and PackYerBags' pages; the menu shows the version", function()
 	local ns = Mock.Login(QuestWorld())
-	ns.Settings.Open("overview")
+	ns.Settings.Open("display")
 	local S = ns.Settings.Window()
 	local box = S.searchBox
 	box:SetText("waypoint key")
@@ -3275,7 +3275,7 @@ test("PackYerBags bundled stays asleep when the PackYerBags addon is installed",
 	eq(BagsNastyDB.pyb, nil, "no settings of its own")
 	SlashCmdList.BAGSNASTY("pack off")
 	ok(chatHas("isn't running"), "/bn pack says so (the standalone addon is not loaded in tests)")
-	ns.Settings.Open("overview")
+	ns.Settings.Open("display")
 	eq(ns.Settings.pages.swap, nil, "no PackYerBags pages without a running copy")
 end)
 
@@ -3341,8 +3341,8 @@ test("Settings: PackYerBags pages under a PackYerBags heading with a power butto
 	has(ns.Settings.frame.subtitle.text, "PackYerBags is off")
 	Mock.Fire("UI_ERROR_MESSAGE", 3, ERR_INV_FULL)
 	ok(not ns.PYB.IsShown(), "no swap window while off")
-	ns.Settings.Open("overview")
-	eq(S.pages.overview.blocker.shown, false, "BagsNasty's pages are untouched")
+	ns.Settings.Open("display")
+	eq(S.pages.display.blocker.shown, false, "BagsNasty's pages are untouched")
 	SlashCmdList.BAGSNASTY("pack on")
 	eq(ns.PYB.db.enabled, true, "/bn pack on")
 	ok(chatHas("PackYerBags is on"), "answers")

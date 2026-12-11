@@ -103,23 +103,6 @@ end
 -- ----------------------------------------------------------------- page content
 
 
--- Overview: the main windows and what BagsNasty can see.
-local function BuildOverview(page)
-	page:Buttons({
-		{ L["Open verdict list"], 150, function()
-			ns.Verdicts.Show()
-		end },
-		{ L["Welcome tour"], 120, function()
-			ns.Welcome.Show()
-		end },
-	})
-	page:Section(L["Status"])
-	local status = page:Text("", 12, C.text)
-	status.refresh = function()
-		status.fs:SetText(table.concat(ns.Options.StatusLines(), "\n"))
-	end
-end
-
 -- The preview strip pinned to the top of the Display page: one item from your bags as BagsNasty
 -- shows it, with its bag slot mark on the icon and its tooltip lines beside it. It is drawn by
 -- the same code as the real marks and tooltips, so every switch on the page shows here at once.
@@ -236,6 +219,14 @@ local function BuildDisplay(page)
 	page:Add({ refresh = PaintPreview, place = function(y)
 		return y
 	end })
+	page:Buttons({
+		{ L["Open verdict list"], 150, function()
+			ns.Verdicts.Show()
+		end },
+		{ L["Welcome tour"], 120, function()
+			ns.Welcome.Show()
+		end },
+	})
 	page:Section(L["Tooltips"])
 	page:Toggle("tooltips", L["Verdicts on item tooltips"], L["Verdict, reason, quest and where to turn it in."])
 	page:Toggle("hideQuestieItems", L["Hide Questie's quest lines on item tooltips"],
@@ -368,6 +359,11 @@ local function BuildHelp(page)
 		end },
 	})
 	page:Text(L["Export: every verdict, then your bags, bank and quests, as text you can copy. Completed quests: every quest you turned in, by zone."]) -- luacheck: no max line length
+	page:Section(L["Status"])
+	local status = page:Text("", 12, C.text)
+	status.refresh = function()
+		status.fs:SetText(table.concat(ns.Options.StatusLines(), "\n"))
+	end
 	page:Section(L["Commands"])
 	page:Table({
 		{ "/bn", L["Summary of your bags, quest log and verdicts"] },
@@ -395,10 +391,8 @@ end
 -- The BagsNasty pages, top to bottom.
 local PAGES = {
 	{ group = "BagsNasty" },
-	{ key = "overview", label = L["Overview"], subtitle = L["Which quest items to keep, which to dump."],
-		build = BuildOverview },
 	{ key = "display", label = L["Display"], subtitle = L["Tooltips, bag marks, the verdict list and the minimap button."],
-		build = BuildDisplay, pinned = { height = PREVIEW_H, build = BuildPreview } },
+		build = BuildDisplay, pinned = { height = PREVIEW_H, build = BuildPreview }, aliases = { "overview" } },
 	{ key = "turnins", label = L["Turn-ins"], subtitle = L["Who takes an item, and how to get there."],
 		build = BuildTurnins, aliases = { "waypoint" } },
 	{ key = "verdicts", label = L["Verdicts"], subtitle = L["How items are judged."], build = BuildVerdicts },
@@ -462,7 +456,7 @@ end
 -- Opens the window on page key (or the last page shown).
 function Settings.Open(key)
 	local w = Window()
-	w:Open(key or ns.db.settingsPage or "overview")
+	w:Open(key or ns.db.settingsPage or "display")
 	Settings.frame = w.frame -- for tests
 end
 
