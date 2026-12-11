@@ -765,6 +765,18 @@ test("an item in the bank for an active quest: keep it and take it out", functio
 	ok(Verdict(ns, 17760).takeFromBank)
 end)
 
+test("Luffa is kept, with one line saying why", function()
+	local state = QuestWorld()
+	Mock.Put(state, 0, 1, 19141, 1, { name = "Luffa", quality = 2, sellPrice = 6146, classID = 4, subclassID = 0,
+		maxStack = 1, equipLoc = "INVTYPE_TRINKET", reqLevel = 47 }, { bound = true })
+	local ns = Mock.Login(state)
+	local v = Verdict(ns, 19141)
+	eq(v.action, "KEEP")
+	local info = ns.Assess.Explain(v)
+	eq(info.why, "Removes bleeds. Worth holding on to.")
+	eq(#info.lines, 0)
+end)
+
 test("a banked item is ready when the log lists nothing else open, in either objective wording", function()
 	for _, objectives in ipairs({ {}, { { text = "0/1 Seed of Life", type = "item", finished = false } } }) do
 		local state = QuestWorld()
