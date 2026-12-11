@@ -1593,6 +1593,27 @@ test("the settings window: every page builds, and the minimap, compartment and A
 	eq(ns.db.tooltips, false, "tooltips off")
 	eq(preview.lines[1].text, "Tooltip lines are off.", "the preview follows the switch")
 	eq(hide.check.enabled, false, "Questie line setting greyed out")
+	-- Reset page: the display page's settings go back, other pages' stay; Undo returns them.
+	ns.db.minimapHide, ns.db.wayKey, ns.db.mapPins = true, "ALT-W", false
+	local win = ns.Settings.Window()
+	local reset = win.resetButton
+	reset.scripts.OnClick(reset)
+	eq(ns.db.tooltips, true, "tooltips back on")
+	eq(ns.db.minimapHide, false, "minimap button back")
+	eq(ns.db.wayKey, "ALT-W", "the Turn-ins page is untouched")
+	eq(ns.db.mapPins, false)
+	eq(preview.lines[1].text ~= "Tooltip lines are off.", true, "the preview follows the reset")
+	reset.scripts.OnClick(reset)
+	eq(ns.db.tooltips, false, "undo")
+	eq(ns.db.minimapHide, true)
+	ns.Settings.Open("turnins")
+	reset.scripts.OnClick(reset)
+	eq(ns.db.wayKey, "ALT-BUTTON2", "the key picker resets too")
+	eq(ns.db.mapPins, true)
+	eq(win.resetSaid.text, "2 settings are back to their defaults.")
+	ns.db.minimapHide, ns.db.tooltips = false, false
+	ns.Options.UpdateMinimap()
+	ns.Settings.Open("display")
 	ns.Settings.frame:Hide()
 	local button = _G.BagsNastyMinimapButton
 	eq(button.shown, true, "minimap button shown by default")
