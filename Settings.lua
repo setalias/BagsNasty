@@ -11,6 +11,7 @@
 
 local _, ns = ...
 local Kit = LibStub("ForeverKit-1")
+local L = ns.L
 
 local Settings = {}
 ns.Settings = Settings
@@ -29,9 +30,9 @@ local function KeyPickerControl(parent)
 	local capturing, modifier = false, nil
 	b.Refresh = function()
 		if capturing then
-			b.label:SetText(modifier and (WP.Label(modifier) .. " + ...") or "Press a key...")
+			b.label:SetText(modifier and (WP.Label(modifier) .. " + ...") or L["Press a key..."])
 		else
-			b.label:SetText(ns.db.wayKey and WP.Label(ns.db.wayKey) or "Off")
+			b.label:SetText(ns.db.wayKey and WP.Label(ns.db.wayKey) or L["Off"])
 		end
 	end
 	local function Stop()
@@ -59,7 +60,7 @@ local function KeyPickerControl(parent)
 			return
 		end
 		if ns.InCombat() then
-			b.label:SetText("After combat")
+			b.label:SetText(L["After combat"])
 			return
 		end
 		capturing, modifier = true, nil
@@ -102,14 +103,14 @@ end
 -- Overview: the main windows and what BagsNasty can see.
 local function BuildOverview(page)
 	page:Buttons({
-		{ "Open verdict list", 150, function()
+		{ L["Open verdict list"], 150, function()
 			ns.Verdicts.Show()
 		end },
-		{ "Welcome tour", 120, function()
+		{ L["Welcome tour"], 120, function()
 			ns.Welcome.Show()
 		end },
 	})
-	page:Section("Status")
+	page:Section(L["Status"])
 	local status = page:Text("", 12, C.text)
 	status.refresh = function()
 		status.fs:SetText(table.concat(ns.Options.StatusLines(), "\n"))
@@ -122,28 +123,28 @@ local function BuildDisplay(page)
 	local function Repaint()
 		ns.Overlay.Refresh()
 	end
-	page:Section("Tooltips")
-	page:Toggle("tooltips", "Verdicts on item tooltips", "Verdict, reason, quest and where to turn it in.")
-	page:Toggle("hideQuestieItems", "Hide Questie's quest lines on item tooltips",
-		"They repeat BagsNasty's lines. NPC tooltips are untouched.", nil, function()
+	page:Section(L["Tooltips"])
+	page:Toggle("tooltips", L["Verdicts on item tooltips"], L["Verdict, reason, quest and where to turn it in."])
+	page:Toggle("hideQuestieItems", L["Hide Questie's quest lines on item tooltips"],
+		L["They repeat BagsNasty's lines. NPC tooltips are untouched."], nil, function()
 			return ns.db.tooltips ~= false
 		end)
-	page:Section("Bags")
-	page:Toggle("bagIcons", "Mark Sell and Trash on bag slots",
-		"A coin or a red X on the bag slot.", Repaint)
-	page:Toggle("zoneIcons", "Mark items you can turn in now",
-		"A yellow ? when the NPC who takes it is in this zone, a grey ? when elsewhere.", Repaint)
-	page:Section("World map")
-	page:Toggle("mapPins", "Mark turn-ins on the world map",
-		"A ? where an NPC takes something you carry now. Click it for a waypoint. Off while Questie is loaded.",
+	page:Section(L["Bags"])
+	page:Toggle("bagIcons", L["Mark Sell and Trash on bag slots"],
+		L["A coin or a red X on the bag slot."], Repaint)
+	page:Toggle("zoneIcons", L["Mark items you can turn in now"],
+		L["A yellow ? when the NPC who takes it is in this zone, a grey ? when elsewhere."], Repaint)
+	page:Section(L["World map"])
+	page:Toggle("mapPins", L["Mark turn-ins on the world map"],
+		L["A ? where an NPC takes something you carry now. Click it for a waypoint. Off while Questie is loaded."],
 		function()
 			ns.MapPins.Refresh()
 		end)
-	page:Section("Verdict list")
-	page:Toggle("openAtVendor", "Open the verdict list at vendors",
-		"Only when there's something to sell. Right-click a row to sell it.")
-	page:Section("Minimap")
-	page:Check("Minimap button", "Left-click: verdict list. Right-click: settings. Drag to move.",
+	page:Section(L["Verdict list"])
+	page:Toggle("openAtVendor", L["Open the verdict list at vendors"],
+		L["Only when there's something to sell. Right-click a row to sell it."])
+	page:Section(L["Minimap"])
+	page:Check(L["Minimap button"], L["Left-click: verdict list. Right-click: settings. Drag to move."],
 		function()
 			return not ns.db.minimapHide
 		end,
@@ -151,7 +152,7 @@ local function BuildDisplay(page)
 			ns.db.minimapHide = not v
 			ns.Options.UpdateMinimap()
 		end)
-	page:Check("Swap the minimap button's clicks", "Left-click: settings. Right-click: verdict list.",
+	page:Check(L["Swap the minimap button's clicks"], L["Left-click: settings. Right-click: verdict list."],
 		function()
 			return ns.db.minimapSwap == true
 		end,
@@ -162,8 +163,8 @@ end
 
 -- Verdicts: low level quests, auction prices, spec names.
 local function BuildVerdicts(page)
-	page:Section("Verdicts")
-	page:Check("Low level quests read Maybe", "Grey quests you have not started. Off: they stay Keep.",
+	page:Section(L["Verdicts"])
+	page:Check(L["Low level quests read Maybe"], L["Grey quests you have not started. Off: they stay Keep."],
 		function()
 			return (tonumber(ns.db.outleveledThreshold) or 0) > 0
 		end,
@@ -180,15 +181,15 @@ local function BuildVerdicts(page)
 			end
 			ns.RequestScan("options")
 		end)
-	page:Toggle("auction", "Suggest Sell on auction",
-		"When Auctionator's recent prices pay clearly more than a vendor.",
+	page:Toggle("auction", L["Suggest Sell on auction"],
+		L["When Auctionator's recent prices pay clearly more than a vendor."],
 		function()
 			ns.RequestScan("options")
 		end)
-	page:Section("Spec names")
-	page:Text("Forever doesn't tell addons what your spec slots are. Name them here. Enter saves.")
+	page:Section(L["Spec names"])
+	page:Text(L["Forever doesn't tell addons what your spec slots are. Name them here. Enter saves."])
 	for slot = 1, 2 do
-		page:Edit(("Spec %d"):format(slot), nil,
+		page:Edit((L["Spec %d"]):format(slot), nil,
 			function()
 				return ns.SpecName(slot, ns.snapshot) or ""
 			end,
@@ -207,13 +208,13 @@ local function BuildKeep(page)
 			return Kit.ItemName(id, m.name)
 		end,
 		note = function(m)
-			return m.was and ("BagsNasty said " .. (ns.Assess.LABELS[m.was] or m.was)) or nil
+			return m.was and L["BagsNasty said %s"]:format(ns.Assess.LABELS[m.was] or m.was) or nil
 		end,
 		summary = function(n)
 			return n == 0
-				and "Nothing marked. Right-click an item in the verdict list, or hover it and type /bn keep."
-				or ("%d %s always kept. Remove one to let BagsNasty judge it again."):format(n,
-					n == 1 and "item" or "items")
+				and L["Nothing marked. Right-click an item in the verdict list, or hover it and type /bn keep."]
+				or (n == 1 and L["%d item always kept. Remove it to let BagsNasty judge it again."]
+					or L["%d items always kept. Remove one to let BagsNasty judge it again."]):format(n)
 		end,
 		changed = ns.Options.AfterUnmark,
 	})
@@ -221,55 +222,55 @@ end
 
 -- Waypoint: the waypoint key.
 local function BuildWaypoint(page)
-	page:Section("Waypoint")
-	page:Row("Waypoint key", "Hover a quest item and press it to mark who takes it. Click to change, "
-		.. "right-click to turn off.", KeyPickerControl)
-	page:Text("Works only while an item tooltip shows, so even W is safe. Uses TomTom if you have it. "
-		.. "Alt is the safest modifier for clicks.")
+	page:Section(L["Waypoint"])
+	page:Row(L["Waypoint key"],
+		L["Hover a quest item and press it to mark who takes it. Click to change, right-click to turn off."],
+		KeyPickerControl)
+	page:Text(
+		L["Works only while an item tooltip shows, so even W is safe. Uses TomTom if you have it. Alt is the safest modifier for clicks."]) -- luacheck: no max line length
 end
 
 -- Help: the tools for when something looks wrong, then every slash command for reference.
 local function BuildHelp(page)
-	page:Section("Tools")
+	page:Section(L["Tools"])
 	page:Buttons({
-		{ "Export as text", 130, function()
+		{ L["Export as text"], 130, function()
 			ns.Commands.Export()
 		end },
-		{ "Log", 80, function()
+		{ L["Log"], 80, function()
 			ns.Commands.Log()
 		end },
 	})
 	page:Buttons({
-		{ "Completed quests", 140, function()
+		{ L["Completed quests"], 140, function()
 			ns.Commands.Quests()
 		end },
-		{ "Rescan bags", 120, function()
+		{ L["Rescan bags"], 120, function()
 			ns.ScanNow("options")
 			page:Refresh()
 		end },
 	})
-	page:Text("Export: every verdict, then your bags, bank and quests, as text you can copy. "
-		.. "Completed quests: every quest you turned in, by zone.")
-	page:Section("Commands")
+	page:Text(L["Export: every verdict, then your bags, bank and quests, as text you can copy. Completed quests: every quest you turned in, by zone."]) -- luacheck: no max line length
+	page:Section(L["Commands"])
 	page:Table({
-		{ "/bn", "Summary of your bags, quest log and verdicts" },
-		{ "/bn list", "The verdict list" },
-		{ "/bn options", "This window" },
+		{ "/bn", L["Summary of your bags, quest log and verdicts"] },
+		{ "/bn list", L["The verdict list"] },
+		{ "/bn options", L["This window"] },
 		false,
-		{ "/bn way", "Waypoint for the last item you hovered (for macros)" },
-		{ "/bn keep", "Always keep the last item you hovered (again to undo)" },
+		{ "/bn way", L["Waypoint for the last item you hovered (for macros)"] },
+		{ "/bn keep", L["Always keep the last item you hovered (again to undo)"] },
 		false,
-		{ "/bn pack on|off", "PackYerBags on or off" },
-		{ "/bn tooltip on|off", "Verdict lines on item tooltips" },
-		{ "/bn minimap", "Show or hide the minimap button" },
-		{ "/bn spec 1 resto", "Name a spec slot" },
+		{ "/bn pack on|off", L["PackYerBags on or off"] },
+		{ "/bn tooltip on|off", L["Verdict lines on item tooltips"] },
+		{ "/bn minimap", L["Show or hide the minimap button"] },
+		{ "/bn spec 1 resto", L["Name a spec slot"] },
 		false,
-		{ "/bn export", "Every verdict, then your bags, bank and quests, as text" },
-		{ "/bn quests", "Every quest you have completed, by zone" },
-		{ "/bn log", "Swaps, sales and errors" },
-		{ "/bn welcome", "The welcome tour again" },
-		{ "/bn notes", "The latest patch notes" },
-		{ "/bn help", "All commands in chat" },
+		{ "/bn export", L["Every verdict, then your bags, bank and quests, as text"] },
+		{ "/bn quests", L["Every quest you have completed, by zone"] },
+		{ "/bn log", L["Swaps, sales and errors"] },
+		{ "/bn welcome", L["The welcome tour again"] },
+		{ "/bn notes", L["The latest patch notes"] },
+		{ "/bn help", L["All commands in chat"] },
 	})
 end
 
@@ -277,16 +278,16 @@ end
 -- The BagsNasty pages, top to bottom.
 local PAGES = {
 	{ group = "BagsNasty" },
-	{ key = "overview", label = "Overview", subtitle = "Which quest items to keep, which to dump.",
+	{ key = "overview", label = L["Overview"], subtitle = L["Which quest items to keep, which to dump."],
 		build = BuildOverview },
-	{ key = "display", label = "Display", subtitle = "Tooltips, bag marks, the verdict list and the minimap button.",
+	{ key = "display", label = L["Display"], subtitle = L["Tooltips, bag marks, the verdict list and the minimap button."],
 		build = BuildDisplay },
-	{ key = "verdicts", label = "Verdicts", subtitle = "How items are judged.", build = BuildVerdicts },
-	{ key = "keep", label = "Always keep", subtitle = "Items BagsNasty never tells you to dump.",
+	{ key = "verdicts", label = L["Verdicts"], subtitle = L["How items are judged."], build = BuildVerdicts },
+	{ key = "keep", label = L["Always keep"], subtitle = L["Items BagsNasty never tells you to dump."],
 		build = BuildKeep },
-	{ key = "waypoint", label = "Waypoint", subtitle = "A key that points you to who takes an item.",
+	{ key = "waypoint", label = L["Waypoint"], subtitle = L["A key that points you to who takes an item."],
 		build = BuildWaypoint },
-	{ key = "help", label = "Help", subtitle = "Tools, and every command.", build = BuildHelp },
+	{ key = "help", label = L["Help"], subtitle = L["Tools, and every command."], build = BuildHelp },
 }
 
 -- ----------------------------------------------------------------- the window

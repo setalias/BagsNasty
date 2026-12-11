@@ -25,6 +25,9 @@ Libs\ForeverKit\Panel.lua
 Libs\ForeverKit\TextWindow.lua
 Libs\ForeverKit\Minimap.lua
 Core.lua
+Locales\deDE.lua
+Locales\frFR.lua
+Locales\esES.lua
 Compat.lua
 Scanner.lua
 ItemData.lua

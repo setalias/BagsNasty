@@ -6,6 +6,7 @@
 -- Uses TomTom's arrow when TomTom is installed, otherwise the game's own map pin.
 
 local _, ns = ...
+local L = ns.L
 
 local Waypoint = {}
 ns.Waypoint = Waypoint
@@ -15,13 +16,13 @@ ns.Waypoint = Waypoint
 function Waypoint.Target(itemID)
 	local result = itemID and ns.Assess.ForItem(itemID)
 	if not result or not result.action then
-		return nil, "BagsNasty has no location for that item."
+		return nil, L["BagsNasty has no location for that item."]
 	end
 	-- Who takes it in, unless the item only leads to the quest (a piece or a summoning item).
 	local t = ns.QuestData.Here(result.turnin)
 	if t and t.name and ns.Assess.TurninLine(result) then
 		if not (t.x and t.zoneID) then
-			return nil, ("%s has no map location (inside an instance?)."):format(t.name)
+			return nil, L["%s has no map location (inside an instance?)."]:format(t.name)
 		end
 		return { title = t.name, zone = t.zone, zoneID = t.zoneID, x = t.x, y = t.y, place = t }
 	end
@@ -31,11 +32,11 @@ function Waypoint.Target(itemID)
 	local who = summon and summon.npc and QD.Here(QD.Creature(summon.npc))
 	if who then
 		if not (who.x and who.zoneID) then
-			return nil, ("%s has no map location (inside an instance?)."):format(who.name)
+			return nil, L["%s has no map location (inside an instance?)."]:format(who.name)
 		end
 		return { title = who.name, zone = who.zone, zoneID = who.zoneID, x = who.x, y = who.y, place = who }
 	end
-	return nil, "BagsNasty has no location for that item."
+	return nil, L["BagsNasty has no location for that item."]
 end
 
 -- Sets the game's own map pin and tracks it. Returns true when it worked.
@@ -73,16 +74,16 @@ function Waypoint.Hint(t)
 		return out
 	end
 	if t.patrols then
-		out = out .. " It walks a path, so this is the middle of it: look around."
+		out = out .. " " .. L["It walks a path, so this is the middle of it: look around."]
 	end
 	if t.spotCount and not t.nearest then
-		out = out .. (" It stands in %d spots: this is one. Set it again in %s for the nearest.")
-			:format(t.spotCount, ns.EscapeText(t.zone or "that zone"))
+		out = out .. " " .. L["It stands in %d spots: this is one. Set it again in %s for the nearest."]
+			:format(t.spotCount, ns.EscapeText(t.zone or L["that zone"]))
 	end
 	if t.alsoIn then
-		out = out .. (" It is also in %s."):format(ns.EscapeText(t.alsoIn))
+		out = out .. " " .. L["It is also in %s."]:format(ns.EscapeText(t.alsoIn))
 	elseif (t.alsoCount or 0) > 1 then
-		out = out .. (" It is also in %d other zones: set it again there for that one."):format(t.alsoCount)
+		out = out .. " " .. L["It is also in %d other zones: set it again there for that one."]:format(t.alsoCount)
 	end
 	return out
 end
@@ -90,11 +91,11 @@ end
 -- Set a waypoint for an item. Returns true when one was set; says what happened in chat.
 function Waypoint.ForItem(itemID)
 	if ns.InCombat() then
-		ns.Print("Waypoints wait until combat ends.")
+		ns.Print(L["Waypoints wait until combat ends."])
 		return false
 	end
 	if not itemID then
-		ns.Print("Hover an item first.")
+		ns.Print(L["Hover an item first."])
 		return false
 	end
 	local target, why = Waypoint.Target(itemID)
@@ -105,16 +106,16 @@ function Waypoint.ForItem(itemID)
 	local mapID = ns.QuestData.UiMapID(target.zoneID)
 	local place = ("%s, %s %.1f, %.1f"):format(target.title, target.zone or "?", target.x, target.y)
 	if not mapID then
-		ns.Print(("No map for %s. Head there yourself."):format(ns.EscapeText(place)))
+		ns.Print(L["No map for %s. Head there yourself."]:format(ns.EscapeText(place)))
 		return false
 	end
 	local how = WithTomTom(mapID, target.x, target.y, target.title) and "TomTom"
-		or Native(mapID, target.x, target.y) and "map pin"
+		or Native(mapID, target.x, target.y) and L["map pin"]
 	if not how then
-		ns.Print(("The game would not take a waypoint for %s."):format(ns.EscapeText(place)))
+		ns.Print(L["The game would not take a waypoint for %s."]:format(ns.EscapeText(place)))
 		return false
 	end
-	ns.Print(("Waypoint set (%s): %s.%s"):format(how, ns.EscapeText(place), Waypoint.Hint(target.place)))
+	ns.Print(L["Waypoint set (%s): %s.%s"]:format(how, ns.EscapeText(place), Waypoint.Hint(target.place)))
 	return true
 end
 
@@ -126,8 +127,8 @@ end
 -- ----------------------------------------------------------------- the waypoint key
 
 local MODIFIERS = { LALT = "ALT", RALT = "ALT", LCTRL = "CTRL", RCTRL = "CTRL", LSHIFT = "SHIFT", RSHIFT = "SHIFT" }
-local NAMES = { ALT = "Alt", CTRL = "Ctrl", SHIFT = "Shift",
-	BUTTON1 = "Left click", BUTTON2 = "Right click", BUTTON3 = "Middle click" }
+local NAMES = { ALT = L["Alt"], CTRL = L["Ctrl"], SHIFT = L["Shift"],
+	BUTTON1 = L["Left click"], BUTTON2 = L["Right click"], BUTTON3 = L["Middle click"] }
 Waypoint.MODIFIERS = MODIFIERS
 
 -- Mouse buttons, as click handlers and GLOBAL_MOUSE_DOWN name them, to binding names.
@@ -178,7 +179,7 @@ end
 -- "Alt + W" for people; "Off" when there is no key.
 function Waypoint.Label(combo)
 	if type(combo) ~= "string" or combo == "" then
-		return "Off"
+		return L["Off"]
 	end
 	local parts = {}
 	for part in combo:gmatch("[^-]+") do
