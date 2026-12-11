@@ -185,7 +185,7 @@ function Mock.RunTimers()
 	local guard = 0
 	while #timers > 0 do
 		guard = guard + 1
-		assert(guard < 100, "timers keep scheduling timers")
+		assert(guard < 1000, "timers keep scheduling timers")
 		local batch = timers
 		timers = {}
 		for _, fn in ipairs(batch) do

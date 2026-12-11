@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Tooltips name what a quest hands out ("Reward: Gadgetzan Water Co. Care Package"), above its reputation, so you can tell if a repeatable is worth doing. Shown when the quest data lists a reward item.
+
 ## 2.5.1
 
 One of a kind items are tracked and kept.

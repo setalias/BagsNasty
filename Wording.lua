@@ -471,7 +471,7 @@ function Assess.SummonLine(result)
 	return summon and SummonText(summon) or nil
 end
 
--- { "+ 25 Horde rep", "+ 100 Orgrimmar rep" }, or nil.
+-- { "Reward: Gadgetzan Water Co. Care Package", "+ 10 Gadgetzan rep" }, or nil.
 function Assess.RewardLine(result)
 	local t = result.turnin
 	if not t then
@@ -483,12 +483,19 @@ function Assess.RewardLine(result)
 			q = entry
 		end
 	end
-	local rep = q and q.reputationReward
-	if type(rep) ~= "table" then
-		return nil
-	end
 	local parts = {}
-	for _, r in ipairs(rep) do
+	-- What the quest hands out, so a repeatable can be weighed at a glance. Three names at most.
+	local items = ns.QuestData.RewardItems(t.questID)
+	if items then
+		local shown = {}
+		for i = 1, math.min(#items, 3) do
+			shown[i] = Esc(items[i])
+		end
+		local more = #items > 3 and (" +%d more"):format(#items - 3) or ""
+		parts[1] = "Reward: " .. table.concat(shown, ", ") .. more
+	end
+	local rep = q and q.reputationReward
+	for _, r in ipairs(type(rep) == "table" and rep or {}) do
 		if type(r) == "table" and type(r[1]) == "number" and type(r[2]) == "number" and r[2] > 0 then
 			local name = ns.QuestData.FactionName(r[1])
 			if name then
