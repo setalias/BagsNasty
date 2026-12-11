@@ -3088,6 +3088,9 @@ test("a yellow ? on the slot when a library book can be handed in here, and (you
 	local tip = ns.Tooltip.LinesFor(209847)
 	has(tip[1][1], "Turn in:")
 	has(tip[1][1], "turnin")
+	-- Not "Needed for unstarted quest": there is nothing to start first.
+	has(ns.Assess.Explain(v).why, "Hand it in now for:")
+	hasnt(ns.Assess.Explain(v).why, "unstarted")
 	state.zone = "Undercity"
 	Mock.Fire("ZONE_CHANGED_NEW_AREA")
 	path, away = ns.Overlay.TextureFor(209847)

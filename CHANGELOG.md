@@ -9,6 +9,7 @@ One of a kind items are tracked and kept.
 - A small what's-new card shows once after this update. `/bn notes` shows it again.
 
 ### Fixed
+- A library book or other item an NPC takes on the spot reads "Turn in: Hand it in now for" and its quest, not "Needed for unstarted quest", and the quest's name is no longer colored by difficulty.
 - Evergreen Pouch and Dartol's Rod of Transformation no longer read Trash once their quests are done.
 
 ## 2.5.0
