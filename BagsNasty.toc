@@ -46,6 +46,7 @@ Tooltip.lua
 Overlay.lua
 Welcome.lua
 Waypoint.lua
+MapPins.lua
 Libs\PackYerBags\Core.lua
 Libs\PackYerBags\Skill.lua
 Libs\PackYerBags\Pawn.lua

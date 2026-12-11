@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Added
+- The world map shows a ? where an NPC takes something you carry right now. Hover it for who and what, click it for a waypoint. Settings > Display turns it off; it stays off while Questie is loaded, which draws its own.
+
 ### Changed
 - An item in your bank gets the ? too when taking it out is all its quest still needs. Its tooltip says to take it out of your bank.
 
