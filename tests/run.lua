@@ -765,6 +765,21 @@ test("an item in the bank for an active quest: keep it and take it out", functio
 	ok(Verdict(ns, 17760).takeFromBank)
 end)
 
+test("a banked item is ready when the log lists nothing else open, in either objective wording", function()
+	for _, objectives in ipairs({ {}, { { text = "0/1 Seed of Life", type = "item", finished = false } } }) do
+		local state = QuestWorld()
+		state.faction = "Alliance"
+		state.bags[6] = { size = 28, family = 0, slots = {} }
+		state.purchasedTabs = { 6 }
+		Mock.Put(state, 6, 1, 17760, 1, SEED)
+		state.quests = { { questID = 7066, title = "Seed of Life", level = 52, objectives = objectives } }
+		local ns = Mock.Login(state)
+		Mock.Fire("BANKFRAME_OPENED")
+		Mock.RunTimers()
+		ok(Verdict(ns, 17760).readyTurnin, "ready")
+	end
+end)
+
 test("a banked item gets no turn-in mark while the quest still needs something else", function()
 	local state = QuestWorld()
 	state.faction = "Alliance" -- the test world's turn-in NPC is Alliance
