@@ -1,6 +1,6 @@
 -- Settings: BagsNasty's own settings window, built with the shared kit (Libs/ForeverKit).
 --
--- One window with a left nav: the BagsNasty pages, then the PackYerBags heading (with its power
+-- One window with a left nav: a search box, the BagsNasty pages, then the PackYerBags heading (with its power
 -- button) over PackYerBags' own pages, which come from whichever PackYerBags copy is running
 -- (the bundled one or the standalone addon). It opens from the minimap button, /bn options, the
 -- AddOn Compartment and Options > AddOns > BagsNasty. The banner is media/banner (made from
@@ -110,6 +110,24 @@ local function BuildOverview(page)
 			ns.Welcome.Show()
 		end },
 	})
+	-- What each verdict means, with the icon it wears on tooltips, bag slots and the list.
+	page:Section(L["What the verdicts mean"])
+	local A, I = ns.Assess, ns.Tooltip.ICONS
+	local function Verdict(action, meaning)
+		local c = A.COLORS[action]
+		return { ("%s|cff%02x%02x%02x%s|r"):format(I[action], c[1] * 255, c[2] * 255, c[3] * 255, A.LABELS[action]),
+			meaning }
+	end
+	page:Table({
+		Verdict("KEEP", L["You still need it."]),
+		Verdict("USE", L["Click it: it starts a quest, opens, or teaches you something."]),
+		Verdict("REVIEW", L["Your call. Usually its quest is too low to be worth much."]),
+		Verdict("VENDOR", L["Nothing needs it any more. A vendor pays for it."]),
+		Verdict("DISCARD", L["Nothing needs it any more, and no vendor takes it."]),
+		false,
+		{ I.TURNIN .. L["Turn in"], L["Someone takes it right now."] },
+		{ I.UNKNOWN .. L["Unknown"], L["BagsNasty can't place it. It never reads Trash."] },
+	})
 	page:Section(L["Status"])
 	local status = page:Text("", 12, C.text)
 	status.refresh = function()
@@ -117,8 +135,8 @@ local function BuildOverview(page)
 	end
 end
 
--- Display: everything BagsNasty shows on its own: tooltip lines, bag slot marks, the verdict
--- list at vendors and the minimap button.
+-- Display: what BagsNasty shows on its own: tooltip lines, Sell and Trash marks on bag slots,
+-- the verdict list at vendors and the minimap button.
 local function BuildDisplay(page)
 	local function Repaint()
 		ns.Overlay.Refresh()
@@ -132,14 +150,6 @@ local function BuildDisplay(page)
 	page:Section(L["Bags"])
 	page:Toggle("bagIcons", L["Mark Sell and Trash on bag slots"],
 		L["A coin or a red X on the bag slot."], Repaint)
-	page:Toggle("zoneIcons", L["Mark items you can turn in now"],
-		L["A yellow ? when the NPC who takes it is in this zone, a grey ? when elsewhere."], Repaint)
-	page:Section(L["World map"])
-	page:Toggle("mapPins", L["Mark turn-ins on the world map"],
-		L["A ? where an NPC takes something you carry now. Click it for a waypoint. Off while Questie is loaded."],
-		function()
-			ns.MapPins.Refresh()
-		end)
 	page:Section(L["Verdict list"])
 	page:Toggle("openAtVendor", L["Open the verdict list at vendors"],
 		L["Only when there's something to sell. Right-click a row to sell it."])
@@ -220,8 +230,20 @@ local function BuildKeep(page)
 	})
 end
 
--- Waypoint: the waypoint key.
-local function BuildWaypoint(page)
+-- Turn-ins: everything that points at who takes an item: the ? on bag slots, the pins on the
+-- world map and the waypoint key.
+local function BuildTurnins(page)
+	page:Section(L["Bags"])
+	page:Toggle("zoneIcons", L["Mark items you can turn in now"],
+		L["A yellow ? when the NPC who takes it is in this zone, a grey ? when elsewhere."], function()
+			ns.Overlay.Refresh()
+		end)
+	page:Section(L["World map"])
+	page:Toggle("mapPins", L["Mark turn-ins on the world map"],
+		L["A ? where an NPC takes something you carry now. Click it for a waypoint. Off while Questie is loaded."],
+		function()
+			ns.MapPins.Refresh()
+		end)
 	page:Section(L["Waypoint"])
 	page:Row(L["Waypoint key"],
 		L["Hover a quest item and press it to mark who takes it. Click to change, right-click to turn off."],
@@ -282,11 +304,11 @@ local PAGES = {
 		build = BuildOverview },
 	{ key = "display", label = L["Display"], subtitle = L["Tooltips, bag marks, the verdict list and the minimap button."],
 		build = BuildDisplay },
+	{ key = "turnins", label = L["Turn-ins"], subtitle = L["Who takes an item, and how to get there."],
+		build = BuildTurnins, aliases = { "waypoint" } },
 	{ key = "verdicts", label = L["Verdicts"], subtitle = L["How items are judged."], build = BuildVerdicts },
 	{ key = "keep", label = L["Always keep"], subtitle = L["Items BagsNasty never tells you to dump."],
 		build = BuildKeep },
-	{ key = "waypoint", label = L["Waypoint"], subtitle = L["A key that points you to who takes an item."],
-		build = BuildWaypoint },
 	{ key = "help", label = L["Help"], subtitle = L["Tools, and every command."], build = BuildHelp },
 }
 
@@ -324,6 +346,8 @@ local function Window()
 			texHeight = 512, margin = 4, x = 8, fadeFrom = 0.7 },
 		pages = defs,
 		onError = ns.Fault,
+		version = Kit.Version("BagsNasty"),
+		suite = "BagsNasty",
 	})
 	Settings.pages = win.pages -- for tests
 	return win
