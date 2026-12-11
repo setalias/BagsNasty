@@ -266,6 +266,9 @@ local ROUTES = {
 
 -- Runs a /bn command line: the first word picks the command, the rest is its argument.
 function Commands.Run(input)
+	if LibStub("ForeverKit-1").IsBlocked() then
+		return
+	end
 	local command, rest = (input or ""):match("^%s*(%S*)%s*(.-)%s*$")
 	command = (command or ""):lower()
 	local route = ROUTES[command]

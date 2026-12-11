@@ -159,11 +159,17 @@ end
 
 -- Same as the minimap button: left-click the verdict list, right-click settings.
 function BagsNasty_OnCompartmentClick(_, button)
+	if Kit.IsBlocked() then
+		return
+	end
 	Click(button)
 end
 
 -- AddOn Compartment hover (named in the TOC).
 function BagsNasty_OnCompartmentEnter(_, frame)
+	if Kit.IsBlocked() then
+		return
+	end
 	GameTooltip:SetOwner(frame, "ANCHOR_LEFT")
 	FillTooltip(GameTooltip)
 	GameTooltip:Show()

@@ -6,6 +6,7 @@
 - Settings: the Overview page is gone. "Open verdict list" and "Welcome tour" sit at the top of Display, and Status is under Help.
 - Settings: "Reset page" at the bottom of the window puts the settings on the open page back to their defaults. The button then reads "Undo" until you leave the page.
 - Now in German, French and Spanish. Verdicts, tooltips, windows, settings and chat replies follow your game language. English stays the fallback.
+- License: from this version on, the addon is all rights reserved. Earlier versions keep their MIT license.
 
 ## 2.5.1
 
