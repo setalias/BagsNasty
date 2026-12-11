@@ -35,6 +35,9 @@ local function KeyPickerControl(parent)
 			b.label:SetText(ns.db.wayKey and WP.Label(ns.db.wayKey) or L["Off"])
 		end
 	end
+	b.Value = function() -- for the window's "Reset page"
+		return ns.db.wayKey
+	end
 	local function Stop()
 		capturing, modifier = false, nil
 		b:EnableKeyboard(false)
@@ -426,6 +429,15 @@ local PAGES = {
 
 local win -- the kit window, made on first use
 
+-- Settings changed under the addon ("Reset page" or its undo): everything that draws from them
+-- follows, as if each had been set by hand.
+function Settings.Apply()
+	ns.Options.UpdateMinimap()
+	ns.Overlay.Refresh()
+	ns.MapPins.Refresh()
+	ns.RequestScan("options")
+end
+
 -- The window: BagsNasty's pages, then the running PackYerBags' heading and pages (its Swap
 -- window page has the Preview swap button).
 local function Window()
@@ -456,6 +468,8 @@ local function Window()
 			texHeight = 512, margin = 4, x = 8, fadeFrom = 0.7 },
 		pages = defs,
 		onError = ns.Fault,
+		defaults = ns.DEFAULTS,
+		onReset = Settings.Apply,
 		version = Kit.Version("BagsNasty"),
 		suite = "BagsNasty",
 	})

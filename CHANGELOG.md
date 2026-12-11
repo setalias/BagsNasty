@@ -3,6 +3,7 @@
 ## 2.6.0
 
 - Settings: a search box finds any setting on any page, and a long page lists its sections in the menu. The waypoint key, the ? marks and the map pins now sit together on a new Turn-ins page, and the Overview says what each verdict means. The Display page shows a live preview: an item from your bags with its mark and tooltip lines, following every switch.
+- Settings: "Reset page" at the bottom of the window puts the settings on the open page back to their defaults. The button then reads "Undo" until you leave the page.
 - Now in German, French and Spanish. Verdicts, tooltips, windows, settings and chat replies follow your game language. English stays the fallback.
 
 ## 2.5.1
