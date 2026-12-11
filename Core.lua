@@ -6,7 +6,7 @@ local Kit = LibStub("ForeverKit-1")
 
 ns.ADDON = ADDON
 ns.TITLE = "BagsNasty"
--- Translations: L["English text"] gives the client's language (Locales/*.lua fill it), or the
+-- Translations: L[english] gives the client's language (Locales/*.lua fill it), or the
 -- English text itself.
 ns.L, ns.AddLocale = Kit.NewLocale()
 ns.DB_VERSION = 1
