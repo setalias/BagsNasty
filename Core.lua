@@ -256,6 +256,11 @@ function ns.On(event, handler)
 end
 
 frame:SetScript("OnEvent", function(_, event, ...)
+	-- A player on the kit's block list: BagsNasty never starts (Kit.BLOCKED).
+	if Kit.IsBlocked() then
+		frame:UnregisterAllEvents()
+		return
+	end
 	local list = handlers[event]
 	if not list then
 		return

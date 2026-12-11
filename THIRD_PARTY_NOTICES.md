@@ -1,6 +1,22 @@
 # Third-party notices
 
-BagsNasty's own code is MIT licensed (see `LICENSE`). It contains or adapts the following.
+BagsNasty's own code is all rights reserved (see `LICENSE`). It contains or adapts the following.
+
+## LibStub
+
+- What: `Libs/LibStub/LibStub.lua`, the library version stub, unchanged.
+- Source: https://www.wowace.com/projects/libstub
+- License: public domain
+
+## ForeverKit
+
+- What: `Libs/ForeverKit/`, the shared kit for these addons, by the same author (all rights
+  reserved, same as this addon).
+
+## PackYerBags
+
+- What: `Libs/PackYerBags/`, the PackYerBags addon by the same author, bundled (all rights
+  reserved, same as this addon).
 
 ## Krool World Forever
 
