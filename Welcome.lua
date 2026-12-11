@@ -32,14 +32,20 @@ Welcome.POINTS = {
 -- version alone for quiet releases; to announce one, write the points and raise version by one.
 -- New players never get it (they get the tour), and /bn notes shows it again.
 -- One short line per point, never wrapped. GOLD marks the words the eye should land on.
-local GOLD, GREY = "|cfff2c259", "|cff9a9a9a"
-local MARK = "|T" .. ns.MEDIA .. "turnin:13:13:0:-1|t" -- the bag slot's ? itself
+local GOLD = "|cfff2c259"
+-- For later cards: GREY = "|cff9a9a9a"; the bag slot's ? inline = "|T" .. ns.MEDIA .. "turnin:13:13:0:-1|t".
+local SUB = "\1" -- first character of a detail line in NOTES.points
 Welcome.NOTES = {
 	version = 2,
+	-- A point that starts with SUB is a detail under the point above it: indented and quieter.
 	points = {
-		GOLD .. "One-of-a-kind items|r are always a " .. GOLD .. "Keep|r " .. GREY .. "(Luffa, Tidal Charm...)|r",
-		MARK .. " on the " .. GOLD .. "world map|r where you can turn in now " .. GREY .. "(off with Questie)|r",
-		MARK .. " on " .. GOLD .. "bank items|r that are ready to turn in",
+		GOLD .. "One-of-a-kind items|r are now always a " .. GOLD .. "Keep|r",
+		SUB .. "Quest rewards you only get once: " .. GOLD .. "Luffa|r, " .. GOLD .. "Carrot on a Stick|r, "
+			.. GOLD .. "Linken's Boomerang|r",
+		SUB .. "Rare drops: " .. GOLD .. "Tidal Charm|r, " .. GOLD .. "Orb of Deception|r, "
+			.. GOLD .. "Piccolo of the Flaming Fire|r",
+		SUB .. "Fishing prizes, PvP insignias, dungeon keys, the Philosopher's Stone",
+		SUB .. "The tooltip says why in one line, and they are never offered to sell or delete",
 	},
 }
 
@@ -136,6 +142,7 @@ end
 
 local MARK_W, MARK_H = 104, 30 -- media/wordmark on the card (it uses 442x128 of 512x128)
 local NOTE_PAD, NOTE_LINE = 14, 17
+local NOTE_SOFT = { 0.8, 0.78, 0.74 } -- detail lines: between the text and the dim color
 local NOTE_BG, NOTE_WASH = { 0.045, 0.05, 0.045, 0.97 }, { 0.16, 0.62, 0.2 }
 local notes, fadeIn, fadeOut
 
@@ -240,18 +247,22 @@ local function BuildNotes()
 	-- The card is as wide as its longest line.
 	local y, widest = headH + 10, NOTE_PAD + MARK_W + 90
 	for _, point in ipairs(Welcome.NOTES.points) do
+		-- A detail line sits further in, with a smaller, dimmer dot and softer text.
+		local sub = point:sub(1, 1) == SUB
+		local left = NOTE_PAD + (sub and 14 or 0)
 		local dot = notes:CreateTexture(nil, "ARTWORK")
 		dot:SetTexture(Kit.MEDIA .. "dot")
-		dot:SetVertexColor(C.accent[1], C.accent[2], C.accent[3])
-		dot:SetSize(5, 5)
-		dot:SetPoint("CENTER", notes, "TOPLEFT", NOTE_PAD + 3, -(y + 6))
-		local line = Kit.Text(notes, 11, C.text)
+		local tint = sub and C.dim or C.accent
+		dot:SetVertexColor(tint[1], tint[2], tint[3])
+		dot:SetSize(sub and 3 or 5, sub and 3 or 5)
+		dot:SetPoint("CENTER", notes, "TOPLEFT", left + 3, -(y + 6))
+		local line = Kit.Text(notes, sub and 10 or 11, sub and NOTE_SOFT or C.text)
 		line:SetWordWrap(false)
-		line:SetPoint("TOPLEFT", NOTE_PAD + 13, -y)
-		line:SetText(point)
+		line:SetPoint("TOPLEFT", left + 13, -y)
+		line:SetText(sub and point:sub(2) or point)
 		local width = tonumber((line:GetStringWidth())) or 300
-		widest = math.max(widest, NOTE_PAD + 13 + math.ceil(width) + NOTE_PAD + 4)
-		y = y + NOTE_LINE
+		widest = math.max(widest, left + 13 + math.ceil(width) + NOTE_PAD + 4)
+		y = y + (sub and NOTE_LINE - 2 or NOTE_LINE + 1)
 	end
 
 	local settings = CreateFrame("Button", nil, notes)
