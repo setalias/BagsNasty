@@ -25,6 +25,7 @@
 | `Overlay.lua` | Sell, Trash and turn-in marks on bag slots. |
 | `Welcome.lua` | The welcome tour. |
 | `Waypoint.lua` | The waypoint key and `/bn way`. |
+| `MapPins.lua` | Turn-in ? pins on the world map. |
 | `Commands.lua` | Slash commands. |
 | `Settings.lua` | The settings window: BagsNasty's pages, plus PackYerBags' heading and pages, in a kit window. |
 | `Options.lua` | Minimap button, AddOn Compartment, the Options > AddOns entry and status lines. |

@@ -2990,6 +2990,38 @@ test("Settings lists always-keep items with Remove and Clear all", function()
 	eq(rawget(rows[2], "itemID"), nil, "second row emptied")
 end)
 
+test("world map pins: one per NPC who takes something carried now, never for the bank", function()
+	local state = QuestWorld()
+	state.questieData.quests[78145].startedBy = { { 211022 }, { 409700 } }
+	Mock.Put(state, 0, 1, 209847, 1, BOOK, { bound = true })
+	state.items[209847].maxStack = 1
+	-- A banked item that only needs taking out: marked in the bank, but no pin yet.
+	state.faction = "Alliance"
+	state.bags[6] = { size = 28, family = 0, slots = {} }
+	state.purchasedTabs = { 6 }
+	Mock.Put(state, 6, 1, 17760, 1, SEED)
+	state.quests = { { questID = 7066, title = "Seed of Life", level = 52, objectives = {
+		{ text = "Seed of Life: 0/1", type = "item", finished = false },
+	} } }
+	local ns = Mock.Login(state)
+	Mock.Fire("BANKFRAME_OPENED")
+	Mock.RunTimers()
+	ok(Verdict(ns, 17760).readyTurnin, "the banked one is ready once taken out")
+	local pins = ns.MapPins.List()
+	eq(#pins, 1)
+	eq(pins[1].itemID, 209847)
+	eq(pins[1].zone, "Stormwind City")
+	eq(#pins[1].items, 1)
+	ok(ns.MapPins.Enabled())
+	ns.db.mapPins = false
+	ok(not ns.MapPins.Enabled(), "setting off")
+	-- Same map: the spot as it is. No map there: drawing does nothing.
+	local x, y = ns.MapPins.Project(1, 0.25, 0.5, 1)
+	eq(x, 0.25)
+	eq(y, 0.5)
+	ns.MapPins.Refresh()
+end)
+
 test("a yellow ? on the slot when a library book can be handed in here, and (you are here)", function()
 	local state = QuestWorld()
 	state.zone = "The Barrens"

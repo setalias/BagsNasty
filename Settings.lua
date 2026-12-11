@@ -133,6 +133,12 @@ local function BuildDisplay(page)
 		"A coin or a red X on the bag slot.", Repaint)
 	page:Toggle("zoneIcons", "Mark items you can turn in now",
 		"A yellow ? when the NPC who takes it is in this zone, a grey ? when elsewhere.", Repaint)
+	page:Section("World map")
+	page:Toggle("mapPins", "Mark turn-ins on the world map",
+		"A ? where an NPC takes something you carry now. Click it for a waypoint. Off while Questie is loaded.",
+		function()
+			ns.MapPins.Refresh()
+		end)
 	page:Section("Verdict list")
 	page:Toggle("openAtVendor", "Open the verdict list at vendors",
 		"Only when there's something to sell. Right-click a row to sell it.")
