@@ -135,12 +135,122 @@ local function BuildOverview(page)
 	end
 end
 
+-- The preview strip pinned to the top of the Display page: one item from your bags as BagsNasty
+-- shows it, with its bag slot mark on the icon and its tooltip lines beside it. It is drawn by
+-- the same code as the real marks and tooltips, so every switch on the page shows here at once.
+local preview = { at = 1, lines = {} }
+Settings.preview = preview -- for tests
+local PREVIEW_H, PREVIEW_LINES = 104, 4
+
+-- The items the preview can show: everything in the bags with a verdict, marked ones first.
+local function PreviewItems()
+	local a = ns.snapshot and ns.snapshot.assessment
+	local marked, plain = {}, {}
+	for _, e in ipairs(a and a.entries or {}) do
+		if e.location ~= "bank" and e.group and e.group.itemID then
+			local result = e.result
+			local list = (result.action == "VENDOR" or result.action == "DISCARD" or result.readyTurnin ~= nil)
+				and marked or plain
+			list[#list + 1] = e.group.itemID
+		end
+	end
+	for _, id in ipairs(plain) do
+		marked[#marked + 1] = id
+	end
+	return marked
+end
+
+-- Fills the strip for the item it is on.
+local function PaintPreview()
+	if not preview.frame then
+		return
+	end
+	local items = PreviewItems()
+	local n = #items
+	preview.next:SetShown(n > 1)
+	if n == 0 then
+		preview.icon:Hide()
+		preview.mark:Hide()
+		preview.name:SetText(L["Nothing in your bags has a verdict yet."])
+		for _, fs in ipairs(preview.lines) do
+			fs:SetText("")
+		end
+		return
+	end
+	preview.at = (preview.at - 1) % n + 1
+	local itemID = items[preview.at]
+	preview.icon:SetTexture(ns.Compat.ItemIcon(itemID))
+	preview.icon:Show()
+	-- The mark, as Overlay paints it on a bag slot.
+	local path, away = ns.Overlay.TextureFor(itemID)
+	if path then
+		local c = ns.Overlay.AWAY
+		preview.mark:SetTexture(path)
+		preview.mark:SetDesaturated(away == true)
+		preview.mark:SetVertexColor(away and c[1] or 1, away and c[2] or 1, away and c[3] or 1, away and c[4] or 1)
+	end
+	preview.mark:SetShown(path ~= nil)
+	preview.name:SetText(Kit.EscapeText(Kit.ItemName(itemID)))
+	-- The lines, as Tooltip adds them to the item's tooltip.
+	local lines = ns.Tooltip.LinesFor(itemID)
+	for i, fs in ipairs(preview.lines) do
+		local line = lines and lines[i]
+		if line then
+			fs:SetText(line[1])
+			fs:SetTextColor(line[2], line[3], line[4])
+		elseif i == 1 then
+			fs:SetText(ns.db.tooltips == false and L["Tooltip lines are off."] or "")
+			fs:SetTextColor(C.dim[1], C.dim[2], C.dim[3])
+		else
+			fs:SetText("")
+		end
+	end
+end
+
+-- Builds the strip: label, the item's icon with its mark, its name, the tooltip lines and a
+-- button that steps to another item.
+local function BuildPreview(frame)
+	Kit.Tex(frame, C.row):SetAllPoints()
+	local label = Kit.Text(frame, 10, C.gold)
+	label:SetPoint("TOPLEFT", 8, -6)
+	label:SetText(L["Preview"]:upper())
+	preview.icon = frame:CreateTexture(nil, "ARTWORK")
+	preview.icon:SetSize(40, 40)
+	preview.icon:SetPoint("TOPLEFT", 12, -28)
+	preview.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	preview.mark = frame:CreateTexture(nil, "OVERLAY")
+	preview.mark:SetSize(18, 18)
+	preview.mark:SetPoint("TOPRIGHT", preview.icon, "TOPRIGHT", 3, 3)
+	preview.name = Kit.Text(frame, 12, C.text)
+	preview.name:SetPoint("TOPLEFT", 64, -22)
+	preview.name:SetPoint("TOPRIGHT", -12, -22)
+	preview.name:SetWordWrap(false)
+	for i = 1, PREVIEW_LINES do
+		local fs = Kit.Text(frame, 11, C.text)
+		fs:SetPoint("TOPLEFT", 64, -(24 + i * 15))
+		fs:SetPoint("TOPRIGHT", -12, -(24 + i * 15))
+		fs:SetWordWrap(false)
+		preview.lines[i] = fs
+	end
+	preview.next = Kit.FlatButton(frame, L["Another item"], 110, function()
+		preview.at = preview.at + 1
+		PaintPreview()
+	end)
+	preview.next:SetHeight(20)
+	preview.next:SetPoint("TOPRIGHT", -6, -4)
+	preview.frame = frame
+end
+
 -- Display: what BagsNasty shows on its own: tooltip lines, Sell and Trash marks on bag slots,
 -- the verdict list at vendors and the minimap button.
 local function BuildDisplay(page)
 	local function Repaint()
 		ns.Overlay.Refresh()
 	end
+	-- The preview strip follows every change on the page.
+	page:Add({ refresh = PaintPreview, place = function(y)
+		return y
+	end })
 	page:Section(L["Tooltips"])
 	page:Toggle("tooltips", L["Verdicts on item tooltips"], L["Verdict, reason, quest and where to turn it in."])
 	page:Toggle("hideQuestieItems", L["Hide Questie's quest lines on item tooltips"],
@@ -303,7 +413,7 @@ local PAGES = {
 	{ key = "overview", label = L["Overview"], subtitle = L["Which quest items to keep, which to dump."],
 		build = BuildOverview },
 	{ key = "display", label = L["Display"], subtitle = L["Tooltips, bag marks, the verdict list and the minimap button."],
-		build = BuildDisplay },
+		build = BuildDisplay, pinned = { height = PREVIEW_H, build = BuildPreview } },
 	{ key = "turnins", label = L["Turn-ins"], subtitle = L["Who takes an item, and how to get there."],
 		build = BuildTurnins, aliases = { "waypoint" } },
 	{ key = "verdicts", label = L["Verdicts"], subtitle = L["How items are judged."], build = BuildVerdicts },
