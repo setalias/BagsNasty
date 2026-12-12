@@ -489,7 +489,7 @@ function Assess.SummonLine(result)
 	return summon and SummonText(summon) or nil
 end
 
--- { "Reward: Gadgetzan Water Co. Care Package", "+ 10 Gadgetzan rep" }, or nil.
+-- { "Reward: Gadgetzan Water Co. Care Package", "+ 85s", "+ 6500 XP", "+ 10 Gadgetzan rep" }, or nil.
 function Assess.RewardLine(result)
 	local t = result.turnin
 	if not t then
@@ -503,7 +503,9 @@ function Assess.RewardLine(result)
 	end
 	local parts = {}
 	-- What the quest hands out, so a repeatable can be weighed at a glance. Three names at most.
-	local items = ns.QuestData.RewardItems(t.questID)
+	-- QuestieDB first; for a quest in the log the game itself knows (items, coin, experience).
+	local paid = ns.Compat.QuestRewards(t.questID)
+	local items = ns.QuestData.RewardItems(t.questID) or (paid and paid.items[1] and paid.items)
 	if items then
 		local shown = {}
 		for i = 1, math.min(#items, 3) do
@@ -511,6 +513,12 @@ function Assess.RewardLine(result)
 		end
 		local more = #items > 3 and (" " .. (L["+ %d more"]):format(#items - 3)) or ""
 		parts[1] = (L["Reward: %s"]):format(table.concat(shown, ", ") .. more)
+	end
+	if paid and paid.money > 0 then
+		parts[#parts + 1] = "+ " .. ns.Compat.CoinText(paid.money)
+	end
+	if paid and paid.xp > 0 then
+		parts[#parts + 1] = (L["+ %d XP"]):format(paid.xp)
 	end
 	local rep = q and q.reputationReward
 	for _, r in ipairs(type(rep) == "table" and rep or {}) do
