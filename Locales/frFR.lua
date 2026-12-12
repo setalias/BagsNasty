@@ -116,6 +116,7 @@ ns.AddLocale("frFR", {
 	["Summons %s"] = "Invoque %s",
 	["Use it to make %s"] = "Utilisez-le pour créer %s",
 	["+ %d %s rep"] = "+ %d réputation (%s)",
+	["+ %d XP"] = "+ %d XP",
 	["Needed until you finish:\n%s"] = "Nécessaire jusqu'à la fin de :\n%s",
 	["Reward: %s"] = "Récompense : %s",
 	["+ %d rep"] = "+ %d réputation",

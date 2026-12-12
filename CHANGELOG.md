@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- For a quest in your log, the tooltip now says what the game pays for it: reward items, coin and experience, one line each. Before, only rewards listed in the quest data were named.
 - Severed Legashi Horn still had no verdict in 2.6.2, because the game files it as a trade good. It now reads "Keep: Used by repeatable quest: Legashi Horns".
 
 ## 2.6.2

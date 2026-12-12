@@ -3126,6 +3126,33 @@ test("the tooltip names what a quest hands out, above its reputation", function(
 	eq(ns.QuestData.RewardItems(1002), nil, "no reward listed: nothing said")
 end)
 
+test("a quest in the log: the game's own rewards (items, coin, experience) when QuestieDB lists none", function()
+	local ns = Mock.Login(QuestWorld())
+	local C = ns.Compat
+	eq(C.QuestRewards(1001), nil, "no quest log reward calls on this client: nothing")
+	eq(C.CoinText(12345), "1g 23s 45c")
+	eq(C.CoinText(8500), "85s")
+	local active = C.QuestActive
+	C.QuestActive = function(id) return id == 1001 end
+	_G.GetNumQuestLogRewards = function() return 1 end
+	_G.GetQuestLogRewardInfo = function(i, id) return id == 1001 and i == 1 and "Torwa's Pouch" or nil end
+	_G.GetNumQuestLogChoices = function() return 2 end
+	_G.GetQuestLogChoiceInfo = function(i) return i == 1 and "Ape Hide Belt" or nil end -- second not loaded yet
+	_G.GetQuestLogRewardMoney = function() return 8500 end
+	_G.GetQuestLogRewardXP = function() return 6500 end
+	local paid = C.QuestRewards(1001)
+	eq(table.concat(paid.items, ", "), "Torwa's Pouch, Ape Hide Belt")
+	eq(paid.money, 8500)
+	eq(C.QuestRewards(1002), nil, "not in the log: nothing")
+	local lines = table.concat(ns.Assess.RewardLine({ turnin = { questID = 1001 }, quests = {} }), "\n")
+	eq(lines, "Reward: Torwa's Pouch, Ape Hide Belt\n+ 85s\n+ 6500 XP")
+	C.QuestActive = active
+	for _, name in ipairs({ "GetNumQuestLogRewards", "GetQuestLogRewardInfo", "GetNumQuestLogChoices",
+		"GetQuestLogChoiceInfo", "GetQuestLogRewardMoney", "GetQuestLogRewardXP" }) do
+		_G[name] = nil
+	end
+end)
+
 test("world map pins: one per NPC who takes something carried now, never for the bank", function()
 	local state = QuestWorld()
 	state.questieData.quests[78145].startedBy = { { 211022 }, { 409700 } }
