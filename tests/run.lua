@@ -1239,6 +1239,7 @@ test("hand-checked quest items say what they are for", function()
 	v = Verdict(ns, 191550)
 	eq(v.action, "DISCARD", "Season of Mastery book: no Forever quest")
 	eq(ns.QuestData.LinksFor(13536)[1][1], 5321, "Horn of Awakening: The Sleeper Has Awakened")
+	eq(ns.QuestData.LinksFor(235256)[1][1], 86747, "Severed Legashi Horn: Legashi Horns")
 end)
 
 test("a hand-checked item to sell says so with the vendor line", function()
