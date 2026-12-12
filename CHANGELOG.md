@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.6.1
 
 - PackYerBags: the swap window now offers 7 items from your bags by default (was 3). If yours was still on the old default of 3, it moves to 7 once.
 
