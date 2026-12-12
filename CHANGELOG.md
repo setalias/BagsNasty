@@ -3,6 +3,7 @@
 ## Unreleased
 
 - PackYerBags swap order: after Trash and grey junk, Sell items, materials, consumables and gear are offered together, cheapest first. A 25c Cave Moss or Truffle now comes before Sell scrap worth far more.
+- Severed Legashi Horn (Azshara satyrs) reads "Used by repeatable quest: Legashi Horns" with Ekkal as the one who takes it, not "Unknown quest item".
 
 ## 2.6.1
 
