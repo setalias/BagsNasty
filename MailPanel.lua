@@ -1,0 +1,677 @@
+-- MailPanel: the mail tool's window, a kit panel that opens beside the mailbox's Send Mail tab
+-- (or with /bn mail). Top: who gets it. The Alts, Friends and Guild tabs list names, a search box
+-- narrows them, the star marks your bank alt (picked for you next time). Under that: what goes.
+-- Each kind of thing has a checkbox and lists its items; a click on an item leaves it out this
+-- time. The footer's button sends, one letter of twelve after another.
+--
+-- What is listed and what is held back is Mail.lua's call; reading people and sending is
+-- MailBox.lua's.
+
+local _, ns = ...
+
+local Kit = LibStub("ForeverKit-1")
+local L = ns.L
+local C = Kit.COLORS
+
+local Panel = {}
+ns.MailPanel = Panel
+
+local NAME = "BagsNastyMail"
+local WIDTH, HEIGHT = 340, 500
+local MIN_W, MIN_H, MAX_W, MAX_H = 320, 380, 600, 1000 -- drag-resize limits
+local ROW = 20
+local PEOPLE_ROWS = 5 -- names in view before the list scrolls
+local TAB_H, SEARCH_H, TO_H, NOTE_H, GAP = 22, 22, 20, 30, 6
+local CONFIRM_FOR = 4 -- seconds the Send button waits for its second click (not your own alt)
+local STAR = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_1"
+local TABS = {
+	{ key = "alts", label = L["Alts"] },
+	{ key = "friends", label = L["Friends"] },
+	{ key = "guild", label = L["Guild"] },
+}
+
+local panel, frame
+-- What the window shows now. tab: the people list in view; to: the picked name; toTab: the list
+-- it was picked from; search: the typed filter; skip: rows left out this time ([group key] =
+-- true); folded: kinds whose items are folded away; armed: waiting for the second click.
+local state = { tab = "alts", skip = {}, folded = {} }
+Panel.state = state
+
+-- ----------------------------------------------------------------- what to show
+
+-- The names of the tab in view, filtered by the search box.
+function Panel.People()
+	local Box = ns.MailBox
+	local list
+	if state.tab == "friends" then
+		list = Box.Friends()
+	elseif state.tab == "guild" then
+		list = Box.Guild()
+	else
+		list = Box.Alts()
+	end
+	return ns.Mail.Filter(list, state.search)
+end
+
+-- True when the picked name is one of your own characters.
+function Panel.ToAlt()
+	for _, alt in ipairs(ns.MailBox.Alts()) do
+		if alt.name == state.to then
+			return true
+		end
+	end
+	return false
+end
+
+-- The ticked kinds for the picked recipient (saved per recipient), or none before a pick.
+function Panel.Picks()
+	if not state.to then
+		return {}
+	end
+	return ns.Mail.PicksFor(state.to .. "-" .. (ns.MailBox.Me().realm or "?"))
+end
+
+-- What would go now (Mail.Plan), from the last scan.
+function Panel.Plan()
+	return ns.Mail.Plan(ns.snapshot, Panel.Picks(), state.skip)
+end
+
+-- Picks who gets the mail, and remembers it for this character.
+function Panel.PickRecipient(name, tab)
+	state.to, state.toTab, state.armed = name, tab or state.tab, nil
+	local me = ns.MailBox.Me()
+	if me.key and name then
+		ns.Mail.DB().last[me.key] = { name = name, tab = state.toTab }
+	end
+	Panel.Refresh()
+end
+
+-- Who is picked when the window opens: the bank alt, else whoever this character mailed last.
+local function DefaultRecipient()
+	local me = ns.MailBox.Me()
+	local bank = ns.Mail.BankAlt(me)
+	if bank then
+		state.to, state.toTab = bank, "alts"
+		return
+	end
+	local last = me.key and ns.Mail.DB().last[me.key]
+	if type(last) == "table" and type(last.name) == "string" then
+		state.to, state.toTab = last.name, last.tab or "alts"
+	end
+end
+
+-- Stars an alt as the bank alt (or takes the star off) and picks it.
+function Panel.StarClick(name)
+	local now = ns.Mail.SetBankAlt(ns.MailBox.Me(), name)
+	if now then
+		Panel.PickRecipient(now, "alts")
+	else
+		Panel.Refresh()
+	end
+end
+
+-- Ticks or unticks a kind for the picked recipient.
+function Panel.ToggleCategory(key)
+	if not state.to then
+		return
+	end
+	local picks = Panel.Picks()
+	picks[key] = not picks[key]
+	state.armed = nil
+	Panel.Refresh()
+end
+
+-- Leaves one item out this time, or puts it back.
+function Panel.ToggleRow(groupKey)
+	state.skip[groupKey] = not state.skip[groupKey] or nil
+	state.armed = nil
+	Panel.Refresh()
+end
+
+-- What the Send button reads and whether it can be pressed: text, enabled.
+function Panel.ButtonState(plan)
+	local run = ns.MailBox.Job()
+	if run then
+		if run.pending then
+			return (L["Send next letter (%d of %d)"]):format(run.at + 1, run.letters), true
+		elseif run.stopping then
+			return L["Stopping..."], false
+		end
+		return L["Stop"], true
+	end
+	if not ns.MailBox.open then
+		return L["Open a mailbox first."], false
+	elseif not state.to then
+		return L["Pick who gets it"], false
+	elseif plan.stacks == 0 then
+		return L["Nothing to send."], false
+	elseif state.armed then
+		return (L["Click again: send to %s"]):format(state.to), true
+	end
+	return (L["Send to %s"]):format(state.to), true
+end
+
+-- The line above the footer: the run's progress, how the last run ended, or what would go.
+function Panel.NoteText(plan)
+	local run = ns.MailBox.Job()
+	if run then
+		return (L["Letter %d of %d to %s..."]):format(math.min(run.at + 1, run.letters), run.letters, run.to)
+	end
+	local last = ns.MailBox.last
+	if last and plan.stacks == 0 then
+		return last.text
+	end
+	local text
+	if plan.sendable == 0 then
+		text = L["Nothing in your bags to mail."]
+	elseif plan.stacks == 0 then
+		text = L["Tick what to send."]
+	elseif plan.letters == 1 then
+		text = (L["%d stacks in 1 letter."]):format(plan.stacks)
+	else
+		text = (L["%d stacks in %d letters."]):format(plan.stacks, plan.letters)
+	end
+	if last and last.stopped then
+		text = last.text .. "\n" .. text
+	end
+	return text
+end
+
+-- The click on the footer's button: send (twice for anyone who is not your alt), the next
+-- letter, or stop.
+function Panel.SendClick()
+	local Box = ns.MailBox
+	local run = Box.Job()
+	if run then
+		if run.pending then
+			Box.Continue()
+		else
+			Box.Stop()
+		end
+		return
+	end
+	local plan = Panel.Plan()
+	local _, enabled = Panel.ButtonState(plan)
+	if not enabled then
+		return
+	end
+	if not state.armed and not Panel.ToAlt() then
+		local token = {}
+		state.armed = token
+		Panel.Refresh()
+		C_Timer.After(CONFIRM_FOR, function()
+			if state.armed == token then
+				state.armed = nil
+				Panel.Refresh()
+			end
+		end)
+		return
+	end
+	state.armed = nil
+	local started, why = Box.Start(state.to, plan.slots)
+	if not started then
+		Box.last = { text = why, stopped = true }
+	end
+	Panel.Refresh()
+end
+
+-- ----------------------------------------------------------------- frames
+
+-- "|cffrrggbb" for a class, or the plain text color.
+local function ClassCode(classFile)
+	local colors = _G.RAID_CLASS_COLORS
+	local c = classFile and type(colors) == "table" and colors[classFile]
+	if type(c) == "table" and c.r then
+		return ns.ColorCode({ c.r, c.g, c.b })
+	end
+	return ns.ColorCode(C.text)
+end
+
+-- A tab button's look: gold while its list is in view.
+local function PaintTabs()
+	for _, b in ipairs(frame.tabs) do
+		local c = b.key == state.tab and C.gold or C.dim
+		b.label:SetTextColor(c[1], c[2], c[3])
+	end
+end
+
+-- A row of the people list, made on first use.
+local function PersonRow(i)
+	local row = frame.people.rows[i]
+	if row then
+		return row
+	end
+	row = CreateFrame("Button", nil, frame.people.content)
+	row:SetHeight(ROW)
+	row.pick = row:CreateTexture(nil, "BACKGROUND") -- a soft gold wash on the picked name
+	row.pick:SetColorTexture(C.gold[1], C.gold[2], C.gold[3], 0.16)
+	row.pick:SetAllPoints()
+	local glow = row:CreateTexture(nil, "HIGHLIGHT")
+	glow:SetColorTexture(1, 0.9, 0.7, 0.07)
+	glow:SetAllPoints()
+	row.name = Kit.Text(row, 11, C.text)
+	row.name:SetPoint("LEFT", 6, 0)
+	row.level = Kit.Text(row, 10, C.dim)
+	row.level:SetPoint("RIGHT", -26, 0)
+	-- The star: gold on the bank alt, a faint grey one on your other alts (click to move it).
+	row.star = CreateFrame("Button", nil, row)
+	row.star:SetSize(ROW, ROW)
+	row.star:SetPoint("RIGHT", -2, 0)
+	row.star.icon = row.star:CreateTexture(nil, "ARTWORK")
+	row.star.icon:SetTexture(STAR)
+	row.star.icon:SetSize(12, 12)
+	row.star.icon:SetPoint("CENTER")
+	row.star:SetScript("OnClick", function()
+		Panel.StarClick(row.person)
+	end)
+	row.star:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText(L["Bank alt: picked for you at every mailbox."], 1, 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	row.star:SetScript("OnLeave", function()
+		GameTooltip:Hide()
+	end)
+	row:SetScript("OnClick", function()
+		Panel.PickRecipient(row.person, state.tab)
+	end)
+	frame.people.rows[i] = row
+	return row
+end
+
+-- Fills the people list from the tab in view.
+local function RenderPeople()
+	local list = Panel.People()
+	local width = math.max((frame.people:GetWidth() or WIDTH) - 6, 100)
+	for i, person in ipairs(list) do
+		local row = PersonRow(i)
+		row.person = person.name
+		row:SetWidth(width)
+		row:ClearAllPoints()
+		row:SetPoint("TOPLEFT", 0, -(i - 1) * ROW)
+		local dim = state.tab ~= "alts" and not person.online
+		row.name:SetText(ClassCode(person.classFile) .. ns.EscapeText(person.name) .. "|r")
+		row.name:SetAlpha(dim and 0.55 or 1)
+		row.level:SetText(person.level and tostring(person.level) or "")
+		row.pick:SetShown(person.name == state.to)
+		row.star:SetShown(state.tab == "alts")
+		row.star.icon:SetDesaturated(not person.bank)
+		row.star.icon:SetAlpha(person.bank and 1 or 0.25)
+		row:Show()
+	end
+	for i = #list + 1, #frame.people.rows do
+		frame.people.rows[i]:Hide()
+	end
+	local empty = ""
+	if #list == 0 then
+		if state.search and state.search ~= "" then
+			empty = L["No name matches."]
+		elseif state.tab == "alts" then
+			empty = L["No alts yet. Log in to each one once and it shows up here."]
+		elseif state.tab == "friends" then
+			empty = L["No friends on this realm."]
+		else
+			empty = L["No guild members to show."]
+		end
+	end
+	frame.people.empty:SetText(empty)
+	frame.people.content:SetWidth(width)
+	frame.people.content:SetHeight(math.max(#list * ROW, 10))
+	frame.people.scroll.Update()
+end
+
+-- A row of the items list (a kind's heading or an item), made on first use.
+local function ItemRow(i)
+	local row = frame.items.rows[i]
+	if row then
+		return row
+	end
+	row = CreateFrame("Button", nil, frame.items.content)
+	row:SetHeight(ROW)
+	local glow = row:CreateTexture(nil, "HIGHLIGHT")
+	glow:SetColorTexture(1, 0.9, 0.7, 0.07)
+	glow:SetAllPoints()
+	row.check = Kit.Checkbox(row, function()
+		return row.kind ~= nil and Panel.Picks()[row.kind] == true
+	end, function()
+		Panel.ToggleCategory(row.kind)
+	end, function()
+		return state.to ~= nil and not ns.MailBox.Job()
+	end)
+	row.check:SetSize(14, 14)
+	row.check:SetPoint("LEFT", 4, 0)
+	row.icon = row:CreateTexture(nil, "ARTWORK")
+	row.icon:SetSize(ROW - 4, ROW - 4)
+	row.icon:SetPoint("LEFT", 24, 0)
+	row.text = Kit.Text(row, 11, C.text)
+	row.text:SetWordWrap(false)
+	row.aside = Kit.Text(row, 10, C.dim)
+	row.aside:SetPoint("RIGHT", -6, 0)
+	row.aside:SetJustifyH("RIGHT")
+	row:SetScript("OnEnter", function(self)
+		if self.itemID then
+			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+			GameTooltip:SetItemByID(self.itemID)
+			GameTooltip:Show()
+		end
+	end)
+	row:SetScript("OnLeave", function()
+		GameTooltip:Hide()
+	end)
+	row:SetScript("OnClick", function(self)
+		if self.groupKey then
+			if not ns.MailBox.Job() then
+				Panel.ToggleRow(self.groupKey)
+			end
+		elseif self.kind then
+			state.folded[self.kind] = not state.folded[self.kind] or nil
+			Panel.Refresh()
+		end
+	end)
+	frame.items.rows[i] = row
+	return row
+end
+
+-- Fills the items list: each kind with its checkbox and count, its items under it while ticked.
+local function RenderItems(plan)
+	local width = math.max((frame.items:GetWidth() or WIDTH) - 6, 100)
+	local i = 0
+	local function Next()
+		i = i + 1
+		local row = ItemRow(i)
+		row:SetWidth(width)
+		row:ClearAllPoints()
+		row:SetPoint("TOPLEFT", 0, -(i - 1) * ROW)
+		row:Show()
+		return row
+	end
+	for _, cat in ipairs(plan.categories) do
+		local head = Next()
+		head.kind, head.groupKey, head.itemID = cat.key, nil, nil
+		head.check:Show()
+		head.check.Paint()
+		head.icon:Hide()
+		head.text:ClearAllPoints()
+		head.text:SetPoint("LEFT", 24, 0)
+		head.text:SetPoint("RIGHT", head.aside, "LEFT", -6, 0)
+		head.text:SetText(cat.label)
+		head.text:SetAlpha(cat.picked and 1 or 0.6)
+		head.aside:SetText(tostring(cat.stacks))
+		if cat.picked and not state.folded[cat.key] then
+			for _, item in ipairs(cat.rows) do
+				local row = Next()
+				row.kind, row.groupKey, row.itemID = nil, item.key, item.itemID
+				row.check:Hide()
+				row.icon:SetTexture(item.icon or ns.Compat.ItemIcon(item.itemID))
+				row.icon:Show()
+				row.icon:SetDesaturated(item.skipped)
+				row.text:ClearAllPoints()
+				row.text:SetPoint("LEFT", 24 + ROW, 0)
+				row.text:SetPoint("RIGHT", row.aside, "LEFT", -6, 0)
+				local name = ns.Compat.QualityCode(item.quality) .. ns.EscapeText(item.name) .. "|r"
+				if item.count > 1 then
+					name = name .. " |cffaaaaaax" .. item.count .. "|r"
+				end
+				row.text:SetText(name)
+				row.text:SetAlpha(item.skipped and 0.35 or 1)
+				row.aside:SetText(item.skipped and L["left out"] or (item.held and (L["quest keeps %d"]):format(item.held)) or "")
+			end
+		end
+	end
+	for j = i + 1, #frame.items.rows do
+		frame.items.rows[j]:Hide()
+		frame.items.rows[j].itemID, frame.items.rows[j].groupKey, frame.items.rows[j].kind = nil, nil, nil
+	end
+	frame.items.content:SetWidth(width)
+	frame.items.content:SetHeight(math.max(i * ROW, 10))
+	frame.items.scroll.Update()
+end
+
+-- A scrolling list inside the body: { scroll, content, rows } on the returned holder frame.
+local function List(parent)
+	local holder = CreateFrame("Frame", nil, parent)
+	Kit.Tex(holder, C.box):SetAllPoints()
+	local inner = CreateFrame("Frame", nil, holder)
+	inner:SetPoint("TOPLEFT", 2, -2)
+	inner:SetPoint("BOTTOMRIGHT", -2, 2)
+	holder.scroll, holder.content = Kit.ScrollArea(inner)
+	holder.rows = {}
+	return holder
+end
+
+-- Creates the window: tabs, search box, people, the "To" line, the items, the note line, and
+-- Send and Close in the footer.
+local function BuildFrame()
+	panel = Kit.NewPanel({
+		name = NAME,
+		title = L["Mail"],
+		width = WIDTH,
+		height = HEIGHT,
+		db = function()
+			return ns.db
+		end,
+		pointKey = "mailPoint",
+		sizeKey = "mailSize",
+		resize = { MIN_W, MIN_H, MAX_W, MAX_H },
+		buttons = {
+			{ "", 200, function()
+				Panel.SendClick()
+			end },
+		},
+	})
+	frame = panel.frame
+	frame.panel = panel
+	frame.send = panel.buttons[1]
+	local body = panel.body
+
+	frame.tabs = {}
+	local previous
+	for i, def in ipairs(TABS) do
+		local b = Kit.FlatButton(body, def.label, 70, function()
+			state.tab = def.key
+			if def.key == "guild" then
+				ns.MailBox.RequestGuild()
+			end
+			Panel.Refresh()
+		end)
+		b:SetHeight(TAB_H)
+		b.key = def.key
+		if previous then
+			b:SetPoint("LEFT", previous, "RIGHT", 4, 0)
+		else
+			b:SetPoint("TOPLEFT")
+		end
+		frame.tabs[i] = b
+		previous = b
+	end
+
+	-- The search box: narrows the list in view as you type.
+	local search = CreateFrame("EditBox", nil, body)
+	search:SetHeight(SEARCH_H)
+	search:SetPoint("TOPLEFT", previous, "TOPRIGHT", 6, 0)
+	search:SetPoint("TOPRIGHT", body, "TOPRIGHT", 0, 0)
+	search:SetAutoFocus(false)
+	search:SetFontObject("GameFontHighlightSmall")
+	search:SetTextInsets(6, 6, 0, 0)
+	search:SetMaxLetters(24)
+	Kit.Tex(search, C.box):SetAllPoints()
+	Kit.Outline(search, C.border)
+	search.hint = Kit.Text(search, 10, C.dim)
+	search.hint:SetPoint("LEFT", 6, 0)
+	search.hint:SetText(L["Search"])
+	search:SetScript("OnTextChanged", function(self)
+		local text = self:GetText() or ""
+		state.search = text
+		self.hint:SetShown(text == "")
+		if frame.people then
+			RenderPeople()
+		end
+	end)
+	search:SetScript("OnEscapePressed", function(self)
+		self:SetText("")
+		self:ClearFocus()
+	end)
+	search:SetScript("OnEnterPressed", function(self)
+		self:ClearFocus()
+	end)
+	frame.search = search
+
+	local people = List(body)
+	people:SetPoint("TOPLEFT", 0, -(TAB_H + GAP))
+	people:SetPoint("TOPRIGHT", 0, -(TAB_H + GAP))
+	people:SetHeight(PEOPLE_ROWS * ROW + 4)
+	people.empty = Kit.Text(people, 10, C.dim)
+	people.empty:SetPoint("TOPLEFT", 8, -8)
+	people.empty:SetPoint("TOPRIGHT", -8, -8)
+	frame.people = people
+
+	local to = Kit.Text(body, 12, C.gold)
+	to:SetPoint("TOPLEFT", people, "BOTTOMLEFT", 2, -GAP)
+	to:SetPoint("TOPRIGHT", people, "BOTTOMRIGHT", -2, -GAP)
+	to:SetWordWrap(false)
+	frame.to = to
+
+	local note = Kit.Text(body, 10, C.dim)
+	note:SetPoint("BOTTOMLEFT")
+	note:SetPoint("BOTTOMRIGHT")
+	note:SetHeight(NOTE_H)
+	note:SetJustifyH("CENTER")
+	note:SetJustifyV("MIDDLE")
+	frame.note = note
+
+	local items = List(body)
+	items:SetPoint("TOPLEFT", people, "BOTTOMLEFT", 0, -(GAP + TO_H))
+	items:SetPoint("BOTTOMRIGHT", 0, NOTE_H + 2)
+	frame.items = items
+
+	frame:SetScript("OnHide", function()
+		-- Rows left out count for one visit only.
+		state.skip, state.armed, state.openedByMail = {}, nil, nil
+	end)
+	frame:SetScript("OnSizeChanged", function()
+		Panel.Refresh()
+	end)
+end
+
+-- Paints everything from the current state. Does nothing while the window is closed.
+function Panel.Refresh()
+	if not frame or not frame:IsShown() then
+		return
+	end
+	local plan = Panel.Plan()
+	frame.plan = plan
+	PaintTabs()
+	RenderPeople()
+	frame.to:SetText(state.to and (L["To: %s"]):format(state.to) or L["Pick who gets it"])
+	RenderItems(plan)
+	frame.note:SetText(Panel.NoteText(plan))
+	local text, enabled = Panel.ButtonState(plan)
+	frame.send.label:SetText(text)
+	frame.send:SetEnabled(enabled)
+	frame.send:SetAlpha(enabled and 1 or 0.5)
+end
+
+-- Opens the window: beside the mailbox unless the player dragged it somewhere, with the bank
+-- alt (or the last recipient) picked.
+function Panel.Show()
+	if not ns.snapshot then
+		ns.ScanNow("mail")
+	end
+	if not frame then
+		BuildFrame()
+	end
+	if not frame:IsShown() then
+		if not state.to then
+			DefaultRecipient()
+		end
+		state.tab = state.toTab or "alts"
+		if not ns.RestorePoint(frame, "mailPoint") then
+			local mailbox = _G.MailFrame
+			frame:ClearAllPoints()
+			if mailbox and mailbox.IsShown and mailbox:IsShown() then
+				frame:SetPoint("TOPLEFT", mailbox, "TOPRIGHT", 12, 0)
+			else
+				frame:SetPoint("CENTER")
+			end
+		end
+	end
+	panel:Show()
+	Panel.Refresh()
+end
+
+-- Closes the window.
+function Panel.Hide()
+	if frame then
+		frame:Hide()
+	end
+end
+
+-- True while the window is open.
+function Panel.IsShown()
+	return frame ~= nil and frame:IsShown() and true or false
+end
+
+-- /bn mail: opens or closes the window.
+function Panel.Toggle()
+	if Panel.IsShown() then
+		Panel.Hide()
+	else
+		Panel.Show()
+	end
+end
+
+-- The Send Mail tab came up: open beside it when the setting is on and the bags hold something
+-- to mail. Closes again with the tab, unless the player opened it.
+function Panel.OnSendTab(shown)
+	if shown then
+		if not ns.db or ns.db.mailOpen == false or Panel.IsShown() or ns.InCombat() then
+			return
+		end
+		local snap = ns.ScanNow("mailbox") or ns.snapshot
+		if ns.Mail.Plan(snap, {}, {}).sendable == 0 then
+			return
+		end
+		Panel.Show()
+		state.openedByMail = true
+	elseif frame and state.openedByMail and not ns.MailBox.Job() then
+		frame:Hide()
+	end
+end
+
+local hooked
+
+-- Follows the game's Send Mail tab (once it exists): the list opens and closes with it.
+local function HookSendTab()
+	local tab = _G.SendMailFrame
+	if hooked or type(tab) ~= "table" or type(tab.HookScript) ~= "function" then
+		return
+	end
+	hooked = true
+	tab:HookScript("OnShow", function()
+		Panel.OnSendTab(true)
+	end)
+	tab:HookScript("OnHide", function()
+		Panel.OnSendTab(false)
+	end)
+	if type(tab.IsShown) == "function" and tab:IsShown() then
+		Panel.OnSendTab(true)
+	end
+end
+
+-- At login: follow the Send Mail tab and the mailbox, and keep an open window current.
+function Panel.Setup()
+	HookSendTab()
+	ns.Listen("MAIL_OPEN", HookSendTab) -- for a client that builds its mail window late
+	ns.Listen("MAIL_SHUT", function()
+		if frame and state.openedByMail then
+			frame:Hide()
+		else
+			Panel.Refresh()
+		end
+	end)
+	for _, message in ipairs({ "MAIL_OPEN", "MAIL_RUN", "MAIL_PEOPLE", "SNAPSHOT_UPDATED" }) do
+		ns.Listen(message, function()
+			Panel.Refresh()
+		end)
+	end
+end

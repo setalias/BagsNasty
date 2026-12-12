@@ -105,6 +105,8 @@ read_globals = {
 	"GetCoinTextureString",
 	"C_CurrencyInfo",
 	"bit",
+	"C_FriendList",
+	"C_GuildInfo",
 }
 
 -- Translations: one text per line, however long. In the code, a translated text stays one

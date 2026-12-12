@@ -120,6 +120,7 @@ local DEFAULTS = {
 	zoneIcons = true, -- "?" on the bag slot when the item can be turned in now (grey: NPC elsewhere)
 	mapPins = true, -- "?" on the world map where something carried can be turned in now
 	openAtVendor = true, -- open the verdict list beside a vendor when there is something to sell
+	mailOpen = true, -- open the mail list beside the Send Mail tab when there is something to mail
 	wayKey = "ALT-BUTTON2", -- waypoint key: Alt + Right click on a hovered item; false = turned off
 }
 
@@ -368,7 +369,7 @@ ns.On("PLAYER_LOGIN", function()
 	if not started then
 		ns.Fault("PackYerBags: " .. tostring(why))
 	end
-	for _, module in ipairs({ ns.Overlay, ns.Verdicts, ns.Welcome, ns.MapPins }) do
+	for _, module in ipairs({ ns.Overlay, ns.Verdicts, ns.Welcome, ns.MapPins, ns.MailBox, ns.MailPanel }) do
 		local ok, err = pcall(module.Setup)
 		if not ok then
 			ns.Fault("setup: " .. tostring(err))

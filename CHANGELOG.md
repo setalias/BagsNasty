@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- New: a mail list beside the mailbox's Send Mail tab (or `/bn mail`). Pick who gets it from your alts, friends or guild, tick what goes (herbs, ore, cloth, leather, enchanting, gems, recipes, unbound greens and more), check the list, press Send. Star one alt as your bank alt and it is picked for you every time. Soulbound items, quest items, Always keep items and what a quest in your log still needs never leave your bags. Letters go out twelve stacks at a time; anyone who is not your own alt needs a second click.
 - For a quest in your log, the tooltip now says what the game pays for it: reward items, coin and experience, one line each. Before, only rewards listed in the quest data were named.
 - Severed Legashi Horn still had no verdict in 2.6.2, because the game files it as a trade good. It now reads "Keep: Used by repeatable quest: Legashi Horns".
 

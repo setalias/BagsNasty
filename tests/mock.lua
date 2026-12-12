@@ -359,6 +359,89 @@ local function Install(state)
 			}
 		end),
 	}
+	-- The mailbox: the cursor picks a stack up (whole or split), a click on the letter attaches
+	-- it, SendMail takes the attached stacks out of the bags and records the letter in
+	-- state.mail.sent. Tests fire MAIL_SEND_SUCCESS / MAIL_FAILED themselves.
+	state.mail = state.mail or {}
+	local mail = state.mail
+	mail.attached, mail.sent, mail.cursor = {}, {}, nil
+	_G.C_Container.PickupContainerItem = function(bag, slot)
+		local s = Slot(bag, slot)
+		if s then
+			mail.cursor = { bag = bag, slot = slot, count = s.count, itemID = s.itemID }
+		end
+	end
+	_G.C_Container.SplitContainerItem = function(bag, slot, count)
+		local s = Slot(bag, slot)
+		if s and count < s.count then
+			mail.cursor = { bag = bag, slot = slot, count = count, itemID = s.itemID }
+		end
+	end
+	_G.CursorHasItem = function()
+		return mail.cursor ~= nil
+	end
+	_G.ClearCursor = function()
+		mail.cursor = nil
+	end
+	_G.ClickSendMailItemButton = function()
+		if mail.cursor and #mail.attached < 12 then
+			mail.attached[#mail.attached + 1] = mail.cursor
+			mail.cursor = nil
+		end
+	end
+	_G.HasSendMailItem = function(i)
+		return mail.attached[i] ~= nil
+	end
+	_G.ClearSendMail = function()
+		mail.attached = {}
+	end
+	_G.GetSendMailPrice = function()
+		return 30 * math.max(1, #mail.attached)
+	end
+	_G.GetMoney = function()
+		return state.money or 100000
+	end
+	_G.SetSendMailMoney = function() end
+	_G.SetSendMailCOD = function() end
+	_G.SendMail = function(to, subject, body)
+		if mail.blocked then -- this client wants a click for every letter
+			mail.blocked = nil
+			Mock.Fire("ADDON_ACTION_FORBIDDEN", "BagsNasty", "SendMail()")
+			return
+		end
+		local letter = { to = to, subject = subject, body = body, items = {} }
+		for _, a in ipairs(mail.attached) do
+			letter.items[#letter.items + 1] = a.itemID .. "x" .. a.count
+			local s = Slot(a.bag, a.slot)
+			if s then
+				s.count = s.count - a.count
+				if s.count <= 0 then
+					state.bags[a.bag].slots[a.slot] = nil
+				end
+			end
+		end
+		mail.attached = {}
+		mail.sent[#mail.sent + 1] = letter
+	end
+	_G.C_FriendList = {
+		GetNumFriends = function()
+			return #(state.friends or {})
+		end,
+		GetFriendInfoByIndex = function(i)
+			return (state.friends or {})[i]
+		end,
+	}
+	_G.C_GuildInfo = { GuildRoster = function() end }
+	_G.GetNumGuildMembers = function()
+		return #(state.guild or {})
+	end
+	_G.GetGuildRosterInfo = function(i)
+		local g = (state.guild or {})[i]
+		if g then
+			return g.name, "Member", 2, g.level, "Class", "Zone", "", "", g.online, 0, g.classFile
+		end
+	end
+
 	-- Legacy globals exist only when a test asks for them.
 	_G.GetContainerNumSlots = nil
 	_G.GetContainerItemInfo = nil

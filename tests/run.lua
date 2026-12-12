@@ -3477,6 +3477,268 @@ test("/bn quests says so when the game gives no completed list", function()
 	ok(ns.Export.Completed(ns.snapshot, nil):find("did not give the list", 1, true), "plain notice")
 end)
 
+-- ---------------------------------------------------------------- mail tool
+
+local HERB = { name = "Peacebloom", quality = 1, sellPrice = 10, classID = 7, subclassID = 9 }
+local ORE = { name = "Copper Ore", quality = 1, sellPrice = 5, classID = 7, subclassID = 7 }
+local GREEN = { name = "Bandit Cloak", quality = 2, sellPrice = 300, classID = 4, subclassID = 1, equipLoc = "INVTYPE_CLOAK" }
+
+-- A world with a herb quest in the log, materials, gear and things that must stay home.
+local function MailWorld()
+	local state = QuestWorld()
+	state.questieData.quests[2001] = { name = "Flowers for Mara", questLevel = 49, objectives = { nil, nil, { { 2447 } } } }
+	state.quests = { { questID = 2001, title = "Flowers for Mara", level = 49, objectives = {
+		{ text = "0/10 Peacebloom", type = "item", finished = false },
+	} } }
+	Mock.Put(state, 0, 1, 2447, 20, HERB)
+	Mock.Put(state, 0, 2, 2447, 5, HERB)
+	Mock.Put(state, 0, 3, 2770, 20, ORE)
+	Mock.Put(state, 0, 4, 2770, 20, ORE, { bound = true }) -- soulbound never goes
+	Mock.Put(state, 0, 5, 9001, 1, FANG) -- grey junk is not mail
+	Mock.Put(state, 0, 6, 8001, 1, GREEN)
+	Mock.Put(state, 0, 7, 17760, 1, { name = "Seed of Life", quality = 1, sellPrice = 0, classID = 12 })
+	return state
+end
+
+test("mail plan: kinds, what a quest keeps, soulbound and unticked rows stay", function()
+	local ns = Mock.Login(MailWorld())
+	local plan = ns.Mail.Plan(ns.snapshot, { HERB = true, ORE = true }, {})
+	local keys = {}
+	for _, cat in ipairs(plan.categories) do
+		keys[#keys + 1] = cat.key .. ":" .. cat.stacks
+	end
+	eq(table.concat(keys, ","), "HERB:1,ORE:1,GREEN:1", "kinds with something to mail, in order")
+	eq(plan.sendable, 3, "stacks of every kind")
+	eq(plan.stacks, 2, "the green is not ticked")
+	eq(plan.letters, 1)
+	local herb = plan.categories[1].rows[1]
+	eq(herb.count, 15, "25 Peacebloom, the quest keeps 10")
+	eq(herb.held, 10)
+	eq(herb.slots[1].count, 15, "off the big stack")
+	eq(herb.slots[1].split, true, "a split, not the whole stack")
+	local ore = plan.categories[2].rows[1]
+	eq(ore.count, 20, "only the unbound ore")
+	-- An unticked row stays.
+	local less = ns.Mail.Plan(ns.snapshot, { HERB = true, ORE = true }, { [ore.key] = true })
+	eq(less.stacks, 1)
+	eq(less.categories[2].rows[1].skipped, true)
+	-- Always keep stays.
+	ns.Assess.ToggleMark(2770, nil, "Copper Ore")
+	ns.ScanNow("test")
+	local marked = ns.Mail.Plan(ns.snapshot, { HERB = true, ORE = true }, {})
+	eq(#marked.categories, 2, "marked ore is not offered")
+	eq(marked.stacks, 1)
+end)
+
+test("mail: letters of twelve, subjects and held-back rules", function()
+	local ns = Mock.Login(Mock.DefaultState())
+	local slots = {}
+	for i = 1, 26 do
+		slots[i] = { bag = 0, slot = i, count = 1, itemID = 1, name = "Thing" }
+	end
+	local letters = ns.Mail.Letters(slots)
+	eq(#letters, 3)
+	eq(#letters[1], 12)
+	eq(#letters[3], 2)
+	eq(ns.Mail.Subject(letters[3]), "Thing and 1 more")
+	eq(ns.Mail.Subject({ slots[1] }), "Thing")
+	eq(ns.Mail.HeldBack(nil, "x", nil, "HERB"), 0, "no verdict: free to go")
+	eq(ns.Mail.HeldBack({ action = "VENDOR" }, "x", nil, "HERB"), 0)
+	eq(ns.Mail.HeldBack({ action = "KEEP" }, "x", nil, "HERB"), math.huge, "Keep with no count: all stay")
+	eq(ns.Mail.HeldBack({ action = "USE", decidedBy = "LEARNABLE" }, "x", nil, "RECIPE"), 0, "a ticked recipe goes")
+	eq(ns.Mail.HeldBack({ action = "USE", decidedBy = "LEARNABLE" }, "x", nil, "OTHER"), math.huge)
+	eq(ns.Mail.HeldBack({ action = "KEEP", marked = {} }, "x", nil, "HERB"), math.huge, "always keep")
+	eq(ns.Mail.CategoryOf({ classID = 12 }, true), nil, "quest items never")
+	eq(ns.Mail.CategoryOf({ classID = 15, quality = 0 }, false), nil, "junk never")
+	eq(ns.Mail.CategoryOf({ classID = 15, quality = 1 }, true), "AUCTION")
+	eq(ns.Mail.CategoryOf({ classID = 4, quality = 1, equipLoc = "INVTYPE_CLOAK" }, false), nil, "white gear never")
+	eq(ns.Mail.CategoryOf({ classID = 2, quality = 3, equipLoc = "INVTYPE_WEAPON" }, false), "BLUE")
+	eq(ns.Mail.CategoryOf({ classID = 0, subclassID = 1 }, false), "POTION")
+	eq(ns.Mail.CategoryOf({ classID = 0, subclassID = 5 }, false), nil, "food stays")
+end)
+
+test("mail recipients: alts of this realm and faction, the bank alt first; friends and guild tidied", function()
+	local state = Mock.DefaultState()
+	state.friends = {
+		{ name = "Zed", level = 40, connected = false },
+		{ name = "Amy-Testrealm", level = 30, connected = true },
+		{ name = "Far-Otherrealm", level = 30, connected = true },
+	}
+	state.guild = {
+		{ name = "Gil-Testrealm", level = 50, online = true, classFile = "MAGE" },
+		{ name = "Thrallson-Testrealm", level = 50, online = true, classFile = "SHAMAN" },
+	}
+	local ns = Mock.Login(state)
+	eq(ns.db.chars["Thrallson-Testrealm"].who.faction, "Horde", "this character's who-record is saved")
+	ns.db.chars["Banker-Testrealm"] = { who = { faction = "Horde", classFile = "WARRIOR", level = 1 } }
+	ns.db.chars["Aaron-Testrealm"] = {} -- never logged in since the tool arrived: listed
+	ns.db.chars["Ally-Testrealm"] = { who = { faction = "Alliance" } }
+	ns.db.chars["Else-Otherrealm"] = { who = { faction = "Horde" } }
+	local function Names(list)
+		local out = {}
+		for _, p in ipairs(list) do
+			out[#out + 1] = p.name
+		end
+		return table.concat(out, ",")
+	end
+	eq(Names(ns.MailBox.Alts()), "Aaron,Banker", "same realm and faction, not yourself")
+	ns.Mail.SetBankAlt(ns.MailBox.Me(), "Banker")
+	eq(Names(ns.MailBox.Alts()), "Banker,Aaron", "the bank alt first")
+	eq(ns.Mail.BankAlt(ns.MailBox.Me()), "Banker")
+	eq(Names(ns.MailBox.Friends()), "Amy,Zed", "this realm only, online first")
+	eq(Names(ns.MailBox.Guild()), "Gil", "not yourself")
+	eq(Names(ns.Mail.Filter(ns.MailBox.Friends(), " ZE ")), "Zed", "search, any case")
+	ns.Mail.SetBankAlt(ns.MailBox.Me(), "Banker")
+	eq(ns.Mail.BankAlt(ns.MailBox.Me()), nil, "the same star again takes it off")
+end)
+
+test("mail panel: bank alt picked, Send mails letters one by one and logs it", function()
+	local state = MailWorld()
+	for slot = 8, 16 do -- 9 more stacks: 14 stacks of ore in all, two letters
+		Mock.Put(state, 0, slot, 2770, 20, ORE)
+	end
+	for slot = 1, 4 do
+		Mock.Put(state, 1, slot, 2770, 20, ORE)
+	end
+	local ns = Mock.Login(state)
+	ns.db.chars["Banker-Testrealm"] = { who = { faction = "Horde" } }
+	ns.Mail.SetBankAlt(ns.MailBox.Me(), "Banker")
+	local P = ns.MailPanel
+	-- Not at a mailbox: the list shows, the button says so.
+	P.Show()
+	eq(P.state.to, "Banker", "the bank alt is picked")
+	local text, enabled = P.ButtonState(P.Plan())
+	eq(enabled, false)
+	has(text, "Open a mailbox")
+	Mock.Fire("MAIL_SHOW")
+	local plan = P.Plan()
+	eq(plan.stacks, 15, "materials are ticked for a new recipient: 14 ore, 1 split of herbs")
+	eq(plan.letters, 2)
+	text, enabled = P.ButtonState(plan)
+	eq(text, "Send to Banker")
+	eq(enabled, true)
+	P.SendClick() -- your own alt: one click
+	local sent = Mock.state.mail.sent
+	eq(#sent, 1, "the first letter went with the click")
+	eq(sent[1].to, "Banker")
+	eq(#sent[1].items, 12)
+	eq(sent[1].items[1], "2447x15", "the herbs the quest does not need")
+	eq(ns.MailBox.Job().waiting, true)
+	eq(P.ButtonState(P.Plan()), "Stop")
+	Mock.Fire("MAIL_SEND_SUCCESS")
+	Mock.RunTimers()
+	eq(#sent, 2, "the second letter after the first was confirmed")
+	eq(#sent[2].items, 3)
+	Mock.Fire("MAIL_SEND_SUCCESS")
+	Mock.RunTimers()
+	eq(ns.MailBox.Job(), nil, "run over")
+	ok(logHas(ns, "Mailed 15 stacks to Banker in 2 letters. Postage: 4s 50c."), "logged, with the postage: " .. table.concat(ns.db.log or {}, " / "))
+	eq(Mock.state.bags[0].slots[1].count + Mock.state.bags[0].slots[2].count, 10, "ten Peacebloom stayed for the quest")
+	ok(Mock.state.bags[0].slots[4], "the soulbound ore stayed")
+	ok(Mock.state.bags[0].slots[6], "the green stayed (not ticked)")
+	ok(not chatHas("Mailed"), "nothing in chat")
+end)
+
+test("mail: a friend needs a second click; a refused letter and a closed mailbox stop the run", function()
+	local state = MailWorld()
+	state.friends = { { name = "Amy", level = 30, connected = true } }
+	local ns = Mock.Login(state)
+	local P = ns.MailPanel
+	Mock.Fire("MAIL_SHOW")
+	P.Show()
+	P.state.tab = "friends"
+	P.PickRecipient("Amy")
+	eq(ns.db.mail.last["Thrallson-Testrealm"].name, "Amy", "remembered for this character")
+	P.ToggleCategory("GREEN")
+	eq(ns.db.mail.sets["Amy-Testrealm"].GREEN, true, "ticks are saved per recipient")
+	P.SendClick()
+	eq(#Mock.state.mail.sent, 0, "the first click only arms it")
+	has(P.ButtonState(P.Plan()), "Click again")
+	P.SendClick()
+	eq(#Mock.state.mail.sent, 1)
+	eq(#Mock.state.mail.sent[1].items, 3)
+	Mock.Fire("MAIL_FAILED")
+	eq(ns.MailBox.Job(), nil)
+	ok(logHas(ns, "refused"), "says the game refused it")
+	-- A server that never answers ends a run too.
+	Mock.Put(Mock.state, 0, 3, 2770, 20, ORE)
+	ns.ScanNow("test")
+	P.SendClick()
+	P.SendClick()
+	Mock.RunTimers()
+	ok(ns.MailBox.Job(), "still waiting: no time has passed")
+	Mock.state.now = 200
+	P.SendClick() -- Stop while a letter is on its way: waits for the answer
+	eq(ns.MailBox.Job().stopping, true)
+	Mock.Fire("MAIL_SEND_SUCCESS")
+	eq(ns.MailBox.Job(), nil)
+	ok(logHas(ns, "Stopped."))
+	-- A closed mailbox ends a run.
+	Mock.Put(Mock.state, 0, 3, 2770, 20, ORE)
+	ns.ScanNow("test")
+	P.SendClick()
+	P.SendClick()
+	ok(ns.MailBox.Job(), "running")
+	Mock.Fire("MAIL_CLOSED")
+	eq(ns.MailBox.Job(), nil)
+	ok(logHas(ns, "The mailbox closed."))
+	eq(ns.MailBox.Start("Amy", { {} }), false, "no mailbox, no run")
+end)
+
+test("mail: a client that wants a click per letter gets a Send next letter button", function()
+	local state = MailWorld()
+	for slot = 8, 16 do
+		Mock.Put(state, 0, slot, 2770, 20, ORE)
+	end
+	for slot = 1, 4 do
+		Mock.Put(state, 1, slot, 2770, 20, ORE)
+	end
+	local ns = Mock.Login(state)
+	ns.db.chars["Banker-Testrealm"] = { who = { faction = "Horde" } }
+	local P = ns.MailPanel
+	Mock.Fire("MAIL_SHOW")
+	P.Show()
+	P.PickRecipient("Banker", "alts")
+	P.SendClick()
+	eq(#Mock.state.mail.sent, 1)
+	Mock.state.mail.blocked = true -- the next SendMail, from a timer, is refused
+	Mock.Fire("MAIL_SEND_SUCCESS")
+	Mock.RunTimers()
+	eq(#Mock.state.mail.sent, 1, "the letter no click started did not go")
+	eq(ns.db.mail.manual, true, "remembered")
+	local job = ns.MailBox.Job()
+	eq(job.pending, true)
+	eq(P.ButtonState(P.Plan()), "Send next letter (2 of 2)")
+	P.SendClick()
+	eq(#Mock.state.mail.sent, 2, "the click sent it")
+	Mock.Fire("MAIL_SEND_SUCCESS")
+	eq(ns.MailBox.Job(), nil)
+end)
+
+test("mail: no money for postage stops before sending; the Send Mail tab opens the list", function()
+	local state = MailWorld()
+	state.money = 10
+	local ns = Mock.Login(state)
+	local shown
+	_G.SendMailFrame = nil
+	Mock.Fire("MAIL_SHOW")
+	eq(ns.MailBox.Start("Banker", ns.Mail.Plan(ns.snapshot, { ORE = true }, {}).slots), true)
+	eq(#Mock.state.mail.sent, 0)
+	ok(logHas(ns, "Not enough money for the postage"))
+	eq(#Mock.state.mail.attached, 0, "attachments went back")
+	-- The Send Mail tab: opens the list when there is something to mail and the setting is on.
+	ns.MailPanel.OnSendTab(true)
+	shown = ns.MailPanel.IsShown()
+	eq(shown, true)
+	ns.MailPanel.OnSendTab(false)
+	eq(ns.MailPanel.IsShown(), false, "closes with the tab")
+	ns.db.mailOpen = false
+	ns.MailPanel.OnSendTab(true)
+	eq(ns.MailPanel.IsShown(), false, "setting off: stays closed")
+	ns.Commands.Run("mail")
+	eq(ns.MailPanel.IsShown(), true, "/bn mail opens it anyway")
+end)
+
 print(("%d passed, %d failed"):format(passed, failed))
 if failed > 0 then
 	os.exit(1)
