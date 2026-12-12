@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- PackYerBags: the swap window now offers 7 items from your bags by default (was 3). If yours was still on the old default of 3, it moves to 7 once.
+
 ## 2.6.0
 
 - Settings: a search box finds any setting on any page, and a long page lists its sections in the menu. The waypoint key, the ? marks and the map pins now sit together on a new Turn-ins page. The Display page shows a live preview: an item from your bags with its mark and tooltip lines, following every switch.
