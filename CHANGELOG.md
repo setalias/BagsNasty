@@ -1,9 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Severed Legashi Horn still had no verdict in 2.6.2, because the game files it as a trade good. It now reads "Keep: Used by repeatable quest: Legashi Horns".
+
 ## 2.6.2
 
 - PackYerBags swap order: after Trash and grey junk, Sell items, materials, consumables and gear are offered together, cheapest first. A 25c Cave Moss or Truffle now comes before Sell scrap worth far more.
-- Severed Legashi Horn (Azshara satyrs) had no verdict. It now reads "Keep: Used by repeatable quest: Legashi Horns" with Ekkal as the one who takes it.
+- Severed Legashi Horn (Azshara satyrs) reads "Used by repeatable quest: Legashi Horns" with Ekkal as the one who takes it, not "Unknown quest item".
 
 ## 2.6.1
 
