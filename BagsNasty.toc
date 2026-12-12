@@ -59,6 +59,9 @@ Overlay.lua
 Welcome.lua
 Waypoint.lua
 MapPins.lua
+Mail.lua
+MailBox.lua
+MailPanel.lua
 Libs\PackYerBags\Core.lua
 Libs\PackYerBags\Locales\deDE.lua
 Libs\PackYerBags\Locales\frFR.lua

@@ -1,0 +1,371 @@
+-- MailBox: the mail tool's hands. The only file that reads the mailbox, the friends list and the
+-- guild roster, and the only one that attaches and sends. Everything it decides comes from
+-- Mail.lua; everything it shows goes through MailPanel.lua.
+--
+-- Sending: one letter at a time. A letter's stacks are attached, the postage is checked, the
+-- letter is sent, and the next one waits for the game to confirm (MAIL_SEND_SUCCESS). A refused
+-- letter, a closed mailbox, combat, an empty purse or a silent server stops the run and says why
+-- (in the panel and in /bn log, never in chat). If this client refuses a letter that no click
+-- started, BagsNasty remembers that and asks for one click per letter from then on.
+
+local _, ns = ...
+local L = ns.L
+
+local Box = {}
+ns.MailBox = Box
+
+local ADDON = ns.ADDON
+local WAIT = 15 -- seconds a letter may stay unanswered before the run stops
+local PAUSE = 0.4 -- seconds between a confirmed letter and the next
+
+-- A global function by name, or nil.
+local function Global(name)
+	local f = _G[name]
+	return type(f) == "function" and f or nil
+end
+
+-- A function from a C_ namespace, or nil.
+local function Fn(namespace, name)
+	local t = _G[namespace]
+	return type(t) == "table" and type(t[name]) == "function" and t[name] or nil
+end
+
+-- fn(...)'s results under pcall, or nothing when fn is missing or fails.
+local function Ask(fn, ...)
+	if not fn then
+		return nil
+	end
+	local results = { pcall(fn, ...) }
+	if not results[1] then
+		return nil
+	end
+	return unpack(results, 2, table.maxn(results))
+end
+
+-- ----------------------------------------------------------------- who
+
+-- The character at the mailbox: { name, realm, faction, key }.
+function Box.Me()
+	local name = ns.String(Ask(Global("UnitName"), "player"))
+	local realm = ns.String(Ask(Global("GetRealmName")))
+	local faction = ns.String(Ask(Global("UnitFactionGroup"), "player"))
+	return { name = name, realm = realm, faction = faction, key = name and (name .. "-" .. (realm or "?")) or nil }
+end
+
+-- Remembers this character's faction, class and level with its saved record, so the other
+-- characters can list it as an alt.
+function Box.SaveWho(snapshot)
+	local record = ns.CharRecord(snapshot and snapshot.characterKey)
+	local c = snapshot and snapshot.character
+	if record and c then
+		record.who = { faction = c.faction, classFile = c.classFile, level = c.level }
+	end
+end
+
+-- Your other characters on this realm (Mail.Alts).
+function Box.Alts()
+	return ns.Mail.Alts(ns.db and ns.db.chars, Box.Me())
+end
+
+-- The friends list, tidied for this realm (Mail.Tidy). Empty when the client will not say.
+function Box.Friends()
+	local out = {}
+	local count = ns.Number(Ask(Fn("C_FriendList", "GetNumFriends"))) or 0
+	local info = Fn("C_FriendList", "GetFriendInfoByIndex")
+	for i = 1, info and count or 0 do
+		local f = Ask(info, i)
+		if type(f) == "table" and not ns.IsSecret(f) then
+			out[#out + 1] = { name = ns.String(f.name), level = ns.Number(f.level), online = ns.Known(f.connected) == true }
+		end
+	end
+	return ns.Mail.Tidy(out, Box.Me())
+end
+
+-- Asks the server for a fresh guild roster (GUILD_ROSTER_UPDATE follows).
+function Box.RequestGuild()
+	local ask = Fn("C_GuildInfo", "GuildRoster") or Global("GuildRoster")
+	if ask then
+		pcall(ask)
+	end
+end
+
+-- The guild roster, tidied for this realm. Empty without a guild or when the client will not say.
+function Box.Guild()
+	local out = {}
+	local count = ns.Number(Ask(Global("GetNumGuildMembers"))) or 0
+	local info = Global("GetGuildRosterInfo")
+	for i = 1, info and count or 0 do
+		local name, _, _, level, _, _, _, _, online, _, classFile = Ask(info, i)
+		out[#out + 1] = { name = ns.String(name), level = ns.Number(level), classFile = ns.String(classFile),
+			online = ns.Known(online) == true }
+	end
+	return ns.Mail.Tidy(out, Box.Me())
+end
+
+-- ----------------------------------------------------------------- the letter being written
+
+-- How many of the letter's attachment slots are filled.
+function Box.Attached()
+	local has = Global("HasSendMailItem")
+	local n = 0
+	for i = 1, has and ns.Mail.PER_LETTER or 0 do
+		if ns.Known(Ask(has, i)) == true then
+			n = n + 1
+		end
+	end
+	return n
+end
+
+-- True when this client has everything sending needs.
+function Box.CanSend()
+	return Global("SendMail") ~= nil and Global("ClickSendMailItemButton") ~= nil and Global("HasSendMailItem") ~= nil
+		and Fn("C_Container", "PickupContainerItem") ~= nil
+end
+
+-- Puts back whatever the cursor still holds.
+local function EmptyCursor()
+	if ns.Known(Ask(Global("CursorHasItem"))) == true then
+		Ask(Global("ClearCursor"))
+	end
+end
+
+-- Takes every attachment off the letter.
+local function ClearLetter()
+	EmptyCursor()
+	Ask(Global("ClearSendMail"))
+end
+
+-- Attaches one planned stack: the whole stack, or only its planned count. Skipped when the slot
+-- no longer holds that item, or holds fewer than planned. Returns true when it went on.
+local function Attach(s)
+	local now = ns.Compat.SlotItem(s.bag, s.slot)
+	if not now or now.itemID ~= s.itemID or now.isLocked or now.isBound ~= false or (now.count or 0) < s.count then
+		return false
+	end
+	local before = Box.Attached()
+	if s.count < now.count then
+		local split = Fn("C_Container", "SplitContainerItem")
+		if not split then
+			return false
+		end
+		pcall(split, s.bag, s.slot, s.count)
+	else
+		pcall(Fn("C_Container", "PickupContainerItem"), s.bag, s.slot)
+	end
+	local held = ns.Known(Ask(Global("CursorHasItem"))) == true
+	pcall(Global("ClickSendMailItemButton"))
+	-- It went on when the letter shows one more, or when the stack left the cursor.
+	local on = Box.Attached() > before or (held and ns.Known(Ask(Global("CursorHasItem"))) ~= true)
+	EmptyCursor()
+	return on
+end
+
+-- ----------------------------------------------------------------- the run
+
+local job -- the run in progress: { to, letters, at, sent, postage, waiting, pending, token, onChange }
+
+-- The run in progress, or nil: { to, letters = n, at = letters done, sent = stacks sent,
+-- postage, waiting (a letter is on its way), pending (the next letter wants a click) }.
+function Box.Job()
+	if not job then
+		return nil
+	end
+	return { to = job.to, letters = #job.letters, at = job.at, sent = job.sent, postage = job.postage,
+		waiting = job.waiting == true, pending = job.pending == true, stopping = job.stop ~= nil }
+end
+
+-- Tells the panel something changed.
+local function Changed()
+	ns.Notify("MAIL_RUN")
+end
+
+-- Ends the run. why: a sentence when it stopped early. The outcome goes to the log and stays
+-- readable as Box.last until the next run.
+local function End(why)
+	local done = job
+	job = nil
+	if not done then
+		return
+	end
+	local line
+	if done.sent > 0 then
+		line = (L["Mailed %d stacks to %s in %d letters. Postage: %s."]):format(done.sent, done.to, done.at,
+			ns.Export.Money(done.postage))
+	end
+	if why then
+		line = line and (line .. " " .. why) or why
+	end
+	Box.last = { text = line or L["Nothing was sent."], stopped = why ~= nil }
+	ns.Log(Box.last.text)
+	ns.RequestScan("mail")
+	Changed()
+end
+
+-- Stops the run after the letter on its way (the Stop button, or the mailbox closing).
+function Box.Stop(why)
+	if not job then
+		return
+	end
+	why = why or L["Stopped."]
+	if job.waiting and Box.open then
+		job.stop = why -- the letter on its way still counts: end when the game confirms it
+		Changed()
+	else
+		End(why)
+	end
+end
+
+-- Writes and sends the next letter of the run. Stacks that moved since the list was made are
+-- left out; a letter with nothing left is skipped.
+local function SendNext()
+	if not job or job.waiting then
+		return
+	end
+	job.pending = nil
+	if not Box.open then
+		return End(L["The mailbox closed."])
+	elseif ns.InCombat() then
+		return End(L["Stopped: you are in combat."])
+	end
+	local letter
+	local attached, items = 0, {}
+	repeat
+		letter = job.letters[job.at + 1]
+		if not letter then
+			return End()
+		end
+		if Box.Attached() > 0 then
+			return End(L["Finish or clear the letter you are writing first."])
+		end
+		for _, s in ipairs(letter) do
+			if Attach(s) then
+				attached = attached + 1
+				items[#items + 1] = s
+			end
+		end
+		if attached == 0 then
+			table.remove(job.letters, job.at + 1) -- everything in it moved: on to the next
+		end
+	until attached > 0
+	local price = ns.Number(Ask(Global("GetSendMailPrice"))) or 0
+	local money = ns.Number(Ask(Global("GetMoney")))
+	if money and price > money then
+		ClearLetter()
+		return End((L["Not enough money for the postage (%s)."]):format(ns.Export.Money(price)))
+	end
+	Ask(Global("SetSendMailMoney"), 0)
+	Ask(Global("SetSendMailCOD"), 0)
+	job.waiting, job.count, job.price = true, attached, price
+	job.token = (job.token or 0) + 1
+	local token, since = job.token, ns.Now()
+	Changed()
+	local ok = pcall(Global("SendMail"), job.to, ns.Mail.Subject(items), "")
+	if not ok then
+		ClearLetter()
+		return End(L["The game refused the letter."])
+	end
+	C_Timer.After(WAIT, function()
+		if job and job.waiting and job.token == token and ns.Now() - since >= WAIT - 1 then
+			End(L["The mailbox did not answer."])
+		end
+	end)
+end
+
+-- Starts mailing the planned stacks to a character. Call from a click. Returns true when the
+-- run started, else false and why not.
+function Box.Start(to, slots)
+	if job then
+		return false, L["Still sending."]
+	elseif not Box.open then
+		return false, L["Open a mailbox first."]
+	elseif not Box.CanSend() then
+		return false, L["This client does not let addons send mail."]
+	elseif type(to) ~= "string" or to == "" or #(slots or {}) == 0 then
+		return false, L["Nothing to send."]
+	elseif Box.Attached() > 0 then
+		return false, L["Finish or clear the letter you are writing first."]
+	end
+	Box.last = nil
+	job = { to = to, letters = ns.Mail.Letters(slots), at = 0, sent = 0, postage = 0 }
+	SendNext()
+	return true
+end
+
+-- The click on "Send next letter", when this client wants one per letter.
+function Box.Continue()
+	if job and job.pending then
+		SendNext()
+	end
+end
+
+-- The game confirmed the letter: count it, then the next one (after a click, if the client
+-- wants one).
+local function OnSuccess()
+	if not job or not job.waiting then
+		return
+	end
+	job.waiting = nil
+	job.at = job.at + 1
+	job.sent = job.sent + (job.count or 0)
+	job.postage = job.postage + (job.price or 0)
+	if job.stop or not job.letters[job.at + 1] then
+		return End(job.stop)
+	end
+	if ns.Mail.DB().manual then
+		job.pending = true
+		Changed()
+		return
+	end
+	Changed()
+	C_Timer.After(PAUSE, SendNext)
+end
+
+-- The game refused the letter (unknown name, full mailbox, other faction...): its own red text
+-- says which. The attachments go back to the bags.
+local function OnFailed()
+	if job and job.waiting then
+		job.waiting = nil
+		ClearLetter()
+		End(L["The game refused the letter. Its red message says why."])
+	end
+end
+
+-- The client blocked something BagsNasty did without a click while a letter was being written:
+-- from now on every letter waits for its own click.
+local function OnBlocked(_, addon)
+	if addon ~= ADDON or not job then
+		return
+	end
+	ns.Mail.DB().manual = true
+	job.waiting = nil
+	ClearLetter()
+	job.pending = true
+	Changed()
+end
+
+-- At login: mailbox events, and each character's who-record after every scan.
+function Box.Setup()
+	ns.On("MAIL_SHOW", function()
+		Box.open = true
+		Box.RequestGuild()
+		ns.Notify("MAIL_OPEN")
+	end)
+	ns.On("MAIL_CLOSED", function()
+		if Box.open then
+			Box.open = false
+			Box.Stop(L["The mailbox closed."])
+			ns.Notify("MAIL_SHUT")
+		end
+	end)
+	ns.On("MAIL_SEND_SUCCESS", OnSuccess)
+	ns.On("MAIL_FAILED", OnFailed)
+	ns.On("ADDON_ACTION_BLOCKED", OnBlocked)
+	ns.On("ADDON_ACTION_FORBIDDEN", OnBlocked)
+	ns.On("GUILD_ROSTER_UPDATE", function()
+		ns.Notify("MAIL_PEOPLE")
+	end)
+	ns.On("FRIENDLIST_UPDATE", function()
+		ns.Notify("MAIL_PEOPLE")
+	end)
+	ns.Listen("SNAPSHOT_UPDATED", Box.SaveWho)
+end

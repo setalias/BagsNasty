@@ -239,6 +239,9 @@ local function BuildDisplay(page)
 	page:Section(L["Verdict list"])
 	page:Toggle("openAtVendor", L["Open the verdict list at vendors"],
 		L["Only when there's something to sell. Right-click a row to sell it."])
+	page:Section(L["Mail"])
+	page:Toggle("mailOpen", L["Open the mail list at the Send Mail tab"],
+		L["Only when there's something to mail. Pick who gets it, tick what goes."])
 	page:Section(L["Minimap"])
 	page:Check(L["Minimap button"], L["Left-click: verdict list. Right-click: settings. Drag to move."],
 		function()

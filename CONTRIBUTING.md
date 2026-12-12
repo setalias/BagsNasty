@@ -26,6 +26,9 @@
 | `Welcome.lua` | The welcome tour. |
 | `Waypoint.lua` | The waypoint key and `/bn way`. |
 | `MapPins.lua` | Turn-in ? pins on the world map. |
+| `Mail.lua` | The mail tool's decisions: kinds of things, what is held back, letters, recipients. Pure. |
+| `MailBox.lua` | The mail tool's hands: reads friends and guild, attaches and sends. |
+| `MailPanel.lua` | The mail tool's window beside the mailbox. |
 | `Commands.lua` | Slash commands. |
 | `Settings.lua` | The settings window: BagsNasty's pages, plus PackYerBags' heading and pages, in a kit window. |
 | `Options.lua` | Minimap button, AddOn Compartment, the Options > AddOns entry and status lines. |
@@ -42,7 +45,8 @@ Rules the code keeps:
   secret values into `nil`. Unknown stays unknown: never fill in a guessed default.
 - Only `Compat.lua` reads bag, item and quest APIs, and it records which path it used for
   `/bn diag`. The exceptions are actions (PackYerBags deleting an item, the verdict list
-  selling one) and the dev-only `Harvest.lua`.
+  selling one, the mail tool attaching and sending) and the dev-only `Harvest.lua`. `MailBox.lua` is the
+  only place that reads the mailbox, the friends list and the guild roster.
 - BagsNasty never bundles QuestieDB data. It reads QuestieDB through its public API at runtime.
 
 ## Conventions
