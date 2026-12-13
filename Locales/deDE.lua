@@ -403,4 +403,5 @@ ns.AddLocale("deDE", {
 	["%d item always sold. Remove it to let BagsNasty judge it again."] = "%d Gegenstand wird immer verkauft. Entferne ihn, damit BagsNasty ihn wieder bewertet.",
 	["%d items always sold. Remove one to let BagsNasty judge it again."] = "%d Gegenstände werden immer verkauft. Entferne einen, damit BagsNasty ihn wieder bewertet.",
 	["Items BagsNasty always tells you to sell."] = "Gegenstände, die BagsNasty immer zum Verkauf vorschlägt.",
+	["Always sell (vendors pay nothing for it)"] = "Immer verkaufen (Händler zahlen nichts dafür)",
 })

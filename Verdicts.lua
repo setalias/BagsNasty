@@ -615,14 +615,17 @@ function Verdicts.ToggleSellMark(itemID, result, name)
 		or (L["%s is no longer marked to sell."]):format(label))
 end
 
--- The menu on an item row: sell (at a vendor), always keep, always sell (items a vendor pays
--- for), or undo either.
+-- The menu on an item row: sell (at a vendor), always keep, always sell (greyed for items a
+-- vendor pays nothing for), or undo either.
 function Verdicts.ItemMenu(row)
 	local itemID, result, name, price = row.itemID, row.result, row.itemName, row.sellPrice
 	local offer = Verdicts.SellOffer(itemID, price)
 	local keepText = ns.Assess.Marked(itemID) and L["Stop always keeping"] or L["Always keep"]
 	local selling = ns.Assess.SellMarked(itemID)
-	local sellText = (selling and L["Stop always selling"]) or ((price or 0) > 0 and L["Always sell"]) or nil
+	-- Always sell only for what a vendor pays for; otherwise shown greyed, saying why.
+	local canSell = selling or (price or 0) > 0
+	local sellText = (selling and L["Stop always selling"]) or (canSell and L["Always sell"])
+		or L["Always sell (vendors pay nothing for it)"]
 	-- Kit.ContextMenu lifts the menu above this window (both would sit in FULLSCREEN_DIALOG).
 	local opened = Kit.ContextMenu(row, function(_, root)
 		root:CreateTitle(name or L["item %d"]:format(itemID))
@@ -634,10 +637,13 @@ function Verdicts.ItemMenu(row)
 		root:CreateButton(keepText, function()
 			Verdicts.ToggleMark(itemID, result, name)
 		end)
-		if sellText then
-			root:CreateButton(sellText, function()
+		local sell = root:CreateButton(sellText, function()
+			if canSell then
 				Verdicts.ToggleSellMark(itemID, result, name)
-			end)
+			end
+		end)
+		if not canSell and type(sell) == "table" and sell.SetEnabled then
+			sell:SetEnabled(false)
 		end
 	end)
 	if not opened then
