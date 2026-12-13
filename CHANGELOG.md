@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.8.0
+
+- PackYerBags is no longer built in. BagsNasty now does bags only. The full-bags loot swap lives on as its own addon, PackYerBags, on CurseForge. Install it and it picks up your settings and Never list the first time it starts, and still uses BagsNasty's verdicts and Always keep list.
+- The `/bn pack` command and the "PackYerBags: Delete & Loot" key under BagsNasty are gone. PackYerBags has its own key binding and `/pyb`.
+- A one-time card tells players who had BagsNasty before about PackYerBags and GetSent, each with its CurseForge address to copy. It leaves off any you already have, and new players never see it. `/bn notes` shows it again.
+
 ## 2.7.0
 
 - New icon: a dark round badge with the addon's initials in gold (BN, PYB, PP, TR). It is the minimap button, the AddOns list and compartment icon, and the button for each addon at the foot of the settings menu, so you can tell them apart without hovering.

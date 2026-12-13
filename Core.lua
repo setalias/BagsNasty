@@ -207,13 +207,12 @@ end
 
 -- -------------------------------------------------------------------- PackYerBags
 
--- The PackYerBags that runs: the bundled copy (Libs/PackYerBags) or the standalone addon,
--- whichever started. nil before login.
+-- The PackYerBags addon when it runs beside BagsNasty (it is no longer built in), else nil.
 function ns.PackYerBags()
 	return _G.PackYerBags
 end
 
--- What PackYerBags (either copy) asks BagsNasty: the verdict for an item from the last scan,
+-- What PackYerBags and GetSent ask BagsNasty: the verdict for an item from the last scan,
 -- and whether the player marked it always keep.
 BagsNastyAPI = {
 	-- BagsNasty's result for an item ({ action = "DISCARD" | "VENDOR" | "KEEP" | ... }), or nil.
@@ -224,11 +223,6 @@ BagsNastyAPI = {
 	-- True when the player marked the item always keep.
 	IsKept = function(itemID)
 		return ns.Assess ~= nil and ns.Assess.Marked(itemID) == true
-	end,
-	-- Opens BagsNasty's settings on page key. Standalone PackYerBags uses it to show its pages
-	-- here instead of adding a second minimap button and window.
-	OpenSettings = function(key)
-		ns.Settings.Open(key)
 	end,
 	-- True when the last scan looked at this item (verdict or not) and no newer scan is waiting.
 	-- PackYerBags never offers an item while this is false. (Assess.Judged)
@@ -340,7 +334,7 @@ function ns.ScanNow(reason)
 		snapshot.pendingItems
 	))
 	ns.Notify("SNAPSHOT_UPDATED", snapshot)
-	-- An open PackYerBags swap window (either copy) redoes its choices with the new verdicts.
+	-- An open PackYerBags swap window redoes its choices with the new verdicts.
 	local pyb = ns.PackYerBags()
 	if type(pyb) == "table" and type(pyb.OnVerdictsChanged) == "function" then
 		local ok, err = pcall(pyb.OnVerdictsChanged)
@@ -382,11 +376,6 @@ ns.On("PLAYER_LOGIN", function()
 	ns.InitDB()
 	ns.Options.Setup()
 	ns.Waypoint.Setup()
-	-- PackYerBags (bundled in Libs/PackYerBags) starts here, unless the standalone addon runs it.
-	local started, why = pcall(ns.PYB.StartBundled, ns.db)
-	if not started then
-		ns.Fault("PackYerBags: " .. tostring(why))
-	end
 	for _, module in ipairs({ ns.Overlay, ns.Verdicts, ns.Welcome, ns.MapPins }) do
 		local ok, err = pcall(module.Setup)
 		if not ok then

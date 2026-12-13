@@ -7,7 +7,6 @@
 --   /bn keep       always keep the last item hovered (again to undo)
 --   /bn welcome    the welcome tour
 --   /bn notes      the latest patch notes
---   /bn pack on|off   PackYerBags: offer a swap when bags are full while looting
 --   /bn debug on|off
 --   /bn help
 
@@ -190,39 +189,11 @@ function Commands.Help()
 	ns.Print(L["/bn keep - always keep the last item you hovered (again to undo)"])
 	ns.Print(L["/bn welcome - the welcome tour again"])
 	ns.Print(L["/bn notes - the latest patch notes"])
-	ns.Print(L["/bn pack on|off - PackYerBags: offer a swap when your bags are full while looting"])
 	ns.Print(L["/bn tooltip on|off - verdict lines on item tooltips"])
 	ns.Print(L["/bn spec 1 resto - name a spec slot (/bn spec 2 clear forgets it)"])
 	ns.Print(L["/bn minimap - show or hide the minimap button"])
 	ns.Print(L["/bn log - swaps, sales and errors, as text you can copy (/bn log clear empties it)"])
 	ns.Print(L["/bn debug on|off - extra chat messages for troubleshooting"])
-end
-
--- /bn pack on|off: PackYerBags (bundled, or the standalone addon), the full-bags swap window.
-function Commands.Pack(arg)
-	local P = ns.PackYerBags()
-	if not P then
-		ns.Print(L["PackYerBags isn't running."])
-		return
-	end
-	if arg == "on" or arg == "off" then
-		P.SetEnabled(arg == "on")
-	end
-	ns.Print(P.Enabled() and L["PackYerBags is on. /bn pack on|off changes it."]
-		or L["PackYerBags is off. /bn pack on|off changes it."])
-end
-
--- Key Bindings > AddOns > BagsNasty: "PackYerBags: Delete & Loot" (Bindings.xml). A key press
--- counts as the player's own action, like the button.
-BINDING_HEADER_BAGSNASTY = "BagsNasty"
-BINDING_NAME_BAGSNASTY_PACKCONFIRM = L["PackYerBags: Delete & Loot"]
-
--- The key binding in Bindings.xml: press Delete & Loot in the PackYerBags window.
-function BagsNasty_PackConfirm()
-	local P = ns.PackYerBags()
-	if P and P.IsShown() then
-		P.Confirm()
-	end
 end
 
 local ROUTES = {
@@ -252,7 +223,6 @@ local ROUTES = {
 		BagsNasty_Waypoint()
 	end,
 	keep = Commands.Keep,
-	pack = Commands.Pack,
 	welcome = function()
 		ns.Welcome.Show()
 	end,

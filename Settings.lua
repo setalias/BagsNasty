@@ -1,9 +1,7 @@
 -- Settings: BagsNasty's own settings window, built with the shared kit (Libs/ForeverKit).
 --
--- One window with a left nav: a search box, the BagsNasty pages, then the PackYerBags heading (with its power
--- button) over PackYerBags' own pages, which come from whichever PackYerBags copy is running
--- (the bundled one or the standalone addon). It opens from the minimap button, /bn options, the
--- AddOn Compartment and Options > AddOns > BagsNasty. The banner is media/banner (made from
+-- One window with a left nav: a search box and the BagsNasty pages. It opens from the minimap
+-- button, /bn options, the AddOn Compartment and Options > AddOns > BagsNasty. The banner is media/banner (made from
 -- sandy's banner by tools/make-banner.py).
 --
 -- Widgets are kit Page methods (page:Toggle, page:Slider, page:ItemList...). Each BagsNasty page
@@ -373,7 +371,6 @@ local function BuildHelp(page)
 		{ "/bn way", L["Waypoint for the last item you hovered (for macros)"] },
 		{ "/bn keep", L["Always keep the last item you hovered (again to undo)"] },
 		false,
-		{ "/bn pack on|off", L["PackYerBags on or off"] },
 		{ "/bn tooltip on|off", L["Verdict lines on item tooltips"] },
 		{ "/bn minimap", L["Show or hide the minimap button"] },
 		{ "/bn spec 1 resto", L["Name a spec slot"] },
@@ -414,8 +411,7 @@ function Settings.Apply()
 	ns.RequestScan("options")
 end
 
--- The window: BagsNasty's pages, then the running PackYerBags' heading and pages (its Swap
--- window page has the Preview swap button).
+-- The window with BagsNasty's pages.
 local function Window()
 	if win then
 		return win
@@ -423,17 +419,6 @@ local function Window()
 	local defs = {}
 	for _, def in ipairs(PAGES) do
 		defs[#defs + 1] = def
-	end
-	local P = ns.PackYerBags()
-	if P then
-		defs[#defs + 1] = P.GROUP
-		for _, def in ipairs(P.PAGES) do
-			defs[#defs + 1] = def
-		end
-		-- A PackYerBags setting changed elsewhere (its own window, /pyb): reload this page too.
-		P.watchers[#P.watchers + 1] = function()
-			Settings.Refresh()
-		end
 	end
 	win = Kit.NewSettings({
 		name = "BagsNastySettings",

@@ -1570,15 +1570,14 @@ test("the settings window: every page builds, and the minimap, compartment and A
 		found = found or name == "BagsNastySettings"
 	end
 	ok(found, "Escape closes it")
-	for _, key in ipairs({ "display", "turnins", "verdicts", "keep", "help", "swap", "offer",
-		"never" }) do
+	for _, key in ipairs({ "display", "turnins", "verdicts", "keep", "help" }) do
 		ns.Settings.Open(key)
 		eq(ns.lastError, nil, key .. " builds without errors")
 		eq(ns.Settings.pages[key].scroll.shown, true, key .. " shown")
 	end
 	Mock.RunTimers()
-	eq(ns.db.settingsPage, "never", "remembers the last page")
-	eq(ns.Settings.pages.offer.scroll.shown, false, "one page at a time")
+	eq(ns.db.settingsPage, "help", "remembers the last page")
+	eq(ns.Settings.pages.keep.scroll.shown, false, "one page at a time")
 	has(table.concat(ns.Options.StatusLines(), "\n"), "QuestieDB: ready")
 	has(ns.Options.StatusLines()[1], "QuestieDB", "QuestieDB first")
 	local status = ns.Options.StatusLines()
@@ -1678,7 +1677,7 @@ test("the waypoint key is Alt + Right click by default; turning it off sticks", 
 	eq(ns.db.wayKey, "ALT-W", "a key picked before stays")
 end)
 
-test("settings search looks through BagsNasty's and PackYerBags' pages; the menu shows the version", function()
+test("settings search looks through BagsNasty's pages; the menu shows the version", function()
 	local ns = Mock.Login(QuestWorld())
 	ns.Settings.Open("display")
 	local S = ns.Settings.Window()
@@ -1689,13 +1688,6 @@ test("settings search looks through BagsNasty's and PackYerBags' pages; the menu
 	eq(S.hits[1].key, "turnins", "the waypoint key is on Turn-ins")
 	box.scripts.OnEnterPressed(box)
 	eq(ns.db.settingsPage, "turnins", "Enter opens it")
-	box:SetText("pawn")
-	box.scripts.OnTextChanged(box)
-	local pack = false
-	for _, hit in ipairs(S.hits) do
-		pack = pack or hit.key == "offer"
-	end
-	ok(pack, "PackYerBags' pages are searched too")
 	box.scripts.OnEscapePressed(box)
 	eq(ns.lastError, nil, "every page built for the search")
 	eq(S.version, "dev", "version at the foot of the menu")
@@ -3005,7 +2997,7 @@ end)
 local function LoginWithNotes(state)
 	local ns = Mock.Boot(state)
 	local notes = ns.Welcome.NOTES
-	notes.version, notes.points = notes.version + 1, { "A new thing." }
+	notes.version, notes.points, notes.addons = notes.version + 1, { "A new thing." }, nil
 	Mock.Fire("PLAYER_LOGIN")
 	Mock.RunTimers()
 	return ns
@@ -3039,6 +3031,43 @@ test("a new player gets the tour, not the patch notes", function()
 	ok(_G.BagsNastyWelcome and _G.BagsNastyWelcome.shown, "tour")
 	ok(not _G.BagsNastyNotes, "no notes")
 	eq(ns.db.notesSeen, ns.Welcome.NOTES.version)
+end)
+
+test("the 2.8.0 card names PackYerBags and GetSent with a box to copy each page from", function()
+	local state = Mock.DefaultState()
+	state.savedDB = { version = 1, welcomed = true, notesSeen = 2 }
+	_G.BagsNastyWelcome, _G.BagsNastyNotes = nil, nil
+	local ns = Mock.Login(state)
+	Mock.RunTimers()
+	ok(_G.BagsNastyNotes and _G.BagsNastyNotes.shown, "shown to a player who had BagsNasty before")
+	eq(ns.db.notesSeen, 3)
+	local boxes = ns.Welcome.copyBoxes
+	eq(#boxes, 2, "one box per addon")
+	has(boxes[1].text, "curseforge.com/wow/addons/packyerbags")
+	has(boxes[2].text, "curseforge.com/wow/addons/getsent")
+	ok(not boxes[1].text:find("setalias", 1, true), "no GitHub")
+	boxes[1].scripts.OnTextChanged(boxes[1], true)
+	has(boxes[1].text, "packyerbags", "typing never changes the link")
+	boxes[1].scripts.OnEditFocusGained(boxes[1])
+	ok(boxes[1].highlighted, "a click selects it for Ctrl+C")
+end)
+
+test("the 2.8.0 card leaves off addons the player has, and with both, never shows", function()
+	local state = Mock.DefaultState()
+	state.savedDB = { version = 1, welcomed = true, notesSeen = 2 }
+	state.loadedAddons = { PackYerBags = true }
+	_G.BagsNastyWelcome, _G.BagsNastyNotes = nil, nil
+	local first = Mock.Login(state)
+	Mock.RunTimers()
+	eq(#first.Welcome.copyBoxes, 1, "PackYerBags is running: only GetSent")
+	has(first.Welcome.copyBoxes[1].text, "getsent")
+	state.savedDB = { version = 1, welcomed = true, notesSeen = 2 }
+	state.installedAddons = { GetSent = true } -- installed but switched off still counts
+	_G.BagsNastyWelcome, _G.BagsNastyNotes = nil, nil
+	local ns = Mock.Login(state)
+	Mock.RunTimers()
+	ok(not _G.BagsNastyNotes, "nothing to say: no card")
+	eq(ns.db.notesSeen, 3, "and it never turns up later")
 end)
 
 test("PackYerBags hears when an item has been judged and when verdicts change", function()
@@ -3288,142 +3317,29 @@ test("a ? for an item whose quest in the log is complete, none while it is not",
 end)
 
 
--- ---------------------------------------------------------------- PackYerBags (bundled)
--- PackYerBags' own rules and window are tested in its repository (setalias/packyerbags). These
--- tests cover the bundled copy inside BagsNasty: start-up, settings, verdicts, the settings window.
+-- ---------------------------------------------------------------- PackYerBags (its own addon)
+-- PackYerBags is no longer bundled (2.8.0). It reads verdicts through BagsNastyAPI, and copies
+-- its settings from BagsNastyDB.pyb the first time it starts (tested in its repository).
 
-local CLAW = { name = "Chipped Claw", quality = 0, sellPrice = 20, classID = 15 }
-local SCALE = { name = "Shiny Fish Scales", quality = 0, sellPrice = 7, classID = 15 }
-local BILL = { name = "Curved Yellow Bill", quality = 0, sellPrice = 300, classID = 15 }
-
--- Bags full, a loot window open with `loot` in slot 1, and the game saying inventory is full.
-local function FullBags(state, lootItemID, lootItem)
-	state.items[lootItemID] = lootItem
-	state.loot = { { itemID = lootItemID, count = 1 } }
+test("PackYerBags is not built in; its saved settings stay for the standalone addon to copy", function()
+	local state = Mock.DefaultState()
+	state.savedDB = { version = 1, pyb = { enabled = true, gear2 = true, never = { [802] = "Shiny Fish Scales" } } }
 	local ns = Mock.Login(state)
-	Mock.Fire("LOOT_OPENED")
-	Mock.Fire("UI_ERROR_MESSAGE", 3, ERR_INV_FULL)
-	return ns
-end
-
-local function ChoiceIDs(ns)
-	local ids = {}
-	for _, c in ipairs(ns.PYB.state.choices) do
-		ids[#ids + 1] = c.itemID
+	eq(ns.PYB, nil, "no bundled copy")
+	eq(_G.PackYerBags, nil, "nothing runs it")
+	eq(BagsNastyDB.pyb.never[802], "Shiny Fish Scales", "the Never list is kept")
+	eq(BagsNastyDB.pyb.gear2, true, "settings are kept")
+	for _, fn in ipairs({ "Verdict", "IsKept", "Judged", "Keep", "Snapshot", "OnScan" }) do
+		eq(type(BagsNastyAPI[fn]), "function", "BagsNastyAPI." .. fn)
 	end
-	return table.concat(ids, ",")
-end
-
-test("PackYerBags starts bundled at login and moves BagsNasty 2.0's settings into BagsNastyDB.pyb", function()
-	local state = Mock.DefaultState()
-	state.savedDB = { version = 1, pack = true, packGear2 = true, packNever = { [802] = "Shiny Fish Scales" },
-		packScale = 1.2 }
-	local ns = Mock.Login(state)
-	ok(_G.PackYerBags == ns.PYB, "the bundled copy runs")
-	ok(ns.PackYerBags() == ns.PYB)
-	ok(BagsNastyDB.pyb == ns.PYB.db, "saved inside BagsNasty's settings")
-	eq(ns.PYB.db.gear2, true)
-	eq(ns.PYB.db.never[802], "Shiny Fish Scales")
-	eq(ns.PYB.db.scale, 1.2)
-	eq(ns.PYB.MEDIA, "Interface\\AddOns\\BagsNasty\\Libs\\PackYerBags\\media\\")
-	eq(LibStub("ForeverKit-1").MEDIA, "Interface\\AddOns\\BagsNasty\\Libs\\ForeverKit\\media\\")
-	eq(ns.lastError, nil, "no errors")
-end)
-
-test("PackYerBags bundled stays asleep when the PackYerBags addon is installed", function()
-	local state = Mock.DefaultState()
-	state.loadedAddons = { PackYerBags = true }
-	local ns = Mock.Login(state)
-	eq(ns.PYB.running, nil, "asleep")
-	eq(BagsNastyDB.pyb, nil, "no settings of its own")
-	SlashCmdList.BAGSNASTY("pack off")
-	ok(chatHas("isn't running"), "/bn pack says so (the standalone addon is not loaded in tests)")
+	eq(BagsNastyAPI.OpenSettings, nil, "PackYerBags uses its own window, not BagsNasty's")
 	ns.Settings.Open("display")
-	eq(ns.Settings.pages.swap, nil, "no PackYerBags pages without a running copy")
-end)
-
-test("PackYerBags uses BagsNasty's verdicts: Trash leftovers offered first, always keep never", function()
-	local state = QuestWorld()
-	state.completed = { [1001] = true }
-	Mock.Put(state, 0, 1, 5001, 1, TOKEN)
-	Mock.Put(state, 0, 2, 804, 1, CLAW)
-	Mock.Put(state, 0, 3, 802, 1, SCALE)
-	state.savedDB = { version = 1, keep = { [802] = { name = "Shiny Fish Scales" } } }
-	local ns = FullBags(state, 900, BILL)
-	eq(Verdict(ns, 5001).action, "DISCARD")
-	eq(BagsNastyAPI.Verdict(5001).action, "DISCARD", "through BagsNastyAPI")
-	ok(BagsNastyAPI.IsKept(802), "always keep through BagsNastyAPI")
-	ns.Settings.Open("offer")
-	local offer = ns.Settings.pages.offer
-	local linked
-	for _, it in ipairs(offer.items) do
-		local fs = rawget(it, "fs")
-		linked = linked or (fs and fs.text:find("|Hforeverkit:keep|h", 1, true) and fs)
-	end
-	ok(linked, "Always keep is a link")
-	offer.content.scripts.OnHyperlinkClick(offer.content, "foreverkit:keep")
-	ok(ns.Settings.pages.keep and ns.Settings.pages.keep.scroll.shown, "the link opens the Always keep page")
-	BagsNastyAPI.OpenSettings("swap")
-	ok(ns.Settings.IsShown(), "OpenSettings opens the window")
-	ok(ns.Settings.pages.swap.scroll.shown, "on the Swap page")
-	ns.Settings.Window():Close()
-	eq(ChoiceIDs(ns), "5001,804", "the dead quest item first; the always-keep scales never")
-end)
-
-test("PackYerBags bundled: Delete & Loot from BagsNasty's key binding", function()
-	local xml = io.open("Bindings.xml"):read("*a")
-	has(xml, "BagsNasty_PackConfirm()")
-	local state = Mock.DefaultState()
-	Mock.Put(state, 0, 1, 802, 1, SCALE)
-	local ns = FullBags(state, 900, BILL)
-	ok(ns.PYB.IsShown(), "window open")
-	ok(_G.BINDING_NAME_BAGSNASTY_PACKCONFIRM, "named in Key Bindings")
-	_G.BagsNasty_PackConfirm()
-	eq(#Mock.deleted, 1, "deleted the picked item")
-	Mock.Fire("BAG_UPDATE_DELAYED")
-	eq(Mock.looted[1], 1, "then looted")
-	ok(logHas({ db = ns.PYB.db }, "deleted [Shiny Fish Scales]"), "in PackYerBags' log")
-end)
-
-test("Settings: PackYerBags pages under a PackYerBags heading with a power button", function()
-	local state = Mock.DefaultState()
-	Mock.Put(state, 0, 1, 801, 1, CLAW)
-	local ns = Mock.Login(state)
-	for _, key in ipairs({ "swap", "offer", "never" }) do
-		ns.Settings.Open(key)
-		ok(ns.Settings.pages[key].scroll.shown, key .. " shown")
-	end
-	eq(ns.lastError, nil, "every page built")
-	local S = ns.Settings.Window()
-	local power = S.powerButtons[ns.PYB.GROUP]
-	ok(power, "power button on the heading")
-	eq(#ns.Settings.frame.footerButtons, 0, "only Close in the footer")
-	power.scripts.OnClick(power)
-	eq(ns.PYB.db.enabled, false, "PackYerBags off")
-	eq(S.pages.never.blocker.shown, true, "its page takes no clicks")
-	has(ns.Settings.frame.subtitle.text, "PackYerBags is off")
-	Mock.Fire("UI_ERROR_MESSAGE", 3, ERR_INV_FULL)
-	ok(not ns.PYB.IsShown(), "no swap window while off")
-	ns.Settings.Open("display")
-	eq(S.pages.display.blocker.shown, false, "BagsNasty's pages are untouched")
+	eq(ns.Settings.pages.swap, nil, "no PackYerBags pages")
 	SlashCmdList.BAGSNASTY("pack on")
-	eq(ns.PYB.db.enabled, true, "/bn pack on")
-	ok(chatHas("PackYerBags is on"), "answers")
-	ns.Settings.Open("offer")
-	local row
-	for _, it in ipairs(ns.Settings.pages.offer.items) do
-		row = row or rawget(it, "checks")
-	end
-	row[3].check.scripts.OnClick(row[3].check)
-	eq(ns.PYB.db.gear2, true, "page widgets save into PackYerBags' settings")
-end)
-
-test("the bundled PackYerBags names the packyerbags commit it was copied from", function()
-	local f = io.open("Libs/PackYerBags/SOURCE")
-	ok(f, "Libs/PackYerBags/SOURCE")
-	local sha = f:read("*l")
-	f:close()
-	ok(sha and sha:match("^%x+$") and #sha == 40, "a full commit id")
+	eq(ns.lastError, nil, "no errors")
+	local toc = io.open("BagsNasty.toc"):read("*a")
+	ok(not toc:find("PackYerBags\\", 1, true), "no PackYerBags files in the TOC")
+	ok(not io.open("Bindings.xml"), "no Delete & Loot key binding")
 end)
 
 test("the log keeps the last 500 lines, once per repeat, and /bn log shows it", function()

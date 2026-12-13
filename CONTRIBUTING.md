@@ -27,9 +27,9 @@
 | `Waypoint.lua` | The waypoint key and `/bn way`. |
 | `MapPins.lua` | Turn-in ? pins on the world map. |
 | `Commands.lua` | Slash commands. |
-| `Settings.lua` | The settings window: BagsNasty's pages, plus PackYerBags' heading and pages, in a kit window. |
+| `Settings.lua` | The settings window: BagsNasty's pages in a kit window. |
 | `Options.lua` | Minimap button, AddOn Compartment, the Options > AddOns entry and status lines. |
-| `Libs/` | Copied in, never edited here: LibStub and ForeverKit (the shared kit: settings window and widgets, the panel and text windows, minimap button, item reads, log, money) from [setalias/ForeverKit](https://github.com/setalias/ForeverKit), and the bundled PackYerBags from [setalias/packyerbags](https://github.com/setalias/packyerbags). |
+| `Libs/` | Copied in, never edited here: LibStub and ForeverKit (the shared kit: settings window and widgets, the panel and text windows, minimap button, item reads, log, money) from [setalias/ForeverKit](https://github.com/setalias/ForeverKit). |
 | `tests/mock.lua` | A stand-in for the game client. |
 | `tests/run.lua` | The test suite. |
 | `tools/` | Development checks. Not shipped. |
@@ -41,8 +41,7 @@ Rules the code keeps:
 - Every value from the game passes through `ns.Known` / `ns.Number` / `ns.String`, which turn
   secret values into `nil`. Unknown stays unknown: never fill in a guessed default.
 - Only `Compat.lua` reads bag, item and quest APIs, and it records which path it used for
-  `/bn diag`. The exceptions are actions (PackYerBags deleting an item, the verdict list
-  selling one) and the dev-only `Harvest.lua`.
+  `/bn diag`. The exceptions are actions (the verdict list selling an item) and the dev-only `Harvest.lua`.
 - BagsNasty never bundles QuestieDB data. It reads QuestieDB through its public API at runtime.
 
 ## Conventions
@@ -64,9 +63,8 @@ Rules the code keeps:
 ```
 luacheck .
 lua5.1 tests/run.lua
-node tools/forever-api/api-lint.js . Libs/ForeverKit Libs/PackYerBags
+node tools/forever-api/api-lint.js . Libs/ForeverKit
 node tools/check-events.js .
-tools/check-bundle.sh
 tools/check-kit.sh
 ```
 
@@ -80,17 +78,13 @@ every bug found in the game.
 API docs. Rebuild it after a client patch with `tools/forever-api/build-allowlist.js` (instructions
 at the top of that file).
 
-## PackYerBags and the kit
+## Sister addons and the kit
 
-PackYerBags lives in its own repository and is bundled here in `Libs/PackYerBags`. Its files keep
-everything in `ns.PYB`. BagsNasty starts it at login with `ns.PYB.StartBundled(ns.db)` (settings
-in `BagsNastyDB.pyb`); it stays asleep when the standalone PackYerBags addon is loaded, and then
-that one runs. Either way `ns.PackYerBags()` returns the running copy, and PackYerBags reads
-BagsNasty's verdicts and Always keep list through the global `BagsNastyAPI`.
-
-To change PackYerBags: change it in packyerbags, push, then run `tools/sync-to-bagsnasty.sh
-../bagsnasty` there and commit the result here. CI's `tools/check-bundle.sh` fails when
-`Libs/PackYerBags` differs from the commit in `Libs/PackYerBags/SOURCE`.
+PackYerBags and GetSent are their own addons (BagsNasty 2.8.0 stopped bundling PackYerBags).
+When BagsNasty runs beside them they read its verdicts and Always keep list through the global
+`BagsNastyAPI` (Core.lua), and BagsNasty tells an open PackYerBags window when verdicts change
+(`ns.PackYerBags()`). BagsNasty keeps `BagsNastyDB.pyb` untouched: standalone PackYerBags copies
+its settings and Never list from there the first time it starts.
 
 To change the kit: change it in ForeverKit (raise `MINOR` in `Kit.lua`), push, then run
 `tools/sync-to.sh ../bagsnasty` there and commit the result here. CI's `tools/check-kit.sh` fails

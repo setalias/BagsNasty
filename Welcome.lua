@@ -28,23 +28,71 @@ Welcome.POINTS = {
 -- What's new: a small card shown once per account after an update that carries notes. Leave
 -- version alone for quiet releases; to announce one, write the points and raise version by one.
 -- New players never get it (they get the tour), and /bn notes shows it again.
--- One short line per point, never wrapped. GOLD marks the words the eye should land on.
-local GOLD = "|cfff2c259"
--- For later cards: GREY = "|cff9a9a9a"; the bag slot's ? inline = "|T" .. ns.MEDIA .. "turnin:13:13:0:-1|t".
+-- One short line per point, never wrapped. GOLD marks the words the eye should land on, GREY
+-- the asides.
+local GOLD, GREY = "|cfff2c259", "|cff9a9a9a"
+-- For later cards: the bag slot's ? inline = "|T" .. ns.MEDIA .. "turnin:13:13:0:-1|t".
 local SUB = "\1" -- first character of a detail line in NOTES.points
 Welcome.NOTES = {
-	version = 2,
+	version = 3,
 	-- A point that starts with SUB is a detail under the point above it: indented and quieter.
 	points = {
-		L["%sOne of a kind items|r are now tracked and marked as %sKeep|r"]:format(GOLD, GOLD),
-		SUB .. L["Quest rewards you only get once: %s"]:format(GOLD .. "Luffa|r, " .. GOLD .. "Carrot on a Stick|r, "
-			.. GOLD .. "Linken's Boomerang|r"),
-		SUB .. L["Rare drops: %s"]:format(GOLD .. "Tidal Charm|r, " .. GOLD .. "Orb of Deception|r, "
-			.. GOLD .. "Piccolo of the Flaming Fire|r"),
-		SUB .. L["Fishing prizes, PvP insignias, dungeon keys, the Philosopher's Stone"],
-		SUB .. L["Tooltip gives succinct details of why"],
+		L["BagsNasty is %sbags only|r now. Pick up what you want:"]:format(GOLD),
+	},
+	-- Sister addons, each a point with its CurseForge page under it in a box to copy from (an
+	-- addon can't open a browser). One the player already has is left off; with none left, the
+	-- card has nothing to say and is not shown.
+	addons = {
+		{ name = "PackYerBags", url = "curseforge.com/wow/addons/packyerbags",
+			text = L["%sPackYerBags|r swaps junk for loot when your bags are full %s(was built in)|r"]:format(GOLD, GREY) },
+		{ name = "GetSent", url = "curseforge.com/wow/addons/getsent",
+			text = L["%sGetSent|r mails items to your bank alt, guild and friends"]:format(GOLD) },
 	},
 }
+
+-- True when the player has the addon, loaded or not.
+local function Installed(name)
+	if Kit.IsAddOnLoaded(name) then
+		return true
+	end
+	local exists = C_AddOns and C_AddOns.DoesAddOnExist
+	if type(exists) ~= "function" then
+		return false
+	end
+	local ok, found = pcall(exists, name)
+	return ok and found == true
+end
+
+-- The sister addons the card still names: those the player doesn't have.
+function Welcome.MissingAddons()
+	local out = {}
+	for _, addon in ipairs(Welcome.NOTES.addons or {}) do
+		if not Installed(addon.name) then
+			out[#out + 1] = addon
+		end
+	end
+	return out
+end
+
+-- The card's lines, top to bottom: { text, sub = detail line, url = a copy box instead of text }.
+-- Without addons to name, a card that is only about them has no lines.
+function Welcome.NoteLines()
+	local notes = Welcome.NOTES
+	local missing = notes.addons and Welcome.MissingAddons() or {}
+	if notes.addons and #missing == 0 then
+		return {}
+	end
+	local lines = {}
+	for _, point in ipairs(notes.points) do
+		local sub = point:sub(1, 1) == SUB
+		lines[#lines + 1] = { text = sub and point:sub(2) or point, sub = sub }
+	end
+	for _, addon in ipairs(missing) do
+		lines[#lines + 1] = { text = addon.text }
+		lines[#lines + 1] = { url = addon.url, sub = true }
+	end
+	return lines
+end
 
 local cards = {}
 
@@ -134,7 +182,7 @@ end
 
 -- True when there are patch notes at all.
 function Welcome.HasNotes()
-	return Welcome.NOTES.version > 0 and #Welcome.NOTES.points > 0
+	return Welcome.NOTES.version > 0 and #Welcome.NoteLines() > 0
 end
 
 local MARK_W, MARK_H = 104, 30 -- media/wordmark on the card (it uses 442x128 of 512x128)
@@ -142,6 +190,7 @@ local NOTE_PAD, NOTE_LINE = 14, 17
 local NOTE_SOFT = { 0.8, 0.78, 0.74 } -- detail lines: between the text and the dim color
 local NOTE_BG, NOTE_WASH = { 0.045, 0.05, 0.045, 0.97 }, { 0.16, 0.62, 0.2 }
 local notes, fadeIn, fadeOut
+Welcome.copyBoxes = {} -- the card's link boxes, top to bottom
 
 -- Makes region (text or texture) turn gold under the mouse and dim again after it.
 local function Hover(button, region)
@@ -186,6 +235,63 @@ local function CloseNotes()
 	else
 		notes:Hide()
 	end
+end
+
+-- A link on the card: the address in a small box that selects itself when clicked, so Ctrl+C
+-- copies it (addons can't open a browser), and a quiet hint beside it. Typing never changes it.
+-- Returns how wide the two are together.
+local function CopyBox(parent, url, left, y)
+	local C = Kit.COLORS
+	local box = CreateFrame("EditBox", nil, parent)
+	box:SetAutoFocus(false)
+	box:SetFont(_G.STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 10, "")
+	box:SetTextColor(C.text[1], C.text[2], C.text[3], 1)
+	box:SetTextInsets(5, 5, 0, 0)
+	box:SetText(url)
+	local probe = Kit.Text(parent, 10, C.text)
+	probe:SetText(url)
+	local width = math.ceil(tonumber((probe:GetStringWidth())) or 200) + 14
+	probe:Hide()
+	box:SetSize(width, 16)
+	box:SetPoint("TOPLEFT", left, -(y - 2))
+	Kit.Tex(box, { 0, 0, 0, 0.35 }):SetAllPoints()
+	local paint = Kit.Outline(box, { C.border[1], C.border[2], C.border[3], 0.8 })
+	local hint = Kit.Text(parent, 10, C.dim)
+	hint:SetPoint("LEFT", box, "RIGHT", 8, 0)
+	hint:SetText(L["click to copy"])
+	box:SetScript("OnEditFocusGained", function(self)
+		self:HighlightText()
+		paint(C.gold)
+		hint:SetText(L["Ctrl+C to copy"])
+	end)
+	box:SetScript("OnEditFocusLost", function(self)
+		self:HighlightText(0, 0)
+		paint({ C.border[1], C.border[2], C.border[3], 0.8 })
+		hint:SetText(L["click to copy"])
+	end)
+	box:SetScript("OnMouseUp", function(self)
+		self:SetFocus()
+		self:HighlightText()
+	end)
+	box:SetScript("OnTextChanged", function(self, typed)
+		if typed then
+			self:SetText(url)
+			self:HighlightText()
+		end
+	end)
+	box:SetScript("OnEnterPressed", box.ClearFocus)
+	box:SetScript("OnEscapePressed", function(self)
+		self:ClearFocus()
+		CloseNotes()
+	end)
+	box:SetScript("OnHide", box.ClearFocus)
+	Welcome.copyBoxes[#Welcome.copyBoxes + 1] = box -- for tests
+	-- Room for the longer of the hint's two wordings.
+	local hintW = tonumber((hint:GetStringWidth())) or 70
+	hint:SetText(L["Ctrl+C to copy"])
+	hintW = math.max(hintW, tonumber((hint:GetStringWidth())) or 70)
+	hint:SetText(L["click to copy"])
+	return width + 8 + math.ceil(hintW)
 end
 
 -- The what's-new card, top to bottom: the painted name on a soft green wash with a gold left
@@ -243,23 +349,28 @@ local function BuildNotes()
 
 	-- The card is as wide as its longest line.
 	local y, widest = headH + 10, NOTE_PAD + MARK_W + 90
-	for _, point in ipairs(Welcome.NOTES.points) do
+	for _, entry in ipairs(Welcome.NoteLines()) do
 		-- A detail line sits further in, with a smaller, dimmer dot and softer text.
-		local sub = point:sub(1, 1) == SUB
+		local sub = entry.sub
 		local left = NOTE_PAD + (sub and 14 or 0)
-		local dot = notes:CreateTexture(nil, "ARTWORK")
-		dot:SetTexture(Kit.MEDIA .. "dot")
-		local tint = sub and C.dim or C.accent
-		dot:SetVertexColor(tint[1], tint[2], tint[3])
-		dot:SetSize(sub and 3 or 5, sub and 3 or 5)
-		dot:SetPoint("CENTER", notes, "TOPLEFT", left + 3, -(y + 6))
-		local line = Kit.Text(notes, sub and 10 or 11, sub and NOTE_SOFT or C.text)
-		line:SetWordWrap(false)
-		line:SetPoint("TOPLEFT", left + 13, -y)
-		line:SetText(sub and point:sub(2) or point)
-		local width = tonumber((line:GetStringWidth())) or 300
-		widest = math.max(widest, left + 13 + math.ceil(width) + NOTE_PAD + 4)
-		y = y + (sub and NOTE_LINE - 2 or NOTE_LINE + 1)
+		local right
+		if entry.url then
+			right = left + CopyBox(notes, entry.url, left, y)
+		else
+			local dot = notes:CreateTexture(nil, "ARTWORK")
+			dot:SetTexture(Kit.MEDIA .. "dot")
+			local tint = sub and C.dim or C.accent
+			dot:SetVertexColor(tint[1], tint[2], tint[3])
+			dot:SetSize(sub and 3 or 5, sub and 3 or 5)
+			dot:SetPoint("CENTER", notes, "TOPLEFT", left + 3, -(y + 6))
+			local line = Kit.Text(notes, sub and 10 or 11, sub and NOTE_SOFT or C.text)
+			line:SetWordWrap(false)
+			line:SetPoint("TOPLEFT", left + 13, -y)
+			line:SetText(entry.text)
+			right = left + 13 + math.ceil(tonumber((line:GetStringWidth())) or 300)
+		end
+		widest = math.max(widest, right + NOTE_PAD + 4)
+		y = y + (entry.url and NOTE_LINE + 3 or sub and NOTE_LINE - 2 or NOTE_LINE + 1)
 	end
 
 	local settings = CreateFrame("Button", nil, notes)
@@ -331,6 +442,12 @@ end
 
 -- After login settles, never in combat: the tour once ever, or patch notes once per version.
 function Welcome.Setup()
+	-- Notes raised for this player but with nothing to show (they have every addon the card
+	-- names): count them as seen, so the card never turns up later out of the blue.
+	if ns.db and not Welcome.Due() and not Welcome.HasNotes()
+		and (tonumber(ns.db.notesSeen) or 0) < Welcome.NOTES.version then
+		ns.db.notesSeen = Welcome.NOTES.version
+	end
 	if not Welcome.Due() and not Welcome.NotesDue() then
 		return
 	end

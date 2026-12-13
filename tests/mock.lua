@@ -313,6 +313,10 @@ local function Install(state)
 		IsAddOnLoaded = function(name)
 			return state.loadedAddons and state.loadedAddons[name] == true
 		end,
+		DoesAddOnExist = function(name)
+			return (state.installedAddons and state.installedAddons[name] == true)
+				or (state.loadedAddons and state.loadedAddons[name] == true) or false
+		end,
 	}
 
 	local function Bag(bag)
