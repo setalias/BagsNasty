@@ -121,3 +121,18 @@ If the CurseForge app offers to "repair" the addon during testing, decline.
 3. Publish a GitHub release with a new tag `vX.Y.Z` on `main`. The release workflow runs the
    checks, then BigWigs packager builds `BagsNasty-vX.Y.Z-forever.zip` and attaches it to the
    release and uploads it to CurseForge (needs the `CF_API_KEY` repository secret).
+
+## Commit authorship
+
+Every commit is authored and committed as Sandy Lee, with the GitHub noreply email that the existing commits in this repository use (`git log -1 --format='%an <%ae>'`). Set it before committing:
+
+```
+git config user.name "Sandy Lee"
+git config user.email "$(git log -1 --format=%ae)"
+```
+
+Claude never appears as a commit author or committer. When Claude helped, it is credited only with a trailer at the end of the commit message:
+
+```
+Co-Authored-By: Claude <noreply@anthropic.com>
+```
