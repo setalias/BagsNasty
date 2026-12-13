@@ -2,7 +2,7 @@
 
 ## 2.7.0
 
-- Settings: the buttons for your other Forever addons at the foot of the menu now show each one's initials (BN, PYB, PP, TR) in gold over its art, so you can tell them apart.
+- New icon: a dark round badge with the addon's initials in gold (BN, PYB, PP, TR). It is the minimap button, the AddOns list and compartment icon, and the button for each addon at the foot of the settings menu, so you can tell them apart without hovering.
 - The mail list from the 2.7.0 beta has moved out into its own addon, GetSent. BagsNasty is about your bags only. GetSent picks up your bank alt and saved picks the first time it runs.
 - PackYerBags (built in): a new, resizable swap window with the loot on the left and your picks on the right, plus selling at vendors, best loot first, bag space at quest givers and more.
 - Each character's saved bank and settings are now kept under its first name and surname. Two characters with the same first name used to share one record.
