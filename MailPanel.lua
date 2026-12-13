@@ -244,6 +244,26 @@ function Panel.ToggleFold(key)
 	Panel.Refresh()
 end
 
+-- True when every kind in the list is folded shut (so the button over the list offers to open them).
+function Panel.AllFolded(plan)
+	for _, cat in ipairs((plan or Panel.Plan()).categories) do
+		if not ns.Mail.Folded(cat.key) then
+			return false
+		end
+	end
+	return true
+end
+
+-- The button over the list: folds every kind shut, or opens them all when all are shut.
+function Panel.FoldAll()
+	local plan = Panel.Plan()
+	local open = Panel.AllFolded(plan)
+	for _, cat in ipairs(plan.categories) do
+		ns.Mail.SetFolded(cat.key, not open)
+	end
+	Panel.Refresh()
+end
+
 -- A click on an item, remembered for the picked recipient. In a kind where nothing is going:
 -- that item alone goes, the kind turns half ticked. Otherwise the item flips between going and
 -- "don't send"; when the last one is taken out, the kind is unticked.
@@ -839,9 +859,26 @@ local function BuildFrame()
 
 	local to = Kit.Text(body, 12, C.gold)
 	to:SetPoint("TOPLEFT", people, "BOTTOMLEFT", 2, -GAP)
-	to:SetPoint("TOPRIGHT", people, "BOTTOMRIGHT", -2, -GAP)
+	to:SetPoint("TOPRIGHT", people, "BOTTOMRIGHT", -92, -GAP)
 	to:SetWordWrap(false)
 	frame.to = to
+
+	-- "Collapse all" / "Expand all", a quiet text button at the right of the To: line.
+	local all = CreateFrame("Button", nil, body)
+	all:SetSize(88, TO_H - 4)
+	all:SetPoint("TOPRIGHT", people, "BOTTOMRIGHT", -2, -GAP + 2)
+	all.label = Kit.Text(all, 10, C.dim)
+	all.label:SetPoint("RIGHT", 0, 0)
+	all:SetScript("OnEnter", function(self)
+		self.label:SetTextColor(C.gold[1], C.gold[2], C.gold[3])
+	end)
+	all:SetScript("OnLeave", function(self)
+		self.label:SetTextColor(C.dim[1], C.dim[2], C.dim[3])
+	end)
+	all:SetScript("OnClick", function()
+		Panel.FoldAll()
+	end)
+	frame.all = all
 
 	local note = Kit.Text(body, 10, C.dim)
 	note:SetPoint("BOTTOMLEFT")
@@ -875,6 +912,8 @@ function Panel.Refresh()
 	RenderPeople()
 	frame.to:SetText(state.to and (L["To: %s"]):format(Shown(state.to)) or L["Pick who gets it"])
 	RenderItems(plan)
+	frame.all.label:SetText(Panel.AllFolded(plan) and L["Expand all"] or L["Collapse all"])
+	frame.all:SetShown(#plan.categories > 0)
 	frame.note:SetText(Panel.NoteText(plan))
 	local text, enabled = Panel.ButtonState(plan)
 	frame.send.label:SetText(text)

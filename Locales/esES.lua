@@ -202,6 +202,8 @@ ns.AddLocale("esES", {
 	["Right-click a section to always send it to the character picked above. Shift + right-click does the same for one item. One Send then mails everyone their share."] = "Haz clic derecho en una sección para enviarla siempre al personaje elegido arriba. Mayús + clic derecho hace lo mismo con un solo objeto. Un solo envío manda a cada uno su parte.",
 	["Send to %d characters"] = "Enviar a %d personajes",
 	["to %s"] = "para %s",
+	["Collapse all"] = "Contraer todo",
+	["Expand all"] = "Expandir todo",
 	["Kinds in the list"] = "Tipos en la lista",
 	["Quest items, and what BagsNasty marks Keep, Use or Maybe."] = "Objetos de misión y lo que BagsNasty marca como Guardar, Usar o Quizás.",
 	["The mail list, and the kinds of things it offers."] = "La lista de correo y los tipos de cosas que ofrece.",
