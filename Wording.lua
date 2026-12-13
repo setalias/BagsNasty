@@ -134,6 +134,13 @@ local SENTENCES = {
 		end
 		return L["You marked it to always keep."]
 	end,
+	USER_SELL = function(result)
+		local was = result.sellMarked and Assess.LABELS[result.sellMarked.action]
+		if was and result.sellMarked.action ~= "VENDOR" then
+			return (L["You marked it to always sell.\nBagsNasty said: %s."]):format(was)
+		end
+		return L["You marked it to always sell."]
+	end,
 	USER_REVIEW = function()
 		return L["You marked this item to look at yourself."]
 	end,

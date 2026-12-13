@@ -584,13 +584,8 @@ function Verdicts.RowClick(row, button, shift)
 	end
 end
 
--- Marks or unmarks an item to always keep, logs it and shows the new verdicts. Returns the
--- message, for callers that answer in chat (/bn keep).
-function Verdicts.ToggleMark(itemID, result, name)
-	local marked = ns.Assess.ToggleMark(itemID, result, name)
-	local label = ns.EscapeText(name or L["item %d"]:format(itemID))
-	local message = marked and (L["Always keeping %s."]):format(label)
-		or (L["%s is no longer marked to keep."]):format(label)
+-- Logs a list change and shows the new verdicts. Returns the message.
+local function AfterMark(message)
 	ns.Log(message)
 	if frame and frame:IsShown() then
 		Verdicts.Show(true)
@@ -603,12 +598,31 @@ function Verdicts.ToggleMark(itemID, result, name)
 	return message
 end
 
--- The menu on an item row: sell (at a vendor), always keep (or undo).
+-- Marks or unmarks an item to always keep, logs it and shows the new verdicts. Returns the
+-- message, for callers that answer in chat (/bn keep).
+function Verdicts.ToggleMark(itemID, result, name)
+	local marked = ns.Assess.ToggleMark(itemID, result, name)
+	local label = ns.EscapeText(name or L["item %d"]:format(itemID))
+	return AfterMark(marked and (L["Always keeping %s."]):format(label)
+		or (L["%s is no longer marked to keep."]):format(label))
+end
+
+-- Marks or unmarks an item to always sell, as ToggleMark (/bn sell).
+function Verdicts.ToggleSellMark(itemID, result, name)
+	local marked = ns.Assess.ToggleSellMark(itemID, result, name)
+	local label = ns.EscapeText(name or L["item %d"]:format(itemID))
+	return AfterMark(marked and (L["Always selling %s."]):format(label)
+		or (L["%s is no longer marked to sell."]):format(label))
+end
+
+-- The menu on an item row: sell (at a vendor), always keep, always sell (items a vendor pays
+-- for), or undo either.
 function Verdicts.ItemMenu(row)
 	local itemID, result, name, price = row.itemID, row.result, row.itemName, row.sellPrice
 	local offer = Verdicts.SellOffer(itemID, price)
-	local marked = ns.Assess.Marked(itemID)
-	local keepText = marked and L["Stop always keeping"] or L["Always keep"]
+	local keepText = ns.Assess.Marked(itemID) and L["Stop always keeping"] or L["Always keep"]
+	local selling = ns.Assess.SellMarked(itemID)
+	local sellText = (selling and L["Stop always selling"]) or ((price or 0) > 0 and L["Always sell"]) or nil
 	-- Kit.ContextMenu lifts the menu above this window (both would sit in FULLSCREEN_DIALOG).
 	local opened = Kit.ContextMenu(row, function(_, root)
 		root:CreateTitle(name or L["item %d"]:format(itemID))
@@ -620,6 +634,11 @@ function Verdicts.ItemMenu(row)
 		root:CreateButton(keepText, function()
 			Verdicts.ToggleMark(itemID, result, name)
 		end)
+		if sellText then
+			root:CreateButton(sellText, function()
+				Verdicts.ToggleSellMark(itemID, result, name)
+			end)
+		end
 	end)
 	if not opened then
 		Verdicts.ToggleMark(itemID, result, name) -- no menus on this client: right-click marks

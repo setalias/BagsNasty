@@ -213,7 +213,7 @@ function ns.PackYerBags()
 end
 
 -- What PackYerBags and GetSent ask BagsNasty: the verdict for an item from the last scan,
--- and whether the player marked it always keep.
+-- and whether the player marked it always keep or always sell.
 BagsNastyAPI = {
 	-- BagsNasty's result for an item ({ action = "DISCARD" | "VENDOR" | "KEEP" | ... }), or nil.
 	Verdict = function(itemID)
@@ -223,6 +223,10 @@ BagsNastyAPI = {
 	-- True when the player marked the item always keep.
 	IsKept = function(itemID)
 		return ns.Assess ~= nil and ns.Assess.Marked(itemID) == true
+	end,
+	-- True when the player marked the item always sell (its verdict is then Sell).
+	IsSold = function(itemID)
+		return ns.Assess ~= nil and ns.Assess.SellMarked(itemID) == true
 	end,
 	-- True when the last scan looked at this item (verdict or not) and no newer scan is waiting.
 	-- PackYerBags never offers an item while this is false. (Assess.Judged)

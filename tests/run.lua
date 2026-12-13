@@ -1570,7 +1570,7 @@ test("the settings window: every page builds, and the minimap, compartment and A
 		found = found or name == "BagsNastySettings"
 	end
 	ok(found, "Escape closes it")
-	for _, key in ipairs({ "display", "turnins", "verdicts", "keep", "help" }) do
+	for _, key in ipairs({ "display", "turnins", "verdicts", "keep", "sell", "help" }) do
 		ns.Settings.Open(key)
 		eq(ns.lastError, nil, key .. " builds without errors")
 		eq(ns.Settings.pages[key].scroll.shown, true, key .. " shown")
@@ -2581,6 +2581,57 @@ test("always keep: a Trash item reads Keep, says what BagsNasty said, and undoes
 	SlashCmdList.BAGSNASTY("keep")
 	eq(Verdict(ns, 5001).action, "DISCARD", "undone")
 	eq(ns.db.keep[5001], nil)
+end)
+
+test("always sell: a Keep item reads Sell, sells at a vendor, leaves Always keep, and undoes", function()
+	local state = QuestWorld()
+	Mock.Put(state, 0, 2, 5002, 2, TROPHY, { bound = false })
+	local ns = Mock.Login(state)
+	local before = Verdict(ns, 5002).action
+	ok(before ~= "VENDOR", "not Sell on its own")
+	ns.Tooltip.lastItemID = 5002
+	SlashCmdList.BAGSNASTY("keep")
+	eq(Verdict(ns, 5002).action, "KEEP")
+	SlashCmdList.BAGSNASTY("sell")
+	ok(chatHas("Always selling"), "chat says so")
+	eq(ns.db.keep[5002], nil, "off Always keep: one list at a time")
+	local v = Verdict(ns, 5002)
+	eq(v.action, "VENDOR", "marked: Sell")
+	eq(v.auction, nil, "to a vendor")
+	has(ns.Assess.Explain(v).why, "You marked it to always sell.")
+	eq(ns.db.sell[5002].was, before, "remembers what BagsNasty said, not the keep mark")
+	ok(BagsNastyAPI.IsSold(5002), "PackYerBags can ask")
+	-- Shown in the Sell section, and sold at a vendor.
+	local rows = {}
+	for _, section in ipairs(ns.Verdicts.Build(ns.snapshot).sections) do
+		for _, row in ipairs(section.rows) do
+			rows[row.itemID] = section.action
+		end
+	end
+	eq(rows[5002], "VENDOR", "listed under Sell")
+	Mock.Fire("MERCHANT_SHOW")
+	ok(ns.Verdicts.SellOffer(5002, TROPHY.sellPrice), "sold at a vendor")
+	Mock.Fire("MERCHANT_CLOSED")
+	-- Always keep again takes it off Always sell.
+	SlashCmdList.BAGSNASTY("keep")
+	eq(ns.db.sell[5002], nil)
+	eq(Verdict(ns, 5002).action, "KEEP")
+	SlashCmdList.BAGSNASTY("keep")
+	SlashCmdList.BAGSNASTY("sell")
+	SlashCmdList.BAGSNASTY("sell")
+	eq(Verdict(ns, 5002).action, before, "undone")
+	ok(not BagsNastyAPI.IsSold(5002))
+end)
+
+test("always sell: refused for an item vendors pay nothing for", function()
+	local state = QuestWorld()
+	state.completed = { [1001] = true }
+	Mock.Put(state, 0, 1, 5001, 1, TOKEN)
+	local ns = Mock.Login(state)
+	ns.Tooltip.lastItemID = 5001
+	SlashCmdList.BAGSNASTY("sell")
+	ok(chatHas("Vendors pay nothing for"), "says why")
+	eq(ns.db.sell and ns.db.sell[5001], nil)
 end)
 
 test("the verdict list shows the payoff: slots to free and vendor money", function()

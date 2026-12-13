@@ -5,6 +5,7 @@
 --   /bn log        swaps, sales and errors as copyable text (/bn log clear)
 --   /bn way        waypoint to the NPC of the last item hovered
 --   /bn keep       always keep the last item hovered (again to undo)
+--   /bn sell       always sell the last item hovered (again to undo)
 --   /bn welcome    the welcome tour
 --   /bn notes      the latest patch notes
 --   /bn debug on|off
@@ -170,6 +171,22 @@ function Commands.Keep()
 	ns.Print(ns.Verdicts.ToggleMark(itemID, ns.Assess.ForItem(itemID), facts and facts.name))
 end
 
+-- Always sell the last item hovered, or stop. Only items a vendor pays for.
+function Commands.Sell()
+	local itemID = ns.Tooltip and ns.Tooltip.lastItemID
+	if not itemID then
+		ns.Print(L["Hover an item first, then /bn sell."])
+		return
+	end
+	local facts = ns.Compat.ItemFacts(itemID)
+	local name = facts and facts.name
+	if not ns.Assess.SellMarked(itemID) and (not facts or (facts.sellPrice or 0) <= 0) then
+		ns.Print((L["Vendors pay nothing for %s."]):format(ns.EscapeText(name or L["item %d"]:format(itemID))))
+		return
+	end
+	ns.Print(ns.Verdicts.ToggleSellMark(itemID, ns.Assess.ForItem(itemID), name))
+end
+
 -- /bn minimap: shows or hides the minimap button.
 function Commands.Minimap()
 	ns.db.minimapHide = not ns.db.minimapHide
@@ -187,6 +204,7 @@ function Commands.Help()
 	ns.Print(L["/bn quests - every quest you have completed, by zone, as text you can copy"])
 	ns.Print(L["/bn way - waypoint for the last item you hovered (or set a key in Settings > Turn-ins)"])
 	ns.Print(L["/bn keep - always keep the last item you hovered (again to undo)"])
+	ns.Print(L["/bn sell - always sell the last item you hovered (again to undo)"])
 	ns.Print(L["/bn welcome - the welcome tour again"])
 	ns.Print(L["/bn notes - the latest patch notes"])
 	ns.Print(L["/bn tooltip on|off - verdict lines on item tooltips"])
@@ -223,6 +241,7 @@ local ROUTES = {
 		BagsNasty_Waypoint()
 	end,
 	keep = Commands.Keep,
+	sell = Commands.Sell,
 	welcome = function()
 		ns.Welcome.Show()
 	end,

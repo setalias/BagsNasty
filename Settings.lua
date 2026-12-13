@@ -314,6 +314,26 @@ local function BuildKeep(page)
 	})
 end
 
+-- Always sell: the items the player said to sell whatever BagsNasty thinks, with what it said.
+local function BuildSell(page)
+	Settings.sellRows = page:ItemList({ -- for tests
+		map = ns.Assess.SellMarks,
+		name = function(id, m)
+			return Kit.ItemName(id, m.name)
+		end,
+		note = function(m)
+			return m.was and L["BagsNasty said %s"]:format(ns.Assess.LABELS[m.was] or m.was) or nil
+		end,
+		summary = function(n)
+			return n == 0
+				and L["Nothing marked. Right-click an item in the verdict list, or hover it and type /bn sell."]
+				or (n == 1 and L["%d item always sold. Remove it to let BagsNasty judge it again."]
+					or L["%d items always sold. Remove one to let BagsNasty judge it again."]):format(n)
+		end,
+		changed = ns.Options.AfterUnmark,
+	})
+end
+
 -- Turn-ins: everything that points at who takes an item: the ? on bag slots, the pins on the
 -- world map and the waypoint key.
 local function BuildTurnins(page)
@@ -370,6 +390,7 @@ local function BuildHelp(page)
 		false,
 		{ "/bn way", L["Waypoint for the last item you hovered (for macros)"] },
 		{ "/bn keep", L["Always keep the last item you hovered (again to undo)"] },
+		{ "/bn sell", L["Always sell the last item you hovered (again to undo)"] },
 		false,
 		{ "/bn tooltip on|off", L["Verdict lines on item tooltips"] },
 		{ "/bn minimap", L["Show or hide the minimap button"] },
@@ -395,6 +416,8 @@ local PAGES = {
 	{ key = "verdicts", label = L["Verdicts"], subtitle = L["How items are judged."], build = BuildVerdicts },
 	{ key = "keep", label = L["Always keep"], subtitle = L["Items BagsNasty never tells you to dump."],
 		build = BuildKeep },
+	{ key = "sell", label = L["Always sell"], subtitle = L["Items BagsNasty always tells you to sell."],
+		build = BuildSell },
 	{ key = "help", label = L["Help"], subtitle = L["Tools, and every command."], build = BuildHelp },
 }
 

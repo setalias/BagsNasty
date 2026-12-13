@@ -20,7 +20,7 @@ Welcome.POINTS = {
 	{ "Interface\\Icons\\INV_Misc_Map_01",
 		L["Alt + right-click a quest item to get a waypoint to whoever takes it in. Change the key in Settings."] },
 	{ "Interface\\Icons\\INV_Misc_Bag_08",
-		L["Click the minimap button for the verdict list: everything judged, most urgent first, and how many slots you can free. It opens on its own at vendors, where a right-click sells a row."] }, -- luacheck: no max line length
+		L["Click the minimap button for the verdict list: everything judged, most urgent first, and how many slots you can free. It opens on its own at vendors, where a right-click sells a row. Shift + right-click a row to always keep or always sell it."] }, -- luacheck: no max line length
 	{ ns.MEDIA .. "sell",
 		L["Sell and Trash items get a coin or a red X right on their bag slot. A ? marks what you can hand in now: yellow when the NPC is in your zone, grey when they are elsewhere."] }, -- luacheck: no max line length
 }
