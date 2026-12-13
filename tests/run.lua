@@ -2083,7 +2083,7 @@ test("Forever's \"<This item can be read>\" line marks a readable item: Maybe, s
 	end
 end)
 
-test("a summoning or reusable quest item reads Maybe after its quest, never Trash", function()
+test("a summoning quest item reads Maybe after its quest, a quest disguise is Trash", function()
 	local state = QuestWorld()
 	local quests = state.questieData.quests
 	quests[881] = { name = "Echeyakee", questLevel = 16, sourceItemId = 10327 }
@@ -2109,9 +2109,26 @@ test("a summoning or reusable quest item reads Maybe after its quest, never Tras
 	eq(v.action, "REVIEW", "the spell name alone says it summons")
 	has(why, "Keep if you want to summon again.")
 	why, v = PlainWhy(ns, 16787)
-	eq(v.action, "REVIEW", "a disguise is not used up")
-	eq(why, "Quest complete:\n[60] Emberstrife\nIt has a use. Keep it if you want that.")
+	eq(v.action, "DISCARD", "a quest disguise has no use once its quest is done")
+	hasnt(why, "It has a use.")
 	eq(Verdict(ns, 5001).action, "DISCARD", "a plain finished quest item is still Trash")
+end)
+
+test("a quest tool whose use only has a cooldown is Trash once its quest is done", function()
+	local state = QuestWorld()
+	local quests = state.questieData.quests
+	quests[56] = { name = "All Along the Watchtowers", questLevel = 56, sourceItemId = 12815 }
+	state.completed = { [56] = true }
+	Mock.Put(state, 0, 1, 12815, 1, { name = "Beacon Torch", quality = 1, sellPrice = 0, classID = 12, maxStack = 1,
+		tip = { "Quest Item", "Unique" }, spellID = 17045, spellName = "Beacon Torch",
+		use = "Place in the doorway at one of Andorhal's ruined towers as a magical marker for future troop movement. (2 Min Cooldown)" })
+	local ns = Mock.Login(state)
+	local why, v = PlainWhy(ns, 12815)
+	eq(v.action, "DISCARD")
+	hasnt(why, "It has a use.")
+	state.completed = {}
+	ns = Mock.Login(state)
+	eq(Verdict(ns, 12815).action ~= "DISCARD", true, "kept while the quest is ahead")
 end)
 
 test("a quest key the game files as a quest item reads Maybe after its quest, never Trash", function()
