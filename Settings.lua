@@ -388,39 +388,6 @@ local function BuildHelp(page)
 end
 
 
--- The Mail page: when the mail list opens, and which kinds of things it offers.
-local function BuildMail(page)
-	page:Section(L["Mail list"])
-	page:Buttons({
-		{ L["Open mail list"], 140, function()
-			ns.MailPanel.Show()
-		end },
-	})
-	page:Toggle("mailOpen", L["Open the mail list at the Send Mail tab"],
-		L["Only when there's something to mail. Pick who gets it, tick what goes."])
-	page:Text(L["Type in the search box to look through alts, favorites, friends and guild at once. Enter picks the first name."]) -- luacheck: no max line length
-	page:Text(L["With one of your alts picked, the Gold line sends your spare gold along. Click it and type how much to keep."]) -- luacheck: no max line length
-	page:Text(L["Right-click an item in the mail list to keep some of it on hand. Only what you carry over that number is mailed."]) -- luacheck: no max line length
-	page:Text(L["Right-click a section to always send it to the character picked above. Shift + right-click does the same for one item. One Send then mails everyone their share."]) -- luacheck: no max line length
-	page:Section(L["Kinds in the list"])
-	local function Redraw()
-		if ns.MailPanel.IsShown() then
-			ns.MailPanel.Refresh()
-		end
-	end
-	for _, def in ipairs(ns.Mail.CATEGORIES) do
-		local key = def.key
-		page:Check(def.label, key == "KEPT" and L["Quest items, and what BagsNasty marks Keep, Use or Maybe."] or nil,
-			function()
-				return not ns.Mail.DB().hidden[key]
-			end,
-			function(v)
-				ns.Mail.DB().hidden[key] = (not v) or nil
-				Redraw()
-			end)
-	end
-end
-
 -- The BagsNasty pages, top to bottom.
 local PAGES = {
 	{ group = "BagsNasty" },
@@ -432,20 +399,6 @@ local PAGES = {
 	{ key = "keep", label = L["Always keep"], subtitle = L["Items BagsNasty never tells you to dump."],
 		build = BuildKeep },
 	{ key = "help", label = L["Help"], subtitle = L["Tools, and every command."], build = BuildHelp },
-	-- Mail has a heading of its own, with a power button that turns the whole mail list off.
-	{ group = L["Mail"], power = {
-		get = function()
-			return ns.db.mailEnabled ~= false
-		end,
-		set = function(on)
-			ns.db.mailEnabled = on and true or false
-			if not on then
-				ns.MailPanel.Hide()
-			end
-		end,
-	} },
-	{ key = "mail", label = L["Mail list"], subtitle = L["The mail list, and the kinds of things it offers."],
-		build = BuildMail },
 }
 
 -- ----------------------------------------------------------------- the window
