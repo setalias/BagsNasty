@@ -292,7 +292,8 @@ end
 
 -- Your other characters on this realm who ran BagsNasty, the bank alt first, then A to Z.
 -- chars: db.chars; me: { name, realm, faction }. Where the client does not name the realm (keys
--- read "Name-?", me.realm is nil), every saved character counts as being on it. A character of the other faction is left out;
+-- read "Name-?", me.realm is nil), every saved character counts as being on it. A character of the other
+-- faction is left out;
 -- one whose faction was never saved (not logged in since this tool arrived) is listed.
 -- { { name, classFile, level, bank } }
 function Mail.Alts(chars, me)
