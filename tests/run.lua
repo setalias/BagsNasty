@@ -2634,6 +2634,23 @@ test("always sell: refused for an item vendors pay nothing for", function()
 	eq(ns.db.sell and ns.db.sell[5001], nil)
 end)
 
+test("destroy: deletes every carried stack of an item vendors pay nothing for, nothing else", function()
+	local state = QuestWorld()
+	state.completed = { [1001] = true }
+	Mock.Put(state, 0, 1, 5001, 1, TOKEN)
+	Mock.Put(state, 0, 2, 5001, 1, TOKEN)
+	Mock.Put(state, 0, 3, 5002, 1, TROPHY, { bound = false })
+	local ns = Mock.Login(state)
+	eq(ns.Verdicts.DestroyOffer(5002, TROPHY.sellPrice), nil, "a vendor pays: sell it instead")
+	local offer = ns.Verdicts.DestroyOffer(5001, 0)
+	eq(offer.count, 2)
+	eq(ns.Verdicts.Destroy(5001, 0, "Dented Token"), 2)
+	eq(ns.Compat.SlotItem(0, 1), nil, "gone")
+	eq(ns.Compat.SlotItem(0, 2), nil, "gone")
+	eq(ns.Compat.SlotItem(0, 3).itemID, 5002, "the rest stays")
+	eq(ns.Verdicts.DestroyOffer(5001, 0), nil, "nothing left")
+end)
+
 test("the verdict list shows the payoff: slots to free and vendor money", function()
 	local state = QuestWorld()
 	state.completed = { [1001] = true, [1002] = true }

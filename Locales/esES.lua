@@ -403,5 +403,9 @@ ns.AddLocale("esES", {
 	["%d item always sold. Remove it to let BagsNasty judge it again."] = "%d objeto se vende siempre. Quítalo para que BagsNasty lo juzgue de nuevo.",
 	["%d items always sold. Remove one to let BagsNasty judge it again."] = "%d objetos se venden siempre. Quita uno para que BagsNasty lo juzgue de nuevo.",
 	["Items BagsNasty always tells you to sell."] = "Objetos que BagsNasty siempre te dirá que vendas.",
-	["Always sell (vendors pay nothing for it)"] = "Vender siempre (los vendedores no pagan nada)",
+	["Destroy %d"] = "Destruir %d",
+	["Can't be undone."] = "No se puede deshacer.",
+	["Yes, destroy"] = "Sí, destruir",
+	["Destroyed %d %s."] = "%d %s destruido(s).",
+	["%s was not destroyed."] = "%s no se destruyó.",
 })

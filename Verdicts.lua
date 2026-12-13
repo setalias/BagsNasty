@@ -486,6 +486,65 @@ function Verdicts.Sell(itemID, sellPrice, name, done)
 	return true
 end
 
+-- What Destroy would delete now: { slots, count } or nil. Only for carried items vendors pay
+-- nothing for (anything else is sold instead), out of combat.
+function Verdicts.DestroyOffer(itemID, sellPrice)
+	if not itemID or (sellPrice or 0) > 0 or ns.InCombat() then
+		return nil
+	end
+	local slots = CarriedSlots(itemID)
+	if #slots == 0 then
+		return nil
+	end
+	local count = 0
+	for _, s in ipairs(slots) do
+		count = count + s.count
+	end
+	return { slots = slots, count = count }
+end
+
+-- The item's unique id in a bag slot, or nil when the game will not say.
+local function SlotGUID(bag, slot)
+	local CI = C_Item
+	if type(ItemLocation) ~= "table" or type(CI) ~= "table" or type(CI.GetItemGUID) ~= "function" then
+		return nil
+	end
+	local ok, guid = pcall(function()
+		return CI.GetItemGUID(ItemLocation:CreateFromBagAndSlot(bag, slot))
+	end)
+	return ok and type(guid) == "string" and guid or nil
+end
+
+-- Deletes every carried stack of an item vendors pay nothing for, right away, from the player's
+-- click on "Yes, destroy" in the row menu. Each stack is deleted by its unique id after checking
+-- the slot still holds this item, so a bag that shifted never costs a different item. Can't be
+-- undone. Returns how many were destroyed.
+function Verdicts.Destroy(itemID, sellPrice, name)
+	local offer = Verdicts.DestroyOffer(itemID, sellPrice)
+	local CI = C_Item
+	local label = ns.EscapeText(name or L["item %d"]:format(itemID))
+	-- restricted-ok: only checks that the function exists.
+	if not offer or type(CI) ~= "table" or type(CI.DeleteItem) ~= "function" then
+		ns.Log((L["%s was not destroyed."]):format(label))
+		return 0
+	end
+	local gone = 0
+	for _, s in ipairs(offer.slots) do
+		local now = ns.Compat.SlotItem(s.bag, s.slot)
+		local guid = now and now.itemID == itemID and SlotGUID(s.bag, s.slot)
+		-- restricted-ok: only from the row menu's "Yes, destroy", the player's own click.
+		if guid and pcall(CI.DeleteItem, guid) then
+			gone = gone + s.count
+		end
+	end
+	ns.Log(gone > 0 and (L["Destroyed %d %s."]):format(gone, label) or (L["%s was not destroyed."]):format(label))
+	ns.ScanNow("destroyed")
+	if frame and frame:IsShown() then
+		Verdicts.Show(true)
+	end
+	return gone
+end
+
 -- The rows the Sell all button would sell now: carried Sell rows a vendor pays for.
 local function SellAllRows()
 	local out = {}
@@ -615,17 +674,18 @@ function Verdicts.ToggleSellMark(itemID, result, name)
 		or (L["%s is no longer marked to sell."]):format(label))
 end
 
--- The menu on an item row: sell (at a vendor), always keep, always sell (greyed for items a
--- vendor pays nothing for), or undo either.
+-- The menu on an item row: sell (at a vendor), always keep, always sell (items a vendor pays
+-- for) or destroy (items it pays nothing for), or undo either list.
 function Verdicts.ItemMenu(row)
 	local itemID, result, name, price = row.itemID, row.result, row.itemName, row.sellPrice
 	local offer = Verdicts.SellOffer(itemID, price)
 	local keepText = ns.Assess.Marked(itemID) and L["Stop always keeping"] or L["Always keep"]
 	local selling = ns.Assess.SellMarked(itemID)
-	-- Always sell only for what a vendor pays for; otherwise shown greyed, saying why.
+	-- Always sell only for what a vendor pays for. What vendors pay nothing for can be destroyed
+	-- instead, after a second click in a submenu (it can't be undone).
 	local canSell = selling or (price or 0) > 0
-	local sellText = (selling and L["Stop always selling"]) or (canSell and L["Always sell"])
-		or L["Always sell (vendors pay nothing for it)"]
+	local sellText = selling and L["Stop always selling"] or L["Always sell"]
+	local destroy = not canSell and Verdicts.DestroyOffer(itemID, price) or nil
 	-- Kit.ContextMenu lifts the menu above this window (both would sit in FULLSCREEN_DIALOG).
 	local opened = Kit.ContextMenu(row, function(_, root)
 		root:CreateTitle(name or L["item %d"]:format(itemID))
@@ -637,13 +697,16 @@ function Verdicts.ItemMenu(row)
 		root:CreateButton(keepText, function()
 			Verdicts.ToggleMark(itemID, result, name)
 		end)
-		local sell = root:CreateButton(sellText, function()
-			if canSell then
+		if canSell then
+			root:CreateButton(sellText, function()
 				Verdicts.ToggleSellMark(itemID, result, name)
-			end
-		end)
-		if not canSell and type(sell) == "table" and sell.SetEnabled then
-			sell:SetEnabled(false)
+			end)
+		elseif destroy then
+			local sub = root:CreateButton((L["Destroy %d"]):format(destroy.count))
+			sub:CreateTitle(L["Can't be undone."])
+			sub:CreateButton(L["Yes, destroy"], function()
+				Verdicts.Destroy(itemID, price, name)
+			end)
 		end
 	end)
 	if not opened then
