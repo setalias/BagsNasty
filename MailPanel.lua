@@ -1,7 +1,8 @@
 -- MailPanel: the mail tool's window, a kit panel that opens beside the mailbox's Send Mail tab
 -- (or with /bn mail). Top: who gets it. The Alts, Friends and Guild tabs list names, a search box
 -- narrows them, the star marks your bank alt (picked for you next time). Under that: what goes.
--- Each kind of thing has a checkbox (ticked, half ticked or empty) and lists its items; a click
+-- Each kind of thing has a checkbox (ticked, half ticked or empty) and lists its items, unless
+-- its + / - at the right folded it shut (remembered); a click
 -- on an item marks it "don't send" or picks it alone out of an unticked kind, and that is
 -- remembered for the recipient. The footer's button sends,
 -- one letter of twelve after another.
@@ -87,7 +88,7 @@ end
 
 -- What would go now (Mail.Plan), from the last scan.
 function Panel.Plan()
-	return ns.Mail.Plan(ns.snapshot, Panel.Picks(), Panel.Skips())
+	return ns.Mail.Plan(ns.snapshot, Panel.Picks(), Panel.Skips(), ns.Mail.DB().hidden)
 end
 
 -- A name as the window shows it ("First Surname" on Forever).
@@ -169,6 +170,13 @@ function Panel.ToggleCategory(key)
 		picks[key] = not picks[key]
 	end
 	state.armed = nil
+	Panel.Refresh()
+end
+
+-- A click on a kind's + / -: folds its items away or shows them again. Remembered. A folded
+-- kind still goes when it is ticked.
+function Panel.ToggleFold(key)
+	ns.Mail.SetFolded(key, not ns.Mail.Folded(key))
 	Panel.Refresh()
 end
 
@@ -442,6 +450,18 @@ local function ItemRow(i)
 	row.aside = Kit.Text(row, 10, C.dim)
 	row.aside:SetPoint("RIGHT", -6, 0)
 	row.aside:SetJustifyH("RIGHT")
+	-- A kind's fold button, at the far right of its heading.
+	row.fold = CreateFrame("Button", nil, row)
+	row.fold:SetSize(ROW, ROW)
+	row.fold:SetPoint("RIGHT", 0, 0)
+	row.fold.text = Kit.Text(row.fold, 13, C.dim)
+	row.fold.text:SetPoint("CENTER", 0, 0)
+	row.fold:SetScript("OnClick", function()
+		if row.kind then
+			Panel.ToggleFold(row.kind)
+		end
+	end)
+	row.fold:Hide()
 	row:SetScript("OnEnter", function(self)
 		if self.itemID then
 			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -468,8 +488,8 @@ local function ItemRow(i)
 	return row
 end
 
--- Fills the items list: each kind with its checkbox and count and its items under it, always
--- open. The items of an unticked kind are dimmed; so is an item left out.
+-- Fills the items list: each kind with its checkbox, count and fold button, and its items under
+-- it unless it is folded. The items of an unticked kind are dimmed; so is an item left out.
 local function RenderItems(plan)
 	local width = math.max((frame.items:GetWidth() or WIDTH) - 6, 100)
 	local i = 0
@@ -494,13 +514,21 @@ local function RenderItems(plan)
 		head.text:SetPoint("RIGHT", head.aside, "LEFT", -6, 0)
 		head.text:SetText(cat.label)
 		head.text:SetAlpha(cat.state ~= "none" and 1 or 0.6)
+		local folded = ns.Mail.Folded(cat.key)
+		head.aside:ClearAllPoints()
+		head.aside:SetPoint("RIGHT", -ROW - 2, 0)
 		head.aside:SetText(tostring(cat.stacks))
-		do
+		head.fold.text:SetText(folded and "+" or "-")
+		head.fold:Show()
+		if not folded then
 			for _, item in ipairs(cat.rows) do
 				local out = item.skipped or cat.state == "none"
 				local row = Next()
 				row.kind, row.groupKey, row.itemID = nil, item.key, item.itemID
 				row.check:Hide()
+				row.fold:Hide()
+				row.aside:ClearAllPoints()
+				row.aside:SetPoint("RIGHT", -6, 0)
 				row.icon:SetTexture(item.icon or ns.Compat.ItemIcon(item.itemID))
 				row.icon:Show()
 				row.icon:SetDesaturated(out)

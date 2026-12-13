@@ -4,15 +4,17 @@
 --
 -- The idea: pick a recipient (your bank alt in one click, another alt, a friend, a guild
 -- member), tick the kinds of things to send (herbs, ore, cloth, unbound greens...), look at the
--- list, press Send. BagsNasty's verdicts decide what never leaves: soulbound items, quest items,
--- anything marked always keep or one of a kind, and as many of a material as a quest in the log
--- still asks for.
+-- list, press Send. Everything that is not soulbound is offered, each under its kind. Quest
+-- items and whatever BagsNasty says to keep sit in a kind of their own, unticked and folded
+-- until the player says otherwise; of a material a quest in the log asks for, that many stay.
 --
 -- Saved, account-wide (db.mail):
 --   bank[realm .. "-" .. faction] = "Name"   the starred bank alt
 --   sets["Name-Realm"] = { HERB = true, ... } the kinds ticked for that recipient
 --   skips["Name-Realm"] = { [itemID] = true }  items left out for that recipient, until put back
 --   last["Name-Realm" of the sender] = { name, tab } who that character mailed last
+--   folded[kind] = true / false               kinds folded shut in the list (else the kind's default)
+--   hidden[kind] = true                       kinds taken off the list on the Mail settings page
 --   manual = true                             this client wants a click for every letter
 
 local _, ns = ...
@@ -24,7 +26,8 @@ ns.Mail = Mail
 Mail.PER_LETTER = 12 -- attachments in one letter (the game's ATTACHMENTS_MAX_SEND)
 
 -- The kinds of things to send, in the order shown. on: ticked for a recipient never mailed
--- before (materials yes; gear, recipes and potions only when asked for).
+-- before (materials yes; gear, recipes and potions only when asked for). folded: starts shut
+-- (the player's own folding is remembered after that). Every unbound item lands in one of them.
 Mail.CATEGORIES = {
 	{ key = "HERB", label = L["Herbs"], on = true },
 	{ key = "ORE", label = L["Ore, stone and bars"], on = true },
@@ -40,44 +43,62 @@ Mail.CATEGORIES = {
 	{ key = "GREEN", label = L["Unbound greens"] },
 	{ key = "BLUE", label = L["Unbound blues and better"] },
 	{ key = "POTION", label = L["Potions and elixirs"] },
+	{ key = "FOOD", label = L["Food and drink"] },
+	{ key = "CONSUMABLE", label = L["Other consumables"] },
 	{ key = "AUCTION", label = L["Worth selling on auction"] },
+	{ key = "GEAR", label = L["Other gear"] },
+	{ key = "MISC", label = L["Everything else"] },
+	{ key = "JUNK", label = L["Junk"], folded = true },
+	{ key = "KEPT", label = L["Quest and Keep items"], folded = true },
 }
 
-local CLASS_CONSUMABLE, CLASS_WEAPON, CLASS_GEM, CLASS_ARMOR, CLASS_TRADE, CLASS_RECIPE, CLASS_QUEST =
-	0, 2, 3, 4, 7, 9, 12
+local CLASS_CONSUMABLE, CLASS_WEAPON, CLASS_GEM, CLASS_ARMOR, CLASS_TRADE, CLASS_ENHANCE, CLASS_RECIPE, CLASS_QUEST =
+	0, 2, 3, 4, 7, 8, 9, 12
 -- Trade goods subclasses (the game's own numbers).
 local TRADE = { [1] = "PARTS", [2] = "PARTS", [3] = "PARTS", [4] = "GEM", [5] = "CLOTH", [6] = "LEATHER",
 	[7] = "ORE", [8] = "COOKING", [9] = "HERB", [10] = "ELEMENTAL", [12] = "ENCHANT" }
 local POTIONS = { [1] = true, [2] = true, [3] = true } -- potion, elixir, flask
+local FOOD = 5
 
--- Which kind an item is (a key of Mail.CATEGORIES), or nil for things the tool never offers
--- (quest items, grey junk, white gear, food...). facts: Compat.ItemFacts; auction: BagsNasty
--- says "Sell on auction".
+-- Which kind an item is (a key of Mail.CATEGORIES): every item has one. facts:
+-- Compat.ItemFacts; auction: BagsNasty says "Sell on auction". Items a verdict holds back are
+-- moved to KEPT or JUNK by Mail.Plan, whatever they are.
 function Mail.CategoryOf(facts, auction)
-	if type(facts) ~= "table" or facts.classID == CLASS_QUEST then
+	if type(facts) ~= "table" then
 		return nil
 	end
-	local class, sub, quality = facts.classID, facts.subclassID, facts.quality or 0
-	if class == CLASS_TRADE then
+	local class, sub, quality = facts.classID, facts.subclassID, facts.quality or 1
+	if class == CLASS_QUEST then
+		return "KEPT"
+	elseif quality == 0 then
+		return "JUNK"
+	elseif class == CLASS_TRADE then
 		return TRADE[sub or -1] or "OTHER"
 	elseif class == CLASS_GEM then
 		return "GEM"
 	elseif class == CLASS_RECIPE then
 		return "RECIPE"
-	elseif (class == CLASS_WEAPON or class == CLASS_ARMOR) and ns.Engine.Equippable(facts) and quality >= 2 then
-		return quality == 2 and "GREEN" or "BLUE"
-	elseif class == CLASS_CONSUMABLE and POTIONS[sub or -1] then
-		return "POTION"
+	elseif class == CLASS_WEAPON or class == CLASS_ARMOR then
+		if ns.Engine.Equippable(facts) and quality >= 2 then
+			return quality == 2 and "GREEN" or "BLUE"
+		end
+		return "GEAR"
+	elseif class == CLASS_CONSUMABLE then
+		-- Potions, food, and the rest: bandages, scrolls, fishing lures and baubles...
+		return POTIONS[sub or -1] and "POTION" or (sub == FOOD and "FOOD" or "CONSUMABLE")
+	elseif class == CLASS_ENHANCE then
+		return "CONSUMABLE" -- sharpening stones, oils, armor kits
 	elseif facts.isCraftingReagent == true then
 		return "OTHER"
 	elseif auction then
 		return "AUCTION"
 	end
-	return nil
+	return "MISC"
 end
 
 -- How many of an item stay home, by BagsNasty's verdict: 0 (all may go), a number (a quest in
--- the log still asks for that many), or math.huge (all stay). kind: the item's category.
+-- the log still asks for that many), or math.huge (BagsNasty would keep all of it: Mail.Plan
+-- then lists it under KEPT, or JUNK for Trash). kind: the item's category.
 function Mail.HeldBack(result, name, snapshot, kind)
 	if not result or not result.action then
 		return 0 -- nothing to say about it: an ordinary material or piece of gear
@@ -97,7 +118,7 @@ function Mail.HeldBack(result, name, snapshot, kind)
 	if wanted and type(wanted.need) == "number" and wanted.need > 0 then
 		return wanted.need
 	end
-	return math.huge -- Keep, Use, Maybe, Trash: never mailed
+	return math.huge -- Keep, Use, Maybe, Trash
 end
 
 -- The verdict of each carried group: [group] = result.
@@ -134,6 +155,7 @@ end
 
 -- Everything the bags hold that could be mailed, kind by kind, and what would go with these
 -- picks. picks: { HERB = true, ... }. skip: { [itemID] = true } for items the player left out.
+-- hidden: { [kind] = true } for kinds taken off the list (nothing of them is shown or sent).
 -- {
 --   categories = { { key, label, picked, state, stacks, rows = { row } } },   only kinds with something
 --   slots = { { bag, slot, count, itemID, name, split } },             what goes, in order
@@ -141,8 +163,8 @@ end
 --   sendable,                                                          stacks of every kind, picked or not
 -- }
 -- row = { key, itemID, name, quality, icon, count (going), stacks, held (staying for a quest), skipped }
-function Mail.Plan(snapshot, picks, skip)
-	picks, skip = picks or {}, skip or {}
+function Mail.Plan(snapshot, picks, skip, hidden)
+	picks, skip, hidden = picks or {}, skip or {}, hidden or {}
 	local plan = { categories = {}, slots = {}, stacks = 0, letters = 0, sendable = 0 }
 	if not snapshot then
 		return plan
@@ -155,6 +177,11 @@ function Mail.Plan(snapshot, picks, skip)
 		local free = kind and FreeStacks(group) or {}
 		if #free > 0 then
 			local held = Mail.HeldBack(result, facts.name, snapshot, kind)
+			if held == math.huge then
+				-- BagsNasty would not part with it. It is still the player's to send: listed
+				-- apart, under a kind that starts unticked.
+				kind, held = (result.action == "DISCARD") and "JUNK" or "KEPT", 0
+			end
 			local freeCount = 0
 			for _, s in ipairs(free) do
 				freeCount = freeCount + s.count
@@ -184,7 +211,7 @@ function Mail.Plan(snapshot, picks, skip)
 		end
 	end
 	for _, def in ipairs(Mail.CATEGORIES) do
-		local rows = byKind[def.key]
+		local rows = not hidden[def.key] and byKind[def.key]
 		if rows then
 			table.sort(rows, function(a, b)
 				if a.name ~= b.name then
@@ -240,17 +267,36 @@ end
 function Mail.DB()
 	local db = ns.db
 	if not db then
-		return { bank = {}, sets = {}, skips = {}, last = {} }
+		return { bank = {}, sets = {}, skips = {}, last = {}, folded = {}, hidden = {} }
 	end
 	if type(db.mail) ~= "table" then
 		db.mail = {}
 	end
-	for _, key in ipairs({ "bank", "sets", "skips", "last" }) do
+	for _, key in ipairs({ "bank", "sets", "skips", "last", "folded", "hidden" }) do
 		if type(db.mail[key]) ~= "table" then
 			db.mail[key] = {}
 		end
 	end
 	return db.mail
+end
+
+-- True when a kind is folded shut in the list: as the player left it, else the kind's default.
+function Mail.Folded(key)
+	local saved = Mail.DB().folded[key]
+	if saved ~= nil then
+		return saved == true
+	end
+	for _, def in ipairs(Mail.CATEGORIES) do
+		if def.key == key then
+			return def.folded == true
+		end
+	end
+	return false
+end
+
+-- Folds a kind shut or open, remembered for the account.
+function Mail.SetFolded(key, folded)
+	Mail.DB().folded[key] = folded and true or false
 end
 
 -- What was saved for "Name-?" (before the surname was known) moves to the full "Name-Surname".

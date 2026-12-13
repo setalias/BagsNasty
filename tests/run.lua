@@ -3507,8 +3507,8 @@ test("mail plan: kinds, what a quest keeps, soulbound and unticked rows stay", f
 	for _, cat in ipairs(plan.categories) do
 		keys[#keys + 1] = cat.key .. ":" .. cat.stacks
 	end
-	eq(table.concat(keys, ","), "HERB:1,ORE:1,GREEN:1", "kinds with something to mail, in order")
-	eq(plan.sendable, 3, "stacks of every kind")
+	eq(table.concat(keys, ","), "HERB:1,ORE:1,GREEN:1,JUNK:1,KEPT:1", "every unbound item has a kind, in order")
+	eq(plan.sendable, 5, "stacks of every kind")
 	eq(plan.stacks, 2, "the green is not ticked")
 	eq(plan.letters, 1)
 	local herb = plan.categories[1].rows[1]
@@ -3526,8 +3526,35 @@ test("mail plan: kinds, what a quest keeps, soulbound and unticked rows stay", f
 	ns.Assess.ToggleMark(2770, nil, "Copper Ore")
 	ns.ScanNow("test")
 	local marked = ns.Mail.Plan(ns.snapshot, { HERB = true, ORE = true }, {})
-	eq(#marked.categories, 2, "marked ore is not offered")
+	eq(#marked.categories, 4, "marked ore is no longer under Ore")
 	eq(marked.stacks, 1)
+	local kept = marked.categories[4]
+	eq(kept.key, "KEPT")
+	eq(#kept.rows, 2, "the quest item and the always keep ore: offered apart, not ticked")
+	eq(ns.Mail.Plan(ns.snapshot, { KEPT = true }, {}).stacks, 2, "and they go when the player ticks them")
+	-- A kind taken off the list on the Mail page is neither shown nor sent.
+	local hidden = ns.Mail.Plan(ns.snapshot, { HERB = true, KEPT = true }, {}, { KEPT = true })
+	eq(#hidden.categories, 3)
+	eq(hidden.stacks, 1)
+end)
+
+test("mail list: kinds fold and stay folded; the Mail page hides kinds", function()
+	local ns = Mock.Login(MailWorld())
+	eq(ns.Mail.Folded("HERB"), false, "open by default")
+	eq(ns.Mail.Folded("JUNK"), true, "junk starts folded")
+	eq(ns.Mail.Folded("KEPT"), true)
+	ns.MailPanel.Show()
+	ns.MailPanel.ToggleFold("HERB")
+	ns.MailPanel.ToggleFold("JUNK")
+	eq(ns.db.mail.folded.HERB, true, "remembered")
+	eq(ns.Mail.Folded("JUNK"), false)
+	ns.Options.Open("mail")
+	local page = ns.Settings.pages.mail
+	ok(page and page.scroll.shown, "the Mail page opens")
+	ns.Mail.DB().hidden.JUNK = true
+	for _, cat in ipairs(ns.MailPanel.Plan().categories) do
+		ok(cat.key ~= "JUNK", "a hidden kind is off the list")
+	end
 end)
 
 test("mail: letters of twelve, subjects and held-back rules", function()
@@ -3548,13 +3575,15 @@ test("mail: letters of twelve, subjects and held-back rules", function()
 	eq(ns.Mail.HeldBack({ action = "USE", decidedBy = "LEARNABLE" }, "x", nil, "RECIPE"), 0, "a ticked recipe goes")
 	eq(ns.Mail.HeldBack({ action = "USE", decidedBy = "LEARNABLE" }, "x", nil, "OTHER"), math.huge)
 	eq(ns.Mail.HeldBack({ action = "KEEP", marked = {} }, "x", nil, "HERB"), math.huge, "always keep")
-	eq(ns.Mail.CategoryOf({ classID = 12 }, true), nil, "quest items never")
-	eq(ns.Mail.CategoryOf({ classID = 15, quality = 0 }, false), nil, "junk never")
+	eq(ns.Mail.CategoryOf({ classID = 12 }, true), "KEPT", "quest items: apart")
+	eq(ns.Mail.CategoryOf({ classID = 15, quality = 0 }, false), "JUNK")
+	eq(ns.Mail.CategoryOf({ classID = 15, quality = 1 }, false), "MISC")
+	eq(ns.Mail.CategoryOf({ classID = 0, subclassID = 8, quality = 1 }, false), "CONSUMABLE", "a fishing bauble")
 	eq(ns.Mail.CategoryOf({ classID = 15, quality = 1 }, true), "AUCTION")
-	eq(ns.Mail.CategoryOf({ classID = 4, quality = 1, equipLoc = "INVTYPE_CLOAK" }, false), nil, "white gear never")
+	eq(ns.Mail.CategoryOf({ classID = 4, quality = 1, equipLoc = "INVTYPE_CLOAK" }, false), "GEAR", "white gear")
 	eq(ns.Mail.CategoryOf({ classID = 2, quality = 3, equipLoc = "INVTYPE_WEAPON" }, false), "BLUE")
 	eq(ns.Mail.CategoryOf({ classID = 0, subclassID = 1 }, false), "POTION")
-	eq(ns.Mail.CategoryOf({ classID = 0, subclassID = 5 }, false), nil, "food stays")
+	eq(ns.Mail.CategoryOf({ classID = 0, subclassID = 5 }, false), "FOOD")
 end)
 
 test("mail recipients: alts of this realm and faction, the bank alt first; friends and guild tidied", function()
