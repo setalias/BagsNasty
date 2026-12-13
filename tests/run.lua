@@ -3630,6 +3630,10 @@ test("mail list: kinds fold and stay folded; the Mail page hides kinds", functio
 	ns.MailPanel.ToggleFold("JUNK")
 	eq(ns.db.mail.folded.HERB, true, "remembered")
 	eq(ns.Mail.Folded("JUNK"), false)
+	ns.MailPanel.FoldAll()
+	ok(ns.MailPanel.AllFolded(), "collapse all")
+	ns.MailPanel.FoldAll()
+	eq(ns.Mail.Folded("KEPT"), false, "and expand all")
 	ns.Options.Open("mail")
 	local page = ns.Settings.pages.mail
 	ok(page and page.scroll.shown, "the Mail page opens")
