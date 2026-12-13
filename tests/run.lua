@@ -3621,7 +3621,8 @@ test("mail on Forever (no realms, first name and surname): alts, full names, old
 		["Broke-?"] = { who = { faction = "Horde", classFile = "ROGUE", level = 1 } },
 		["Casual-Trollin"] = { who = { faction = "Horde" } },
 		["Casual-Trolln"] = { who = { faction = "Horde" } },
-	}, mail = { bank = { ["?-Horde"] = "Broke" }, sets = { ["Broke-?"] = { HERB = true } } } }
+	}, mail = { bank = { ["Hex-Horde"] = "Broke" }, sets = { ["Broke-?"] = { HERB = true } },
+		last = { ["Rated-Hex"] = { name = "Broke", tab = "alts" } } } }
 	Mock.Fire("PLAYER_LOGIN")
 	Mock.RunTimers()
 	eq(ns.snapshot.characterKey, "Rated-Hex", "the key carries the surname")
@@ -3634,29 +3635,40 @@ test("mail on Forever (no realms, first name and surname): alts, full names, old
 		end
 		return table.concat(out, ",")
 	end
-	eq(Names(ns.MailBox.Alts()), "Broke,Casual-Trollin,Casual-Trolln", "the starred alt first; same first names stay apart")
-	eq(Names(ns.MailBox.Friends()), "Bn-Pal,Zed-Zul", "same game and side only")
-	eq(Names(ns.MailBox.Guild()), "Gil-Dor", "not yourself")
-	eq(ns.Mail.Display("Gil-Dor", ns.MailBox.Me()), "Gil Dor", "shown as first and last name")
+	eq(Names(ns.MailBox.Alts()), "Broke,Casual Trollin,Casual Trolln", "the starred alt first; same first names stay apart")
+	eq(ns.db.mail.bank["?-Horde"], "Broke", "a star saved under the surname-as-realm came over")
+	eq(Names(ns.MailBox.Friends()), "Bn Pal,Zed Zul", "same game and side only")
+	eq(Names(ns.MailBox.Guild()), "Gil Dor", "not yourself; first and last name, as mail wants it")
 	local P = ns.MailPanel
 	P.Show()
 	eq(P.state.to, "Broke", "the old star still picks the alt")
+	Mock.Fire("MAIL_SHOW")
+	local text, enabled = P.ButtonState(P.Plan())
+	eq(text, "Log in to Broke once first", "a first name alone cannot be mailed on Forever")
+	eq(enabled, false)
+	Mock.Fire("MAIL_CLOSED")
 	-- The alt logs in with this version: its record moves to the full name, star and ticks follow.
 	ns.db.chars["Broke-Bobby"], ns.db.chars["Broke-?"] = ns.db.chars["Broke-?"], nil
 	P.Hide()
 	P.state.to = nil
 	P.Show()
-	eq(P.state.to, "Broke-Bobby", "mailed by full name now")
+	eq(P.state.to, "Broke Bobby", "mailed by full name now")
 	eq(P.Picks().HERB, true, "its ticks came along")
 	eq(ns.db.mail.sets["Broke-?"], nil)
 	has(P.ButtonState(P.Plan()), "Open a mailbox")
 	Mock.Fire("MAIL_SHOW")
 	eq(P.ButtonState(P.Plan()), "Send to Broke Bobby")
 	-- Starring again takes the old first-name star off; once more puts it on by full name.
-	P.StarClick("Broke-Bobby")
+	P.StarClick("Broke Bobby")
 	eq(ns.Mail.BankAlt(ns.MailBox.Me()), nil)
-	P.StarClick("Broke-Bobby")
-	eq(ns.Mail.BankAlt(ns.MailBox.Me()), "Broke-Bobby")
+	-- With no star, the last recipient is picked, by full name even when saved by first name.
+	P.Hide()
+	P.state.to = nil
+	ns.db.mail.last["Rated-Hex"] = { name = "Broke", tab = "alts" }
+	P.Show()
+	eq(P.state.to, "Broke Bobby")
+	P.StarClick("Broke Bobby")
+	eq(ns.Mail.BankAlt(ns.MailBox.Me()), "Broke Bobby")
 	-- Kinds are ticked, half ticked or empty; what is picked is remembered for the recipient.
 	local function Ore()
 		for _, cat in ipairs(P.Plan().categories) do
@@ -3677,7 +3689,7 @@ test("mail on Forever (no realms, first name and surname): alts, full names, old
 	P.Show()
 	eq(P.Plan().stacks, 2, "the same on the next visit")
 	-- Another recipient has its own picks.
-	P.PickRecipient("Casual-Trollin", "alts")
+	P.PickRecipient("Casual Trollin", "alts")
 	eq(Ore().state, "all", "materials are ticked for a new recipient")
 	P.ToggleRow(2772) -- in a ticked kind: that item is taken out
 	eq(Ore().state, "some")
@@ -3685,7 +3697,7 @@ test("mail on Forever (no realms, first name and surname): alts, full names, old
 	eq(Ore().rows[2].skipped, true)
 	P.ToggleRow(2772)
 	eq(Ore().state, "all", "a second click puts it back")
-	P.PickRecipient("Broke-Bobby", "alts")
+	P.PickRecipient("Broke Bobby", "alts")
 	eq(Ore().state, "some", "untouched by the other recipient")
 	-- The checkbox: half ticked -> everything -> nothing -> everything.
 	P.ToggleCategory("ORE")
@@ -3705,7 +3717,7 @@ test("mail on Forever (no realms, first name and surname): alts, full names, old
 	P.ToggleRow(2770)
 	eq(P.Plan().stacks, 2, "herbs and the copper")
 	P.SendClick()
-	eq(Mock.state.mail.sent[1].to, "Broke-Bobby")
+	eq(Mock.state.mail.sent[1].to, "Broke Bobby", "the address mail takes: first name, space, surname")
 end)
 
 test("mail panel: bank alt picked, Send mails letters one by one and logs it", function()

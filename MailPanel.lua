@@ -64,10 +64,9 @@ function Panel.ToAlt()
 	return false
 end
 
--- The key the picked recipient's choices are saved under ("Name-Realm"; on Forever the full
--- name, "First-Surname").
+-- The key the picked recipient's choices are saved under (Mail.RecipientKey).
 local function RecipientKey()
-	return state.to:find("-", 1, true) and state.to or (state.to .. "-" .. (ns.MailBox.Me().realm or "?"))
+	return ns.Mail.RecipientKey(state.to, ns.MailBox.Me())
 end
 
 -- The ticked kinds for the picked recipient (saved per recipient), or none before a pick.
@@ -118,12 +117,18 @@ local function DefaultRecipient()
 	local last = me.key and ns.Mail.DB().last[me.key]
 	if type(last) == "table" and type(last.name) == "string" then
 		state.to, state.toTab = last.name, last.tab or "alts"
+		-- Saved by first name only, before the surname was known: the alt's full name now.
+		for _, alt in ipairs(ns.MailBox.Alts()) do
+			if alt.first == last.name then
+				state.to, state.toTab = alt.name, "alts"
+			end
+		end
 	end
 end
 
 -- Stars an alt as the bank alt (or takes the star off) and picks it.
 function Panel.StarClick(name)
-	local first = name and ns.Mail.SplitKey(name) or name
+	local first = name and name:match("^([^%s%-]+)") or name
 	local now = ns.Mail.SetBankAlt(ns.MailBox.Me(), name, first)
 	if now then
 		Panel.PickRecipient(now, "alts")
@@ -224,6 +229,9 @@ function Panel.ButtonState(plan)
 		return L["Open a mailbox first."], false
 	elseif not state.to then
 		return L["Pick who gets it"], false
+	elseif not ns.Mail.Complete(state.to, ns.MailBox.Me()) then
+		-- Forever mails to first name and surname only; an alt's surname is learned at its login.
+		return (L["Log in to %s once first"]):format(state.to), false
 	elseif plan.stacks == 0 then
 		return L["Nothing to send."], false
 	elseif state.armed then
