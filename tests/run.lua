@@ -3538,6 +3538,31 @@ test("mail plan: kinds, what a quest keeps, soulbound and unticked rows stay", f
 	eq(hidden.stacks, 1)
 end)
 
+test("mail list: keep some on hand, only the excess goes", function()
+	local ns = Mock.Login(MailWorld())
+	local base = ns.Mail.Plan(ns.snapshot, { ORE = true }, {})
+	local ore = base.categories[2].rows[1]
+	eq(ore.count, 20, "the unbound stack of 40 carried")
+	-- 40 in the bags (20 of them soulbound): keep 25 on hand, 15 go.
+	local plan = ns.Mail.Plan(ns.snapshot, { ORE = true }, {}, nil, { [ore.itemID] = 25 })
+	local row = plan.categories[2].rows[1]
+	eq(row.count, 15)
+	eq(row.keep, 25)
+	eq(row.slots[1].split, true)
+	-- Keep more than there is: nothing goes, the row stays so the number can be changed.
+	local none = ns.Mail.Plan(ns.snapshot, { ORE = true }, {}, nil, { [ore.itemID] = 100 })
+	eq(none.categories[2].rows[1].count, 0)
+	eq(none.categories[2].state, "none")
+	eq(none.stacks, 0)
+	-- The window saves it for the sending character.
+	ns.MailPanel.Show()
+	ns.MailPanel.SetKeep(ore.itemID, 25)
+	eq(ns.Mail.KeepFor(ns.MailBox.Me().key)[ore.itemID], 25)
+	ns.MailPanel.EditKeep(ore.itemID)
+	ns.MailPanel.SetKeep(ore.itemID, 0)
+	eq(ns.Mail.KeepFor(ns.MailBox.Me().key)[ore.itemID], nil, "0 takes the limit off")
+end)
+
 test("mail list: kinds fold and stay folded; the Mail page hides kinds", function()
 	local ns = Mock.Login(MailWorld())
 	eq(ns.Mail.Folded("HERB"), false, "open by default")

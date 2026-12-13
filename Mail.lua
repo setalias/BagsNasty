@@ -15,6 +15,7 @@
 --   last["Name-Realm" of the sender] = { name, tab } who that character mailed last
 --   folded[kind] = true / false               kinds folded shut in the list (else the kind's default)
 --   hidden[kind] = true                       kinds taken off the list on the Mail settings page
+--   keep["Name-Realm" of the sender] = { [itemID] = n }  that character keeps n on hand
 --   manual = true                             this client wants a click for every letter
 
 local _, ns = ...
@@ -153,18 +154,32 @@ local function FreeStacks(group)
 	return out
 end
 
+-- How many of a group sit in the bags, bound or not (what "keep on hand" counts).
+local function InBags(group)
+	local n = 0
+	for _, s in ipairs(group.stacks or {}) do
+		if (s.location or "bags") == "bags" and type(s.count) == "number" then
+			n = n + s.count
+		end
+	end
+	return n
+end
+
 -- Everything the bags hold that could be mailed, kind by kind, and what would go with these
 -- picks. picks: { HERB = true, ... }. skip: { [itemID] = true } for items the player left out.
 -- hidden: { [kind] = true } for kinds taken off the list (nothing of them is shown or sent).
+-- keep: { [itemID] = n } for items this character keeps n of in its bags: only what the bags
+-- hold over n goes. Such an item stays listed when nothing goes, so the number can be changed.
 -- {
 --   categories = { { key, label, picked, state, stacks, rows = { row } } },   only kinds with something
 --   slots = { { bag, slot, count, itemID, name, split } },             what goes, in order
 --   stacks, letters,                                                   totals of what goes
 --   sendable,                                                          stacks of every kind, picked or not
 -- }
--- row = { key, itemID, name, quality, icon, count (going), stacks, held (staying for a quest), skipped }
-function Mail.Plan(snapshot, picks, skip, hidden)
-	picks, skip, hidden = picks or {}, skip or {}, hidden or {}
+-- row = { key, itemID, name, quality, icon, count (going), stacks, held (staying for a quest),
+--         keep (the number kept on hand), skipped }
+function Mail.Plan(snapshot, picks, skip, hidden, keep)
+	picks, skip, hidden, keep = picks or {}, skip or {}, hidden or {}, keep or {}
 	local plan = { categories = {}, slots = {}, stacks = 0, letters = 0, sendable = 0 }
 	if not snapshot then
 		return plan
@@ -187,11 +202,16 @@ function Mail.Plan(snapshot, picks, skip, hidden)
 				freeCount = freeCount + s.count
 			end
 			local going = math.min(freeCount, (group.count or 0) - held)
-			if going > 0 then
+			local keepN = type(keep[group.itemID]) == "number" and keep[group.itemID] > 0 and keep[group.itemID] or nil
+			if keepN then
+				going = math.max(math.min(going, InBags(group) - keepN), 0)
+			end
+			if going > 0 or (keepN and going == 0) then
 				local row = {
 					key = group.key, itemID = group.itemID, name = facts.name, quality = facts.quality,
 					icon = free[1].icon, count = going, stacks = 0, slots = {},
 					held = held > 0 and held < math.huge and held or nil,
+					keep = keepN,
 					skipped = skip[group.itemID] == true,
 				}
 				local left = going
@@ -220,9 +240,10 @@ function Mail.Plan(snapshot, picks, skip, hidden)
 				return a.key < b.key
 			end)
 			local cat = { key = def.key, label = def.label, picked = picks[def.key] == true, rows = rows, stacks = 0 }
-			local out = 0
+			local out, some = 0, 0 -- rows left out, rows with something to send
 			for _, row in ipairs(rows) do
-				out = out + (row.skipped and 1 or 0)
+				some = some + (row.stacks > 0 and 1 or 0)
+				out = out + ((row.skipped and row.stacks > 0) and 1 or 0)
 				cat.stacks = cat.stacks + row.stacks
 				plan.sendable = plan.sendable + row.stacks
 				if cat.picked and not row.skipped then
@@ -232,7 +253,7 @@ function Mail.Plan(snapshot, picks, skip, hidden)
 				end
 			end
 			-- "all": everything in it goes; "some": ticked, with items left out; "none": nothing goes.
-			cat.state = (not cat.picked or out == #rows) and "none" or (out > 0 and "some" or "all")
+			cat.state = (not cat.picked or out == some) and "none" or (out > 0 and "some" or "all")
 			plan.categories[#plan.categories + 1] = cat
 		end
 	end
@@ -267,17 +288,27 @@ end
 function Mail.DB()
 	local db = ns.db
 	if not db then
-		return { bank = {}, sets = {}, skips = {}, last = {}, folded = {}, hidden = {} }
+		return { bank = {}, sets = {}, skips = {}, last = {}, folded = {}, hidden = {}, keep = {} }
 	end
 	if type(db.mail) ~= "table" then
 		db.mail = {}
 	end
-	for _, key in ipairs({ "bank", "sets", "skips", "last", "folded", "hidden" }) do
+	for _, key in ipairs({ "bank", "sets", "skips", "last", "folded", "hidden", "keep" }) do
 		if type(db.mail[key]) ~= "table" then
 			db.mail[key] = {}
 		end
 	end
 	return db.mail
+end
+
+-- What a character keeps on hand: { [itemID] = n }, saved per sending character ("Name-Realm").
+function Mail.KeepFor(senderKey)
+	local keep = Mail.DB().keep
+	senderKey = senderKey or "?"
+	if type(keep[senderKey]) ~= "table" then
+		keep[senderKey] = {}
+	end
+	return keep[senderKey]
 end
 
 -- True when a kind is folded shut in the list: as the player left it, else the kind's default.
