@@ -3574,7 +3574,7 @@ test("mail routes: a routed kind or item always goes to its character; one Send 
 	eq(plan.routed[1].slots[1].count, 15, "the quest's share still stays")
 	eq(plan.routed[2].to, "Smelter")
 	eq(#plan.jobs, 3)
-	eq(plan.jobs[1].to, "Banker", "the picked recipient first")
+	eq(plan.jobs[3].to, "Banker", "the picked recipient last")
 	eq(plan.allStacks, 3)
 	eq(plan.categories[1].route, "Herbie")
 	-- Routed to the picked one: goes without a tick. Routed to yourself: no route at all.
@@ -3605,6 +3605,68 @@ test("mail routes: a routed kind or item always goes to its character; one Send 
 	P.state.to = "Amy"
 	P.Route(nil, 2770)
 	eq(ns.Mail.Routes(ns.MailBox.Me())["item:2770"], nil, "off again")
+end)
+
+test("mail gold: an alt gets what is over the kept amount, in the last letter", function()
+	local state = MailWorld()
+	state.money = 1000000 -- 100g
+	local ns = Mock.Login(state)
+	ns.db.chars["Banker-Testrealm"] = { who = { faction = "Horde", classFile = "WARRIOR", level = 1 } }
+	local P = ns.MailPanel
+	Mock.Fire("MAIL_SHOW")
+	P.Show()
+	P.PickRecipient("Banker", "alts")
+	eq(P.SendsGold(), false, "nothing set: no gold goes")
+	P.SetGold(40)
+	eq(P.SpareGold(), 60)
+	P.ToggleCategory("ORE")
+	P.SendClick()
+	local letter = Mock.state.mail.sent[1]
+	eq(letter.money, 1000000 - 400000 - 30, "100g less the 40g kept and this letter's postage")
+	Mock.Fire("MAIL_SEND_SUCCESS")
+	Mock.RunTimers()
+	eq(ns.MailBox.Job(), nil)
+	ok(logHas(ns, "Sent "), "the log names the gold")
+	-- Gold alone, with nothing ticked: a letter of its own.
+	Mock.state.money = 500000
+	ns.ScanNow("test")
+	P.ToggleCategory("HERB")
+	P.ToggleCategory("HERB")
+	local picks = P.Picks()
+	for key in pairs(picks) do
+		picks[key] = false
+	end
+	has(P.ButtonState(P.Plan()), "Banker")
+	P.SendClick()
+	eq(Mock.state.mail.sent[#Mock.state.mail.sent].money, 500000 - 400000 - 30)
+	eq(#Mock.state.mail.sent[#Mock.state.mail.sent].items, 0)
+	Mock.Fire("MAIL_SEND_SUCCESS")
+	P.SetGold(nil)
+	eq(P.Gold(), nil)
+end)
+
+test("mail search: typing looks through every tab; Mail can be turned off", function()
+	local state = MailWorld()
+	state.friends = { { name = "Amy", level = 30, connected = true } }
+	state.guild = { { name = "Amber", level = 20, online = true } }
+	local ns = Mock.Login(state)
+	local P = ns.MailPanel
+	P.Show()
+	P.state.search = "am"
+	local names = {}
+	for _, person in ipairs(P.People()) do
+		names[#names + 1] = person.name .. ":" .. person.tab
+	end
+	table.sort(names)
+	eq(table.concat(names, ","), "Amber:guild,Amy:friends")
+	P.PickFirst()
+	ok(P.state.to == "Amy" or P.state.to == "Amber", "Enter picks the first name")
+	P.state.search = nil
+	P.Hide()
+	ns.db.mailEnabled = false
+	Mock.Fire("MAIL_SHOW")
+	P.OnSendTab(true)
+	eq(P.IsShown(), false, "off: the list stays away")
 end)
 
 test("mail favorites: starred friends are kept for every character", function()

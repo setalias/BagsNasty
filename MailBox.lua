@@ -153,6 +153,17 @@ function Box.Attached()
 end
 
 -- True when this client has everything sending needs.
+-- The character's money in copper, or nil when the client does not say.
+function Box.Money()
+	return ns.Number(Ask(Global("GetMoney")))
+end
+
+-- True when a mailbox addon that replaces the game's mail window is loaded (its Send tab is not
+-- the game's, so the mail list opens with the mailbox instead).
+function Box.Replaced()
+	return ns.Compat.IsAddOnLoaded("Postbox")
+end
+
 function Box.CanSend()
 	return Global("SendMail") ~= nil and Global("ClickSendMailItemButton") ~= nil and Global("HasSendMailItem") ~= nil
 		and Fn("C_Container", "PickupContainerItem") ~= nil
@@ -206,7 +217,7 @@ function Box.Job()
 	if not job then
 		return nil
 	end
-	return { to = job.to, letters = #job.letters, at = job.at, sent = job.sent, postage = job.postage,
+	return { to = job.to, letters = math.max(#job.letters, 1), at = job.at, sent = job.sent, postage = job.postage,
 		waiting = job.waiting == true, pending = job.pending == true, stopping = job.stop ~= nil }
 end
 
@@ -228,6 +239,10 @@ local function End(why)
 		line = (L["Mailed %d stacks to %s in %d letters. Postage: %s."]):format(done.sent,
 			ns.Mail.Display(done.to, Box.Me()), done.at,
 			ns.Export.Money(done.postage))
+	end
+	if (done.goldSent or 0) > 0 then
+		local gold = (L["Sent %s to %s."]):format(ns.Export.Money(done.goldSent), ns.Mail.Display(done.to, Box.Me()))
+		line = line and (line .. " " .. gold) or gold
 	end
 	if why then
 		line = line and (line .. " " .. why) or why
@@ -266,9 +281,13 @@ local function SendNext()
 	end
 	local letter
 	local attached, items = 0, {}
+	local wantsGold = job.keepGold ~= nil and not job.goldDone
 	repeat
 		letter = job.letters[job.at + 1]
 		if not letter then
+			if wantsGold then
+				break -- no items left: the spare gold goes in a letter of its own
+			end
 			return End()
 		end
 		if Box.Attached() > 0 then
@@ -290,13 +309,27 @@ local function SendNext()
 		ClearLetter()
 		return End((L["Not enough money for the postage (%s)."]):format(ns.Export.Money(price)))
 	end
-	Ask(Global("SetSendMailMoney"), 0)
+	-- Spare gold rides in the run's last letter: what is left over the kept amount after this
+	-- letter's postage (every earlier letter is paid by now).
+	local gold = 0
+	if wantsGold and job.letters[job.at + 2] == nil then
+		job.goldDone = true
+		gold = math.max((money or 0) - price - job.keepGold, 0)
+		if Global("SetSendMailMoney") == nil then
+			gold = 0
+		end
+	end
+	if attached == 0 and gold == 0 then
+		return End()
+	end
+	job.gold = gold
+	Ask(Global("SetSendMailMoney"), gold)
 	Ask(Global("SetSendMailCOD"), 0)
 	job.waiting, job.count, job.price = true, attached, price
 	job.token = (job.token or 0) + 1
 	local token, since = job.token, ns.Now()
 	Changed()
-	local ok = pcall(Global("SendMail"), job.to, ns.Mail.Subject(items), "")
+	local ok = pcall(Global("SendMail"), job.to, #items > 0 and ns.Mail.Subject(items) or L["Gold"], "")
 	if not ok then
 		ClearLetter()
 		return End(L["The game refused the letter."])
@@ -309,21 +342,22 @@ local function SendNext()
 end
 
 -- Starts mailing the planned stacks to a character. Call from a click. Returns true when the
--- run started, else false and why not.
-function Box.Start(to, slots)
+-- run started, else false and why not. keepGold: copper this character keeps; what it has over
+-- that goes in the last letter (nil: no gold is sent).
+function Box.Start(to, slots, keepGold)
 	if job then
 		return false, L["Still sending."]
 	elseif not Box.open then
 		return false, L["Open a mailbox first."]
 	elseif not Box.CanSend() then
 		return false, L["This client does not let addons send mail."]
-	elseif type(to) ~= "string" or to == "" or #(slots or {}) == 0 then
+	elseif type(to) ~= "string" or to == "" or (#(slots or {}) == 0 and not keepGold) then
 		return false, L["Nothing to send."]
 	elseif Box.Attached() > 0 then
 		return false, L["Finish or clear the letter you are writing first."]
 	end
 	Box.last = nil
-	job = { to = to, letters = ns.Mail.Letters(slots), at = 0, sent = 0, postage = 0 }
+	job = { to = to, letters = ns.Mail.Letters(slots), at = 0, sent = 0, postage = 0, keepGold = keepGold }
 	SendNext()
 	return true
 end
@@ -345,6 +379,8 @@ local function OnSuccess()
 	job.at = job.at + 1
 	job.sent = job.sent + (job.count or 0)
 	job.postage = job.postage + (job.price or 0)
+	job.goldSent = (job.goldSent or 0) + (job.gold or 0)
+	job.gold = nil
 	if job.stop or not job.letters[job.at + 1] then
 		return End(job.stop)
 	end

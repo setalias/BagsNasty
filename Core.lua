@@ -120,6 +120,7 @@ local DEFAULTS = {
 	zoneIcons = true, -- "?" on the bag slot when the item can be turned in now (grey: NPC elsewhere)
 	mapPins = true, -- "?" on the world map where something carried can be turned in now
 	openAtVendor = true, -- open the verdict list beside a vendor when there is something to sell
+	mailEnabled = true, -- the mail list as a whole (the power button on the Mail heading in settings)
 	mailOpen = true, -- open the mail list beside the Send Mail tab when there is something to mail
 	wayKey = "ALT-BUTTON2", -- waypoint key: Alt + Right click on a hovered item; false = turned off
 }

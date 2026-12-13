@@ -398,6 +398,8 @@ local function BuildMail(page)
 	})
 	page:Toggle("mailOpen", L["Open the mail list at the Send Mail tab"],
 		L["Only when there's something to mail. Pick who gets it, tick what goes."])
+	page:Text(L["Type in the search box to look through alts, favorites, friends and guild at once. Enter picks the first name."]) -- luacheck: no max line length
+	page:Text(L["With one of your alts picked, the Gold line sends your spare gold along. Click it and type how much to keep."]) -- luacheck: no max line length
 	page:Text(L["Right-click an item in the mail list to keep some of it on hand. Only what you carry over that number is mailed."]) -- luacheck: no max line length
 	page:Text(L["Right-click a section to always send it to the character picked above. Shift + right-click does the same for one item. One Send then mails everyone their share."]) -- luacheck: no max line length
 	page:Section(L["Kinds in the list"])
@@ -429,9 +431,21 @@ local PAGES = {
 	{ key = "verdicts", label = L["Verdicts"], subtitle = L["How items are judged."], build = BuildVerdicts },
 	{ key = "keep", label = L["Always keep"], subtitle = L["Items BagsNasty never tells you to dump."],
 		build = BuildKeep },
-	{ key = "mail", label = L["Mail"], subtitle = L["The mail list, and the kinds of things it offers."],
-		build = BuildMail },
 	{ key = "help", label = L["Help"], subtitle = L["Tools, and every command."], build = BuildHelp },
+	-- Mail has a heading of its own, with a power button that turns the whole mail list off.
+	{ group = L["Mail"], power = {
+		get = function()
+			return ns.db.mailEnabled ~= false
+		end,
+		set = function(on)
+			ns.db.mailEnabled = on and true or false
+			if not on then
+				ns.MailPanel.Hide()
+			end
+		end,
+	} },
+	{ key = "mail", label = L["Mail list"], subtitle = L["The mail list, and the kinds of things it offers."],
+		build = BuildMail },
 }
 
 -- ----------------------------------------------------------------- the window

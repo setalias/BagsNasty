@@ -18,6 +18,7 @@
 --   keep["Name-Realm" of the sender] = { [itemID] = n }  that character keeps n on hand
 --   favs[realm .. "-" .. faction] = { [name] = { classFile, level } }  starred friends and guild members
 --   routes[realm .. "-" .. faction] = { [kind] = name, ["item:" .. id] = name }  what always goes to whom
+--   gold["Name-Realm" of the sender] = n      that character keeps n gold; the rest goes to the alt it mails
 --   manual = true                             this client wants a click for every letter
 
 local _, ns = ...
@@ -185,7 +186,7 @@ end
 -- self = this character's own mail name }. A routed kind or item always goes to its character,
 -- whoever is picked and whatever is ticked (an item's route beats its kind's). What goes to the
 -- others is in plan.routed = { { to, slots } }, A to Z; plan.jobs lists every letter run of one
--- Send click (the picked recipient first), plan.allStacks and plan.allLetters total them.
+-- Send click (the picked recipient last), plan.allStacks and plan.allLetters total them.
 function Mail.Plan(snapshot, picks, skip, hidden, keep, route)
 	picks, skip, hidden, keep = picks or {}, skip or {}, hidden or {}, keep or {}
 	route = route or {}
@@ -288,9 +289,6 @@ function Mail.Plan(snapshot, picks, skip, hidden, keep, route)
 	end
 	plan.stacks = #plan.slots
 	plan.letters = math.ceil(plan.stacks / Mail.PER_LETTER)
-	if route.to and plan.stacks > 0 then
-		plan.jobs[1] = { to = route.to, slots = plan.slots }
-	end
 	local names = {}
 	for name in pairs(routed) do
 		names[#names + 1] = name
@@ -299,6 +297,10 @@ function Mail.Plan(snapshot, picks, skip, hidden, keep, route)
 	for _, name in ipairs(names) do
 		plan.routed[#plan.routed + 1] = { to = name, slots = routed[name] }
 		plan.jobs[#plan.jobs + 1] = plan.routed[#plan.routed]
+	end
+	-- The picked recipient comes last: spare gold rides in the final letter, after all postage.
+	if route.to and plan.stacks > 0 then
+		plan.jobs[#plan.jobs + 1] = { to = route.to, slots = plan.slots, picked = true }
 	end
 	for _, run in ipairs(plan.jobs) do
 		plan.allStacks = plan.allStacks + #run.slots
@@ -333,12 +335,13 @@ end
 function Mail.DB()
 	local db = ns.db
 	if not db then
-		return { bank = {}, sets = {}, skips = {}, last = {}, folded = {}, hidden = {}, keep = {}, favs = {}, routes = {} }
+		return { bank = {}, sets = {}, skips = {}, last = {}, folded = {}, hidden = {}, keep = {}, favs = {},
+			routes = {}, gold = {} }
 	end
 	if type(db.mail) ~= "table" then
 		db.mail = {}
 	end
-	for _, key in ipairs({ "bank", "sets", "skips", "last", "folded", "hidden", "keep", "favs", "routes" }) do
+	for _, key in ipairs({ "bank", "sets", "skips", "last", "folded", "hidden", "keep", "favs", "routes", "gold" }) do
 		if type(db.mail[key]) ~= "table" then
 			db.mail[key] = {}
 		end
