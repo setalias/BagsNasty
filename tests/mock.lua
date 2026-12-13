@@ -273,6 +273,9 @@ local function Install(state)
 		return state.name or "Thrallson"
 	end
 	_G.GetRealmName = function()
+		if state.noRealm then -- Forever: the client does not name the realm
+			return nil
+		end
 		return "Testrealm"
 	end
 	_G.date = os.date
@@ -429,6 +432,14 @@ local function Install(state)
 		end,
 		GetFriendInfoByIndex = function(i)
 			return (state.friends or {})[i]
+		end,
+	}
+	_G.BNGetNumFriends = function()
+		return #(state.bnFriends or {})
+	end
+	_G.C_BattleNet = {
+		GetFriendAccountInfo = function(i)
+			return (state.bnFriends or {})[i]
 		end,
 	}
 	_G.C_GuildInfo = { GuildRoster = function() end }

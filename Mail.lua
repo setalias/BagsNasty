@@ -264,17 +264,17 @@ end
 
 -- The starred bank alt for a realm and faction, or nil.
 function Mail.BankAlt(me)
-	if not me or not me.realm then
+	if not me then
 		return nil
 	end
-	local name = Mail.DB().bank[me.realm .. "-" .. (me.faction or "?")]
+	local name = Mail.DB().bank[(me.realm or "?") .. "-" .. (me.faction or "?")]
 	return type(name) == "string" and name or nil
 end
 
 -- Stars an alt as the bank alt (again on the same name to take the star off).
 function Mail.SetBankAlt(me, name)
 	local bank = Mail.DB().bank
-	local key = me.realm .. "-" .. (me.faction or "?")
+	local key = (me.realm or "?") .. "-" .. (me.faction or "?")
 	bank[key] = bank[key] ~= name and name or nil
 	return bank[key]
 end
@@ -291,7 +291,8 @@ function Mail.SplitKey(key)
 end
 
 -- Your other characters on this realm who ran BagsNasty, the bank alt first, then A to Z.
--- chars: db.chars; me: { name, realm, faction }. A character of the other faction is left out;
+-- chars: db.chars; me: { name, realm, faction }. Where the client does not name the realm (keys
+-- read "Name-?", me.realm is nil), every saved character counts as being on it. A character of the other faction is left out;
 -- one whose faction was never saved (not logged in since this tool arrived) is listed.
 -- { { name, classFile, level, bank } }
 function Mail.Alts(chars, me)
@@ -300,7 +301,8 @@ function Mail.Alts(chars, me)
 	for key, record in pairs(chars or {}) do
 		local name, realm = Mail.SplitKey(key)
 		local who = type(record) == "table" and type(record.who) == "table" and record.who or {}
-		if name and realm == me.realm and name ~= me.name
+		local here = realm == me.realm or realm == "?" or me.realm == nil
+		if name and here and name ~= me.name
 			and (who.faction == nil or me.faction == nil or who.faction == me.faction) then
 			out[#out + 1] = { name = name, classFile = who.classFile, level = who.level, bank = name == bank }
 		end
@@ -329,17 +331,29 @@ function Mail.Filter(list, text)
 	return out
 end
 
+-- A realm name as mail addresses write it: no spaces, hyphens or apostrophes.
+local function RealmWord(realm)
+	return (realm:gsub("[%s%-']", ""))
+end
+
 -- Tidies a list read from the game (friends, guild) for this realm: names from another realm
 -- and your own go, "Name-ThisRealm" becomes "Name", doubles go, online first, then A to Z.
+-- A row may carry its realm apart (row.realm). Where the client does not name your own realm,
+-- a name that comes with a realm keeps it ("Name-Realm"), so the letter cannot reach a stranger
+-- of the same name.
 function Mail.Tidy(list, me)
 	local out, seen = {}, {}
-	local home = me.realm and me.realm:gsub("[%s%-]", "") or nil
+	local home = me.realm and RealmWord(me.realm) or nil
 	for _, row in ipairs(list or {}) do
-		local name, realm = row.name, nil
+		local name, realm = row.name, row.realm
 		if type(name) == "string" and name:find("-", 1, true) then
 			name, realm = Mail.SplitKey(name)
 		end
-		local here = realm == nil or (home ~= nil and realm:gsub("[%s%-]", "") == home)
+		realm = type(realm) == "string" and realm ~= "" and RealmWord(realm) or nil
+		local here = realm == nil or home == nil or realm == home
+		if type(name) == "string" and name ~= "" and home == nil and realm then
+			name = name .. "-" .. realm
+		end
 		if type(name) == "string" and name ~= "" and here and name ~= me.name and not seen[name] then
 			seen[name] = true
 			out[#out + 1] = { name = name, classFile = row.classFile, level = row.level, online = row.online == true }

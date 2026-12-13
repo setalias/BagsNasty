@@ -68,7 +68,8 @@ function Panel.Picks()
 	if not state.to then
 		return {}
 	end
-	return ns.Mail.PicksFor(state.to .. "-" .. (ns.MailBox.Me().realm or "?"))
+	local to = state.to:find("-", 1, true) and state.to or (state.to .. "-" .. (ns.MailBox.Me().realm or "?"))
+	return ns.Mail.PicksFor(to)
 end
 
 -- What would go now (Mail.Plan), from the last scan.
@@ -309,7 +310,7 @@ local function RenderPeople()
 		elseif state.tab == "alts" then
 			empty = L["No alts yet. Log in to each one once and it shows up here."]
 		elseif state.tab == "friends" then
-			empty = L["No friends on this realm."]
+			empty = L["No friends to show. Battle.net friends appear while they play here."]
 		else
 			empty = L["No guild members to show."]
 		end
