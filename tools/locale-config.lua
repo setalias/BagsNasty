@@ -10,7 +10,7 @@ end
 return {
 	code = {
 		"Core.lua", "Assess.lua", "Wording.lua", "Export.lua", "Verdicts.lua", "Tooltip.lua", "Overlay.lua",
-		"Welcome.lua", "Waypoint.lua", "MapPins.lua", "Mail.lua", "MailBox.lua", "MailPanel.lua", "Commands.lua", "Settings.lua", "Options.lua",
+		"Welcome.lua", "Waypoint.lua", "MapPins.lua", "Commands.lua", "Settings.lua", "Options.lua",
 	},
 	data = function()
 		local out = {}

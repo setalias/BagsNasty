@@ -120,8 +120,6 @@ local DEFAULTS = {
 	zoneIcons = true, -- "?" on the bag slot when the item can be turned in now (grey: NPC elsewhere)
 	mapPins = true, -- "?" on the world map where something carried can be turned in now
 	openAtVendor = true, -- open the verdict list beside a vendor when there is something to sell
-	mailEnabled = true, -- the mail list as a whole (the power button on the Mail heading in settings)
-	mailOpen = true, -- open the mail list beside the Send Mail tab when there is something to mail
 	wayKey = "ALT-BUTTON2", -- waypoint key: Alt + Right click on a hovered item; false = turned off
 }
 
@@ -247,6 +245,17 @@ BagsNastyAPI = {
 			ns.Verdicts.ToggleMark(itemID, ns.Assess.ForItem(itemID), name)
 		end
 		return ns.Assess.Marked(itemID)
+	end,
+	-- The last scan of the bags with its verdicts (snapshot.assessment), or nil before the
+	-- first one. Read only: GetSent plans its letters from it, so the bags are scanned once.
+	Snapshot = function()
+		return ns.snapshot
+	end,
+	-- Calls fn(snapshot) after every scan, once its verdicts are in.
+	OnScan = function(fn)
+		if type(fn) == "function" then
+			ns.Listen("SNAPSHOT_UPDATED", fn)
+		end
 	end,
 }
 
@@ -378,7 +387,7 @@ ns.On("PLAYER_LOGIN", function()
 	if not started then
 		ns.Fault("PackYerBags: " .. tostring(why))
 	end
-	for _, module in ipairs({ ns.Overlay, ns.Verdicts, ns.Welcome, ns.MapPins, ns.MailBox, ns.MailPanel }) do
+	for _, module in ipairs({ ns.Overlay, ns.Verdicts, ns.Welcome, ns.MapPins }) do
 		local ok, err = pcall(module.Setup)
 		if not ok then
 			ns.Fault("setup: " .. tostring(err))

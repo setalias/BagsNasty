@@ -3,19 +3,8 @@
 ## 2.7.0
 
 - Settings: the buttons for your other Forever addons at the foot of the menu now show each one's initials (BN, PYB, PP, TR) in gold over its art, so you can tell them apart.
-- New: a mail list beside the mailbox's Send Mail tab (or `/bn mail`). Pick who gets it from your alts, friends or guild, tick what goes (herbs, ore, cloth, leather, enchanting, gems, recipes, unbound greens and more), check the list, press Send. Star one alt as your bank alt and it is picked for you every time.
-- Mail list: everything that is not soulbound can be sent, each under its kind (food and drink, other consumables, other gear, junk and more). Quest items and items marked Keep sit in a section of their own that starts unticked and folded. What a quest in your log still needs stays in your bags. Fold any section with the arrow at its left, or all of them with "Collapse all", and it stays that way. Letters go out twelve stacks at a time; anyone who is not your own alt needs a second click.
-- Mail list: click an item to mark it "don't send", or click one item in an unticked section to send only that. Your picks are remembered for each recipient.
-- Mail list: the Friends tab also lists Battle.net friends while they play on your side.
-- Mail list: right-click an item to keep a number of it on hand. Only what you carry over that number is mailed. Saved for each character.
-- Mail list: routes. Right-click a section (or Shift + right-click one item) and it always goes to the character you have picked, for example herbs to one alt and cloth to another. One Send then mails every character their share.
-- Mail list: a Favorites tab. Star a friend or guild member and they are listed there for all your characters. Picking a name also fills the game's own To: box.
+- The mail list from the 2.7.0 beta has moved out into its own addon, GetSent. BagsNasty is about your bags only. GetSent picks up your bank alt and saved picks the first time it runs.
 - PackYerBags (built in): a new, resizable swap window with the loot on the left and your picks on the right, plus selling at vendors, best loot first, bag space at quest givers and more.
-- Mail list: type in the search box to look through alts, favorites, friends and guild at once. Enter picks the first name.
-- Mail list: spare gold. With one of your alts picked, click the Gold line and type how much to keep. The rest goes with the Send click.
-- Mail list: opens with the mailbox when Postbox replaces the game's mail window.
-- Settings: Mail has its own heading with a power button that turns the mail list off.
-- Settings: a new Mail page. Choose which kinds of things the mail list shows.
 - Each character's saved bank and settings are now kept under its first name and surname. Two characters with the same first name used to share one record.
 - For a quest in your log, the tooltip now says what the game pays for it: reward items, coin and experience, one line each. Before, only rewards listed in the quest data were named.
 - Severed Legashi Horn still had no verdict in 2.6.2, because the game files it as a trade good. It now reads "Keep: Used by repeatable quest: Legashi Horns".
