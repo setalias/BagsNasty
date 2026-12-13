@@ -40,7 +40,7 @@ Welcome.NOTES = {
 		SUB .. L["Opens beside the mailbox's Send Mail tab, or type %s"]:format(GOLD .. "/bn mail|r"),
 		SUB .. L["Pick an alt, a friend or a guildmate. The %sstar|r marks your bank alt"]:format(GOLD),
 		SUB .. L["Tick what goes: herbs, ore, cloth, gems, recipes and more"],
-		SUB .. L["Quest items and %sAlways keep|r items never leave your bags"]:format(GOLD),
+		SUB .. L["Quest and Keep items only go when you tick them"],
 	},
 }
 
@@ -269,7 +269,7 @@ local function BuildNotes()
 	Hover(settings, label)
 	settings:SetScript("OnClick", function()
 		notes:Hide()
-		ns.Options.Open("display")
+		ns.Options.Open("mail")
 	end)
 
 	notes:SetSize(widest, y + 2 + 14 + 7)

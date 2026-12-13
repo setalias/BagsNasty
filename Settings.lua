@@ -239,9 +239,6 @@ local function BuildDisplay(page)
 	page:Section(L["Verdict list"])
 	page:Toggle("openAtVendor", L["Open the verdict list at vendors"],
 		L["Only when there's something to sell. Right-click a row to sell it."])
-	page:Section(L["Mail"])
-	page:Toggle("mailOpen", L["Open the mail list at the Send Mail tab"],
-		L["Only when there's something to mail. Pick who gets it, tick what goes."])
 	page:Section(L["Minimap"])
 	page:Check(L["Minimap button"], L["Left-click: verdict list. Right-click: settings. Drag to move."],
 		function()
@@ -391,6 +388,35 @@ local function BuildHelp(page)
 end
 
 
+-- The Mail page: when the mail list opens, and which kinds of things it offers.
+local function BuildMail(page)
+	page:Section(L["Mail list"])
+	page:Buttons({
+		{ L["Open mail list"], 140, function()
+			ns.MailPanel.Show()
+		end },
+	})
+	page:Toggle("mailOpen", L["Open the mail list at the Send Mail tab"],
+		L["Only when there's something to mail. Pick who gets it, tick what goes."])
+	page:Section(L["Kinds in the list"])
+	local function Redraw()
+		if ns.MailPanel.IsShown() then
+			ns.MailPanel.Refresh()
+		end
+	end
+	for _, def in ipairs(ns.Mail.CATEGORIES) do
+		local key = def.key
+		page:Check(def.label, key == "KEPT" and L["Quest items, and what BagsNasty marks Keep, Use or Maybe."] or nil,
+			function()
+				return not ns.Mail.DB().hidden[key]
+			end,
+			function(v)
+				ns.Mail.DB().hidden[key] = (not v) or nil
+				Redraw()
+			end)
+	end
+end
+
 -- The BagsNasty pages, top to bottom.
 local PAGES = {
 	{ group = "BagsNasty" },
@@ -401,6 +427,8 @@ local PAGES = {
 	{ key = "verdicts", label = L["Verdicts"], subtitle = L["How items are judged."], build = BuildVerdicts },
 	{ key = "keep", label = L["Always keep"], subtitle = L["Items BagsNasty never tells you to dump."],
 		build = BuildKeep },
+	{ key = "mail", label = L["Mail"], subtitle = L["The mail list, and the kinds of things it offers."],
+		build = BuildMail },
 	{ key = "help", label = L["Help"], subtitle = L["Tools, and every command."], build = BuildHelp },
 }
 
