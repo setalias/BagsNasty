@@ -2,7 +2,7 @@
 
 ## 2.7.0
 
-- Settings: the buttons for your other Forever addons at the foot of the menu now show each one's initials (BN, PYB, PP, TR) in gold over its art, so you can tell them apart.
+- New icon: a dark round badge with the addon's initials in gold (BN, PYB, PP, TR). It is the minimap button, the AddOns list and compartment icon, and the button for each addon at the foot of the settings menu, so you can tell them apart without hovering.
 - New: a mail list beside the mailbox's Send Mail tab (or `/bn mail`). Pick who gets it from your alts, friends or guild, tick what goes (herbs, ore, cloth, leather, enchanting, gems, recipes, unbound greens and more), check the list, press Send. Star one alt as your bank alt and it is picked for you every time.
 - Mail list: everything that is not soulbound can be sent, each under its kind (food and drink, other consumables, other gear, junk and more). Quest items and items marked Keep sit in a section of their own that starts unticked and folded. What a quest in your log still needs stays in your bags. Fold any section with the arrow at its left, or all of them with "Collapse all", and it stays that way. Letters go out twelve stacks at a time; anyone who is not your own alt needs a second click.
 - Mail list: click an item to mark it "don't send", or click one item in an unticked section to send only that. Your picks are remembered for each recipient.
