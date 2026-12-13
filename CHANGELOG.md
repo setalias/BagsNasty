@@ -9,6 +9,7 @@
 - Mail list: right-click an item to keep a number of it on hand. Only what you carry over that number is mailed. Saved for each character.
 - Mail list: routes. Right-click a section (or Shift + right-click one item) and it always goes to the character you have picked, for example herbs to one alt and cloth to another. One Send then mails every character their share.
 - Mail list: a Favorites tab. Star a friend or guild member and they are listed there for all your characters. Picking a name also fills the game's own To: box.
+- PackYerBags (built in): a new, resizable swap window with the loot on the left and your picks on the right, plus selling at vendors, best loot first, bag space at quest givers and more.
 - Settings: a new Mail page. Choose which kinds of things the mail list shows.
 - Each character's saved bank and settings are now kept under its first name and surname. Two characters with the same first name used to share one record.
 - For a quest in your log, the tooltip now says what the game pays for it: reward items, coin and experience, one line each. Before, only rewards listed in the quest data were named.
