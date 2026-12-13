@@ -4,14 +4,14 @@
 
 - PackYerBags is no longer built in. BagsNasty now does bags only. The full-bags loot swap lives on as its own addon, PackYerBags, on CurseForge. Install it and it picks up your settings and Never list the first time it starts, and still uses BagsNasty's verdicts and Always keep list.
 - The `/bn pack` command and the "PackYerBags: Delete & Loot" key under BagsNasty are gone. PackYerBags has its own key binding and `/pyb`.
-- A one-time card tells players who had BagsNasty before about PackYerBags and SendIt, each with its CurseForge address to copy. It leaves off any you already have, and new players never see it. `/bn notes` shows it again.
+- A one-time card tells players who had BagsNasty before about PackYerBags and FullSend, each with its CurseForge address to copy. It leaves off any you already have, and new players never see it. `/bn notes` shows it again.
 - Always sell: a list like Always keep, for items you always want gone. Those items read Sell, get the coin on their bag slot and are sold with the rest at vendors. Shift + right-click a row in the verdict list, or hover an item and type `/bn sell`. Manage the list on its own settings page. PackYerBags offers these items first when your bags are full.
 - New icon: painted art (an open backpack and a coin) replaces the lettered badge on the minimap button, in the AddOns list and in the settings menu.
 
 ## 2.7.0
 
 - New icon: a dark round badge with the addon's initials in gold (BN, PYB, PP, TR). It is the minimap button, the AddOns list and compartment icon, and the button for each addon at the foot of the settings menu, so you can tell them apart without hovering.
-- The mail list from the 2.7.0 beta has moved out into its own addon, SendIt. BagsNasty is about your bags only. SendIt picks up your bank alt and saved picks the first time it runs.
+- The mail list from the 2.7.0 beta has moved out into its own addon, FullSend. BagsNasty is about your bags only. FullSend picks up your bank alt and saved picks the first time it runs.
 - PackYerBags (built in): a new, resizable swap window with the loot on the left and your picks on the right, plus selling at vendors, best loot first, bag space at quest givers and more.
 - Each character's saved bank and settings are now kept under its first name and surname. Two characters with the same first name used to share one record.
 - For a quest in your log, the tooltip now says what the game pays for it: reward items, coin and experience, one line each. Before, only rewards listed in the quest data were named.

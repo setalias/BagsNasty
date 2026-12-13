@@ -386,7 +386,7 @@ ns.AddLocale("esES", {
 	["Nothing in your bags has a verdict yet."] = "Nada en tus bolsas tiene veredicto todavía.",
 	["BagsNasty is %sbags only|r now. Pick up what you want:"] = "BagsNasty ahora es %ssolo para bolsas|r. Elige lo que quieras:",
 	["%sPackYerBags|r swaps junk for loot when your bags are full %s(was built in)|r"] = "%sPackYerBags|r cambia basura por botín cuando tus bolsas están llenas %s(venía incluido)|r",
-	["%sSendIt|r mails items to your bank alt, guild and friends"] = "%sSendIt|r envía objetos a tu alter del banco, tu hermandad y tus amigos",
+	["%sFullSend|r mails items to your bank alt, guild and friends"] = "%sFullSend|r envía objetos a tu alter del banco, tu hermandad y tus amigos",
 	["click to copy"] = "haz clic para copiar",
 	["Ctrl+C to copy"] = "Ctrl+C para copiar",
 	["You marked it to always sell.\nBagsNasty said: %s."] = "Lo marcaste para venderlo siempre.\nBagsNasty decía: %s.",
