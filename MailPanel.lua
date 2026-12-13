@@ -4,7 +4,8 @@
 -- Each kind of thing has a checkbox (ticked, half ticked or empty) and lists its items, unless
 -- its + / - at the right folded it shut (remembered); a click
 -- on an item marks it "don't send" or picks it alone out of an unticked kind, and that is
--- remembered for the recipient. The footer's button sends,
+-- remembered for the recipient. A right-click on an item asks how many of it this character
+-- keeps on hand: only what is over that number goes. The footer's button sends,
 -- one letter of twelve after another.
 --
 -- What is listed and what is held back is Mail.lua's call; reading people and sending is
@@ -86,9 +87,30 @@ function Panel.Skips()
 	return ns.Mail.SkipsFor(RecipientKey())
 end
 
+-- What this character keeps on hand: { [itemID] = n } (saved per character).
+function Panel.Keep()
+	return ns.Mail.KeepFor(ns.MailBox.Me().key)
+end
+
+-- Sets how many of an item this character keeps on hand (nothing, 0 or less: no limit).
+function Panel.SetKeep(itemID, n)
+	n = tonumber(n)
+	if itemID then
+		Panel.Keep()[itemID] = (n and n >= 1) and math.floor(n) or nil
+	end
+	state.keeping, state.armed = nil, nil
+	Panel.Refresh()
+end
+
+-- A right-click on an item: its row shows a box for the number to keep on hand.
+function Panel.EditKeep(itemID)
+	state.keeping = itemID
+	Panel.Refresh()
+end
+
 -- What would go now (Mail.Plan), from the last scan.
 function Panel.Plan()
-	return ns.Mail.Plan(ns.snapshot, Panel.Picks(), Panel.Skips(), ns.Mail.DB().hidden)
+	return ns.Mail.Plan(ns.snapshot, Panel.Picks(), Panel.Skips(), ns.Mail.DB().hidden, Panel.Keep())
 end
 
 -- A name as the window shows it ("First Surname" on Forever).
@@ -474,11 +496,16 @@ local function ItemRow(i)
 	end)
 	-- A click anywhere on a kind's line ticks it, like its checkbox; on an item it leaves the
 	-- item out or puts it back.
-	row:SetScript("OnClick", function(self)
+	row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	row:SetScript("OnClick", function(self, button)
 		if ns.MailBox.Job() then
 			return
 		end
-		if self.groupKey then
+		if button == "RightButton" then
+			if self.groupKey then
+				Panel.EditKeep(self.itemID)
+			end
+		elseif self.groupKey then
 			Panel.ToggleRow(self.itemID)
 		elseif self.kind then
 			Panel.ToggleCategory(self.kind)
@@ -502,6 +529,7 @@ local function RenderItems(plan)
 		row:Show()
 		return row
 	end
+	local keepRow -- the row whose "keep on hand" number is being typed
 	for _, cat in ipairs(plan.categories) do
 		local head = Next()
 		head.kind, head.groupKey, head.itemID, head.kindState = cat.key, nil, nil, cat.state
@@ -522,7 +550,7 @@ local function RenderItems(plan)
 		head.fold:Show()
 		if not folded then
 			for _, item in ipairs(cat.rows) do
-				local out = item.skipped or cat.state == "none"
+				local out = item.skipped or cat.state == "none" or item.stacks == 0
 				local row = Next()
 				row.kind, row.groupKey, row.itemID = nil, item.key, item.itemID
 				row.check:Hide()
@@ -536,22 +564,46 @@ local function RenderItems(plan)
 				row.text:SetPoint("LEFT", 24 + ROW, 0)
 				row.text:SetPoint("RIGHT", row.aside, "LEFT", -6, 0)
 				local name = ns.Compat.QualityCode(item.quality) .. ns.EscapeText(item.name) .. "|r"
-				if item.count > 1 then
+				if item.stacks == 0 then
+					name = ns.Compat.QualityCode(item.quality) .. ns.EscapeText(item.name) .. "|r"
+				elseif item.count > 1 then
 					name = name .. " |cffaaaaaax" .. item.count .. "|r"
 				end
 				row.text:SetText(name)
 				row.text:SetAlpha(out and 0.35 or 1)
-				local aside = ""
-				if cat.state ~= "none" then
+				local aside = item.keep and (L["keep %d"]):format(item.keep) or ""
+				if cat.state ~= "none" and item.stacks > 0 and (item.skipped or not item.keep) then
 					aside = item.skipped and L["don't send"] or (item.held and (L["quest keeps %d"]):format(item.held)) or ""
 				end
 				row.aside:SetText(aside)
+				if state.keeping == item.itemID and not keepRow then
+					keepRow = row
+					row.aside:SetText(L["keep"])
+					row.aside:ClearAllPoints()
+					row.aside:SetPoint("RIGHT", -52, 0)
+				end
 			end
 		end
 	end
 	for j = i + 1, #frame.items.rows do
 		frame.items.rows[j]:Hide()
 		frame.items.rows[j].itemID, frame.items.rows[j].groupKey, frame.items.rows[j].kind = nil, nil, nil
+	end
+	local box = frame.keepBox
+	if keepRow then
+		box:SetParent(keepRow)
+		box:ClearAllPoints()
+		box:SetPoint("RIGHT", keepRow, "RIGHT", -4, 0)
+		if not box:IsShown() then
+			local now = Panel.Keep()[state.keeping]
+			box:SetText(now and tostring(now) or "")
+			box:Show()
+			box:SetFocus()
+			box:HighlightText()
+		end
+	else
+		state.keeping = nil
+		box:Hide()
 	end
 	frame.items.content:SetWidth(width)
 	frame.items.content:SetHeight(math.max(i * ROW, 10))
@@ -615,6 +667,31 @@ local function BuildFrame()
 		frame.tabs[i] = b
 		previous = b
 	end
+
+	-- The "keep on hand" box: one, moved onto the item row that was right-clicked. Enter saves
+	-- (empty or 0: no limit), Escape or a click elsewhere leaves the number as it was.
+	local keep = CreateFrame("EditBox", nil, body)
+	keep:SetSize(44, ROW - 2)
+	keep:SetAutoFocus(false)
+	keep:SetNumeric(true)
+	keep:SetMaxLetters(5)
+	keep:SetFontObject("GameFontHighlightSmall")
+	keep:SetJustifyH("CENTER")
+	Kit.Tex(keep, C.box):SetAllPoints()
+	Kit.Outline(keep, C.accent)
+	keep:SetScript("OnEnterPressed", function(self)
+		Panel.SetKeep(state.keeping, tonumber(self:GetText() or ""))
+	end)
+	local function Leave()
+		if state.keeping then
+			state.keeping = nil
+			Panel.Refresh()
+		end
+	end
+	keep:SetScript("OnEscapePressed", Leave)
+	keep:SetScript("OnEditFocusLost", Leave)
+	keep:Hide()
+	frame.keepBox = keep
 
 	-- The search box: narrows the list in view as you type.
 	local search = CreateFrame("EditBox", nil, body)
