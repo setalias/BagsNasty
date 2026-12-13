@@ -486,10 +486,10 @@ function Verdicts.Sell(itemID, sellPrice, name, done)
 	return true
 end
 
--- What Destroy would delete now: { slots, count } or nil. Only for carried items vendors pay
--- nothing for (anything else is sold instead), out of combat.
-function Verdicts.DestroyOffer(itemID, sellPrice)
-	if not itemID or (sellPrice or 0) > 0 or ns.InCombat() then
+-- What Destroy would delete now: { slots, count } or nil. Any carried item (the player's call),
+-- out of combat.
+function Verdicts.DestroyOffer(itemID)
+	if not itemID or ns.InCombat() then
 		return nil
 	end
 	local slots = CarriedSlots(itemID)
@@ -515,12 +515,12 @@ local function SlotGUID(bag, slot)
 	return ok and type(guid) == "string" and guid or nil
 end
 
--- Deletes every carried stack of an item vendors pay nothing for, right away, from the player's
+-- Deletes every carried stack of an item, right away, from the player's
 -- click on "Yes, destroy" in the row menu. Each stack is deleted by its unique id after checking
 -- the slot still holds this item, so a bag that shifted never costs a different item. Can't be
 -- undone. Returns how many were destroyed.
-function Verdicts.Destroy(itemID, sellPrice, name)
-	local offer = Verdicts.DestroyOffer(itemID, sellPrice)
+function Verdicts.Destroy(itemID, name)
+	local offer = Verdicts.DestroyOffer(itemID)
 	local CI = C_Item
 	local label = ns.EscapeText(name or L["item %d"]:format(itemID))
 	-- restricted-ok: only checks that the function exists.
@@ -675,17 +675,17 @@ function Verdicts.ToggleSellMark(itemID, result, name)
 end
 
 -- The menu on an item row: sell (at a vendor), always keep, always sell (items a vendor pays
--- for) or destroy (items it pays nothing for), or undo either list.
+-- for), undo either list, or destroy (any carried item, with a confirm step).
 function Verdicts.ItemMenu(row)
 	local itemID, result, name, price = row.itemID, row.result, row.itemName, row.sellPrice
 	local offer = Verdicts.SellOffer(itemID, price)
 	local keepText = ns.Assess.Marked(itemID) and L["Stop always keeping"] or L["Always keep"]
 	local selling = ns.Assess.SellMarked(itemID)
-	-- Always sell only for what a vendor pays for. What vendors pay nothing for can be destroyed
-	-- instead, after a second click in a submenu (it can't be undone).
+	-- Always sell only for what a vendor pays for. Destroy for anything carried, after a second
+	-- click in its submenu (it can't be undone).
 	local canSell = selling or (price or 0) > 0
 	local sellText = selling and L["Stop always selling"] or L["Always sell"]
-	local destroy = not canSell and Verdicts.DestroyOffer(itemID, price) or nil
+	local destroy = Verdicts.DestroyOffer(itemID)
 	-- Kit.ContextMenu lifts the menu above this window (both would sit in FULLSCREEN_DIALOG).
 	local opened = Kit.ContextMenu(row, function(_, root)
 		root:CreateTitle(name or L["item %d"]:format(itemID))
@@ -701,11 +701,12 @@ function Verdicts.ItemMenu(row)
 			root:CreateButton(sellText, function()
 				Verdicts.ToggleSellMark(itemID, result, name)
 			end)
-		elseif destroy then
+		end
+		if destroy then
 			local sub = root:CreateButton((L["Destroy %d"]):format(destroy.count))
 			sub:CreateTitle(L["Can't be undone."])
 			sub:CreateButton(L["Yes, destroy"], function()
-				Verdicts.Destroy(itemID, price, name)
+				Verdicts.Destroy(itemID, name)
 			end)
 		end
 	end)
