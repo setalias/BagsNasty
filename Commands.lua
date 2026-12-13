@@ -227,7 +227,7 @@ local ROUTES = {
 		ns.Welcome.Show()
 	end,
 	notes = function()
-		if not ns.Welcome.ShowNotes() then
+		if not ns.Welcome.ShowNotes(true) then
 			ns.Print(L["No patch notes right now."])
 		end
 	end,

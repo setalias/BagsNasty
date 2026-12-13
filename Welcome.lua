@@ -75,10 +75,11 @@ function Welcome.MissingAddons()
 end
 
 -- The card's lines, top to bottom: { text, sub = detail line, url = a copy box instead of text }.
--- Without addons to name, a card that is only about them has no lines.
-function Welcome.NoteLines()
+-- Without addons to name, a card that is only about them has no lines. all: name every addon,
+-- installed or not (/bn notes).
+function Welcome.NoteLines(all)
 	local notes = Welcome.NOTES
-	local missing = notes.addons and Welcome.MissingAddons() or {}
+	local missing = notes.addons and (all and notes.addons or Welcome.MissingAddons()) or {}
 	if notes.addons and #missing == 0 then
 		return {}
 	end
@@ -180,9 +181,9 @@ function Welcome.Show()
 	end)
 end
 
--- True when there are patch notes at all.
-function Welcome.HasNotes()
-	return Welcome.NOTES.version > 0 and #Welcome.NoteLines() > 0
+-- True when there are patch notes at all (all: counting addons the player already has).
+function Welcome.HasNotes(all)
+	return Welcome.NOTES.version > 0 and #Welcome.NoteLines(all) > 0
 end
 
 local MARK_W, MARK_H = 104, 30 -- media/wordmark on the card (it uses 442x128 of 512x128)
@@ -297,7 +298,7 @@ end
 -- The what's-new card, top to bottom: the painted name on a soft green wash with a gold left
 -- edge, a gold hairline that fades out to the right, one line per point, a quiet settings link.
 -- No buttons: a small X (with a roomy click area) or Escape closes it.
-local function BuildNotes()
+local function BuildNotes(all)
 	local C = Kit.COLORS
 	notes = CreateFrame("Frame", "BagsNastyNotes", UIParent)
 	notes:SetPoint("TOP", UIParent, "TOP", 0, -140)
@@ -309,7 +310,13 @@ local function BuildNotes()
 	notes:SetScript("OnDragStart", notes.StartMoving)
 	notes:SetScript("OnDragStop", notes.StopMovingOrSizing)
 	if UISpecialFrames then
-		table.insert(UISpecialFrames, "BagsNastyNotes")
+		local listed = false
+		for _, name in ipairs(UISpecialFrames) do
+			listed = listed or name == "BagsNastyNotes"
+		end
+		if not listed then
+			table.insert(UISpecialFrames, "BagsNastyNotes")
+		end
 	end
 	-- A darker, more neutral ground than the settings window's leather, so the green wash stays
 	-- green (on the brown it read olive) and sits cleanly against the gold.
@@ -349,7 +356,7 @@ local function BuildNotes()
 
 	-- The card is as wide as its longest line.
 	local y, widest = headH + 10, NOTE_PAD + MARK_W + 90
-	for _, entry in ipairs(Welcome.NoteLines()) do
+	for _, entry in ipairs(Welcome.NoteLines(all)) do
 		-- A detail line sits further in, with a smaller, dimmer dot and softer text.
 		local sub = entry.sub
 		local left = NOTE_PAD + (sub and 14 or 0)
@@ -398,16 +405,25 @@ local function BuildNotes()
 	notes:Hide()
 end
 
--- Shows the what's-new card and marks it as seen. False when there are no notes.
-function Welcome.ShowNotes()
-	if not Welcome.HasNotes() then
+local builtAll -- the card was built naming every addon (/bn notes), not only missing ones
+
+-- Shows the what's-new card and marks it as seen. False when there are no notes. all: name
+-- every addon the card is about, even those the player has (/bn notes asks for that).
+function Welcome.ShowNotes(all)
+	all = all and true or false
+	if not Welcome.HasNotes(all) then
 		return false
 	end
 	if ns.db then
 		ns.db.notesSeen = Welcome.NOTES.version
 	end
+	if notes and builtAll ~= all then
+		notes:Hide() -- built for the other list: build it again
+		notes, Welcome.copyBoxes = nil, {}
+	end
 	if not notes then
-		BuildNotes()
+		BuildNotes(all)
+		builtAll = all
 	end
 	if fadeOut then
 		fadeOut:Stop()

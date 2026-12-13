@@ -3068,6 +3068,9 @@ test("the 2.8.0 card leaves off addons the player has, and with both, never show
 	Mock.RunTimers()
 	ok(not _G.BagsNastyNotes, "nothing to say: no card")
 	eq(ns.db.notesSeen, 3, "and it never turns up later")
+	SlashCmdList.BAGSNASTY("notes")
+	ok(_G.BagsNastyNotes.shown, "/bn notes still shows it")
+	eq(#ns.Welcome.copyBoxes, 2, "naming both")
 end)
 
 test("PackYerBags hears when an item has been judged and when verdicts change", function()
