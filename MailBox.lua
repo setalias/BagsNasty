@@ -44,13 +44,10 @@ end
 
 -- ----------------------------------------------------------------- who
 
--- This realm's name, or nil when the client will not say (Forever has answered nothing here).
+-- This realm's name, or nil on a client without realm names (Forever: a character is a first
+-- name and a surname, unique across the region).
 local function Realm()
 	local realm = ns.String((Ask(Global("GetRealmName")))) or ns.String((Ask(Global("GetNormalizedRealmName"))))
-	if not realm then
-		local _, full = Ask(Global("UnitFullName"), "player")
-		realm = ns.String(full)
-	end
 	return realm ~= "" and realm or nil
 end
 
@@ -60,7 +57,10 @@ function Box.Me()
 	local name = ns.String((Ask(Global("UnitName"), "player")))
 	local realm = Realm()
 	local faction = ns.String(Ask(Global("UnitFactionGroup"), "player"))
-	return { name = name, realm = realm, faction = faction, key = ns.Compat.CharacterKey() }
+	local key = ns.Compat.CharacterKey()
+	-- Without realm names (Forever) the key is the full name, "First-Surname".
+	local full = realm == nil and key and not key:find("-?", 1, true) and key or name
+	return { name = name, full = full, realm = realm, faction = faction, key = key }
 end
 
 -- Remembers this character's faction, class and level with its saved record, so the other
@@ -225,7 +225,8 @@ local function End(why)
 	end
 	local line
 	if done.sent > 0 then
-		line = (L["Mailed %d stacks to %s in %d letters. Postage: %s."]):format(done.sent, done.to, done.at,
+		line = (L["Mailed %d stacks to %s in %d letters. Postage: %s."]):format(done.sent,
+			ns.Mail.Display(done.to, Box.Me()), done.at,
 			ns.Export.Money(done.postage))
 	end
 	if why then

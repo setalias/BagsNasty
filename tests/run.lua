@@ -3519,7 +3519,7 @@ test("mail plan: kinds, what a quest keeps, soulbound and unticked rows stay", f
 	local ore = plan.categories[2].rows[1]
 	eq(ore.count, 20, "only the unbound ore")
 	-- An unticked row stays.
-	local less = ns.Mail.Plan(ns.snapshot, { HERB = true, ORE = true }, { [ore.key] = true })
+	local less = ns.Mail.Plan(ns.snapshot, { HERB = true, ORE = true }, { [ore.itemID] = true })
 	eq(less.stacks, 1)
 	eq(less.categories[2].rows[1].skipped, true)
 	-- Always keep stays.
@@ -3592,38 +3592,86 @@ test("mail recipients: alts of this realm and faction, the bank alt first; frien
 	eq(ns.Mail.BankAlt(ns.MailBox.Me()), nil, "the same star again takes it off")
 end)
 
-test("mail on a client that does not name the realm: alts list, Battle.net friends keep their realm", function()
+test("mail on Forever (no realms, first name and surname): alts, full names, old records move", function()
 	local state = Mock.DefaultState()
 	state.noRealm = true
-	state.friends = { { name = "Zed", level = 40, connected = true } }
+	state.name, state.surname = "Rated", "Hex"
+	state.friends = { { name = "Zed Zul", level = 40, connected = true } }
+	state.guild = {
+		{ name = "Gil-Dor", level = 50, online = true, classFile = "MAGE" },
+		{ name = "Rated-Hex", level = 54, online = true, classFile = "SHAMAN" },
+	}
 	state.bnFriends = {
-		{ gameAccountInfo = { isOnline = true, clientProgram = "WoW", characterName = "Bnpal", realmName = "Wild Growth",
+		{ gameAccountInfo = { isOnline = true, clientProgram = "WoW", characterName = "Bn Pal",
 			factionName = "Horde", characterLevel = 33, wowProjectID = 18 } },
-		{ gameAccountInfo = { isOnline = true, clientProgram = "WoW", characterName = "Enemy", realmName = "Wild Growth",
+		{ gameAccountInfo = { isOnline = true, clientProgram = "WoW", characterName = "Enemy Mine",
 			factionName = "Alliance", wowProjectID = 18 } },
-		{ gameAccountInfo = { isOnline = true, clientProgram = "WoW", characterName = "Retail", realmName = "Other",
+		{ gameAccountInfo = { isOnline = true, clientProgram = "WoW", characterName = "Retail Guy",
 			factionName = "Horde", wowProjectID = 1 } },
 		{ gameAccountInfo = { isOnline = true, clientProgram = "App" } },
 	}
-	local ns = Mock.Login(state)
-	ok(ns.db.chars["Thrallson-?"], "the saved key has no realm")
-	ns.db.chars["Broke-?"] = { who = { faction = "Horde", classFile = "ROGUE", level = 1 } }
-	local alts = ns.MailBox.Alts()
-	eq(#alts, 1, "the alt is listed without a realm name")
-	eq(alts[1].name, "Broke")
-	ns.Mail.SetBankAlt(ns.MailBox.Me(), "Broke")
-	eq(ns.Mail.BankAlt(ns.MailBox.Me()), "Broke", "and can be starred")
-	local names = {}
-	for _, p in ipairs(ns.MailBox.Friends()) do
-		names[#names + 1] = p.name
+	Mock.Put(state, 0, 1, 2770, 20, ORE)
+	Mock.Put(state, 0, 2, 2447, 20, HERB)
+	local ns = Mock.Boot(state)
+	-- Saved by an older version: keys without the surname, a star and ticks on the first name.
+	_G.BagsNastyDB = { version = 1, chars = {
+		["Rated-?"] = { specNames = { "resto" } },
+		["Broke-?"] = { who = { faction = "Horde", classFile = "ROGUE", level = 1 } },
+		["Casual-Trollin"] = { who = { faction = "Horde" } },
+		["Casual-Trolln"] = { who = { faction = "Horde" } },
+	}, mail = { bank = { ["?-Horde"] = "Broke" }, sets = { ["Broke-?"] = { HERB = true } } } }
+	Mock.Fire("PLAYER_LOGIN")
+	Mock.RunTimers()
+	eq(ns.snapshot.characterKey, "Rated-Hex", "the key carries the surname")
+	eq(ns.db.chars["Rated-?"], nil, "the old record moved")
+	eq(ns.db.chars["Rated-Hex"].specNames[1], "resto", "with what it held")
+	local function Names(list)
+		local out = {}
+		for _, p in ipairs(list) do
+			out[#out + 1] = p.name
+		end
+		return table.concat(out, ",")
 	end
-	eq(table.concat(names, ","), "Bnpal-WildGrowth,Zed", "same game and side only; the realm stays on the name")
-	ns.MailPanel.Show()
-	eq(ns.MailPanel.state.to, "Broke")
-	ns.MailPanel.PickRecipient("Bnpal-WildGrowth", "friends")
-	ns.MailPanel.ToggleCategory("GREEN")
-	eq(ns.db.mail.sets["Bnpal-WildGrowth"].GREEN, true, "picks saved under the full name")
-	eq(ns.db.mail.last["Thrallson-?"].name, "Bnpal-WildGrowth")
+	eq(Names(ns.MailBox.Alts()), "Broke,Casual-Trollin,Casual-Trolln", "the starred alt first; same first names stay apart")
+	eq(Names(ns.MailBox.Friends()), "Bn-Pal,Zed-Zul", "same game and side only")
+	eq(Names(ns.MailBox.Guild()), "Gil-Dor", "not yourself")
+	eq(ns.Mail.Display("Gil-Dor", ns.MailBox.Me()), "Gil Dor", "shown as first and last name")
+	local P = ns.MailPanel
+	P.Show()
+	eq(P.state.to, "Broke", "the old star still picks the alt")
+	-- The alt logs in with this version: its record moves to the full name, star and ticks follow.
+	ns.db.chars["Broke-Bobby"], ns.db.chars["Broke-?"] = ns.db.chars["Broke-?"], nil
+	P.Hide()
+	P.state.to = nil
+	P.Show()
+	eq(P.state.to, "Broke-Bobby", "mailed by full name now")
+	eq(P.Picks().HERB, true, "its ticks came along")
+	eq(ns.db.mail.sets["Broke-?"], nil)
+	has(P.ButtonState(P.Plan()), "Open a mailbox")
+	Mock.Fire("MAIL_SHOW")
+	eq(P.ButtonState(P.Plan()), "Send to Broke Bobby")
+	-- Starring again takes the old first-name star off; once more puts it on by full name.
+	P.StarClick("Broke-Bobby")
+	eq(ns.Mail.BankAlt(ns.MailBox.Me()), nil)
+	P.StarClick("Broke-Bobby")
+	eq(ns.Mail.BankAlt(ns.MailBox.Me()), "Broke-Bobby")
+	-- An item left out stays left out for that recipient, across visits and sessions.
+	P.ToggleCategory("ORE")
+	eq(P.Plan().stacks, 2)
+	P.ToggleRow(2770)
+	eq(P.Plan().stacks, 1, "the ore stays home")
+	eq(ns.db.mail.skips["Broke-Bobby"][2770], true, "saved for the recipient")
+	P.Hide()
+	P.Show()
+	eq(P.Plan().stacks, 1, "still left out on the next visit")
+	P.PickRecipient("Casual-Trollin", "alts")
+	P.ToggleCategory("ORE")
+	eq(P.Plan().categories[1].rows[1].skipped, false, "another recipient has its own list")
+	P.PickRecipient("Broke-Bobby", "alts")
+	P.ToggleRow(2770)
+	eq(P.Plan().stacks, 2, "a second click puts it back")
+	P.SendClick()
+	eq(Mock.state.mail.sent[1].to, "Broke-Bobby")
 end)
 
 test("mail panel: bank alt picked, Send mails letters one by one and logs it", function()
