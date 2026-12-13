@@ -44,12 +44,23 @@ end
 
 -- ----------------------------------------------------------------- who
 
--- The character at the mailbox: { name, realm, faction, key }.
+-- This realm's name, or nil when the client will not say (Forever has answered nothing here).
+local function Realm()
+	local realm = ns.String((Ask(Global("GetRealmName")))) or ns.String((Ask(Global("GetNormalizedRealmName"))))
+	if not realm then
+		local _, full = Ask(Global("UnitFullName"), "player")
+		realm = ns.String(full)
+	end
+	return realm ~= "" and realm or nil
+end
+
+-- The character at the mailbox: { name, realm, faction, key }. key is the character's saved
+-- record ("Name-Realm", as Compat.CharacterKey writes it).
 function Box.Me()
-	local name = ns.String(Ask(Global("UnitName"), "player"))
-	local realm = ns.String(Ask(Global("GetRealmName")))
+	local name = ns.String((Ask(Global("UnitName"), "player")))
+	local realm = Realm()
 	local faction = ns.String(Ask(Global("UnitFactionGroup"), "player"))
-	return { name = name, realm = realm, faction = faction, key = name and (name .. "-" .. (realm or "?")) or nil }
+	return { name = name, realm = realm, faction = faction, key = ns.Compat.CharacterKey() }
 end
 
 -- Remembers this character's faction, class and level with its saved record, so the other
@@ -67,9 +78,33 @@ function Box.Alts()
 	return ns.Mail.Alts(ns.db and ns.db.chars, Box.Me())
 end
 
--- The friends list, tidied for this realm (Mail.Tidy). Empty when the client will not say.
+-- Battle.net friends who are in this game now, on your side: their character's name, realm,
+-- level and class. Added to out.
+local function BattleNetFriends(out, me)
+	local count = ns.Number((Ask(Global("BNGetNumFriends")))) or 0
+	local info = Fn("C_BattleNet", "GetFriendAccountInfo")
+	local project = ns.Number(_G.WOW_PROJECT_ID)
+	for i = 1, info and count or 0 do
+		local account = Ask(info, i)
+		local game = type(account) == "table" and not ns.IsSecret(account) and account.gameAccountInfo
+		if type(game) == "table" and not ns.IsSecret(game) and ns.Known(game.isOnline) == true
+			and ns.String(game.clientProgram) == "WoW" then
+			local theirs, faction = ns.Number(game.wowProjectID), ns.String(game.factionName)
+			local name = ns.String(game.characterName)
+			if name and name ~= "" and (not theirs or not project or theirs == project)
+				and (not faction or not me.faction or faction == me.faction) then
+				out[#out + 1] = { name = name, realm = ns.String(game.realmName), level = ns.Number(game.characterLevel),
+					online = true }
+			end
+		end
+	end
+end
+
+-- The friends list plus Battle.net friends playing here now, tidied for this realm (Mail.Tidy).
+-- Empty when the client will not say.
 function Box.Friends()
 	local out = {}
+	local me = Box.Me()
 	local count = ns.Number(Ask(Fn("C_FriendList", "GetNumFriends"))) or 0
 	local info = Fn("C_FriendList", "GetFriendInfoByIndex")
 	for i = 1, info and count or 0 do
@@ -78,7 +113,8 @@ function Box.Friends()
 			out[#out + 1] = { name = ns.String(f.name), level = ns.Number(f.level), online = ns.Known(f.connected) == true }
 		end
 	end
-	return ns.Mail.Tidy(out, Box.Me())
+	BattleNetFriends(out, me)
+	return ns.Mail.Tidy(out, me)
 end
 
 -- Asks the server for a fresh guild roster (GUILD_ROSTER_UPDATE follows).
@@ -348,6 +384,7 @@ function Box.Setup()
 	ns.On("MAIL_SHOW", function()
 		Box.open = true
 		Box.RequestGuild()
+		pcall(Fn("C_FriendList", "ShowFriends") or Global("ShowFriends") or function() end) -- asks for a fresh list
 		ns.Notify("MAIL_OPEN")
 	end)
 	ns.On("MAIL_CLOSED", function()
@@ -364,8 +401,10 @@ function Box.Setup()
 	ns.On("GUILD_ROSTER_UPDATE", function()
 		ns.Notify("MAIL_PEOPLE")
 	end)
-	ns.On("FRIENDLIST_UPDATE", function()
-		ns.Notify("MAIL_PEOPLE")
-	end)
+	for _, event in ipairs({ "FRIENDLIST_UPDATE", "BN_FRIEND_INFO_CHANGED" }) do
+		ns.On(event, function()
+			ns.Notify("MAIL_PEOPLE")
+		end)
+	end
 	ns.Listen("SNAPSHOT_UPDATED", Box.SaveWho)
 end

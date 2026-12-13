@@ -418,7 +418,7 @@ ns.AddLocale("deDE", {
 	["Mail"] = "Post",
 	["Mailed %d stacks to %s in %d letters. Postage: %s."] = "%d Stapel an %s in %d Briefen verschickt. Porto: %s.",
 	["No alts yet. Log in to each one once and it shows up here."] = "Noch keine Twinks. Logge jeden einmal ein, dann erscheint er hier.",
-	["No friends on this realm."] = "Keine Freunde auf diesem Realm.",
+	["No friends to show. Battle.net friends appear while they play here."] = "Keine Freunde anzuzeigen. Battle.net-Freunde erscheinen, solange sie hier spielen.",
 	["No guild members to show."] = "Keine Gildenmitglieder anzuzeigen.",
 	["No name matches."] = "Kein Name passt.",
 	["Not enough money for the postage (%s)."] = "Nicht genug Geld für das Porto (%s).",

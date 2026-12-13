@@ -106,6 +106,7 @@ read_globals = {
 	"C_CurrencyInfo",
 	"bit",
 	"C_FriendList",
+	"C_BattleNet",
 	"C_GuildInfo",
 }
 

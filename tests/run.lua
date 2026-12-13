@@ -3592,6 +3592,40 @@ test("mail recipients: alts of this realm and faction, the bank alt first; frien
 	eq(ns.Mail.BankAlt(ns.MailBox.Me()), nil, "the same star again takes it off")
 end)
 
+test("mail on a client that does not name the realm: alts list, Battle.net friends keep their realm", function()
+	local state = Mock.DefaultState()
+	state.noRealm = true
+	state.friends = { { name = "Zed", level = 40, connected = true } }
+	state.bnFriends = {
+		{ gameAccountInfo = { isOnline = true, clientProgram = "WoW", characterName = "Bnpal", realmName = "Wild Growth",
+			factionName = "Horde", characterLevel = 33, wowProjectID = 18 } },
+		{ gameAccountInfo = { isOnline = true, clientProgram = "WoW", characterName = "Enemy", realmName = "Wild Growth",
+			factionName = "Alliance", wowProjectID = 18 } },
+		{ gameAccountInfo = { isOnline = true, clientProgram = "WoW", characterName = "Retail", realmName = "Other",
+			factionName = "Horde", wowProjectID = 1 } },
+		{ gameAccountInfo = { isOnline = true, clientProgram = "App" } },
+	}
+	local ns = Mock.Login(state)
+	ok(ns.db.chars["Thrallson-?"], "the saved key has no realm")
+	ns.db.chars["Broke-?"] = { who = { faction = "Horde", classFile = "ROGUE", level = 1 } }
+	local alts = ns.MailBox.Alts()
+	eq(#alts, 1, "the alt is listed without a realm name")
+	eq(alts[1].name, "Broke")
+	ns.Mail.SetBankAlt(ns.MailBox.Me(), "Broke")
+	eq(ns.Mail.BankAlt(ns.MailBox.Me()), "Broke", "and can be starred")
+	local names = {}
+	for _, p in ipairs(ns.MailBox.Friends()) do
+		names[#names + 1] = p.name
+	end
+	eq(table.concat(names, ","), "Bnpal-WildGrowth,Zed", "same game and side only; the realm stays on the name")
+	ns.MailPanel.Show()
+	eq(ns.MailPanel.state.to, "Broke")
+	ns.MailPanel.PickRecipient("Bnpal-WildGrowth", "friends")
+	ns.MailPanel.ToggleCategory("GREEN")
+	eq(ns.db.mail.sets["Bnpal-WildGrowth"].GREEN, true, "picks saved under the full name")
+	eq(ns.db.mail.last["Thrallson-?"].name, "Bnpal-WildGrowth")
+end)
+
 test("mail panel: bank alt picked, Send mails letters one by one and logs it", function()
 	local state = MailWorld()
 	for slot = 8, 16 do -- 9 more stacks: 14 stacks of ore in all, two letters
