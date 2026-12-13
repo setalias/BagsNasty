@@ -33,16 +33,14 @@ local GOLD = "|cfff2c259"
 -- For later cards: GREY = "|cff9a9a9a"; the bag slot's ? inline = "|T" .. ns.MEDIA .. "turnin:13:13:0:-1|t".
 local SUB = "\1" -- first character of a detail line in NOTES.points
 Welcome.NOTES = {
-	version = 2,
+	version = 3,
 	-- A point that starts with SUB is a detail under the point above it: indented and quieter.
 	points = {
-		L["%sOne of a kind items|r are now tracked and marked as %sKeep|r"]:format(GOLD, GOLD),
-		SUB .. L["Quest rewards you only get once: %s"]:format(GOLD .. "Luffa|r, " .. GOLD .. "Carrot on a Stick|r, "
-			.. GOLD .. "Linken's Boomerang|r"),
-		SUB .. L["Rare drops: %s"]:format(GOLD .. "Tidal Charm|r, " .. GOLD .. "Orb of Deception|r, "
-			.. GOLD .. "Piccolo of the Flaming Fire|r"),
-		SUB .. L["Fishing prizes, PvP insignias, dungeon keys, the Philosopher's Stone"],
-		SUB .. L["Tooltip gives succinct details of why"],
+		L["New %smail list|r: send your loot to a %sbank alt|r in one click"]:format(GOLD, GOLD),
+		SUB .. L["Opens beside the mailbox's Send Mail tab, or type %s"]:format(GOLD .. "/bn mail|r"),
+		SUB .. L["Pick an alt, a friend or a guildmate. The %sstar|r marks your bank alt"]:format(GOLD),
+		SUB .. L["Tick what goes: herbs, ore, cloth, gems, recipes and more"],
+		SUB .. L["Quest items and %sAlways keep|r items never leave your bags"]:format(GOLD),
 	},
 }
 
