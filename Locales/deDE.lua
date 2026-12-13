@@ -451,6 +451,6 @@ ns.AddLocale("deDE", {
 	["Unbound blues and better"] = "Ungebundene blaue und bessere",
 	["Unbound greens"] = "Ungebundene grüne",
 	["Worth selling on auction"] = "Lohnt sich im Auktionshaus",
-	["left out"] = "bleibt hier",
+	["don't send"] = "nicht senden",
 	["quest keeps %d"] = "Quest behält %d",
 })
