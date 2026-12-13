@@ -16,6 +16,8 @@
 --   folded[kind] = true / false               kinds folded shut in the list (else the kind's default)
 --   hidden[kind] = true                       kinds taken off the list on the Mail settings page
 --   keep["Name-Realm" of the sender] = { [itemID] = n }  that character keeps n on hand
+--   favs[realm .. "-" .. faction] = { [name] = { classFile, level } }  starred friends and guild members
+--   routes[realm .. "-" .. faction] = { [kind] = name, ["item:" .. id] = name }  what always goes to whom
 --   manual = true                             this client wants a click for every letter
 
 local _, ns = ...
@@ -177,10 +179,19 @@ end
 --   sendable,                                                          stacks of every kind, picked or not
 -- }
 -- row = { key, itemID, name, quality, icon, count (going), stacks, held (staying for a quest),
---         keep (the number kept on hand), skipped }
-function Mail.Plan(snapshot, picks, skip, hidden, keep)
+--         keep (the number kept on hand), skipped, route (always goes to that other character),
+--         mine (always goes to the picked one) }
+-- route: { routes = { [kind] = name, ["item:" .. id] = name }, to = the picked recipient,
+-- self = this character's own mail name }. A routed kind or item always goes to its character,
+-- whoever is picked and whatever is ticked (an item's route beats its kind's). What goes to the
+-- others is in plan.routed = { { to, slots } }, A to Z; plan.jobs lists every letter run of one
+-- Send click (the picked recipient first), plan.allStacks and plan.allLetters total them.
+function Mail.Plan(snapshot, picks, skip, hidden, keep, route)
 	picks, skip, hidden, keep = picks or {}, skip or {}, hidden or {}, keep or {}
-	local plan = { categories = {}, slots = {}, stacks = 0, letters = 0, sendable = 0 }
+	route = route or {}
+	local routes, routed = route.routes or {}, {}
+	local plan = { categories = {}, slots = {}, stacks = 0, letters = 0, sendable = 0, routed = {}, jobs = {},
+		allStacks = 0, allLetters = 0 }
 	if not snapshot then
 		return plan
 	end
@@ -240,25 +251,59 @@ function Mail.Plan(snapshot, picks, skip, hidden, keep)
 				return a.key < b.key
 			end)
 			local cat = { key = def.key, label = def.label, picked = picks[def.key] == true, rows = rows, stacks = 0 }
-			local out, some = 0, 0 -- rows left out, rows with something to send
+			cat.route = routes[def.key] ~= route.self and routes[def.key] or nil
+			local out, some = 0, 0 -- rows left out, rows with something to send (to the picked one)
 			for _, row in ipairs(rows) do
-				some = some + (row.stacks > 0 and 1 or 0)
-				out = out + ((row.skipped and row.stacks > 0) and 1 or 0)
+				local dest = routes[Mail.RouteKey(row.itemID)] or routes[def.key]
+				if dest == route.self then
+					dest = nil -- on the character it is routed to: nothing to do
+				end
+				if dest and dest == route.to then
+					row.mine, row.skipped = true, false
+				elseif dest then
+					row.route = dest
+				end
 				cat.stacks = cat.stacks + row.stacks
 				plan.sendable = plan.sendable + row.stacks
-				if cat.picked and not row.skipped then
-					for _, slot in ipairs(row.slots) do
-						plan.slots[#plan.slots + 1] = slot
+				local into
+				if row.route then
+					routed[dest] = routed[dest] or {}
+					into = routed[dest]
+				else
+					some = some + (row.stacks > 0 and 1 or 0)
+					out = out + ((row.skipped and row.stacks > 0) and 1 or 0)
+					into = (row.mine or (cat.picked and not row.skipped)) and plan.slots or nil
+					if row.stacks > 0 and not row.mine and not cat.picked then
+						out = out + (row.skipped and 0 or 1)
 					end
+				end
+				for _, slot in ipairs(into and row.slots or {}) do
+					into[#into + 1] = slot
 				end
 			end
 			-- "all": everything in it goes; "some": ticked, with items left out; "none": nothing goes.
-			cat.state = (not cat.picked or out == some) and "none" or (out > 0 and "some" or "all")
+			cat.state = out == some and "none" or (out > 0 and "some" or "all")
 			plan.categories[#plan.categories + 1] = cat
 		end
 	end
 	plan.stacks = #plan.slots
 	plan.letters = math.ceil(plan.stacks / Mail.PER_LETTER)
+	if route.to and plan.stacks > 0 then
+		plan.jobs[1] = { to = route.to, slots = plan.slots }
+	end
+	local names = {}
+	for name in pairs(routed) do
+		names[#names + 1] = name
+	end
+	table.sort(names)
+	for _, name in ipairs(names) do
+		plan.routed[#plan.routed + 1] = { to = name, slots = routed[name] }
+		plan.jobs[#plan.jobs + 1] = plan.routed[#plan.routed]
+	end
+	for _, run in ipairs(plan.jobs) do
+		plan.allStacks = plan.allStacks + #run.slots
+		plan.allLetters = plan.allLetters + math.ceil(#run.slots / Mail.PER_LETTER)
+	end
 	return plan
 end
 
@@ -288,12 +333,12 @@ end
 function Mail.DB()
 	local db = ns.db
 	if not db then
-		return { bank = {}, sets = {}, skips = {}, last = {}, folded = {}, hidden = {}, keep = {} }
+		return { bank = {}, sets = {}, skips = {}, last = {}, folded = {}, hidden = {}, keep = {}, favs = {}, routes = {} }
 	end
 	if type(db.mail) ~= "table" then
 		db.mail = {}
 	end
-	for _, key in ipairs({ "bank", "sets", "skips", "last", "folded", "hidden", "keep" }) do
+	for _, key in ipairs({ "bank", "sets", "skips", "last", "folded", "hidden", "keep", "favs", "routes" }) do
 		if type(db.mail[key]) ~= "table" then
 			db.mail[key] = {}
 		end
@@ -368,6 +413,60 @@ end
 -- The key the bank alt is saved under: realm and faction ("?" without realm names).
 local function BankKey(me)
 	return (me.realm or "?") .. "-" .. (me.faction or "?")
+end
+
+-- The key an item's route is saved under.
+function Mail.RouteKey(itemID)
+	return "item:" .. tostring(itemID)
+end
+
+-- What always goes to whom on this realm and faction: { [kind] = name, ["item:" .. id] = name }.
+-- Saved, so setting a route writes straight into it.
+function Mail.Routes(me)
+	local routes = Mail.DB().routes
+	local key = BankKey(me)
+	if type(routes[key]) ~= "table" then
+		routes[key] = {}
+	end
+	return routes[key]
+end
+
+-- The starred friends and guild members of this realm and faction, A to Z: { { name, classFile,
+-- level, fav = true } }. Shared by every character there.
+function Mail.Favorites(me)
+	local out = {}
+	local saved = Mail.DB().favs[BankKey(me)]
+	for name, who in pairs(type(saved) == "table" and saved or {}) do
+		if name ~= me.name and name ~= me.full then
+			who = type(who) == "table" and who or {}
+			out[#out + 1] = { name = name, classFile = who.classFile, level = who.level, fav = true }
+		end
+	end
+	table.sort(out, function(a, b)
+		return a.name < b.name
+	end)
+	return out
+end
+
+-- True when a name is starred as a favorite.
+function Mail.IsFavorite(me, name)
+	local saved = Mail.DB().favs[BankKey(me)]
+	return type(saved) == "table" and saved[name] ~= nil
+end
+
+-- Stars a person as a favorite, or takes the star off. person: { name, classFile, level }.
+function Mail.ToggleFavorite(me, person)
+	local favs = Mail.DB().favs
+	local key = BankKey(me)
+	if type(favs[key]) ~= "table" then
+		favs[key] = {}
+	end
+	if favs[key][person.name] then
+		favs[key][person.name] = nil
+	else
+		favs[key][person.name] = { classFile = person.classFile, level = person.level }
+	end
+	return favs[key][person.name] ~= nil
 end
 
 -- The starred bank alt for a realm and faction, or nil.

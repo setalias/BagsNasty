@@ -399,6 +399,7 @@ local function BuildMail(page)
 	page:Toggle("mailOpen", L["Open the mail list at the Send Mail tab"],
 		L["Only when there's something to mail. Pick who gets it, tick what goes."])
 	page:Text(L["Right-click an item in the mail list to keep some of it on hand. Only what you carry over that number is mailed."]) -- luacheck: no max line length
+	page:Text(L["Right-click a section to always send it to the character picked above. Shift + right-click does the same for one item. One Send then mails everyone their share."]) -- luacheck: no max line length
 	page:Section(L["Kinds in the list"])
 	local function Redraw()
 		if ns.MailPanel.IsShown() then
