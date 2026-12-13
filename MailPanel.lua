@@ -1,6 +1,10 @@
 -- MailPanel: the mail tool's window, a kit panel that opens beside the mailbox's Send Mail tab
--- (or with /bn mail). Top: who gets it. The Alts, Friends and Guild tabs list names, a search box
--- narrows them, the star marks your bank alt (picked for you next time). Under that: what goes.
+-- (or with /bn mail). Top: who gets it. The Alts, Favorites, Friends and Guild tabs list names, a
+-- search box narrows them, the star marks your bank alt (picked for you next time) or, on a friend
+-- or guild member, a favorite (kept on the Favorites tab for all your characters). A picked name
+-- also lands in the game's own To: box. Under that: what goes. A right-click on a kind (Shift +
+-- right-click on an item) routes it: it then always goes to the picked character, and one Send
+-- mails every routed character their share.
 -- Each kind of thing has a checkbox (ticked, half ticked or empty) and lists its items, unless
 -- its + / - at the right folded it shut (remembered); a click
 -- on an item marks it "don't send" or picks it alone out of an unticked kind, and that is
@@ -30,6 +34,7 @@ local CONFIRM_FOR = 4 -- seconds the Send button waits for its second click (not
 local STAR = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_1"
 local TABS = {
 	{ key = "alts", label = L["Alts"] },
+	{ key = "favs", label = L["Favorites"] },
 	{ key = "friends", label = L["Friends"] },
 	{ key = "guild", label = L["Guild"] },
 }
@@ -46,7 +51,9 @@ Panel.state = state
 function Panel.People()
 	local Box = ns.MailBox
 	local list
-	if state.tab == "friends" then
+	if state.tab == "favs" then
+		list = ns.Mail.Favorites(Box.Me())
+	elseif state.tab == "friends" then
 		list = Box.Friends()
 	elseif state.tab == "guild" then
 		list = Box.Guild()
@@ -56,10 +63,11 @@ function Panel.People()
 	return ns.Mail.Filter(list, state.search)
 end
 
--- True when the picked name is one of your own characters.
-function Panel.ToAlt()
+-- True when the name (else the picked one) is one of your own characters.
+function Panel.ToAlt(name)
+	name = name or state.to
 	for _, alt in ipairs(ns.MailBox.Alts()) do
-		if alt.name == state.to then
+		if alt.name == name then
 			return true
 		end
 	end
@@ -110,7 +118,9 @@ end
 
 -- What would go now (Mail.Plan), from the last scan.
 function Panel.Plan()
-	return ns.Mail.Plan(ns.snapshot, Panel.Picks(), Panel.Skips(), ns.Mail.DB().hidden, Panel.Keep())
+	local me = ns.MailBox.Me()
+	return ns.Mail.Plan(ns.snapshot, Panel.Picks(), Panel.Skips(), ns.Mail.DB().hidden, Panel.Keep(),
+		{ routes = ns.Mail.Routes(me), to = state.to, self = me.full or me.name })
 end
 
 -- A name as the window shows it ("First Surname" on Forever).
@@ -125,7 +135,38 @@ function Panel.PickRecipient(name, tab)
 	if me.key and name then
 		ns.Mail.DB().last[me.key] = { name = name, tab = state.toTab }
 	end
+	-- The game's own To: box gets the name too, for a letter written by hand.
+	local box = _G.SendMailNameEditBox
+	if name and type(box) == "table" and box.SetText and ns.Mail.Complete(name, me) then
+		box:SetText(ns.Mail.Display(name, me))
+	end
 	Panel.Refresh()
+end
+
+-- A right-click on a kind (key) or Shift + right-click on an item (itemID): from now on it
+-- always goes to the picked character. The same click again takes the route off.
+function Panel.Route(key, itemID)
+	local me = ns.MailBox.Me()
+	local routes = ns.Mail.Routes(me)
+	local at = itemID and ns.Mail.RouteKey(itemID) or key
+	if not at then
+		return
+	end
+	if routes[at] ~= nil and (routes[at] == state.to or not state.to) then
+		routes[at] = nil
+	elseif state.to and ns.Mail.Complete(state.to, me) then
+		routes[at] = ns.Mail.Display(state.to, me)
+	end
+	state.armed = nil
+	Panel.Refresh()
+end
+
+-- The star on a friend, guild member or favorite: on or off the Favorites tab.
+function Panel.FavClick(person)
+	if type(person) == "table" and person.name then
+		ns.Mail.ToggleFavorite(ns.MailBox.Me(), person)
+		Panel.Refresh()
+	end
 end
 
 -- Who is picked when the window opens: the bank alt, else whoever this character mailed last.
@@ -255,19 +296,23 @@ function Panel.ButtonState(plan)
 		end
 		return L["Stop"], true
 	end
+	local runs = plan.jobs or {}
 	if not ns.MailBox.open then
 		return L["Open a mailbox first."], false
-	elseif not state.to then
+	elseif not state.to and #runs == 0 then
 		return L["Pick who gets it"], false
-	elseif not ns.Mail.Complete(state.to, ns.MailBox.Me()) then
+	elseif state.to and plan.stacks > 0 and not ns.Mail.Complete(state.to, ns.MailBox.Me()) then
 		-- Forever mails to first name and surname only; an alt's surname is learned at its login.
 		return (L["Log in to %s once first"]):format(state.to), false
-	elseif plan.stacks == 0 then
+	elseif #runs == 0 then
 		return L["Nothing to send."], false
+	elseif #runs > 1 then
+		-- Routes: several characters each get their share from the one click.
+		return (state.armed and L["Click again: send to %d characters"] or L["Send to %d characters"]):format(#runs), true
 	elseif state.armed then
-		return (L["Click again: send to %s"]):format(Shown(state.to)), true
+		return (L["Click again: send to %s"]):format(Shown(runs[1].to)), true
 	end
-	return (L["Send to %s"]):format(Shown(state.to)), true
+	return (L["Send to %s"]):format(Shown(runs[1].to)), true
 end
 
 -- The line above the footer: the run's progress, how the last run ended, or what would go.
@@ -277,18 +322,19 @@ function Panel.NoteText(plan)
 		return (L["Letter %d of %d to %s..."]):format(math.min(run.at + 1, run.letters), run.letters, Shown(run.to))
 	end
 	local last = ns.MailBox.last
-	if last and plan.stacks == 0 then
+	local stacks, letters = plan.allStacks or plan.stacks, plan.allLetters or plan.letters
+	if last and stacks == 0 then
 		return last.text
 	end
 	local text
 	if plan.sendable == 0 then
 		text = L["Nothing in your bags to mail."]
-	elseif plan.stacks == 0 then
+	elseif stacks == 0 then
 		text = L["Tick what to send."]
-	elseif plan.letters == 1 then
-		text = (L["%d stacks in 1 letter."]):format(plan.stacks)
+	elseif letters == 1 then
+		text = (L["%d stacks in 1 letter."]):format(stacks)
 	else
-		text = (L["%d stacks in %d letters."]):format(plan.stacks, plan.letters)
+		text = (L["%d stacks in %d letters."]):format(stacks, letters)
 	end
 	if last and last.stopped then
 		text = last.text .. "\n" .. text
@@ -314,7 +360,11 @@ function Panel.SendClick()
 	if not enabled then
 		return
 	end
-	if not state.armed and not Panel.ToAlt() then
+	local strangers = false -- anyone who is not your own alt wants the second click
+	for _, one in ipairs(plan.jobs) do
+		strangers = strangers or not Panel.ToAlt(one.to)
+	end
+	if not state.armed and strangers then
 		local token = {}
 		state.armed = token
 		Panel.Refresh()
@@ -327,11 +377,39 @@ function Panel.SendClick()
 		return
 	end
 	state.armed = nil
-	local started, why = Box.Start(state.to, plan.slots)
+	-- The picked recipient first, then every routed character in turn (Panel.RunNext).
+	state.queue = {}
+	for i, one in ipairs(plan.jobs) do
+		state.queue[i] = one
+	end
+	Panel.RunNext(true)
+	Panel.Refresh()
+end
+
+-- Starts the next run of a Send click, when the one before ended well. A run that stopped
+-- early drops the rest.
+function Panel.RunNext(first)
+	local Box = ns.MailBox
+	if not state.queue or Box.Job() then
+		return
+	end
+	if not first and Box.last and Box.last.stopped then
+		state.queue = nil
+		return
+	end
+	local one = table.remove(state.queue, 1)
+	if not one then
+		state.queue = nil
+		return
+	end
+	if #state.queue == 0 then
+		state.queue = nil
+	end
+	local started, why = Box.Start(one.to, one.slots)
 	if not started then
 		Box.last = { text = why, stopped = true }
+		state.queue = nil
 	end
-	Panel.Refresh()
 end
 
 -- ----------------------------------------------------------------- frames
@@ -381,11 +459,16 @@ local function PersonRow(i)
 	row.star.icon:SetSize(12, 12)
 	row.star.icon:SetPoint("CENTER")
 	row.star:SetScript("OnClick", function()
-		Panel.StarClick(row.person)
+		if state.tab == "alts" then
+			Panel.StarClick(row.person)
+		else
+			Panel.FavClick(row.who)
+		end
 	end)
 	row.star:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText(L["Bank alt: picked for you at every mailbox."], 1, 1, 1, 1, true)
+		GameTooltip:SetText(state.tab == "alts" and L["Bank alt: picked for you at every mailbox."]
+			or L["Favorite: kept on the Favorites tab for all your characters."], 1, 1, 1, 1, true)
 		GameTooltip:Show()
 	end)
 	row.star:SetScript("OnLeave", function()
@@ -404,18 +487,22 @@ local function RenderPeople()
 	local width = math.max((frame.people:GetWidth() or WIDTH) - 6, 100)
 	for i, person in ipairs(list) do
 		local row = PersonRow(i)
-		row.person = person.name
+		row.person, row.who = person.name, person
+		local starred = person.bank
+		if state.tab ~= "alts" then
+			starred = person.fav or ns.Mail.IsFavorite(ns.MailBox.Me(), person.name)
+		end
 		row:SetWidth(width)
 		row:ClearAllPoints()
 		row:SetPoint("TOPLEFT", 0, -(i - 1) * ROW)
-		local dim = state.tab ~= "alts" and not person.online
+		local dim = (state.tab == "friends" or state.tab == "guild") and not person.online
 		row.name:SetText(ClassCode(person.classFile) .. ns.EscapeText(Shown(person.name)) .. "|r")
 		row.name:SetAlpha(dim and 0.55 or 1)
 		row.level:SetText(person.level and tostring(person.level) or "")
 		row.pick:SetShown(person.name == state.to)
-		row.star:SetShown(state.tab == "alts")
-		row.star.icon:SetDesaturated(not person.bank)
-		row.star.icon:SetAlpha(person.bank and 1 or 0.25)
+		row.star:Show()
+		row.star.icon:SetDesaturated(not starred)
+		row.star.icon:SetAlpha(starred and 1 or 0.25)
 		row:Show()
 	end
 	for i = #list + 1, #frame.people.rows do
@@ -427,6 +514,8 @@ local function RenderPeople()
 			empty = L["No name matches."]
 		elseif state.tab == "alts" then
 			empty = L["No alts yet. Log in to each one once and it shows up here."]
+		elseif state.tab == "favs" then
+			empty = L["No favorites yet. Star a friend or a guild member."]
 		elseif state.tab == "friends" then
 			empty = L["No friends to show. Battle.net friends appear while they play here."]
 		else
@@ -502,8 +591,12 @@ local function ItemRow(i)
 			return
 		end
 		if button == "RightButton" then
-			if self.groupKey then
+			if self.groupKey and IsShiftKeyDown() then
+				Panel.Route(nil, self.itemID)
+			elseif self.groupKey then
 				Panel.EditKeep(self.itemID)
+			elseif self.kind then
+				Panel.Route(self.kind)
 			end
 		elseif self.groupKey then
 			Panel.ToggleRow(self.itemID)
@@ -540,7 +633,8 @@ local function RenderItems(plan)
 		head.text:ClearAllPoints()
 		head.text:SetPoint("LEFT", 24, 0)
 		head.text:SetPoint("RIGHT", head.aside, "LEFT", -6, 0)
-		head.text:SetText(cat.label)
+		head.text:SetText(cat.route and (L["%s |cff999999to %s|r"]):format(cat.label, ns.EscapeText(Shown(cat.route)))
+			or cat.label)
 		head.text:SetAlpha(cat.state ~= "none" and 1 or 0.6)
 		local folded = ns.Mail.Folded(cat.key)
 		head.aside:ClearAllPoints()
@@ -550,7 +644,8 @@ local function RenderItems(plan)
 		head.fold:Show()
 		if not folded then
 			for _, item in ipairs(cat.rows) do
-				local out = item.skipped or cat.state == "none" or item.stacks == 0
+				local out = item.stacks == 0
+					or (not item.route and not item.mine and (item.skipped or cat.state == "none"))
 				local row = Next()
 				row.kind, row.groupKey, row.itemID = nil, item.key, item.itemID
 				row.check:Hide()
@@ -574,6 +669,10 @@ local function RenderItems(plan)
 				local aside = item.keep and (L["keep %d"]):format(item.keep) or ""
 				if cat.state ~= "none" and item.stacks > 0 and (item.skipped or not item.keep) then
 					aside = item.skipped and L["don't send"] or (item.held and (L["quest keeps %d"]):format(item.held)) or ""
+				end
+				if item.stacks > 0 and (item.route or item.mine) and not cat.route then
+					-- Routed on its own (a routed kind says so on its heading).
+					aside = (L["to %s"]):format(ns.EscapeText(Shown(item.route or state.to)))
 				end
 				row.aside:SetText(aside)
 				if state.keeping == item.itemID and not keepRow then
@@ -875,6 +974,9 @@ function Panel.Setup()
 		else
 			Panel.Refresh()
 		end
+	end)
+	ns.Listen("MAIL_RUN", function()
+		Panel.RunNext() -- a Send click with routes: the next character's letters
 	end)
 	for _, message in ipairs({ "MAIL_OPEN", "MAIL_RUN", "MAIL_PEOPLE", "SNAPSHOT_UPDATED" }) do
 		ns.Listen(message, function()

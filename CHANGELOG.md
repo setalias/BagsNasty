@@ -7,6 +7,8 @@
 - Mail list: click an item to mark it "don't send", or click one item in an unticked section to send only that. Your picks are remembered for each recipient.
 - Mail list: the Friends tab also lists Battle.net friends while they play on your side.
 - Mail list: right-click an item to keep a number of it on hand. Only what you carry over that number is mailed. Saved for each character.
+- Mail list: routes. Right-click a section (or Shift + right-click one item) and it always goes to the character you have picked, for example herbs to one alt and cloth to another. One Send then mails every character their share.
+- Mail list: a Favorites tab. Star a friend or guild member and they are listed there for all your characters. Picking a name also fills the game's own To: box.
 - Settings: a new Mail page. Choose which kinds of things the mail list shows.
 - Each character's saved bank and settings are now kept under its first name and surname. Two characters with the same first name used to share one record.
 - For a quest in your log, the tooltip now says what the game pays for it: reward items, coin and experience, one line each. Before, only rewards listed in the quest data were named.

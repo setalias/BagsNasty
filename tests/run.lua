@@ -3563,6 +3563,63 @@ test("mail list: keep some on hand, only the excess goes", function()
 	eq(ns.Mail.KeepFor(ns.MailBox.Me().key)[ore.itemID], nil, "0 takes the limit off")
 end)
 
+test("mail routes: a routed kind or item always goes to its character; one Send mails each", function()
+	local ns = Mock.Login(MailWorld())
+	local P = ns.MailPanel
+	local route = { routes = { HERB = "Herbie", ["item:2770"] = "Smelter" }, to = "Banker", self = "Thrallson" }
+	local plan = ns.Mail.Plan(ns.snapshot, { HERB = true, ORE = true, GREEN = true }, {}, nil, nil, route)
+	eq(plan.stacks, 1, "only the green is left for the picked one")
+	eq(#plan.routed, 2)
+	eq(plan.routed[1].to, "Herbie")
+	eq(plan.routed[1].slots[1].count, 15, "the quest's share still stays")
+	eq(plan.routed[2].to, "Smelter")
+	eq(#plan.jobs, 3)
+	eq(plan.jobs[1].to, "Banker", "the picked recipient first")
+	eq(plan.allStacks, 3)
+	eq(plan.categories[1].route, "Herbie")
+	-- Routed to the picked one: goes without a tick. Routed to yourself: no route at all.
+	route.to = "Herbie"
+	local mine = ns.Mail.Plan(ns.snapshot, {}, {}, nil, nil, route)
+	eq(mine.stacks, 1)
+	eq(mine.categories[1].state, "all")
+	route.self = "Herbie"
+	eq(#ns.Mail.Plan(ns.snapshot, {}, {}, nil, nil, route).routed, 1, "only the ore's")
+	-- The window: right-click routes to the picked name, the same click takes it off; one Send, two runs.
+	Mock.Fire("MAIL_SHOW")
+	P.Show()
+	P.PickRecipient("Herbie", "friends")
+	P.Route("HERB")
+	eq(ns.Mail.Routes(ns.MailBox.Me()).HERB, "Herbie")
+	P.PickRecipient("Amy", "friends")
+	P.Route(nil, 2770)
+	P.PickRecipient(nil)
+	P.state.to = nil
+	has(P.ButtonState(P.Plan()), "2 characters")
+	P.SendClick()
+	P.SendClick()
+	Mock.Fire("MAIL_SEND_SUCCESS")
+	Mock.RunTimers()
+	Mock.Fire("MAIL_SEND_SUCCESS")
+	Mock.RunTimers()
+	eq(#Mock.state.mail.sent, 2, "a letter each")
+	P.state.to = "Amy"
+	P.Route(nil, 2770)
+	eq(ns.Mail.Routes(ns.MailBox.Me())["item:2770"], nil, "off again")
+end)
+
+test("mail favorites: starred friends are kept for every character", function()
+	local ns = Mock.Login(MailWorld())
+	local me = ns.MailBox.Me()
+	ns.MailPanel.Show()
+	ns.MailPanel.FavClick({ name = "Amy", classFile = "MAGE", level = 30 })
+	eq(ns.Mail.IsFavorite(me, "Amy"), true)
+	ns.MailPanel.state.tab = "favs"
+	eq(ns.MailPanel.People()[1].name, "Amy")
+	eq(ns.MailPanel.People()[1].classFile, "MAGE")
+	ns.MailPanel.FavClick({ name = "Amy" })
+	eq(#ns.MailPanel.People(), 0)
+end)
+
 test("mail list: kinds fold and stay folded; the Mail page hides kinds", function()
 	local ns = Mock.Login(MailWorld())
 	eq(ns.Mail.Folded("HERB"), false, "open by default")
