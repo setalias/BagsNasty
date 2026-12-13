@@ -3158,6 +3158,25 @@ test("PackYerBags hears when an item has been judged and when verdicts change", 
 	_G.PackYerBags = nil
 end)
 
+test("A bag change keeps what BagsNasty already judged; a quest taken holds it, and ScanNow settles it", function()
+	local state = QuestWorld()
+	state.completed = { [1002] = true }
+	Mock.Put(state, 0, 1, 5002, 1, TROPHY, { bound = false })
+	local ns = Mock.Login(state)
+	ns.RequestScan("BAG_UPDATE_DELAYED")
+	ok(BagsNastyAPI.Judged(5002), "bags changed: the verdict still holds")
+	ok(not BagsNastyAPI.Judged(5003), "a new item waits for the scan")
+	ns.RequestScan("QUEST_LOG_UPDATE")
+	ok(BagsNastyAPI.Judged(5002), "quest progress: still holds")
+	ns.RequestScan("quest accepted")
+	ok(not BagsNastyAPI.Judged(5002), "a quest taken: hold")
+	ns.RequestScan("BAG_UPDATE_DELAYED")
+	ok(not BagsNastyAPI.Judged(5002), "a later bag change does not undo the hold")
+	ok(BagsNastyAPI.ScanNow(), "scans at once")
+	ok(BagsNastyAPI.Judged(5002), "judged again")
+	Mock.RunTimers()
+end)
+
 test("a damaged saved file loads with sane settings", function()
 	local state = Mock.DefaultState()
 	state.savedDB = { version = 1, welcomed = true, chars = "oops", verdictsSize = { 300 }, tooltips = "yes",

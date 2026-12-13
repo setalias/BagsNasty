@@ -228,10 +228,15 @@ BagsNastyAPI = {
 	IsSold = function(itemID)
 		return ns.Assess ~= nil and ns.Assess.SellMarked(itemID) == true
 	end,
-	-- True when the last scan looked at this item (verdict or not) and no newer scan is waiting.
-	-- PackYerBags never offers an item while this is false. (Assess.Judged)
+	-- True when the last scan looked at this item (verdict or not) and nothing since could have
+	-- changed its verdict. PackYerBags never offers an item while this is false. (Assess.Judged)
 	Judged = function(itemID)
 		return ns.Assess ~= nil and ns.Assess.Judged(itemID)
+	end,
+	-- Judges the bags right now instead of after the usual short wait, so PackYerBags need not
+	-- hold an item back. Not in combat (BagsNasty reads nothing then). True when it scanned.
+	ScanNow = function()
+		return ns.ScanNow("PackYerBags") ~= nil
 	end,
 	-- Puts the item on Always keep, as the verdict list's right-click does, and rescans. In
 	-- effect at once: IsKept(itemID) is true when this returns. Returns true when it is kept.
@@ -313,7 +318,7 @@ end
 
 local SCAN_DELAY = 0.5 -- seconds; bag and quest events come in bursts
 
-local scanState = { queued = false, waitingForCombat = false, token = 0 }
+local scanState = { queued = false, waitingForCombat = false, stale = true, token = 0 }
 ns.scanState = scanState
 
 -- Runs a scan now, unless the player is in combat: then it waits for combat to end.
@@ -324,6 +329,7 @@ function ns.ScanNow(reason)
 	end
 	scanState.queued = false
 	scanState.waitingForCombat = false
+	scanState.stale = false
 	local snapshot = ns.Scanner.Build()
 	if ns.Assess then
 		local ok, err = pcall(ns.Assess.Run, snapshot)
@@ -351,6 +357,9 @@ end
 
 -- Asks for a scan soon. Many requests in a short burst become one scan.
 function ns.RequestScan(reason)
+	if ns.Assess then
+		ns.Assess.NoteRescan(scanState, reason)
+	end
 	if ns.InCombat() then
 		scanState.waitingForCombat = true
 		return

@@ -6,6 +6,7 @@
 - The `/bn pack` command and the "PackYerBags: Delete & Loot" key under BagsNasty are gone. PackYerBags has its own key binding and `/pyb`.
 - A one-time card tells players who had BagsNasty before about PackYerBags and FullSend, each with its CurseForge address to copy. It leaves off any you already have, and new players never see it. `/bn notes` shows it again.
 - Always sell: a list like Always keep, for items you always want gone. Those items read Sell, get the coin on their bag slot and are sold with the rest at vendors. Shift + right-click a row in the verdict list, or hover an item and type `/bn sell`. Manage the list on its own settings page. PackYerBags offers these items first when your bags are full.
+- PackYerBags no longer has to wait on BagsNasty after every bag change. Items BagsNasty already judged stay judged while you loot; only a quest taken or dropped, a level or a settings change makes it look again first.
 - New icon: painted art (an open backpack and a coin) replaces the lettered badge on the minimap button, in the AddOns list and in the settings menu.
 
 ## 2.7.0
