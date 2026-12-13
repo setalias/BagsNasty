@@ -9,7 +9,7 @@ local L = ns.L
 local Options = {}
 ns.Options = Options
 
--- The family's lettered badge (BN), the same on the minimap, in the compartment and in the
+-- The addon's painted icon from the kit, the same on the minimap, in the compartment and in the
 -- other addons' menus.
 local ICON = Kit.BadgeIcon("BagsNasty") or (ns.MEDIA .. "icon")
 
