@@ -408,7 +408,9 @@ local function Install(state)
 	_G.GetMoney = function()
 		return state.money or 100000
 	end
-	_G.SetSendMailMoney = function() end
+	_G.SetSendMailMoney = function(copper)
+		mail.money = copper
+	end
 	_G.SetSendMailCOD = function() end
 	_G.SendMail = function(to, subject, body)
 		if mail.blocked then -- this client wants a click for every letter
@@ -416,7 +418,9 @@ local function Install(state)
 			Mock.Fire("ADDON_ACTION_FORBIDDEN", "BagsNasty", "SendMail()")
 			return
 		end
-		local letter = { to = to, subject = subject, body = body, items = {} }
+		local letter = { to = to, subject = subject, body = body, items = {}, money = mail.money or 0 }
+		state.money = (state.money or 100000) - 30 * math.max(1, #mail.attached) - letter.money
+		mail.money = nil
 		for _, a in ipairs(mail.attached) do
 			letter.items[#letter.items + 1] = a.itemID .. "x" .. a.count
 			local s = Slot(a.bag, a.slot)

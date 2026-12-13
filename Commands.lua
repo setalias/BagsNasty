@@ -254,6 +254,10 @@ local ROUTES = {
 		BagsNasty_Waypoint()
 	end,
 	mail = function()
+		if not ns.MailPanel.Enabled() then
+			ns.Print(L["Mail is off. Turn it on with the power button in the settings menu."])
+			return
+		end
 		ns.MailPanel.Toggle()
 	end,
 	keep = Commands.Keep,

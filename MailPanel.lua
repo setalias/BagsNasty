@@ -51,17 +51,43 @@ Panel.state = state
 -- The names of the tab in view, filtered by the search box.
 function Panel.People()
 	local Box = ns.MailBox
-	local list
-	if state.tab == "favs" then
-		list = ns.Mail.Favorites(Box.Me())
-	elseif state.tab == "friends" then
-		list = Box.Friends()
-	elseif state.tab == "guild" then
-		list = Box.Guild()
-	else
-		list = Box.Alts()
+	local lists = {
+		alts = Box.Alts,
+		favs = function()
+			return ns.Mail.Favorites(Box.Me())
+		end,
+		friends = Box.Friends,
+		guild = Box.Guild,
+	}
+	local function From(tab)
+		local list = lists[tab]()
+		for _, person in ipairs(list) do
+			person.tab = tab
+		end
+		return list
 	end
-	return ns.Mail.Filter(list, state.search)
+	if not state.search or state.search:gsub("%s", "") == "" then
+		return From(lists[state.tab] and state.tab or "alts")
+	end
+	-- Typing searches everyone at once: alts, then favorites, friends and guild, each name once.
+	local all, seen = {}, {}
+	for _, def in ipairs(TABS) do
+		for _, person in ipairs(From(def.key)) do
+			if not seen[person.name] then
+				seen[person.name] = true
+				all[#all + 1] = person
+			end
+		end
+	end
+	return ns.Mail.Filter(all, state.search)
+end
+
+-- Enter in the search box: the first name found gets the mail.
+function Panel.PickFirst()
+	local first = Panel.People()[1]
+	if first then
+		Panel.PickRecipient(first.name, first.tab)
+	end
 end
 
 -- True when the name (else the picked one) is one of your own characters.
@@ -106,6 +132,39 @@ function Panel.SetKeep(itemID, n)
 	n = tonumber(n)
 	if itemID then
 		Panel.Keep()[itemID] = (n and n >= 1) and math.floor(n) or nil
+	end
+	state.keeping, state.armed = nil, nil
+	Panel.Refresh()
+end
+
+-- The gold this character keeps when it mails one of your alts (the rest goes along), or nil
+-- when no gold is sent.
+function Panel.Gold()
+	local me = ns.MailBox.Me()
+	return me.key and tonumber(ns.Mail.DB().gold[me.key]) or nil
+end
+
+-- True when the Send click would also send spare gold: an alt is picked and a number is set.
+function Panel.SendsGold()
+	return Panel.Gold() ~= nil and state.to ~= nil and Panel.ToAlt()
+		and ns.Mail.Complete(state.to, ns.MailBox.Me())
+end
+
+-- The gold that would go now: what the character has over the kept amount (before postage).
+function Panel.SpareGold()
+	local keep, money = Panel.Gold(), ns.MailBox.Money()
+	if not keep or not money then
+		return 0
+	end
+	return math.max(math.floor(money / 10000) - keep, 0)
+end
+
+-- Sets the gold to keep (nothing typed: no gold is sent; 0: all of it goes).
+function Panel.SetGold(n)
+	local me = ns.MailBox.Me()
+	n = tonumber(n)
+	if me.key then
+		ns.Mail.DB().gold[me.key] = (n and n >= 0) and math.floor(n) or nil
 	end
 	state.keeping, state.armed = nil, nil
 	Panel.Refresh()
@@ -318,6 +377,9 @@ function Panel.ButtonState(plan)
 		return L["Stop"], true
 	end
 	local runs = plan.jobs or {}
+	if #runs == 0 and Panel.SendsGold() and Panel.SpareGold() > 0 then
+		runs = { { to = state.to } } -- gold alone
+	end
 	if not ns.MailBox.open then
 		return L["Open a mailbox first."], false
 	elseif not state.to and #runs == 0 then
@@ -381,8 +443,21 @@ function Panel.SendClick()
 	if not enabled then
 		return
 	end
+	local runs = {}
+	for i, one in ipairs(plan.jobs) do
+		runs[i] = { to = one.to, slots = one.slots, picked = one.picked }
+	end
+	if Panel.SendsGold() then
+		-- Spare gold goes with the picked alt's letters, or in a letter of its own.
+		local last = runs[#runs]
+		if not (last and last.picked) then
+			last = { to = state.to, slots = {}, picked = true }
+			runs[#runs + 1] = last
+		end
+		last.keepGold = Panel.Gold() * 10000
+	end
 	local strangers = false -- anyone who is not your own alt wants the second click
-	for _, one in ipairs(plan.jobs) do
+	for _, one in ipairs(runs) do
 		strangers = strangers or not Panel.ToAlt(one.to)
 	end
 	if not state.armed and strangers then
@@ -399,10 +474,7 @@ function Panel.SendClick()
 	end
 	state.armed = nil
 	-- The picked recipient first, then every routed character in turn (Panel.RunNext).
-	state.queue = {}
-	for i, one in ipairs(plan.jobs) do
-		state.queue[i] = one
-	end
+	state.queue = runs
 	Panel.RunNext(true)
 	Panel.Refresh()
 end
@@ -426,7 +498,7 @@ function Panel.RunNext(first)
 	if #state.queue == 0 then
 		state.queue = nil
 	end
-	local started, why = Box.Start(one.to, one.slots)
+	local started, why = Box.Start(one.to, one.slots, one.keepGold)
 	if not started then
 		Box.last = { text = why, stopped = true }
 		state.queue = nil
@@ -480,7 +552,7 @@ local function PersonRow(i)
 	row.star.icon:SetSize(12, 12)
 	row.star.icon:SetPoint("CENTER")
 	row.star:SetScript("OnClick", function()
-		if state.tab == "alts" then
+		if row.who and row.who.tab == "alts" then
 			Panel.StarClick(row.person)
 		else
 			Panel.FavClick(row.who)
@@ -488,7 +560,7 @@ local function PersonRow(i)
 	end)
 	row.star:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText(state.tab == "alts" and L["Bank alt: picked for you at every mailbox."]
+		GameTooltip:SetText(row.who and row.who.tab == "alts" and L["Bank alt: picked for you at every mailbox."]
 			or L["Favorite: kept on the Favorites tab for all your characters."], 1, 1, 1, 1, true)
 		GameTooltip:Show()
 	end)
@@ -496,7 +568,7 @@ local function PersonRow(i)
 		GameTooltip:Hide()
 	end)
 	row:SetScript("OnClick", function()
-		Panel.PickRecipient(row.person, state.tab)
+		Panel.PickRecipient(row.person, row.who and row.who.tab or state.tab)
 	end)
 	frame.people.rows[i] = row
 	return row
@@ -510,13 +582,13 @@ local function RenderPeople()
 		local row = PersonRow(i)
 		row.person, row.who = person.name, person
 		local starred = person.bank
-		if state.tab ~= "alts" then
+		if person.tab ~= "alts" then
 			starred = person.fav or ns.Mail.IsFavorite(ns.MailBox.Me(), person.name)
 		end
 		row:SetWidth(width)
 		row:ClearAllPoints()
 		row:SetPoint("TOPLEFT", 0, -(i - 1) * ROW)
-		local dim = (state.tab == "friends" or state.tab == "guild") and not person.online
+		local dim = (person.tab == "friends" or person.tab == "guild") and not person.online
 		row.name:SetText(ClassCode(person.classFile) .. ns.EscapeText(Shown(person.name)) .. "|r")
 		row.name:SetAlpha(dim and 0.55 or 1)
 		row.level:SetText(person.level and tostring(person.level) or "")
@@ -615,7 +687,9 @@ local function ItemRow(i)
 		if ns.MailBox.Job() then
 			return
 		end
-		if button == "RightButton" then
+		if self.gold then
+			Panel.EditKeep("gold")
+		elseif button == "RightButton" then
 			if self.groupKey and IsShiftKeyDown() then
 				Panel.Route(nil, self.itemID)
 			elseif self.groupKey then
@@ -648,9 +722,34 @@ local function RenderItems(plan)
 		return row
 	end
 	local keepRow -- the row whose "keep on hand" number is being typed
+	if state.to and Panel.ToAlt() then
+		-- Gold, for your own alts only: keep a number, the rest goes with the Send click.
+		local row = Next()
+		local keep = Panel.Gold()
+		row.kind, row.groupKey, row.itemID, row.gold = nil, nil, nil, true
+		row.check:Hide()
+		row.fold:Hide()
+		row.icon:SetTexture("Interface\\MoneyFrame\\UI-GoldIcon")
+		row.icon:SetDesaturated(keep == nil)
+		row.icon:Show()
+		row.text:ClearAllPoints()
+		row.text:SetPoint("LEFT", INDENT + 20 + ROW, 0)
+		row.text:SetPoint("RIGHT", row.aside, "LEFT", -6, 0)
+		row.text:SetText(keep and (L["Gold: %dg goes"]):format(Panel.SpareGold()) or L["Gold"])
+		row.text:SetAlpha(keep and 1 or 0.6)
+		row.aside:ClearAllPoints()
+		row.aside:SetPoint("RIGHT", -6, 0)
+		row.aside:SetText(keep and (L["keep %dg"]):format(keep) or L["click to send spare gold"])
+		if state.keeping == "gold" then
+			keepRow = row
+			row.aside:SetText(L["keep"])
+			row.aside:ClearAllPoints()
+			row.aside:SetPoint("RIGHT", -52, 0)
+		end
+	end
 	for _, cat in ipairs(plan.categories) do
 		local head = Next()
-		head.kind, head.groupKey, head.itemID, head.kindState = cat.key, nil, nil, cat.state
+		head.kind, head.groupKey, head.itemID, head.kindState, head.gold = cat.key, nil, nil, cat.state, nil
 		head.check:Show()
 		head.check.Paint()
 		head.check.some:SetShown(cat.state == "some")
@@ -672,7 +771,7 @@ local function RenderItems(plan)
 				local out = item.stacks == 0
 					or (not item.route and not item.mine and (item.skipped or cat.state == "none"))
 				local row = Next()
-				row.kind, row.groupKey, row.itemID = nil, item.key, item.itemID
+				row.kind, row.groupKey, row.itemID, row.gold = nil, item.key, item.itemID, nil
 				row.check:Hide()
 				row.fold:Hide()
 				row.aside:ClearAllPoints()
@@ -720,6 +819,9 @@ local function RenderItems(plan)
 		box:SetPoint("RIGHT", keepRow, "RIGHT", -4, 0)
 		if not box:IsShown() then
 			local now = Panel.Keep()[state.keeping]
+			if state.keeping == "gold" then
+				now = Panel.Gold()
+			end
 			box:SetText(now and tostring(now) or "")
 			box:Show()
 			box:SetFocus()
@@ -804,7 +906,11 @@ local function BuildFrame()
 	Kit.Tex(keep, C.box):SetAllPoints()
 	Kit.Outline(keep, C.accent)
 	keep:SetScript("OnEnterPressed", function(self)
-		Panel.SetKeep(state.keeping, tonumber(self:GetText() or ""))
+		if state.keeping == "gold" then
+			Panel.SetGold(tonumber(self:GetText() or ""))
+		else
+			Panel.SetKeep(state.keeping, tonumber(self:GetText() or ""))
+		end
 	end)
 	local function Leave()
 		if state.keeping then
@@ -833,6 +939,9 @@ local function BuildFrame()
 	search.hint:SetText(L["Search"])
 	search:SetScript("OnTextChanged", function(self)
 		local text = self:GetText() or ""
+		if text ~= "" and (state.search or "") == "" then
+			ns.MailBox.RequestGuild() -- a search looks through the guild too
+		end
 		state.search = text
 		self.hint:SetShown(text == "")
 		if frame.people then
@@ -844,6 +953,9 @@ local function BuildFrame()
 		self:ClearFocus()
 	end)
 	search:SetScript("OnEnterPressed", function(self)
+		if (self:GetText() or "") ~= "" then
+			Panel.PickFirst()
+		end
 		self:ClearFocus()
 	end)
 	frame.search = search
@@ -974,7 +1086,7 @@ end
 -- to mail. Closes again with the tab, unless the player opened it.
 function Panel.OnSendTab(shown)
 	if shown then
-		if not ns.db or ns.db.mailOpen == false or Panel.IsShown() or ns.InCombat() then
+		if not Panel.Enabled() or ns.db.mailOpen == false or Panel.IsShown() or ns.InCombat() then
 			return
 		end
 		local snap = ns.ScanNow("mailbox") or ns.snapshot
@@ -1008,10 +1120,22 @@ local function HookSendTab()
 	end
 end
 
+-- False when Mail was turned off with the power button in the settings menu.
+function Panel.Enabled()
+	return ns.db ~= nil and ns.db.mailEnabled ~= false
+end
+
 -- At login: follow the Send Mail tab and the mailbox, and keep an open window current.
 function Panel.Setup()
 	HookSendTab()
 	ns.Listen("MAIL_OPEN", HookSendTab) -- for a client that builds its mail window late
+	-- A mailbox addon that replaces the game's mail window (Postbox) never shows the game's Send
+	-- Mail tab: beside it, the list opens with the mailbox and closes with it.
+	ns.Listen("MAIL_OPEN", function()
+		if ns.MailBox.Replaced() then
+			Panel.OnSendTab(true)
+		end
+	end)
 	ns.Listen("MAIL_SHUT", function()
 		if frame and state.openedByMail then
 			frame:Hide()
