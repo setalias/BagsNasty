@@ -6,7 +6,7 @@
 -- right-click on an item) routes it: it then always goes to the picked character, and one Send
 -- mails every routed character their share.
 -- Each kind of thing has a checkbox (ticked, half ticked or empty) and lists its items, unless
--- its + / - at the right folded it shut (remembered); a click
+-- the arrow at its left folded it shut (remembered); a click
 -- on an item marks it "don't send" or picks it alone out of an unticked kind, and that is
 -- remembered for the recipient. A right-click on an item asks how many of it this character
 -- keeps on hand: only what is over that number goes. The footer's button sends,
@@ -28,6 +28,7 @@ local NAME = "BagsNastyMail"
 local WIDTH, HEIGHT = 340, 500
 local MIN_W, MIN_H, MAX_W, MAX_H = 320, 380, 600, 1000 -- drag-resize limits
 local ROW = 20
+local INDENT = 16 -- the fold arrow's column at the left of the items list
 local PEOPLE_ROWS = 5 -- names in view before the list scrolls
 local TAB_H, SEARCH_H, TO_H, NOTE_H, GAP = 22, 22, 20, 30, 6
 local CONFIRM_FOR = 4 -- seconds the Send button waits for its second click (not your own alt)
@@ -236,7 +237,7 @@ function Panel.ToggleCategory(key)
 	Panel.Refresh()
 end
 
--- A click on a kind's + / -: folds its items away or shows them again. Remembered. A folded
+-- A click on a kind's arrow: folds its items away or shows them again. Remembered. A folded
 -- kind still goes when it is ticked.
 function Panel.ToggleFold(key)
 	ns.Mail.SetFolded(key, not ns.Mail.Folded(key))
@@ -547,7 +548,7 @@ local function ItemRow(i)
 		return state.to ~= nil and not ns.MailBox.Job()
 	end)
 	row.check:SetSize(14, 14)
-	row.check:SetPoint("LEFT", 4, 0)
+	row.check:SetPoint("LEFT", INDENT, 0)
 	-- Half ticked (some items of the kind go, some don't): a green bar in the box.
 	row.check.some = Kit.Tex(row.check, C.accent, "OVERLAY")
 	row.check.some:SetPoint("TOPLEFT", 3, -5)
@@ -555,18 +556,22 @@ local function ItemRow(i)
 	row.check.some:Hide()
 	row.icon = row:CreateTexture(nil, "ARTWORK")
 	row.icon:SetSize(ROW - 4, ROW - 4)
-	row.icon:SetPoint("LEFT", 24, 0)
+	row.icon:SetPoint("LEFT", INDENT + 20, 0)
 	row.text = Kit.Text(row, 11, C.text)
 	row.text:SetWordWrap(false)
 	row.aside = Kit.Text(row, 10, C.dim)
 	row.aside:SetPoint("RIGHT", -6, 0)
 	row.aside:SetJustifyH("RIGHT")
-	-- A kind's fold button, at the far right of its heading.
+	-- A kind's fold arrow, at the far left of its heading like a folder tree: down when its
+	-- items show, to the right when they are folded away.
 	row.fold = CreateFrame("Button", nil, row)
-	row.fold:SetSize(ROW, ROW)
-	row.fold:SetPoint("RIGHT", 0, 0)
-	row.fold.text = Kit.Text(row.fold, 13, C.dim)
-	row.fold.text:SetPoint("CENTER", 0, 0)
+	row.fold:SetSize(INDENT, ROW)
+	row.fold:SetPoint("LEFT", 0, 0)
+	row.fold.arrow = row.fold:CreateTexture(nil, "ARTWORK")
+	row.fold.arrow:SetTexture(Kit.MEDIA .. "chevron")
+	row.fold.arrow:SetSize(12, 12)
+	row.fold.arrow:SetPoint("CENTER", 1, 0)
+	row.fold.arrow:SetVertexColor(C.dim[1], C.dim[2], C.dim[3])
 	row.fold:SetScript("OnClick", function()
 		if row.kind then
 			Panel.ToggleFold(row.kind)
@@ -631,16 +636,16 @@ local function RenderItems(plan)
 		head.check.some:SetShown(cat.state == "some")
 		head.icon:Hide()
 		head.text:ClearAllPoints()
-		head.text:SetPoint("LEFT", 24, 0)
+		head.text:SetPoint("LEFT", INDENT + 20, 0)
 		head.text:SetPoint("RIGHT", head.aside, "LEFT", -6, 0)
 		head.text:SetText(cat.route and (L["%s |cff999999to %s|r"]):format(cat.label, ns.EscapeText(Shown(cat.route)))
 			or cat.label)
 		head.text:SetAlpha(cat.state ~= "none" and 1 or 0.6)
 		local folded = ns.Mail.Folded(cat.key)
 		head.aside:ClearAllPoints()
-		head.aside:SetPoint("RIGHT", -ROW - 2, 0)
+		head.aside:SetPoint("RIGHT", -6, 0)
 		head.aside:SetText(tostring(cat.stacks))
-		head.fold.text:SetText(folded and "+" or "-")
+		head.fold.arrow:SetRotation(folded and math.pi / 2 or 0)
 		head.fold:Show()
 		if not folded then
 			for _, item in ipairs(cat.rows) do
@@ -656,7 +661,7 @@ local function RenderItems(plan)
 				row.icon:Show()
 				row.icon:SetDesaturated(out)
 				row.text:ClearAllPoints()
-				row.text:SetPoint("LEFT", 24 + ROW, 0)
+				row.text:SetPoint("LEFT", INDENT + 20 + ROW, 0)
 				row.text:SetPoint("RIGHT", row.aside, "LEFT", -6, 0)
 				local name = ns.Compat.QualityCode(item.quality) .. ns.EscapeText(item.name) .. "|r"
 				if item.stacks == 0 then
