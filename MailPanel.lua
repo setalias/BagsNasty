@@ -1,8 +1,9 @@
 -- MailPanel: the mail tool's window, a kit panel that opens beside the mailbox's Send Mail tab
 -- (or with /bn mail). Top: who gets it. The Alts, Friends and Guild tabs list names, a search box
 -- narrows them, the star marks your bank alt (picked for you next time). Under that: what goes.
--- Each kind of thing has a checkbox and lists its items; a click on an item leaves it out this
--- time. The footer's button sends, one letter of twelve after another.
+-- Each kind of thing has a checkbox and lists its items; a click on an item leaves it out, and
+-- that is remembered for the recipient until the item is clicked again. The footer's button sends,
+-- one letter of twelve after another.
 --
 -- What is listed and what is held back is Mail.lua's call; reading people and sending is
 -- MailBox.lua's.
@@ -32,9 +33,8 @@ local TABS = {
 
 local panel, frame
 -- What the window shows now. tab: the people list in view; to: the picked name; toTab: the list
--- it was picked from; search: the typed filter; skip: rows left out this time ([group key] =
--- true); folded: kinds whose items are folded away; armed: waiting for the second click.
-local state = { tab = "alts", skip = {}, folded = {} }
+-- it was picked from; search: the typed filter; armed: waiting for the second click.
+local state = { tab = "alts" }
 Panel.state = state
 
 -- ----------------------------------------------------------------- what to show
@@ -63,18 +63,36 @@ function Panel.ToAlt()
 	return false
 end
 
+-- The key the picked recipient's choices are saved under ("Name-Realm"; on Forever the full
+-- name, "First-Surname").
+local function RecipientKey()
+	return state.to:find("-", 1, true) and state.to or (state.to .. "-" .. (ns.MailBox.Me().realm or "?"))
+end
+
 -- The ticked kinds for the picked recipient (saved per recipient), or none before a pick.
 function Panel.Picks()
 	if not state.to then
 		return {}
 	end
-	local to = state.to:find("-", 1, true) and state.to or (state.to .. "-" .. (ns.MailBox.Me().realm or "?"))
-	return ns.Mail.PicksFor(to)
+	return ns.Mail.PicksFor(RecipientKey())
+end
+
+-- The items left out for the picked recipient (saved per recipient).
+function Panel.Skips()
+	if not state.to then
+		return {}
+	end
+	return ns.Mail.SkipsFor(RecipientKey())
 end
 
 -- What would go now (Mail.Plan), from the last scan.
 function Panel.Plan()
-	return ns.Mail.Plan(ns.snapshot, Panel.Picks(), state.skip)
+	return ns.Mail.Plan(ns.snapshot, Panel.Picks(), Panel.Skips())
+end
+
+-- A name as the window shows it ("First Surname" on Forever).
+local function Shown(name)
+	return ns.Mail.Display(name, ns.MailBox.Me())
 end
 
 -- Picks who gets the mail, and remembers it for this character.
@@ -90,10 +108,11 @@ end
 -- Who is picked when the window opens: the bank alt, else whoever this character mailed last.
 local function DefaultRecipient()
 	local me = ns.MailBox.Me()
-	local bank = ns.Mail.BankAlt(me)
-	if bank then
-		state.to, state.toTab = bank, "alts"
-		return
+	for _, alt in ipairs(ns.MailBox.Alts()) do
+		if alt.bank then
+			state.to, state.toTab = alt.name, "alts"
+			return
+		end
 	end
 	local last = me.key and ns.Mail.DB().last[me.key]
 	if type(last) == "table" and type(last.name) == "string" then
@@ -103,7 +122,8 @@ end
 
 -- Stars an alt as the bank alt (or takes the star off) and picks it.
 function Panel.StarClick(name)
-	local now = ns.Mail.SetBankAlt(ns.MailBox.Me(), name)
+	local first = name and ns.Mail.SplitKey(name) or name
+	local now = ns.Mail.SetBankAlt(ns.MailBox.Me(), name, first)
 	if now then
 		Panel.PickRecipient(now, "alts")
 	else
@@ -122,9 +142,13 @@ function Panel.ToggleCategory(key)
 	Panel.Refresh()
 end
 
--- Leaves one item out this time, or puts it back.
-function Panel.ToggleRow(groupKey)
-	state.skip[groupKey] = not state.skip[groupKey] or nil
+-- Leaves an item out for the picked recipient, or puts it back. Remembered until clicked again.
+function Panel.ToggleRow(itemID)
+	if not state.to or not itemID then
+		return
+	end
+	local skips = Panel.Skips()
+	skips[itemID] = not skips[itemID] or nil
 	state.armed = nil
 	Panel.Refresh()
 end
@@ -147,16 +171,16 @@ function Panel.ButtonState(plan)
 	elseif plan.stacks == 0 then
 		return L["Nothing to send."], false
 	elseif state.armed then
-		return (L["Click again: send to %s"]):format(state.to), true
+		return (L["Click again: send to %s"]):format(Shown(state.to)), true
 	end
-	return (L["Send to %s"]):format(state.to), true
+	return (L["Send to %s"]):format(Shown(state.to)), true
 end
 
 -- The line above the footer: the run's progress, how the last run ended, or what would go.
 function Panel.NoteText(plan)
 	local run = ns.MailBox.Job()
 	if run then
-		return (L["Letter %d of %d to %s..."]):format(math.min(run.at + 1, run.letters), run.letters, run.to)
+		return (L["Letter %d of %d to %s..."]):format(math.min(run.at + 1, run.letters), run.letters, Shown(run.to))
 	end
 	local last = ns.MailBox.last
 	if last and plan.stacks == 0 then
@@ -291,7 +315,7 @@ local function RenderPeople()
 		row:ClearAllPoints()
 		row:SetPoint("TOPLEFT", 0, -(i - 1) * ROW)
 		local dim = state.tab ~= "alts" and not person.online
-		row.name:SetText(ClassCode(person.classFile) .. ns.EscapeText(person.name) .. "|r")
+		row.name:SetText(ClassCode(person.classFile) .. ns.EscapeText(Shown(person.name)) .. "|r")
 		row.name:SetAlpha(dim and 0.55 or 1)
 		row.level:SetText(person.level and tostring(person.level) or "")
 		row.pick:SetShown(person.name == state.to)
@@ -359,21 +383,24 @@ local function ItemRow(i)
 	row:SetScript("OnLeave", function()
 		GameTooltip:Hide()
 	end)
+	-- A click anywhere on a kind's line ticks it, like its checkbox; on an item it leaves the
+	-- item out or puts it back.
 	row:SetScript("OnClick", function(self)
+		if ns.MailBox.Job() then
+			return
+		end
 		if self.groupKey then
-			if not ns.MailBox.Job() then
-				Panel.ToggleRow(self.groupKey)
-			end
+			Panel.ToggleRow(self.itemID)
 		elseif self.kind then
-			state.folded[self.kind] = not state.folded[self.kind] or nil
-			Panel.Refresh()
+			Panel.ToggleCategory(self.kind)
 		end
 	end)
 	frame.items.rows[i] = row
 	return row
 end
 
--- Fills the items list: each kind with its checkbox and count, its items under it while ticked.
+-- Fills the items list: each kind with its checkbox and count and its items under it, always
+-- open. The items of an unticked kind are dimmed; so is an item left out.
 local function RenderItems(plan)
 	local width = math.max((frame.items:GetWidth() or WIDTH) - 6, 100)
 	local i = 0
@@ -398,14 +425,15 @@ local function RenderItems(plan)
 		head.text:SetText(cat.label)
 		head.text:SetAlpha(cat.picked and 1 or 0.6)
 		head.aside:SetText(tostring(cat.stacks))
-		if cat.picked and not state.folded[cat.key] then
+		do
 			for _, item in ipairs(cat.rows) do
+				local out = item.skipped or not cat.picked
 				local row = Next()
 				row.kind, row.groupKey, row.itemID = nil, item.key, item.itemID
 				row.check:Hide()
 				row.icon:SetTexture(item.icon or ns.Compat.ItemIcon(item.itemID))
 				row.icon:Show()
-				row.icon:SetDesaturated(item.skipped)
+				row.icon:SetDesaturated(out)
 				row.text:ClearAllPoints()
 				row.text:SetPoint("LEFT", 24 + ROW, 0)
 				row.text:SetPoint("RIGHT", row.aside, "LEFT", -6, 0)
@@ -414,7 +442,7 @@ local function RenderItems(plan)
 					name = name .. " |cffaaaaaax" .. item.count .. "|r"
 				end
 				row.text:SetText(name)
-				row.text:SetAlpha(item.skipped and 0.35 or 1)
+				row.text:SetAlpha(out and 0.35 or 1)
 				row.aside:SetText(item.skipped and L["left out"] or (item.held and (L["quest keeps %d"]):format(item.held)) or "")
 			end
 		end
@@ -546,8 +574,7 @@ local function BuildFrame()
 	frame.items = items
 
 	frame:SetScript("OnHide", function()
-		-- Rows left out count for one visit only.
-		state.skip, state.armed, state.openedByMail = {}, nil, nil
+		state.armed, state.openedByMail = nil, nil
 	end)
 	frame:SetScript("OnSizeChanged", function()
 		Panel.Refresh()
@@ -563,7 +590,7 @@ function Panel.Refresh()
 	frame.plan = plan
 	PaintTabs()
 	RenderPeople()
-	frame.to:SetText(state.to and (L["To: %s"]):format(state.to) or L["Pick who gets it"])
+	frame.to:SetText(state.to and (L["To: %s"]):format(Shown(state.to)) or L["Pick who gets it"])
 	RenderItems(plan)
 	frame.note:SetText(Panel.NoteText(plan))
 	local text, enabled = Panel.ButtonState(plan)

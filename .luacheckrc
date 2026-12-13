@@ -47,6 +47,7 @@ read_globals = {
 	"UnitRace",
 	"UnitFactionGroup",
 	"UnitName",
+	"UnitFullName",
 	"GetRealmName",
 	"Enum",
 	"BANK_CONTAINER",

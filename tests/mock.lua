@@ -272,6 +272,10 @@ local function Install(state)
 	_G.UnitName = function()
 		return state.name or "Thrallson"
 	end
+	_G.UnitFullName = function()
+		-- Forever: the surname comes where other clients give the realm.
+		return state.name or "Thrallson", state.noRealm and state.surname or "Testrealm"
+	end
 	_G.GetRealmName = function()
 		if state.noRealm then -- Forever: the client does not name the realm
 			return nil

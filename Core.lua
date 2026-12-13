@@ -177,8 +177,16 @@ function ns.CharRecord(key)
 		return nil
 	end
 	ns.db.chars = ns.db.chars or {}
-	ns.db.chars[key] = ns.db.chars[key] or {}
-	return ns.db.chars[key]
+	local chars = ns.db.chars
+	if not chars[key] then
+		-- Saved before the key carried the surname ("Name-?"): the record moves to the full key.
+		local old = (key:match("^([^%-]+)%-") or "") .. "-?"
+		if old ~= key and chars[old] then
+			chars[key], chars[old] = chars[old], nil
+		end
+	end
+	chars[key] = chars[key] or {}
+	return chars[key]
 end
 
 -- What a spec slot (1 or 2) is: the name the player gave it with /bn spec, else the talent

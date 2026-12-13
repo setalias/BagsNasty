@@ -11,6 +11,7 @@
 -- Saved, account-wide (db.mail):
 --   bank[realm .. "-" .. faction] = "Name"   the starred bank alt
 --   sets["Name-Realm"] = { HERB = true, ... } the kinds ticked for that recipient
+--   skips["Name-Realm"] = { [itemID] = true }  items left out for that recipient, until put back
 --   last["Name-Realm" of the sender] = { name, tab } who that character mailed last
 --   manual = true                             this client wants a click for every letter
 
@@ -132,7 +133,7 @@ local function FreeStacks(group)
 end
 
 -- Everything the bags hold that could be mailed, kind by kind, and what would go with these
--- picks. picks: { HERB = true, ... }. skip: { [group key] = true } for rows the player unticked.
+-- picks. picks: { HERB = true, ... }. skip: { [itemID] = true } for items the player left out.
 -- {
 --   categories = { { key, label, picked, stacks, rows = { row } } },   only kinds with something
 --   slots = { { bag, slot, count, itemID, name, split } },             what goes, in order
@@ -164,7 +165,7 @@ function Mail.Plan(snapshot, picks, skip)
 					key = group.key, itemID = group.itemID, name = facts.name, quality = facts.quality,
 					icon = free[1].icon, count = going, stacks = 0, slots = {},
 					held = held > 0 and held < math.huge and held or nil,
-					skipped = skip[group.key] == true,
+					skipped = skip[group.itemID] == true,
 				}
 				local left = going
 				for _, s in ipairs(free) do
@@ -235,12 +236,12 @@ end
 function Mail.DB()
 	local db = ns.db
 	if not db then
-		return { bank = {}, sets = {}, last = {} }
+		return { bank = {}, sets = {}, skips = {}, last = {} }
 	end
 	if type(db.mail) ~= "table" then
 		db.mail = {}
 	end
-	for _, key in ipairs({ "bank", "sets", "last" }) do
+	for _, key in ipairs({ "bank", "sets", "skips", "last" }) do
 		if type(db.mail[key]) ~= "table" then
 			db.mail[key] = {}
 		end
@@ -248,10 +249,31 @@ function Mail.DB()
 	return db.mail
 end
 
+-- What was saved for "Name-?" (before the surname was known) moves to the full "Name-Surname".
+function Mail.Adopt(saved, recipientKey)
+	local first = Mail.SplitKey(recipientKey)
+	local old = first and (first .. "-?")
+	if old and old ~= recipientKey and saved[recipientKey] == nil and saved[old] ~= nil then
+		saved[recipientKey], saved[old] = saved[old], nil
+	end
+end
+
+-- The items left out for a recipient ("Name-Realm"): { [itemID] = true }, saved, so an item
+-- unticked once stays home on every later visit until it is ticked again.
+function Mail.SkipsFor(recipientKey)
+	local skips = Mail.DB().skips
+	Mail.Adopt(skips, recipientKey)
+	if type(skips[recipientKey]) ~= "table" then
+		skips[recipientKey] = {}
+	end
+	return skips[recipientKey]
+end
+
 -- The kinds ticked for a recipient ("Name-Realm"): what was ticked last time, else the
 -- materials. The table is saved, so ticking writes straight into it.
 function Mail.PicksFor(recipientKey)
 	local sets = Mail.DB().sets
+	Mail.Adopt(sets, recipientKey)
 	if type(sets[recipientKey]) ~= "table" then
 		local picks = {}
 		for _, def in ipairs(Mail.CATEGORIES) do
@@ -271,12 +293,23 @@ function Mail.BankAlt(me)
 	return type(name) == "string" and name or nil
 end
 
--- Stars an alt as the bank alt (again on the same name to take the star off).
-function Mail.SetBankAlt(me, name)
+-- Stars an alt as the bank alt (again on the same alt to take the star off). name: the alt's
+-- mail name; first: its first name, which an older star may have saved instead.
+function Mail.SetBankAlt(me, name, first)
 	local bank = Mail.DB().bank
 	local key = (me.realm or "?") .. "-" .. (me.faction or "?")
-	bank[key] = bank[key] ~= name and name or nil
+	local starred = bank[key] == name or (first ~= nil and bank[key] == first)
+	bank[key] = not starred and name or nil
 	return bank[key]
+end
+
+-- A name as shown. Forever has no realms: a character is "First Surname", which the game's
+-- lists and mail write "First-Surname". With real realms a name is shown as it is.
+function Mail.Display(name, me)
+	if type(name) == "string" and me and me.realm == nil then
+		return (name:gsub("%-", " ", 1))
+	end
+	return name
 end
 
 -- ----------------------------------------------------------------- recipients
@@ -291,7 +324,7 @@ function Mail.SplitKey(key)
 end
 
 -- Your other characters on this realm who ran BagsNasty, the bank alt first, then A to Z.
--- chars: db.chars; me: { name, realm, faction }. Where the client does not name the realm (keys
+-- chars: db.chars; me: { name, realm, faction, key }. Where the client does not name the realm (keys
 -- read "Name-?", me.realm is nil), every saved character counts as being on it. A character of the other
 -- faction is left out;
 -- one whose faction was never saved (not logged in since this tool arrived) is listed.
@@ -300,12 +333,16 @@ function Mail.Alts(chars, me)
 	local out = {}
 	local bank = Mail.BankAlt(me)
 	for key, record in pairs(chars or {}) do
-		local name, realm = Mail.SplitKey(key)
+		local first, realm = Mail.SplitKey(key)
 		local who = type(record) == "table" and type(record.who) == "table" and record.who or {}
 		local here = realm == me.realm or realm == "?" or me.realm == nil
-		if name and here and name ~= me.name
+		if first and here and key ~= me.key and not (realm == "?" and first == me.name)
 			and (who.faction == nil or me.faction == nil or who.faction == me.faction) then
-			out[#out + 1] = { name = name, classFile = who.classFile, level = who.level, bank = name == bank }
+			-- No realms (Forever): the key is the mail name, "First-Surname", once the character
+			-- logged in with this version; before that only the first name is known.
+			local name = (me.realm == nil and realm ~= "?") and key or first
+			out[#out + 1] = { name = name, first = first, classFile = who.classFile, level = who.level,
+				bank = bank ~= nil and (name == bank or first == bank) }
 		end
 	end
 	table.sort(out, function(a, b)
@@ -350,12 +387,16 @@ function Mail.Tidy(list, me)
 		if type(name) == "string" and name:find("-", 1, true) then
 			name, realm = Mail.SplitKey(name)
 		end
-		realm = type(realm) == "string" and realm ~= "" and RealmWord(realm) or nil
-		local here = realm == nil or home == nil or realm == home
-		if type(name) == "string" and name ~= "" and home == nil and realm then
-			name = name .. "-" .. realm
+		realm = type(realm) == "string" and realm ~= "" and realm or nil
+		local here = realm == nil or home == nil or RealmWord(realm) == home
+		if type(name) == "string" and home == nil then
+			name = name:gsub(" ", "-") -- "First Surname" as mail writes it
 		end
-		if type(name) == "string" and name ~= "" and here and name ~= me.name and not seen[name] then
+		if type(name) == "string" and name ~= "" and home == nil and realm then
+			name = name .. "-" .. realm -- no realms here: this is the surname, and part of the name
+		end
+		local mine = name == me.name or name == me.full
+		if type(name) == "string" and name ~= "" and here and not mine and not seen[name] then
 			seen[name] = true
 			out[#out + 1] = { name = name, classFile = row.classFile, level = row.level, online = row.online == true }
 		end
