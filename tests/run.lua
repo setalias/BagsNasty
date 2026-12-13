@@ -2131,6 +2131,18 @@ test("a quest tool whose use only has a cooldown is Trash once its quest is done
 	eq(Verdict(ns, 12815).action ~= "DISCARD", true, "kept while the quest is ahead")
 end)
 
+test("a quest item with something inside is never Trash after its quest", function()
+	local state = QuestWorld()
+	state.questieData.quests[1520] = { name = "Lockbox Run", questLevel = 30, sourceItemId = 7870 }
+	state.completed = { [1520] = true }
+	Mock.Put(state, 0, 1, 7870, 1, { name = "Thaumaturgy Vessel Lockbox", quality = 1, sellPrice = 0, classID = 12,
+		maxStack = 1, tip = { "Quest Item", "<Right Click to Open>" } }, { loot = true })
+	local ns = Mock.Login(state)
+	local v = Verdict(ns, 7870)
+	eq(v.action, "USE")
+	eq(v.decidedBy, "OPEN_IT")
+end)
+
 test("a quest key the game files as a quest item reads Maybe after its quest, never Trash", function()
 	local state = QuestWorld()
 	state.questieData.quests[3845] = { name = "It's a Secret to Everybody", questLevel = 52,

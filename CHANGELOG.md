@@ -8,6 +8,7 @@
 - Always sell: a list like Always keep, for items you always want gone. Those items read Sell, get the coin on their bag slot and are sold with the rest at vendors. Shift + right-click a row in the verdict list, or hover an item and type `/bn sell`. Manage the list on its own settings page. PackYerBags offers these items first when your bags are full.
 - PackYerBags no longer has to wait on BagsNasty after every bag change. Items BagsNasty already judged stay judged while you loot; only a quest taken or dropped, a level or a settings change makes it look again first.
 - Quest items read Trash once every quest that uses them is done, even when they have a Use: line or a cooldown. Beacon Torch used to say "It has a use. Keep it if you want that." long after All Along the Watchtowers. Summoning items and keys still read Maybe, and items on the Always keep list or kept for a reason stay.
+- A quest item with something inside (a lockbox, a pack of supplies) now reads "Open it." after its quest, never Trash.
 - New icon: painted art (an open backpack and a coin) replaces the lettered badge on the minimap button, in the AddOns list and in the settings menu.
 
 ## 2.7.0
