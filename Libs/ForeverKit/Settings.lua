@@ -2085,7 +2085,7 @@ function Kit.RegisterSuite(entry)
 end
 
 -- The short name on an addon's switcher button: entry.badge, else the capitals of its key
--- (BagsNasty -> BN, PackYerBags -> PYB, GetSent -> GS), at most four letters.
+-- (BagsNasty -> BN, PackYerBags -> PYB, FullSend -> FS), at most four letters.
 function Kit.SuiteBadge(entry)
 	if type(entry.badge) == "string" and entry.badge ~= "" then
 		return entry.badge
@@ -2100,7 +2100,8 @@ end
 -- The family's icon for an addon key: its own painted art (media/badge_<initials>.tga, made from
 -- art/<initials>.png by tools/make-icons.py), or nil when the kit has none. Addons use it for
 -- their minimap button, and their TOC IconTexture points at the same file.
-local BADGES = { BN = true, PYB = true, PP = true, TR = true, GS = true, GF = true }
+-- GS is FullSend's art under its first name, GetSent, for copies of that version still installed.
+local BADGES = { BN = true, PYB = true, PP = true, TR = true, FS = true, GS = true, GF = true }
 function Kit.BadgeIcon(key)
 	local initials = Kit.SuiteBadge({ key = key })
 	return BADGES[initials] and (Kit.MEDIA .. "badge_" .. initials) or nil

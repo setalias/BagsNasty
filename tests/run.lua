@@ -3101,7 +3101,7 @@ test("a new player gets the tour, not the patch notes", function()
 	eq(ns.db.notesSeen, ns.Welcome.NOTES.version)
 end)
 
-test("the 2.8.0 card names PackYerBags and GetSent with a box to copy each page from", function()
+test("the 2.8.0 card names PackYerBags and FullSend with a box to copy each page from", function()
 	local state = Mock.DefaultState()
 	state.savedDB = { version = 1, welcomed = true, notesSeen = 2 }
 	_G.BagsNastyWelcome, _G.BagsNastyNotes = nil, nil
@@ -3127,10 +3127,10 @@ test("the 2.8.0 card leaves off addons the player has, and with both, never show
 	_G.BagsNastyWelcome, _G.BagsNastyNotes = nil, nil
 	local first = Mock.Login(state)
 	Mock.RunTimers()
-	eq(#first.Welcome.copyBoxes, 1, "PackYerBags is running: only GetSent")
+	eq(#first.Welcome.copyBoxes, 1, "PackYerBags is running: only FullSend")
 	has(first.Welcome.copyBoxes[1].text, "getsent")
 	state.savedDB = { version = 1, welcomed = true, notesSeen = 2 }
-	state.installedAddons = { GetSent = true } -- installed but switched off still counts
+	state.installedAddons = { GetSent = true } -- installed but switched off still counts, under its first name too
 	_G.BagsNastyWelcome, _G.BagsNastyNotes = nil, nil
 	local ns = Mock.Login(state)
 	Mock.RunTimers()
