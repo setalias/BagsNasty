@@ -135,7 +135,7 @@ end
 -- Everything the bags hold that could be mailed, kind by kind, and what would go with these
 -- picks. picks: { HERB = true, ... }. skip: { [itemID] = true } for items the player left out.
 -- {
---   categories = { { key, label, picked, stacks, rows = { row } } },   only kinds with something
+--   categories = { { key, label, picked, state, stacks, rows = { row } } },   only kinds with something
 --   slots = { { bag, slot, count, itemID, name, split } },             what goes, in order
 --   stacks, letters,                                                   totals of what goes
 --   sendable,                                                          stacks of every kind, picked or not
@@ -193,7 +193,9 @@ function Mail.Plan(snapshot, picks, skip)
 				return a.key < b.key
 			end)
 			local cat = { key = def.key, label = def.label, picked = picks[def.key] == true, rows = rows, stacks = 0 }
+			local out = 0
 			for _, row in ipairs(rows) do
+				out = out + (row.skipped and 1 or 0)
 				cat.stacks = cat.stacks + row.stacks
 				plan.sendable = plan.sendable + row.stacks
 				if cat.picked and not row.skipped then
@@ -202,6 +204,8 @@ function Mail.Plan(snapshot, picks, skip)
 					end
 				end
 			end
+			-- "all": everything in it goes; "some": ticked, with items left out; "none": nothing goes.
+			cat.state = (not cat.picked or out == #rows) and "none" or (out > 0 and "some" or "all")
 			plan.categories[#plan.categories + 1] = cat
 		end
 	end

@@ -3612,6 +3612,8 @@ test("mail on Forever (no realms, first name and surname): alts, full names, old
 	}
 	Mock.Put(state, 0, 1, 2770, 20, ORE)
 	Mock.Put(state, 0, 2, 2447, 20, HERB)
+	Mock.Put(state, 0, 3, 2771, 20, { name = "Tin Ore", quality = 1, sellPrice = 25, classID = 7, subclassID = 7 })
+	Mock.Put(state, 0, 4, 2772, 20, { name = "Iron Ore", quality = 1, sellPrice = 50, classID = 7, subclassID = 7 })
 	local ns = Mock.Boot(state)
 	-- Saved by an older version: keys without the surname, a star and ticks on the first name.
 	_G.BagsNastyDB = { version = 1, chars = {
@@ -3655,21 +3657,53 @@ test("mail on Forever (no realms, first name and surname): alts, full names, old
 	eq(ns.Mail.BankAlt(ns.MailBox.Me()), nil)
 	P.StarClick("Broke-Bobby")
 	eq(ns.Mail.BankAlt(ns.MailBox.Me()), "Broke-Bobby")
-	-- An item left out stays left out for that recipient, across visits and sessions.
-	P.ToggleCategory("ORE")
-	eq(P.Plan().stacks, 2)
-	P.ToggleRow(2770)
-	eq(P.Plan().stacks, 1, "the ore stays home")
-	eq(ns.db.mail.skips["Broke-Bobby"][2770], true, "saved for the recipient")
+	-- Kinds are ticked, half ticked or empty; what is picked is remembered for the recipient.
+	local function Ore()
+		for _, cat in ipairs(P.Plan().categories) do
+			if cat.key == "ORE" then
+				return cat
+			end
+		end
+	end
+	eq(Ore().state, "none", "ore is not ticked yet")
+	eq(P.Plan().stacks, 1, "only the herbs")
+	-- A click on one item of an unticked kind: that item alone goes, the kind is half ticked.
+	P.ToggleRow(2771)
+	eq(Ore().state, "some")
+	eq(P.Plan().stacks, 2, "herbs and the tin")
+	eq(ns.db.mail.skips["Broke-Bobby"][2770], true, "the others are saved as don't send")
+	eq(ns.db.mail.skips["Broke-Bobby"][2771], nil)
 	P.Hide()
 	P.Show()
-	eq(P.Plan().stacks, 1, "still left out on the next visit")
+	eq(P.Plan().stacks, 2, "the same on the next visit")
+	-- Another recipient has its own picks.
 	P.PickRecipient("Casual-Trollin", "alts")
-	P.ToggleCategory("ORE")
-	eq(P.Plan().categories[1].rows[1].skipped, false, "another recipient has its own list")
+	eq(Ore().state, "all", "materials are ticked for a new recipient")
+	P.ToggleRow(2772) -- in a ticked kind: that item is taken out
+	eq(Ore().state, "some")
+	eq(Ore().rows[2].name, "Iron Ore")
+	eq(Ore().rows[2].skipped, true)
+	P.ToggleRow(2772)
+	eq(Ore().state, "all", "a second click puts it back")
 	P.PickRecipient("Broke-Bobby", "alts")
+	eq(Ore().state, "some", "untouched by the other recipient")
+	-- The checkbox: half ticked -> everything -> nothing -> everything.
+	P.ToggleCategory("ORE")
+	eq(Ore().state, "all")
+	eq(P.Plan().stacks, 4)
+	P.ToggleCategory("ORE")
+	eq(Ore().state, "none")
+	P.ToggleCategory("ORE")
+	eq(Ore().state, "all")
+	-- Taking the last item out unticks the kind.
 	P.ToggleRow(2770)
-	eq(P.Plan().stacks, 2, "a second click puts it back")
+	P.ToggleRow(2771)
+	eq(Ore().state, "some")
+	P.ToggleRow(2772)
+	eq(Ore().state, "none")
+	eq(ns.db.mail.sets["Broke-Bobby"].ORE, false)
+	P.ToggleRow(2770)
+	eq(P.Plan().stacks, 2, "herbs and the copper")
 	P.SendClick()
 	eq(Mock.state.mail.sent[1].to, "Broke-Bobby")
 end)

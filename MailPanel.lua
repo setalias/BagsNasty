@@ -1,8 +1,9 @@
 -- MailPanel: the mail tool's window, a kit panel that opens beside the mailbox's Send Mail tab
 -- (or with /bn mail). Top: who gets it. The Alts, Friends and Guild tabs list names, a search box
 -- narrows them, the star marks your bank alt (picked for you next time). Under that: what goes.
--- Each kind of thing has a checkbox and lists its items; a click on an item leaves it out, and
--- that is remembered for the recipient until the item is clicked again. The footer's button sends,
+-- Each kind of thing has a checkbox (ticked, half ticked or empty) and lists its items; a click
+-- on an item marks it "don't send" or picks it alone out of an unticked kind, and that is
+-- remembered for the recipient. The footer's button sends,
 -- one letter of twelve after another.
 --
 -- What is listed and what is held back is Mail.lua's call; reading people and sending is
@@ -131,24 +132,79 @@ function Panel.StarClick(name)
 	end
 end
 
--- Ticks or unticks a kind for the picked recipient.
+-- The kind with this key in a plan, or nil.
+local function Kind(plan, key)
+	for _, cat in ipairs(plan.categories) do
+		if cat.key == key then
+			return cat
+		end
+	end
+	return nil
+end
+
+-- A click on a kind's checkbox or line. Nothing going: tick it (items marked "don't send"
+-- before stay out, so it may come back half ticked). Half ticked: everything goes. Everything
+-- going: untick it.
 function Panel.ToggleCategory(key)
 	if not state.to then
 		return
 	end
-	local picks = Panel.Picks()
-	picks[key] = not picks[key]
+	local picks, skips = Panel.Picks(), Panel.Skips()
+	local cat = Kind(Panel.Plan(), key)
+	if cat and cat.state == "some" then
+		for _, row in ipairs(cat.rows) do
+			skips[row.itemID] = nil
+		end
+	elseif cat and cat.picked and cat.state == "none" then
+		-- Ticked, but every item was marked "don't send": a click sends them all again.
+		for _, row in ipairs(cat.rows) do
+			skips[row.itemID] = nil
+		end
+	else
+		picks[key] = not picks[key]
+	end
 	state.armed = nil
 	Panel.Refresh()
 end
 
--- Leaves an item out for the picked recipient, or puts it back. Remembered until clicked again.
+-- A click on an item, remembered for the picked recipient. In a kind where nothing is going:
+-- that item alone goes, the kind turns half ticked. Otherwise the item flips between going and
+-- "don't send"; when the last one is taken out, the kind is unticked.
 function Panel.ToggleRow(itemID)
 	if not state.to or not itemID then
 		return
 	end
-	local skips = Panel.Skips()
-	skips[itemID] = not skips[itemID] or nil
+	local picks, skips = Panel.Picks(), Panel.Skips()
+	local cat
+	for _, c in ipairs(Panel.Plan().categories) do
+		for _, row in ipairs(c.rows) do
+			if row.itemID == itemID then
+				cat = c
+			end
+		end
+	end
+	if not cat then
+		return
+	end
+	if cat.state == "none" then
+		picks[cat.key] = true
+		for _, row in ipairs(cat.rows) do
+			skips[row.itemID] = row.itemID ~= itemID or nil
+		end
+	else
+		skips[itemID] = not skips[itemID] or nil
+		local going = 0
+		for _, row in ipairs(cat.rows) do
+			going = going + (skips[row.itemID] and 0 or 1)
+		end
+		if going == 0 then
+			-- The last one came out: the kind is off, and a later tick sends all of it.
+			picks[cat.key] = false
+			for _, row in ipairs(cat.rows) do
+				skips[row.itemID] = nil
+			end
+		end
+	end
 	state.armed = nil
 	Panel.Refresh()
 end
@@ -357,7 +413,7 @@ local function ItemRow(i)
 	glow:SetColorTexture(1, 0.9, 0.7, 0.07)
 	glow:SetAllPoints()
 	row.check = Kit.Checkbox(row, function()
-		return row.kind ~= nil and Panel.Picks()[row.kind] == true
+		return row.kindState == "all"
 	end, function()
 		Panel.ToggleCategory(row.kind)
 	end, function()
@@ -365,6 +421,11 @@ local function ItemRow(i)
 	end)
 	row.check:SetSize(14, 14)
 	row.check:SetPoint("LEFT", 4, 0)
+	-- Half ticked (some items of the kind go, some don't): a green bar in the box.
+	row.check.some = Kit.Tex(row.check, C.accent, "OVERLAY")
+	row.check.some:SetPoint("TOPLEFT", 3, -5)
+	row.check.some:SetPoint("BOTTOMRIGHT", -3, 5)
+	row.check.some:Hide()
 	row.icon = row:CreateTexture(nil, "ARTWORK")
 	row.icon:SetSize(ROW - 4, ROW - 4)
 	row.icon:SetPoint("LEFT", 24, 0)
@@ -415,19 +476,20 @@ local function RenderItems(plan)
 	end
 	for _, cat in ipairs(plan.categories) do
 		local head = Next()
-		head.kind, head.groupKey, head.itemID = cat.key, nil, nil
+		head.kind, head.groupKey, head.itemID, head.kindState = cat.key, nil, nil, cat.state
 		head.check:Show()
 		head.check.Paint()
+		head.check.some:SetShown(cat.state == "some")
 		head.icon:Hide()
 		head.text:ClearAllPoints()
 		head.text:SetPoint("LEFT", 24, 0)
 		head.text:SetPoint("RIGHT", head.aside, "LEFT", -6, 0)
 		head.text:SetText(cat.label)
-		head.text:SetAlpha(cat.picked and 1 or 0.6)
+		head.text:SetAlpha(cat.state ~= "none" and 1 or 0.6)
 		head.aside:SetText(tostring(cat.stacks))
 		do
 			for _, item in ipairs(cat.rows) do
-				local out = item.skipped or not cat.picked
+				local out = item.skipped or cat.state == "none"
 				local row = Next()
 				row.kind, row.groupKey, row.itemID = nil, item.key, item.itemID
 				row.check:Hide()
@@ -443,7 +505,11 @@ local function RenderItems(plan)
 				end
 				row.text:SetText(name)
 				row.text:SetAlpha(out and 0.35 or 1)
-				row.aside:SetText(item.skipped and L["left out"] or (item.held and (L["quest keeps %d"]):format(item.held)) or "")
+				local aside = ""
+				if cat.state ~= "none" then
+					aside = item.skipped and L["don't send"] or (item.held and (L["quest keeps %d"]):format(item.held)) or ""
+				end
+				row.aside:SetText(aside)
 			end
 		end
 	end
