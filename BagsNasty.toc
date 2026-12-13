@@ -15,7 +15,7 @@
 ## X-Curse-Project-ID: 1852354
 ## X-Localizations: enUS, deDE, frFR, esES, esMX
 ## IconTexture: Interface\AddOns\BagsNasty\media\icon
-## OptionalDeps: QuestieDB, Auctionator, Pawn, Baganator, TomTom, EllesmereUIBags
+## OptionalDeps: QuestieDB, Auctionator, auxForever, TradeSkillMaster, Pawn, Baganator, TomTom, EllesmereUIBags
 #@debug@
 ## SavedVariables: BagsNastyDB, BagsNastyHarvest
 #@end-debug@
@@ -72,6 +72,8 @@ Libs\PackYerBags\Rules.lua
 Libs\PackYerBags\Loot.lua
 Libs\PackYerBags\Window.lua
 Libs\PackYerBags\Swap.lua
+Libs\PackYerBags\Watch.lua
+Libs\PackYerBags\Gamepad.lua
 Libs\PackYerBags\Pages.lua
 Libs\PackYerBags\Options.lua
 Commands.lua
