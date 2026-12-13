@@ -212,7 +212,7 @@ function ns.PackYerBags()
 	return _G.PackYerBags
 end
 
--- What PackYerBags and FullSend ask BagsNasty: the verdict for an item from the last scan,
+-- What PackYerBags and SendIt ask BagsNasty: the verdict for an item from the last scan,
 -- and whether the player marked it always keep or always sell.
 BagsNastyAPI = {
 	-- BagsNasty's result for an item ({ action = "DISCARD" | "VENDOR" | "KEEP" | ... }), or nil.
@@ -245,7 +245,7 @@ BagsNastyAPI = {
 		return ns.Assess.Marked(itemID)
 	end,
 	-- The last scan of the bags with its verdicts (snapshot.assessment), or nil before the
-	-- first one. Read only: FullSend plans its letters from it, so the bags are scanned once.
+	-- first one. Read only: SendIt plans its letters from it, so the bags are scanned once.
 	Snapshot = function()
 		return ns.snapshot
 	end,

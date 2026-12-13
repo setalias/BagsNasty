@@ -45,10 +45,10 @@ Welcome.NOTES = {
 	addons = {
 		{ name = "PackYerBags", url = "curseforge.com/wow/addons/packyerbags",
 			text = L["%sPackYerBags|r swaps junk for loot when your bags are full %s(was built in)|r"]:format(GOLD, GREY) },
-		-- FullSend's first name was GetSent: a copy under that name counts as having it, and its
+		-- SendIt's first name was GetSent: a copy under that name counts as having it, and its
 		-- CurseForge page kept that address.
-		{ name = "FullSend", was = "GetSent", url = "curseforge.com/wow/addons/getsent",
-			text = L["%sFullSend|r mails items to your bank alt, guild and friends"]:format(GOLD) },
+		{ name = "SendIt", was = "GetSent", url = "curseforge.com/wow/addons/getsent",
+			text = L["%sSendIt|r mails items to your bank alt, guild and friends"]:format(GOLD) },
 	},
 }
 

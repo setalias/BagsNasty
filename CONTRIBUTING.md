@@ -80,7 +80,7 @@ at the top of that file).
 
 ## Sister addons and the kit
 
-PackYerBags and FullSend are their own addons (BagsNasty 2.8.0 stopped bundling PackYerBags).
+PackYerBags and SendIt are their own addons (BagsNasty 2.8.0 stopped bundling PackYerBags).
 When BagsNasty runs beside them they read its verdicts and Always keep list through the global
 `BagsNastyAPI` (Core.lua), and BagsNasty tells an open PackYerBags window when verdicts change
 (`ns.PackYerBags()`). BagsNasty keeps `BagsNastyDB.pyb` untouched: standalone PackYerBags copies
