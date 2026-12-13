@@ -288,32 +288,64 @@ function Mail.PicksFor(recipientKey)
 	return sets[recipientKey]
 end
 
+-- The key the bank alt is saved under: realm and faction ("?" without realm names).
+local function BankKey(me)
+	return (me.realm or "?") .. "-" .. (me.faction or "?")
+end
+
 -- The starred bank alt for a realm and faction, or nil.
 function Mail.BankAlt(me)
 	if not me then
 		return nil
 	end
-	local name = Mail.DB().bank[(me.realm or "?") .. "-" .. (me.faction or "?")]
-	return type(name) == "string" and name or nil
+	local bank = Mail.DB().bank
+	local key = BankKey(me)
+	if bank[key] == nil and me.realm == nil then
+		-- An early version took the character's surname for the realm: that star still counts.
+		for old, name in pairs(bank) do
+			if old:match("%-(.*)$") == (me.faction or "?") then
+				bank[key], bank[old] = name, nil
+				break
+			end
+		end
+	end
+	return type(bank[key]) == "string" and bank[key] or nil
 end
 
 -- Stars an alt as the bank alt (again on the same alt to take the star off). name: the alt's
 -- mail name; first: its first name, which an older star may have saved instead.
 function Mail.SetBankAlt(me, name, first)
+	Mail.BankAlt(me) -- brings an old star over first
 	local bank = Mail.DB().bank
-	local key = (me.realm or "?") .. "-" .. (me.faction or "?")
+	local key = BankKey(me)
 	local starred = bank[key] == name or (first ~= nil and bank[key] == first)
 	bank[key] = not starred and name or nil
 	return bank[key]
 end
 
--- A name as shown. Forever has no realms: a character is "First Surname", which the game's
--- lists and mail write "First-Surname". With real realms a name is shown as it is.
+-- Forever has no realms: a character is "First Surname", and mail wants both ("Please enter a
+-- full character name" otherwise). Saved keys and some of the game's lists write it
+-- "First-Surname"; this gives the form mail takes and the window shows. With real realms a name
+-- stays as it is.
 function Mail.Display(name, me)
 	if type(name) == "string" and me and me.realm == nil then
 		return (name:gsub("%-", " ", 1))
 	end
 	return name
+end
+
+-- True when mail can be addressed to this name: anywhere with realms, and on Forever only a
+-- name with both parts.
+function Mail.Complete(name, me)
+	return type(name) == "string" and name ~= "" and (me.realm ~= nil or name:find(" ", 1, true) ~= nil)
+end
+
+-- The key a recipient's choices are saved under: "Name-Realm", on Forever "First-Surname".
+function Mail.RecipientKey(name, me)
+	if me.realm == nil then
+		name = name:gsub(" ", "-", 1)
+	end
+	return name:find("-", 1, true) and name or (name .. "-" .. (me.realm or "?"))
 end
 
 -- ----------------------------------------------------------------- recipients
@@ -342,11 +374,11 @@ function Mail.Alts(chars, me)
 		local here = realm == me.realm or realm == "?" or me.realm == nil
 		if first and here and key ~= me.key and not (realm == "?" and first == me.name)
 			and (who.faction == nil or me.faction == nil or who.faction == me.faction) then
-			-- No realms (Forever): the key is the mail name, "First-Surname", once the character
-			-- logged in with this version; before that only the first name is known.
-			local name = (me.realm == nil and realm ~= "?") and key or first
+			-- No realms (Forever): the key holds the full name once the character logged in with
+			-- this version; before that only the first name is known (and mail cannot reach it).
+			local name = (me.realm == nil and realm ~= "?") and Mail.Display(key, me) or first
 			out[#out + 1] = { name = name, first = first, classFile = who.classFile, level = who.level,
-				bank = bank ~= nil and (name == bank or first == bank) }
+				bank = bank ~= nil and (name == bank or first == bank or key == bank) }
 		end
 	end
 	table.sort(out, function(a, b)
@@ -380,9 +412,8 @@ end
 
 -- Tidies a list read from the game (friends, guild) for this realm: names from another realm
 -- and your own go, "Name-ThisRealm" becomes "Name", doubles go, online first, then A to Z.
--- A row may carry its realm apart (row.realm). Where the client does not name your own realm,
--- a name that comes with a realm keeps it ("Name-Realm"), so the letter cannot reach a stranger
--- of the same name.
+-- A row may carry its realm apart (row.realm). On Forever (no realms) what comes after a
+-- hyphen is the surname: the name becomes "First Surname", the form mail takes.
 function Mail.Tidy(list, me)
 	local out, seen = {}, {}
 	local home = me.realm and RealmWord(me.realm) or nil
@@ -393,11 +424,8 @@ function Mail.Tidy(list, me)
 		end
 		realm = type(realm) == "string" and realm ~= "" and realm or nil
 		local here = realm == nil or home == nil or RealmWord(realm) == home
-		if type(name) == "string" and home == nil then
-			name = name:gsub(" ", "-") -- "First Surname" as mail writes it
-		end
 		if type(name) == "string" and name ~= "" and home == nil and realm then
-			name = name .. "-" .. realm -- no realms here: this is the surname, and part of the name
+			name = name .. " " .. realm -- no realms here: this is the surname, and part of the name
 		end
 		local mine = name == me.name or name == me.full
 		if type(name) == "string" and name ~= "" and here and not mine and not seen[name] then

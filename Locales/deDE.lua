@@ -453,4 +453,5 @@ ns.AddLocale("deDE", {
 	["Worth selling on auction"] = "Lohnt sich im Auktionshaus",
 	["don't send"] = "nicht senden",
 	["quest keeps %d"] = "Quest behält %d",
+	["Log in to %s once first"] = "Logge dich zuerst einmal mit %s ein",
 })

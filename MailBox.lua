@@ -58,8 +58,8 @@ function Box.Me()
 	local realm = Realm()
 	local faction = ns.String(Ask(Global("UnitFactionGroup"), "player"))
 	local key = ns.Compat.CharacterKey()
-	-- Without realm names (Forever) the key is the full name, "First-Surname".
-	local full = realm == nil and key and not key:find("-?", 1, true) and key or name
+	-- Without realm names (Forever) the key holds the full name, "First-Surname".
+	local full = realm == nil and key and not key:find("-?", 1, true) and key:gsub("%-", " ", 1) or name
 	return { name = name, full = full, realm = realm, faction = faction, key = key }
 end
 
