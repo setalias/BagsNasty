@@ -256,6 +256,18 @@ test("no scan in combat; it runs when combat ends", function()
 	eq(ns.snapshot.generation, gen + 1, "scanned after combat")
 end)
 
+test("a /reload in combat says the bags are checked when combat ends", function()
+	local state = Mock.DefaultState()
+	state.combat = true
+	local ns = Mock.Login(state)
+	eq(ns.snapshot, nil, "no scan in combat")
+	has(ns.Verdicts.Build(ns.snapshot).empty, "when combat ends")
+	state.combat = false
+	Mock.Fire("PLAYER_REGEN_ENABLED")
+	Mock.RunTimers()
+	ok(ns.snapshot and ns.snapshot.assessment, "judged after combat")
+end)
+
 test("quest and level events rescan", function()
 	local ns = Mock.Login()
 	for _, event in ipairs({ "QUEST_LOG_UPDATE", "QUEST_TURNED_IN", "QUEST_REMOVED", "PLAYER_LEVEL_UP", "SKILL_LINES_CHANGED" }) do

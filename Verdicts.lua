@@ -51,7 +51,9 @@ function Verdicts.Build(snapshot, carriedOnly)
 	local a = snapshot and snapshot.assessment
 	local out = { sections = {} }
 	if not a then
-		out.empty = L["Nothing judged yet. Open your bags once, or wait a moment after logging in."]
+		-- Bags are never read in combat, so a login or /reload mid-fight waits for it to end.
+		out.empty = ns.InCombat() and L["Nothing judged yet. Your bags are checked when combat ends."]
+			or L["Nothing judged yet. Open your bags once, or wait a moment after logging in."]
 		return out
 	end
 	local byAction = {}

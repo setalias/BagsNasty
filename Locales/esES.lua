@@ -146,6 +146,7 @@ ns.AddLocale("esES", {
 	["%d completed quests with a name, plus %d unnamed ids."] = "%d misiones completadas con nombre, más %d identificadores sin nombre.",
 	["== No name: hidden flags the game sets (%d) =="] = "== Sin nombre: marcas ocultas que pone el juego (%d) ==",
 	["Nothing judged yet. Open your bags once, or wait a moment after logging in."] = "Aún no se ha juzgado nada. Abre tus bolsas una vez o espera un momento tras conectarte.",
+	["Nothing judged yet. Your bags are checked when combat ends."] = "Aún no se ha juzgado nada. Tus bolsas se revisan al terminar el combate.",
 	["No quest items or junk found."] = "No se encontraron objetos de misión ni basura.",
 	["Quest data is still loading, so some quest items read Maybe for now."] = "Los datos de misiones aún se están cargando, así que algunos objetos de misión quedan en Quizás por ahora.",
 	["QuestieDB is not available, so quest items read Maybe."] = "QuestieDB no está disponible, así que los objetos de misión quedan en Quizás.",

@@ -146,6 +146,7 @@ ns.AddLocale("frFR", {
 	["%d completed quests with a name, plus %d unnamed ids."] = "%d quêtes terminées avec un nom, plus %d identifiants sans nom.",
 	["== No name: hidden flags the game sets (%d) =="] = "== Sans nom : marqueurs cachés posés par le jeu (%d) ==",
 	["Nothing judged yet. Open your bags once, or wait a moment after logging in."] = "Rien n'a encore été jugé. Ouvrez vos sacs une fois, ou patientez un instant après la connexion.",
+	["Nothing judged yet. Your bags are checked when combat ends."] = "Rien n'a encore été jugé. Vos sacs seront vérifiés à la fin du combat.",
 	["No quest items or junk found."] = "Ni objet de quête ni camelote trouvés.",
 	["Quest data is still loading, so some quest items read Maybe for now."] = "Les données de quête se chargent encore : certains objets de quête restent classés Peut-être pour l'instant.",
 	["QuestieDB is not available, so quest items read Maybe."] = "QuestieDB n'est pas disponible : les objets de quête restent classés Peut-être.",

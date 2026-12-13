@@ -146,6 +146,7 @@ ns.AddLocale("deDE", {
 	["%d completed quests with a name, plus %d unnamed ids."] = "%d erledigte Quests mit Namen, dazu %d IDs ohne Namen.",
 	["== No name: hidden flags the game sets (%d) =="] = "== Ohne Namen: versteckte Markierungen des Spiels (%d) ==",
 	["Nothing judged yet. Open your bags once, or wait a moment after logging in."] = "Noch nichts bewertet. Öffne einmal deine Taschen oder warte nach dem Einloggen kurz.",
+	["Nothing judged yet. Your bags are checked when combat ends."] = "Noch nichts bewertet. Deine Taschen werden nach dem Kampf geprüft.",
 	["No quest items or junk found."] = "Weder Questgegenstände noch Plunder gefunden.",
 	["Quest data is still loading, so some quest items read Maybe for now."] = "Die Questdaten laden noch, daher stehen manche Questgegenstände vorerst auf Vielleicht.",
 	["QuestieDB is not available, so quest items read Maybe."] = "QuestieDB ist nicht verfügbar, daher stehen Questgegenstände auf Vielleicht.",
