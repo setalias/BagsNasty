@@ -36,7 +36,7 @@ Welcome.NOTES = {
 	-- A point that starts with SUB is a detail under the point above it: indented and quieter.
 	points = {},
 	-- Over the sister addons the player doesn't have yet.
-	addonsIntro = L["%sPackYerBags|r and %sFullSend|r have been moved to their own mods to keep things streamlined."]:format(GOLD, GOLD), -- luacheck: no max line length
+	addonsIntro = L["%sPackYerBags|r and %sFullSend|r have been moved to their own mods to keep things streamlined"]:format(GOLD, GOLD), -- luacheck: no max line length
 	-- Sister addons, each a point with its CurseForge page under it in a box to copy from (an
 	-- addon can't open a browser). One the player already has is left off.
 	addons = {
