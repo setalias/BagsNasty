@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.8.1
+
+- Clearer wording on the one-time card about PackYerBags and FullSend, now their own addons.
+
 ## 2.8.0
 
 - PackYerBags is no longer built in. BagsNasty now does bags only. The full-bags loot swap lives on as its own addon, PackYerBags, on CurseForge. Install it and it picks up your settings and Never list the first time it starts, and still uses BagsNasty's verdicts and Always keep list.

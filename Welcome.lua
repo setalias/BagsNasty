@@ -36,15 +36,15 @@ Welcome.NOTES = {
 	-- A point that starts with SUB is a detail under the point above it: indented and quieter.
 	points = {},
 	-- Over the sister addons the player doesn't have yet.
-	addonsIntro = L["%sPackYerBags|r has been moved into its own mod."]:format(GOLD),
+	addonsIntro = L["%sPackYerBags|r and %sFullSend|r have been moved to their own mods to keep things streamlined."]:format(GOLD, GOLD), -- luacheck: no max line length
 	-- Sister addons, each a point with its CurseForge page under it in a box to copy from (an
 	-- addon can't open a browser). One the player already has is left off.
 	addons = {
 		{ name = "PackYerBags", url = "curseforge.com/wow/addons/packyerbags",
-			text = L["%sPackYerBags|r swaps junk for loot when your bags are full"]:format(GOLD) },
+			text = L["%sPackYerBags|r - Swap your cheapest junk for the loot in one efficient and informed click"]:format(GOLD) }, -- luacheck: no max line length
 		-- FullSend's first name was GetSent: a copy under that name counts as having it.
 		{ name = "FullSend", was = "GetSent", url = "curseforge.com/wow/addons/fullsend",
-			text = L["%sFullSend|r mails items to your bank alt, guild and friends"]:format(GOLD) },
+			text = L["%sFullSend|r - Clean mail sending with memory of what you send and what you keep"]:format(GOLD) },
 	},
 }
 
