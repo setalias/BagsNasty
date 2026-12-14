@@ -268,6 +268,12 @@ local function BuildFrame()
 	frame.list = list
 	-- A slimmer footer, and the body down to it.
 	panel.footer:SetHeight(FOOT_H)
+	-- No divider over the footer (sandy): its only texture is the kit's line.
+	for _, region in ipairs({ panel.footer:GetRegions() }) do
+		if region and region.GetObjectType and region:GetObjectType() == "Texture" then
+			region:Hide()
+		end
+	end
 	panel.body:ClearAllPoints()
 	panel.body:SetPoint("TOPLEFT", Kit.Panel.PAD, -Kit.Panel.HEADER_H - 8)
 	panel.body:SetPoint("BOTTOMRIGHT", -Kit.Panel.PAD, FOOT_H + 4)
