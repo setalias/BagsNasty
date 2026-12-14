@@ -185,6 +185,9 @@ function Welcome.HasNotes(all)
 	return Welcome.NOTES.version > 0 and #Welcome.NoteLines(all) > 0
 end
 
+-- Detail lines are set in a light italic (Alegreya Sans, SIL OFL: media/fonts/OFL.txt). Its
+-- letters run smaller than the game's font, hence the larger size.
+local ITALIC, ITALIC_SIZE = ns.MEDIA .. "fonts\\AlegreyaSans-MediumItalic.ttf", 12
 local MARK_W, MARK_H = 104, 30 -- media/wordmark on the card (it uses 442x128 of 512x128)
 local NOTE_PAD, NOTE_LINE = 14, 17
 local NOTE_SOFT = { 0.8, 0.78, 0.74 } -- detail lines: between the text and the dim color
@@ -371,6 +374,9 @@ local function BuildNotes(all)
 			dot:SetPoint("CENTER", notes, "TOPLEFT", left + 3, -(y + 6))
 			local line = Kit.Text(notes, sub and 10 or 11, sub and NOTE_SOFT or C.text)
 			line:SetWordWrap(false)
+			if sub then
+				pcall(line.SetFont, line, ITALIC, ITALIC_SIZE, "") -- keeps the game's font if it fails
+			end
 			line:SetPoint("TOPLEFT", left + 13, -y)
 			line:SetText(entry.text)
 			right = left + 13 + math.ceil(tonumber((line:GetStringWidth())) or 300)
