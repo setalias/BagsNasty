@@ -72,8 +72,9 @@ function Welcome.MissingAddons()
 	return out
 end
 
--- The card's lines, top to bottom: { text, sub = detail line, url = a copy box instead of text }.
--- The points, then the sister addons the player doesn't have under their intro line. No points
+-- The card's lines, top to bottom: { text, sub = detail line, url = a copy box instead of text,
+-- inset = extra indent }. The points, then the sister addons the player doesn't have as detail
+-- lines under their intro line, each with its copy box. No points
 -- and no addons to name: no lines. all: name every addon, installed or not (/bn notes).
 function Welcome.NoteLines(all)
 	local notes = Welcome.NOTES
@@ -87,8 +88,8 @@ function Welcome.NoteLines(all)
 		lines[#lines + 1] = { text = notes.addonsIntro }
 	end
 	for _, addon in ipairs(missing) do
-		lines[#lines + 1] = { text = addon.text }
-		lines[#lines + 1] = { url = addon.url, sub = true }
+		lines[#lines + 1] = { text = addon.text, sub = true }
+		lines[#lines + 1] = { url = addon.url, sub = true, inset = 13 } -- under the sub line's text
 	end
 	return lines
 end
@@ -356,7 +357,7 @@ local function BuildNotes(all)
 	for _, entry in ipairs(Welcome.NoteLines(all)) do
 		-- A detail line sits further in, with a smaller, dimmer dot and softer text.
 		local sub = entry.sub
-		local left = NOTE_PAD + (sub and 14 or 0)
+		local left = NOTE_PAD + (sub and 14 or 0) + (entry.inset or 0)
 		local right
 		if entry.url then
 			right = left + CopyBox(notes, entry.url, left, y)
