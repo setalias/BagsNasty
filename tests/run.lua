@@ -3219,7 +3219,7 @@ test("the 2.8.0 card names PackYerBags and FullSend with a box to copy each page
 	local boxes = ns.Welcome.copyBoxes
 	eq(#boxes, 2, "one box per addon")
 	has(boxes[1].text, "curseforge.com/wow/addons/packyerbags")
-	has(boxes[2].text, "curseforge.com/wow/addons/getsent")
+	has(boxes[2].text, "curseforge.com/wow/addons/fullsend")
 	ok(not boxes[1].text:find("setalias", 1, true), "no GitHub")
 	boxes[1].scripts.OnTextChanged(boxes[1], true)
 	has(boxes[1].text, "packyerbags", "typing never changes the link")
@@ -3227,7 +3227,7 @@ test("the 2.8.0 card names PackYerBags and FullSend with a box to copy each page
 	ok(boxes[1].highlighted, "a click selects it for Ctrl+C")
 end)
 
-test("the 2.8.0 card leaves off addons the player has; with both, only the news", function()
+test("the 2.8.0 card leaves off addons the player has, and with both, never shows", function()
 	local state = Mock.DefaultState()
 	state.savedDB = { version = 1, welcomed = true, notesSeen = 2 }
 	state.loadedAddons = { PackYerBags = true }
@@ -3235,18 +3235,16 @@ test("the 2.8.0 card leaves off addons the player has; with both, only the news"
 	local first = Mock.Login(state)
 	Mock.RunTimers()
 	eq(#first.Welcome.copyBoxes, 1, "PackYerBags is running: only FullSend")
-	has(first.Welcome.copyBoxes[1].text, "getsent")
+	has(first.Welcome.copyBoxes[1].text, "fullsend")
 	state.savedDB = { version = 1, welcomed = true, notesSeen = 2 }
 	state.installedAddons = { GetSent = true } -- installed but switched off still counts, under its first name too
 	_G.BagsNastyWelcome, _G.BagsNastyNotes = nil, nil
 	local ns = Mock.Login(state)
 	Mock.RunTimers()
-	ok(_G.BagsNastyNotes and _G.BagsNastyNotes.shown, "the news still shows")
-	local lines = ns.Welcome.NoteLines()
-	eq(#lines, #ns.Welcome.NOTES.points, "no addon lines, no intro")
-	eq(ns.db.notesSeen, 4)
+	ok(not _G.BagsNastyNotes, "nothing to say: no card")
+	eq(ns.db.notesSeen, 4, "and it never turns up later")
 	SlashCmdList.BAGSNASTY("notes")
-	ok(_G.BagsNastyNotes.shown, "/bn notes shows it")
+	ok(_G.BagsNastyNotes.shown, "/bn notes still shows it")
 	eq(#ns.Welcome.copyBoxes, 2, "naming both")
 end)
 

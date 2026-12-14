@@ -28,29 +28,22 @@ Welcome.POINTS = {
 -- What's new: a small card shown once per account after an update that carries notes. Leave
 -- version alone for quiet releases; to announce one, write the points and raise version by one.
 -- New players never get it (they get the tour), and /bn notes shows it again.
--- One short line per point, never wrapped. GOLD marks the words the eye should land on, GREY
--- the asides.
-local GOLD, GREY = "|cfff2c259", "|cff9a9a9a"
+-- One short line per point, never wrapped. GOLD marks the words the eye should land on.
+local GOLD = "|cfff2c259"
 local SUB = "\1" -- first character of a detail line in NOTES.points
-local TURNIN = "|T" .. ns.MEDIA .. "turnin:13:13:0:-1|t"
 Welcome.NOTES = {
 	version = 4,
 	-- A point that starts with SUB is a detail under the point above it: indented and quieter.
-	points = {
-		L["%sAlways sell|r: a list for items you always want gone"]:format(GOLD),
-		L["Finished %squest tools|r now read Trash, lockboxes %sOpen it|r"]:format(GOLD, GOLD),
-		L["Librams get the %s once you carry all they ask for"]:format(TURNIN),
-	},
+	points = {},
 	-- Over the sister addons the player doesn't have yet.
-	addonsIntro = L["BagsNasty is %sbags only|r now. Pick up what you want:"]:format(GOLD),
+	addonsIntro = L["%sPackYerBags|r has been moved into its own mod."]:format(GOLD),
 	-- Sister addons, each a point with its CurseForge page under it in a box to copy from (an
 	-- addon can't open a browser). One the player already has is left off.
 	addons = {
 		{ name = "PackYerBags", url = "curseforge.com/wow/addons/packyerbags",
-			text = L["%sPackYerBags|r swaps junk for loot when your bags are full %s(was built in)|r"]:format(GOLD, GREY) },
-		-- FullSend's first name was GetSent: a copy under that name counts as having it, and its
-		-- CurseForge page kept that address.
-		{ name = "FullSend", was = "GetSent", url = "curseforge.com/wow/addons/getsent",
+			text = L["%sPackYerBags|r swaps junk for loot when your bags are full"]:format(GOLD) },
+		-- FullSend's first name was GetSent: a copy under that name counts as having it.
+		{ name = "FullSend", was = "GetSent", url = "curseforge.com/wow/addons/fullsend",
 			text = L["%sFullSend|r mails items to your bank alt, guild and friends"]:format(GOLD) },
 	},
 }
