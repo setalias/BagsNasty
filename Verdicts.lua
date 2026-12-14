@@ -3,7 +3,8 @@
 -- Turn in (what an NPC takes right now, this zone first), then Trash, Sell (most valuable
 -- first), Maybe, Use, Keep. Hovering a row shows the item's full tooltip, a left-click sets a
 -- waypoint to who takes it, a right-click opens its menu (at a vendor it sells a Sell row; Shift
--- + right-click is the menu there). The Export button opens the copyable text version.
+-- + right-click is the menu there). Export opens the copyable text version. The header counts
+-- filter the list to one section.
 
 local _, ns = ...
 
@@ -161,6 +162,34 @@ end
 
 local C = Kit.COLORS
 local panel
+local FONT = _G.STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
+
+-- Clickable words: dim, gold under the mouse. Sized to the text.
+local function TextLink(parent, text, onClick)
+	local b = CreateFrame("Button", nil, parent)
+	b.label = Kit.Text(b, 11, C.dim)
+	b.label:SetPoint("CENTER")
+	function b.SetLabel(_, t)
+		b.label:SetText(t)
+		b:SetSize(math.ceil(b.label:GetStringWidth() or 0) + 8, 22)
+	end
+	b:SetLabel(text)
+	b:SetScript("OnEnter", function()
+		b.label:SetTextColor(C.gold[1], C.gold[2], C.gold[3], 1)
+	end)
+	b:SetScript("OnLeave", function()
+		b.label:SetTextColor(C.dim[1], C.dim[2], C.dim[3], 1)
+	end)
+	b:SetScript("OnClick", onClick)
+	return b
+end
+
+-- A thin upright divider between words.
+local function Bar(parent)
+	local t = Kit.Tex(parent, C.border, "ARTWORK")
+	t:SetSize(1, 12)
+	return t
+end
 
 -- Creates the window: a kit panel with the counts and payoff in its header, the scrolling list,
 -- the note line, and Export, Sell all and Close in its footer. A grip sizes it.
@@ -189,7 +218,8 @@ local function BuildFrame()
 	frame = panel.frame
 	frame.panel = panel
 
-	-- Header: "1 Sell  1 Maybe  29 Keep" on the left, what clearing it gives on the right.
+	-- Header: "1 Sell | 1 Maybe | 29 Keep" on the left (each one a filter, see PaintCounts), what
+	-- clearing it gives on the right. counts carries the text when there are no sections.
 	local payoff = Kit.Text(panel.header, 11, C.gold)
 	payoff:SetPoint("RIGHT", panel.closeX, "LEFT", -6, 0)
 	payoff:SetJustifyH("RIGHT")
@@ -199,6 +229,7 @@ local function BuildFrame()
 	counts:SetPoint("RIGHT", payoff, "LEFT", -8, 0)
 	counts:SetWordWrap(false)
 	frame.counts = counts
+	frame.segs, frame.bars = {}, {}
 
 	-- One line for what matters now: how to sell at a vendor, or why verdicts read Maybe.
 	local note = Kit.Text(panel.body, 10, C.dim)
@@ -216,17 +247,34 @@ local function BuildFrame()
 	frame.measure = Kit.Text(frame, 11, C.text)
 	frame.measure:Hide()
 
+	-- Sell all is the one real button: gold, so it reads as the thing to do at a vendor.
 	frame.sellAll = panel.buttons[2]
+	local fill = frame.sellAll:CreateTexture(nil, "BACKGROUND", nil, 1)
+	fill:SetColorTexture(C.gold[1], C.gold[2], C.gold[3], 0.14)
+	fill:SetAllPoints()
+	frame.sellAll.label:SetTextColor(C.gold[1], C.gold[2], C.gold[3], 1)
 	frame.sellAll:Hide()
 
-	-- Only when a vendor opened the list: stop it opening at vendors (the Display page's
+	-- The rest of the footer is quiet text: Export on the left; on the right Close, and while a
+	-- vendor opened the list "Don't show this again | Close" (that turns off the Display page's
 	-- "Open the verdict list at vendors", which turns it back on).
-	local never = Kit.FlatButton(panel.footer, L["Don't show this again"], 150, Verdicts.NeverAtVendor)
-	never:SetHeight(24)
-	never:SetPoint("RIGHT", panel.closeButton, "LEFT", -8, 0)
-	never:Hide()
-	frame.never = never
-	frame.export = panel.buttons[1]
+	panel.buttons[1]:Hide()
+	panel.closeButton:Hide()
+	local foot = panel.footer
+	frame.export = TextLink(foot, L["Export"], function()
+		ns.Commands.Export()
+	end)
+	frame.export:SetPoint("LEFT", Kit.Panel.PAD, 0)
+	frame.close = TextLink(foot, Kit.L.Close, function()
+		frame:Hide()
+	end)
+	frame.close:SetPoint("RIGHT", panel.closeButton, "RIGHT", 0, 0)
+	frame.neverBar = Bar(foot)
+	frame.neverBar:SetPoint("RIGHT", frame.close, "LEFT", -6, 0)
+	frame.never = TextLink(foot, L["Don't show this again"], Verdicts.NeverAtVendor)
+	frame.never:SetPoint("RIGHT", frame.neverBar, "LEFT", -6, 0)
+	frame.never:Hide()
+	frame.neverBar:Hide()
 	frame:SetScript("OnSizeChanged", function()
 		if frame.data then
 			Verdicts.Render(frame.data)
@@ -241,12 +289,13 @@ local function VendorFooter(on)
 		return
 	end
 	frame.never:SetShown(on)
+	frame.neverBar:SetShown(on)
 	frame.export:SetShown(not on)
 	frame.sellAll:ClearAllPoints()
 	if on then
 		frame.sellAll:SetPoint("LEFT", Kit.Panel.PAD, 0)
 	else
-		frame.sellAll:SetPoint("LEFT", frame.export, "RIGHT", 8, 0)
+		frame.sellAll:SetPoint("LEFT", frame.export, "RIGHT", 12, 0)
 	end
 end
 
@@ -299,7 +348,7 @@ function Verdicts.Collapsed()
 end
 
 -- Turns a row into a section heading ("- Sell 4"), clickable to fold.
-local function Heading(row, section)
+local function Heading(row, section, collapsed)
 	row.itemID = nil
 	row.result = nil
 	row.sellPrice = nil
@@ -307,7 +356,7 @@ local function Heading(row, section)
 	row.icon:Hide()
 	row.name:SetText("")
 	row.why:SetText("")
-	local sign = Verdicts.Collapsed()[section.action] and "+" or "-"
+	local sign = collapsed[section.action] and "+" or "-"
 	local color = ns.ColorCode(section.color)
 	row.heading:SetText(("|cff999999%s|r %s%s %d|r"):format(sign, color, section.label, #section.rows))
 	row:Show()
@@ -362,6 +411,23 @@ end
 -- tall as their wrapped text.
 function Verdicts.Render(data)
 	local collapsed = Verdicts.Collapsed()
+	-- A header count picked: only that section, unfolded (its fold is kept for later).
+	local only = Verdicts.filter
+	if only then
+		local found
+		for _, section in ipairs(data.sections) do
+			found = found or section.action == only
+		end
+		if found then
+			local view = {}
+			for _, section in ipairs(data.sections) do
+				view[section.action] = section.action ~= only
+			end
+			collapsed = view
+		else
+			Verdicts.filter, only = nil, nil -- that section emptied: back to all
+		end
+	end
 	local list, nameW, whyW = Widths(data, collapsed)
 	local i, y = 0, 0
 	local function Place(row, height)
@@ -373,21 +439,23 @@ function Verdicts.Render(data)
 		y = y + height
 	end
 	for _, section in ipairs(data.sections) do
-		i = i + 1
-		local row = RowFrame(i)
-		Heading(row, section)
-		Place(row, ROW)
-		if not collapsed[section.action] then
-			for _, item in ipairs(section.rows) do
-				i = i + 1
-				row = RowFrame(i)
-				row.name:SetWidth(nameW)
-				row.why:SetWidth(whyW)
-				row.why:ClearAllPoints()
-				row.why:SetPoint("TOPLEFT", COLUMNS.name + nameW + 12, -4)
-				Line(row, item)
-				local text = math.max(row.name:GetStringHeight() or 0, row.why:GetStringHeight() or 0)
-				Place(row, math.max(ROW, math.ceil(text) + 8))
+		if not only or section.action == only then
+			i = i + 1
+			local row = RowFrame(i)
+			Heading(row, section, collapsed)
+			Place(row, ROW)
+			if not collapsed[section.action] then
+				for _, item in ipairs(section.rows) do
+					i = i + 1
+					row = RowFrame(i)
+					row.name:SetWidth(nameW)
+					row.why:SetWidth(whyW)
+					row.why:ClearAllPoints()
+					row.why:SetPoint("TOPLEFT", COLUMNS.name + nameW + 12, -4)
+					Line(row, item)
+					local text = math.max(row.name:GetStringHeight() or 0, row.why:GetStringHeight() or 0)
+					Place(row, math.max(ROW, math.ceil(text) + 8))
+				end
 			end
 		end
 	end
@@ -408,6 +476,9 @@ end
 
 -- Clicking a heading folds or unfolds its section, without rescanning the bags.
 function Verdicts.Toggle(action)
+	if Verdicts.filter then -- showing one section alone: its heading goes back to all
+		return Verdicts.Filter(Verdicts.filter)
+	end
 	local collapsed = Verdicts.Collapsed()
 	collapsed[action] = not collapsed[action]
 	if frame and frame.data then
@@ -742,16 +813,98 @@ function Verdicts.ItemMenu(row)
 	end
 end
 
+-- A header count: "3 Sell" in its color, clickable. The section shown alone is underlined in its
+-- color; while one is, the others dim.
+local function Segment(i)
+	local seg = frame.segs[i]
+	if seg then
+		return seg
+	end
+	seg = CreateFrame("Button", nil, panel.header)
+	seg.label = Kit.Text(seg, 12, C.text)
+	seg.label:SetPoint("CENTER")
+	seg.under = seg:CreateTexture(nil, "ARTWORK")
+	seg.under:SetHeight(1)
+	seg.under:SetPoint("BOTTOMLEFT", 3, 2)
+	seg.under:SetPoint("BOTTOMRIGHT", -3, 2)
+	local glow = seg:CreateTexture(nil, "HIGHLIGHT")
+	glow:SetColorTexture(1, 0.9, 0.7, 0.08)
+	glow:SetAllPoints()
+	seg:SetScript("OnClick", function(self)
+		Verdicts.Filter(self.action)
+	end)
+	frame.segs[i] = seg
+	return seg
+end
+
+-- The header counts, one clickable count per section with a bar between them.
+function Verdicts.PaintCounts(data)
+	local shown = 0
+	local previous
+	for i, section in ipairs(data.sections) do
+		local seg = Segment(i)
+		seg.action = section.action
+		local c = section.color
+		local on = Verdicts.filter == nil or Verdicts.filter == section.action
+		seg.label:SetText(("%d %s"):format(#section.rows, section.label))
+		seg.label:SetTextColor(c[1], c[2], c[3], on and 1 or 0.45)
+		seg.under:SetColorTexture(c[1], c[2], c[3], 0.9)
+		seg.under:SetShown(Verdicts.filter == section.action)
+		seg:SetSize(math.ceil(seg.label:GetStringWidth() or 0) + 10, 22)
+		seg:ClearAllPoints()
+		if previous then
+			local bar = frame.bars[i - 1] or Bar(panel.header)
+			frame.bars[i - 1] = bar
+			bar:ClearAllPoints()
+			bar:SetPoint("LEFT", previous, "RIGHT", 4, 0)
+			bar:Show()
+			seg:SetPoint("LEFT", bar, "RIGHT", 4, 0)
+		else
+			seg:SetPoint("LEFT", Kit.Panel.PAD - 5, 0)
+		end
+		seg:Show()
+		previous, shown = seg, i
+	end
+	for i = shown + 1, #frame.segs do
+		frame.segs[i]:Hide()
+	end
+	for i = math.max(shown, 1), #frame.bars do
+		frame.bars[i]:Hide()
+	end
+	-- No sections: the plain line ("No quest items or junk found.", or why nothing is judged).
+	frame.counts:SetText(shown == 0 and (data.empty or data.counts) or "")
+	return shown
+end
+
+-- A click on a header count: show only that section (unfolded); a second click shows all again.
+function Verdicts.Filter(action)
+	Verdicts.filter = Verdicts.filter ~= action and action or nil
+	if frame and frame.data then
+		Verdicts.PaintCounts(frame.data)
+		Verdicts.Render(frame.data)
+		frame.scroll:SetVerticalScroll(0)
+		frame.scroll.Update()
+	end
+end
+
 -- Fills the window from a snapshot, without scanning again.
 local function Fill(snap, keepPlace)
 	local data = Verdicts.Build(snap, Verdicts.merchantOpen)
 	frame.data = data
-	frame.counts:SetText(data.empty or data.counts)
 	local payoff = data.payoff and (data.payoff:sub(1, 1):upper() .. data.payoff:sub(2))
+	-- What clearing gives, in gold; "Nothing to clear" smaller and quiet.
+	if payoff then
+		frame.payoff:SetFont(FONT, 11, "")
+		frame.payoff:SetTextColor(C.gold[1], C.gold[2], C.gold[3], 1)
+	else
+		frame.payoff:SetFont(FONT, 9, "")
+		frame.payoff:SetTextColor(C.dim[1], C.dim[2], C.dim[3], 0.8)
+	end
 	frame.payoff:SetText(payoff or (data.empty and "" or L["Nothing to clear"]))
 	local note = data.note or (Verdicts.merchantOpen and (data.sellable or 0) > 0 and Verdicts.VENDOR_HINT) or ""
 	frame.note:SetText(note)
 	Verdicts.PaintSellAll()
+	Verdicts.PaintCounts(data)
 	local offset = frame.scroll:GetVerticalScroll()
 	Verdicts.Render(data)
 	frame.scroll:SetVerticalScroll(keepPlace and offset or 0)
@@ -778,6 +931,9 @@ function Verdicts.Show(keepPlace)
 	local snap = ns.ScanNow("verdicts") or ns.snapshot
 	if not frame then
 		BuildFrame()
+	end
+	if not frame:IsShown() then
+		Verdicts.filter = nil -- every open starts with all sections
 	end
 	if not keepPlace and not frame:IsShown() and not Restore() then
 		frame:ClearAllPoints()
