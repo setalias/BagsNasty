@@ -31,17 +31,20 @@ Welcome.POINTS = {
 -- One short line per point, never wrapped. GOLD marks the words the eye should land on, GREY
 -- the asides.
 local GOLD, GREY = "|cfff2c259", "|cff9a9a9a"
--- For later cards: the bag slot's ? inline = "|T" .. ns.MEDIA .. "turnin:13:13:0:-1|t".
 local SUB = "\1" -- first character of a detail line in NOTES.points
+local TURNIN = "|T" .. ns.MEDIA .. "turnin:13:13:0:-1|t"
 Welcome.NOTES = {
-	version = 3,
+	version = 4,
 	-- A point that starts with SUB is a detail under the point above it: indented and quieter.
 	points = {
-		L["BagsNasty is %sbags only|r now. Pick up what you want:"]:format(GOLD),
+		L["%sAlways sell|r: a list for items you always want gone"]:format(GOLD),
+		L["Finished %squest tools|r now read Trash, lockboxes %sOpen it|r"]:format(GOLD, GOLD),
+		L["Librams get the %s once you carry all they ask for"]:format(TURNIN),
 	},
+	-- Over the sister addons the player doesn't have yet.
+	addonsIntro = L["BagsNasty is %sbags only|r now. Pick up what you want:"]:format(GOLD),
 	-- Sister addons, each a point with its CurseForge page under it in a box to copy from (an
-	-- addon can't open a browser). One the player already has is left off; with none left, the
-	-- card has nothing to say and is not shown.
+	-- addon can't open a browser). One the player already has is left off.
 	addons = {
 		{ name = "PackYerBags", url = "curseforge.com/wow/addons/packyerbags",
 			text = L["%sPackYerBags|r swaps junk for loot when your bags are full %s(was built in)|r"]:format(GOLD, GREY) },
@@ -77,18 +80,18 @@ function Welcome.MissingAddons()
 end
 
 -- The card's lines, top to bottom: { text, sub = detail line, url = a copy box instead of text }.
--- Without addons to name, a card that is only about them has no lines. all: name every addon,
--- installed or not (/bn notes).
+-- The points, then the sister addons the player doesn't have under their intro line. No points
+-- and no addons to name: no lines. all: name every addon, installed or not (/bn notes).
 function Welcome.NoteLines(all)
 	local notes = Welcome.NOTES
 	local missing = notes.addons and (all and notes.addons or Welcome.MissingAddons()) or {}
-	if notes.addons and #missing == 0 then
-		return {}
-	end
 	local lines = {}
-	for _, point in ipairs(notes.points) do
+	for _, point in ipairs(notes.points or {}) do
 		local sub = point:sub(1, 1) == SUB
 		lines[#lines + 1] = { text = sub and point:sub(2) or point, sub = sub }
+	end
+	if #missing > 0 and notes.addonsIntro then
+		lines[#lines + 1] = { text = notes.addonsIntro }
 	end
 	for _, addon in ipairs(missing) do
 		lines[#lines + 1] = { text = addon.text }
