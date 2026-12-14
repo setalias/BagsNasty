@@ -966,6 +966,57 @@ test("repeatable quests keep their items", function()
 	eq(Verdict(ns, 5003).decidedBy, "REPEATABLE_QUEST")
 end)
 
+test("a repeatable turn-in gets the ? only when every item it asks for is carried", function()
+	local state = QuestWorld()
+	state.level = 60
+	state.questieData.quests[4801] = { name = "Libram of Resilience", questLevel = 55, questFlags = 4096,
+		objectives = { nil, nil, { { 11736, 1 }, { 11754, 1 }, { 4338, 4 } } },
+		startedBy = { { 9836 } }, finishedBy = { { 9836 } } }
+	state.questieData.npcs[9836] = { name = "Mathredis Firestar", zoneID = 46,
+		spawns = { [46] = { { 65.0, 23.6 } } }, friendlyToFaction = "AH" }
+	local LIBRAM = { name = "Libram of Resilience", quality = 2, sellPrice = 0, classID = 12, maxStack = 1 }
+	local GEM = { name = "Black Diamond", quality = 2, sellPrice = 0, classID = 7, maxStack = 20 }
+	local CLOTH = { name = "Mageweave Cloth", quality = 1, sellPrice = 100, classID = 7, maxStack = 20 }
+	Mock.Put(state, 0, 1, 11736, 1, LIBRAM)
+	Mock.Put(state, 0, 2, 11754, 1, GEM)
+	Mock.Put(state, 0, 3, 4338, 2, CLOTH)
+	local ns = Mock.Login(state)
+	eq(Verdict(ns, 11736).action, "KEEP")
+	eq(Verdict(ns, 11736).readyTurnin, nil, "two cloth short")
+	eq((ns.Overlay.TextureFor(11736)), nil)
+	Mock.Put(state, 0, 4, 4338, 2, CLOTH)
+	ns = Mock.Login(state)
+	ok(Verdict(ns, 11736).readyTurnin, "everything carried")
+	eq((ns.Overlay.TextureFor(11736)), ns.Overlay.TEXTURES.HERE)
+end)
+
+test("Libram of Resilience: the ? needs the 4 Crystal Spires and 30 gold QuestieDB leaves out", function()
+	local state = QuestWorld()
+	state.level = 60
+	state.questieData.quests[4483] = { name = "Libram of Resilience", questLevel = 55, specialFlags = 1,
+		objectives = { nil, nil, { { 11754 }, { 11567 }, { 11751 }, { 11736 } } },
+		startedBy = { { 9836 } }, finishedBy = { { 9836 } } }
+	state.questieData.npcs[9836] = { name = "Mathredis Firestar", zoneID = 46,
+		spawns = { [46] = { { 65.0, 23.6 } } }, friendlyToFaction = "AH" }
+	local function Thing(name, stack)
+		return { name = name, quality = 2, sellPrice = 0, classID = 12, maxStack = stack or 1 }
+	end
+	Mock.Put(state, 0, 1, 11736, 1, Thing("Libram of Resilience"))
+	Mock.Put(state, 0, 2, 11754, 1, Thing("Black Diamond", 20))
+	Mock.Put(state, 0, 3, 11751, 1, Thing("Burning Essence", 20))
+	Mock.Put(state, 0, 4, 11567, 1, Thing("Crystal Spire", 20))
+	state.money = 400000
+	local ns = Mock.Login(state)
+	eq(Verdict(ns, 11736).readyTurnin, nil, "one Crystal Spire of four")
+	Mock.Put(state, 0, 4, 11567, 4, Thing("Crystal Spire", 20))
+	state.money = 290000
+	ns = Mock.Login(state)
+	eq(Verdict(ns, 11736).readyTurnin, nil, "29 gold of 30")
+	state.money = 300000
+	ns = Mock.Login(state)
+	ok(Verdict(ns, 11736).readyTurnin, "all of it")
+end)
+
 test("a quest for another race reads review, never discard", function()
 	local state = QuestWorld()
 	Mock.Put(state, 0, 1, 5004, 1, TOKEN)
