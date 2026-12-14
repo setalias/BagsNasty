@@ -22,10 +22,8 @@ local ROW = 20
 local NOTE_H = 18 -- the note line under the list
 local EDGE = 2 * Kit.Panel.PAD + 6 -- what the panel's margins and the scroll thumb take off the width
 -- Everything around the list: header, the body's margins, the note line and the footer.
--- The footer is slimmer than the kit's (text links and one button), and the note line only takes
--- room while it says something.
-local FOOT_H = 30
-local CHROME = Kit.Panel.HEADER_H + 8 + 4 + FOOT_H
+-- The note line only takes room while it says something.
+local CHROME = Kit.Panel.HEADER_H + 8 + 4 + Kit.Panel.FOOTER_H
 local MAX_ROWS = 18 -- taller lists scroll
 local MIN_W, MIN_H, MAX_W, MAX_H = 360, 180, 1200, 1000 -- drag-resize limits
 local COLUMNS = { icon = 4, name = 24 } -- the why column starts where the name column ends
@@ -182,33 +180,6 @@ local function Sized(fs, base)
 	fs:SetFont(FONT, Size(base), "")
 end
 
--- Clickable words: dim, gold under the mouse. Sized to the text.
-local function TextLink(parent, text, onClick)
-	local b = CreateFrame("Button", nil, parent)
-	b.label = Kit.Text(b, 11, C.dim)
-	b.label:SetPoint("CENTER")
-	function b.SetLabel(_, t)
-		b.label:SetText(t)
-		b:SetSize(math.ceil(b.label:GetStringWidth() or 0) + 8, 22)
-	end
-	b:SetLabel(text)
-	b:SetScript("OnEnter", function()
-		b.label:SetTextColor(C.gold[1], C.gold[2], C.gold[3], 1)
-	end)
-	b:SetScript("OnLeave", function()
-		b.label:SetTextColor(C.dim[1], C.dim[2], C.dim[3], 1)
-	end)
-	b:SetScript("OnClick", onClick)
-	return b
-end
-
--- A thin upright divider between words.
-local function Bar(parent)
-	local t = Kit.Tex(parent, C.border, "ARTWORK")
-	t:SetSize(1, 12)
-	return t
-end
-
 -- Creates the window: a kit panel with the counts and payoff in its header, the scrolling list,
 -- the note line, and Export, Sell all and Close in its footer. A grip sizes it.
 local function BuildFrame()
@@ -230,7 +201,7 @@ local function BuildFrame()
 			-- (the second confirms, since Buyback only holds the last 12 items).
 			{ "", 170, function()
 				Verdicts.SellAllClick()
-			end },
+			end, primary = true },
 		},
 	})
 	frame = panel.frame
@@ -266,48 +237,23 @@ local function BuildFrame()
 	list:SetPoint("TOPLEFT")
 	list:SetPoint("BOTTOMRIGHT")
 	frame.list = list
-	-- A slimmer footer, and the body down to it.
-	panel.footer:SetHeight(FOOT_H)
-	-- No divider over the footer (sandy): its only texture is the kit's line.
-	for _, region in ipairs({ panel.footer:GetRegions() }) do
-		if region and region.GetObjectType and region:GetObjectType() == "Texture" then
-			region:Hide()
-		end
-	end
-	panel.body:ClearAllPoints()
-	panel.body:SetPoint("TOPLEFT", Kit.Panel.PAD, -Kit.Panel.HEADER_H - 8)
-	panel.body:SetPoint("BOTTOMRIGHT", -Kit.Panel.PAD, FOOT_H + 4)
 	frame.scroll, frame.content = Kit.ScrollArea(list)
 	frame.rows = {}
 	-- Off-screen ruler for the longest item name (sets the name column's width).
 	frame.measure = Kit.Text(frame, 11, C.text)
 	frame.measure:Hide()
 
-	-- Sell all is the one real button: gold, so it reads as the thing to do at a vendor.
+	-- Sell all is the footer's one gold button (the kit's footer style: the rest is quiet words).
 	frame.sellAll = panel.buttons[2]
-	local fill = frame.sellAll:CreateTexture(nil, "BACKGROUND", nil, 1)
-	fill:SetColorTexture(C.gold[1], C.gold[2], C.gold[3], 0.14)
-	fill:SetAllPoints()
-	frame.sellAll.label:SetTextColor(C.gold[1], C.gold[2], C.gold[3], 1)
 	frame.sellAll:Hide()
+	frame.export = panel.buttons[1]
 
-	-- The rest of the footer is quiet text: Export on the left; on the right Close, and while a
-	-- vendor opened the list "Don't show this again | Close" (that turns off the Display page's
-	-- "Open the verdict list at vendors", which turns it back on).
-	panel.buttons[1]:Hide()
-	panel.closeButton:Hide()
+	-- While a vendor opened the list: "Don't show this again | Close" on the right (that turns
+	-- off the Display page's "Open the verdict list at vendors", which turns it back on).
 	local foot = panel.footer
-	frame.export = TextLink(foot, L["Export"], function()
-		ns.Commands.Export()
-	end)
-	frame.export:SetPoint("LEFT", Kit.Panel.PAD, 0)
-	frame.close = TextLink(foot, Kit.L.Close, function()
-		frame:Hide()
-	end)
-	frame.close:SetPoint("RIGHT", panel.closeButton, "RIGHT", 0, 0)
-	frame.neverBar = Bar(foot)
-	frame.neverBar:SetPoint("RIGHT", frame.close, "LEFT", -6, 0)
-	frame.never = TextLink(foot, L["Don't show this again"], Verdicts.NeverAtVendor)
+	frame.neverBar = Kit.Bar(foot)
+	frame.neverBar:SetPoint("RIGHT", panel.closeButton, "LEFT", -6, 0)
+	frame.never = Kit.TextLink(foot, L["Don't show this again"], Verdicts.NeverAtVendor)
 	frame.never:SetPoint("RIGHT", frame.neverBar, "LEFT", -6, 0)
 	frame.never:Hide()
 	frame.neverBar:Hide()
@@ -894,7 +840,7 @@ function Verdicts.PaintCounts(data)
 		seg:SetSize(math.ceil(seg.label:GetStringWidth() or 0) + 10, 22)
 		seg:ClearAllPoints()
 		if previous then
-			local bar = frame.bars[i - 1] or Bar(panel.header)
+			local bar = frame.bars[i - 1] or Kit.Bar(panel.header)
 			frame.bars[i - 1] = bar
 			bar:ClearAllPoints()
 			bar:SetPoint("LEFT", previous, "RIGHT", 4, 0)

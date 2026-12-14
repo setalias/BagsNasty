@@ -250,6 +250,55 @@ local function FlatButton(parent, label, width, onClick)
 end
 Kit.FlatButton = FlatButton
 
+-- The one button a footer may hold, for its main action: a flat button tinted gold.
+local function PrimaryButton(parent, label, width, onClick)
+	local C = theme
+	local b = FlatButton(parent, label, width, onClick)
+	local fill = b:CreateTexture(nil, "BACKGROUND", nil, 1)
+	fill:SetColorTexture(C.gold[1], C.gold[2], C.gold[3], 0.14)
+	fill:SetAllPoints()
+	b.label:SetTextColor(C.gold[1], C.gold[2], C.gold[3], 1)
+	return b
+end
+Kit.PrimaryButton = PrimaryButton
+
+-- Clickable words, for everything in a footer but the main action: dim, gold under the mouse,
+-- sized to the text (also after label:SetText). b:SetRest(color) changes the resting color.
+local function TextLink(parent, label, onClick)
+	local C = theme
+	local b = CreateFrame("Button", nil, parent)
+	b.label = Text(b, F.button, C.dim)
+	b.label:SetPoint("CENTER")
+	local setText = b.label.SetText
+	b.label.SetText = function(fs, text)
+		setText(fs, text)
+		b:SetSize(math.ceil(fs:GetStringWidth() or 0) + 8, 22)
+	end
+	b.label:SetText(label)
+	local rest = C.dim
+	function b.SetRest(_, color)
+		rest = color
+		b.label:SetTextColor(rest[1], rest[2], rest[3], 1)
+	end
+	b:SetScript("OnEnter", function()
+		b.label:SetTextColor(C.gold[1], C.gold[2], C.gold[3], 1)
+	end)
+	b:SetScript("OnLeave", function()
+		b.label:SetTextColor(rest[1], rest[2], rest[3], 1)
+	end)
+	b:SetScript("OnClick", onClick)
+	return b
+end
+Kit.TextLink = TextLink
+
+-- A thin upright divider between footer words.
+local function Bar(parent)
+	local t = Tex(parent, theme.border, "ARTWORK")
+	t:SetSize(1, 12)
+	return t
+end
+Kit.Bar = Bar
+
 -- A clean square checkbox: dark box, green fill and a white check when on. enabled() (optional)
 -- greys it out when it returns false. b.get() reads the setting.
 local function Checkbox(parent, get, set, enabled)
@@ -2196,25 +2245,23 @@ end
 
 -- The footer: the window's own buttons, then Close on the right.
 function Window:CreateFooter()
-	local C = theme
 	local win = self.frame
 	local footer = CreateFrame("Frame", nil, win)
 	footer:SetPoint("BOTTOMLEFT", NAV_W, 0)
 	footer:SetPoint("BOTTOMRIGHT")
 	footer:SetHeight(FOOTER_H)
-	local line = Tex(footer, C.line, "ARTWORK")
-	line:SetHeight(1)
-	line:SetPoint("TOPLEFT")
-	line:SetPoint("TOPRIGHT")
-	local last = FlatButton(footer, Kit.L["Close"], 110, function()
+	-- Quiet words, "Test | Close", with no line over them (sandy's footer style).
+	local last = TextLink(footer, Kit.L["Close"], function()
 		win:Hide()
 	end)
 	last:SetPoint("RIGHT", -PAD, 0)
 	win.footerButtons = {}
 	for i = #(self.footer or {}), 1, -1 do
 		local d = self.footer[i]
-		local b = FlatButton(footer, d[1], d[2], d[3])
-		b:SetPoint("RIGHT", last, "LEFT", -10, 0)
+		local b = TextLink(footer, d[1], d[3])
+		local bar = Bar(footer)
+		bar:SetPoint("RIGHT", last, "LEFT", -6, 0)
+		b:SetPoint("RIGHT", bar, "LEFT", -6, 0)
 		win.footerButtons[i] = b
 		last = b
 	end
@@ -2373,13 +2420,11 @@ end
 -- the line must stop short of.
 function Window:CreateReset(footer, before)
 	local C = theme
-	local b = FlatButton(footer, Kit.L["Reset page"], 110, function()
+	local b = TextLink(footer, Kit.L["Reset page"], function()
 		self:ResetPage()
 	end)
 	b:SetPoint("LEFT", PAD, 0)
-	b.label:SetTextColor(C.dim[1], C.dim[2], C.dim[3])
 	b:HookScript("OnEnter", function()
-		b.label:SetTextColor(C.text[1], C.text[2], C.text[3])
 		GameTooltip:SetOwner(b, "ANCHOR_TOP")
 		if self.undo then
 			GameTooltip:AddLine(Kit.L["Undo"])
@@ -2392,9 +2437,6 @@ function Window:CreateReset(footer, before)
 		GameTooltip:Show()
 	end)
 	b:HookScript("OnLeave", function()
-		if not self.undo then
-			b.label:SetTextColor(C.dim[1], C.dim[2], C.dim[3])
-		end
 		GameTooltip:Hide()
 	end)
 	local said = Text(footer, F.note, C.dim)
@@ -2419,8 +2461,7 @@ function Window:PaintReset(forget)
 	local page = self.current and self.pages[self.current]
 	b:SetShown(not self.searching and page ~= nil and page:CanReset())
 	b.label:SetText(self.undo and Kit.L["Undo"] or Kit.L["Reset page"])
-	local color = self.undo and C.gold or C.dim
-	b.label:SetTextColor(color[1], color[2], color[3])
+	b:SetRest(self.undo and C.gold or C.dim)
 end
 
 -- Tells the addon that saved settings changed under it, then shows them.

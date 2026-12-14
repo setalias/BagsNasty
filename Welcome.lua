@@ -96,8 +96,8 @@ end
 local cards = {}
 
 -- Builds a card: a kit panel with the logo, an intro line, one line per point (icon + text) and
--- buttons along the bottom ({ text, width, onClick }; the last one sits on the right, where the
--- panel's Close would be).
+-- buttons along the bottom ({ text, width, onClick, primary }: the kit's quiet words, or its gold
+-- button; the last one sits on the right, where the panel's Close would be).
 local function Card(name, title, intro, points, buttons)
 	local C = Kit.COLORS
 	local defs = {}
@@ -108,8 +108,7 @@ local function Card(name, title, intro, points, buttons)
 		buttons = defs, close = false })
 	local frame = panel.frame
 	local last = buttons[#buttons]
-	local done = Kit.FlatButton(panel.footer, last[1], last[2], last[3])
-	done:SetHeight(24)
+	local done = Kit.TextLink(panel.footer, last[1], last[3])
 	done:SetPoint("RIGHT", -Kit.Panel.PAD, 0)
 	panel.buttons[#buttons] = done
 	-- Every button closes the card first, then does its own thing.
@@ -170,7 +169,7 @@ function Welcome.Show()
 		return Card("BagsNastyWelcome", L["Welcome to BagsNasty"], L["Your bags, judged."], Welcome.POINTS, {
 			{ L["Show my verdicts"], 170, function()
 				ns.Verdicts.Show()
-			end },
+			end, primary = true },
 			{ L["Settings"], 110, function()
 				ns.Options.Open()
 			end },
