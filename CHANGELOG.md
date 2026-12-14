@@ -3,6 +3,7 @@
 ## 2.8.1
 
 - Clearer wording on the one-time card about PackYerBags and FullSend, now their own addons.
+- The card's PackYerBags and FullSend lines are set in a light italic (Alegreya Sans, an open-license font now included).
 
 ## 2.8.0
 

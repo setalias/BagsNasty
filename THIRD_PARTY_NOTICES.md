@@ -50,6 +50,13 @@ SOFTWARE.
 The allowlist itself is generated from Blizzard's API documentation in
 https://github.com/Gethe/wow-ui-source (branch `forever`).
 
+## Font
+
+- **Alegreya Sans Medium Italic** (`media/fonts/AlegreyaSans-MediumItalic.ttf`), used for the detail
+  lines on the what's-new card. Copyright 2013 The Alegreya Sans Project Authors
+  (https://github.com/huertatipografica/Alegreya-Sans). Licensed under the SIL Open Font License,
+  Version 1.1; the full license is in `media/fonts/OFL.txt`. It is not covered by BagsNasty's own license.
+
 ## Data read at runtime, not bundled
 
 - **QuestieDB** (https://github.com/Questie/QuestieDB) is read through its public API (LibQuestieDB, QuestDB, ItemDB, NpcDB). It is
