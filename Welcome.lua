@@ -288,6 +288,22 @@ local function CopyBox(parent, url, left, y)
 		CloseNotes()
 	end)
 	box:SetScript("OnHide", box.ClearFocus)
+	-- The hint is clickable too: it selects the box, the same as clicking the box. (An addon
+	-- can't put text on the clipboard itself, so the player still presses Ctrl+C.)
+	local hintButton = CreateFrame("Button", nil, parent)
+	hintButton:SetPoint("TOPLEFT", hint, "TOPLEFT", -4, 4)
+	hintButton:SetPoint("BOTTOMRIGHT", hint, "BOTTOMRIGHT", 4, -4)
+	hintButton:SetScript("OnClick", function()
+		box:SetFocus()
+		box:HighlightText()
+	end)
+	hintButton:SetScript("OnEnter", function()
+		hint:SetTextColor(C.gold[1], C.gold[2], C.gold[3])
+	end)
+	hintButton:SetScript("OnLeave", function()
+		hint:SetTextColor(C.dim[1], C.dim[2], C.dim[3])
+	end)
+	box.hintButton = hintButton -- for tests
 	Welcome.copyBoxes[#Welcome.copyBoxes + 1] = box -- for tests
 	-- Room for the longer of the hint's two wordings.
 	local hintW = tonumber((hint:GetStringWidth())) or 70
