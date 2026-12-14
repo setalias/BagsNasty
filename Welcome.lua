@@ -73,7 +73,7 @@ function Welcome.MissingAddons()
 end
 
 -- The card's lines, top to bottom: { text, sub = detail line, url = a copy box instead of text,
--- inset = extra indent }. The points, then the sister addons the player doesn't have as detail
+-- inset = extra indent, gap = extra space below }. The points, then the sister addons the player doesn't have as detail
 -- lines under their intro line, each with its copy box. No points
 -- and no addons to name: no lines. all: name every addon, installed or not (/bn notes).
 function Welcome.NoteLines(all)
@@ -85,11 +85,12 @@ function Welcome.NoteLines(all)
 		lines[#lines + 1] = { text = sub and point:sub(2) or point, sub = sub }
 	end
 	if #missing > 0 and notes.addonsIntro then
-		lines[#lines + 1] = { text = notes.addonsIntro }
+		lines[#lines + 1] = { text = notes.addonsIntro, gap = 6 } -- a breath before its sub-points
 	end
-	for _, addon in ipairs(missing) do
+	for i, addon in ipairs(missing) do
 		lines[#lines + 1] = { text = addon.text, sub = true }
-		lines[#lines + 1] = { url = addon.url, sub = true, inset = 13 } -- under the sub line's text
+		-- The copy box sits under the sub line's text; a small gap before the next addon.
+		lines[#lines + 1] = { url = addon.url, sub = true, inset = 13, gap = i < #missing and 5 or nil }
 	end
 	return lines
 end
@@ -375,7 +376,7 @@ local function BuildNotes(all)
 			right = left + 13 + math.ceil(tonumber((line:GetStringWidth())) or 300)
 		end
 		widest = math.max(widest, right + NOTE_PAD + 4)
-		y = y + (entry.url and NOTE_LINE + 3 or sub and NOTE_LINE - 2 or NOTE_LINE + 1)
+		y = y + (entry.url and NOTE_LINE + 3 or sub and NOTE_LINE - 2 or NOTE_LINE + 1) + (entry.gap or 0)
 	end
 
 	local settings = CreateFrame("Button", nil, notes)
