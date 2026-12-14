@@ -22,7 +22,10 @@ local ROW = 20
 local NOTE_H = 18 -- the note line under the list
 local EDGE = 2 * Kit.Panel.PAD + 6 -- what the panel's margins and the scroll thumb take off the width
 -- Everything around the list: header, the body's margins, the note line and the footer.
-local CHROME = Kit.Panel.HEADER_H + 8 + NOTE_H + 6 + Kit.Panel.FOOTER_H
+-- The footer is slimmer than the kit's (text links and one button), and the note line only takes
+-- room while it says something.
+local FOOT_H = 30
+local CHROME = Kit.Panel.HEADER_H + 8 + 4 + FOOT_H
 local MAX_ROWS = 18 -- taller lists scroll
 local MIN_W, MIN_H, MAX_W, MAX_H = 360, 180, 1200, 1000 -- drag-resize limits
 local COLUMNS = { icon = 4, name = 24 } -- the why column starts where the name column ends
@@ -261,7 +264,13 @@ local function BuildFrame()
 
 	local list = CreateFrame("Frame", nil, panel.body)
 	list:SetPoint("TOPLEFT")
-	list:SetPoint("BOTTOMRIGHT", 0, NOTE_H)
+	list:SetPoint("BOTTOMRIGHT")
+	frame.list = list
+	-- A slimmer footer, and the body down to it.
+	panel.footer:SetHeight(FOOT_H)
+	panel.body:ClearAllPoints()
+	panel.body:SetPoint("TOPLEFT", Kit.Panel.PAD, -Kit.Panel.HEADER_H - 8)
+	panel.body:SetPoint("BOTTOMRIGHT", -Kit.Panel.PAD, FOOT_H + 4)
 	frame.scroll, frame.content = Kit.ScrollArea(list)
 	frame.rows = {}
 	-- Off-screen ruler for the longest item name (sets the name column's width).
@@ -493,7 +502,7 @@ function Verdicts.Render(data)
 	frame.content:SetHeight(math.max(y, 10))
 	-- Until the player sizes it: as tall as the list, up to MAX_ROWS rows; longer lists scroll.
 	if not (ns.db and ns.db.verdictsSize) and not panel.sizing then
-		frame:SetHeight(CHROME + math.max(math.min(y, MAX_ROWS * ROW), 2 * ROW))
+		frame:SetHeight(CHROME + (Verdicts.noteShown and NOTE_H or 0) + math.max(math.min(y, MAX_ROWS * ROW), 2 * ROW))
 	end
 	frame.scroll.Update()
 	return i
@@ -965,6 +974,11 @@ local function Fill(snap, keepPlace)
 	frame.payoff:SetText(payoff or (data.empty and "" or L["Nothing to clear"]))
 	local note = data.note or (Verdicts.merchantOpen and (data.sellable or 0) > 0 and Verdicts.VENDOR_HINT) or ""
 	frame.note:SetText(note)
+	-- The list runs down to the footer unless there is a note to show.
+	Verdicts.noteShown = note ~= ""
+	frame.list:ClearAllPoints()
+	frame.list:SetPoint("TOPLEFT")
+	frame.list:SetPoint("BOTTOMRIGHT", 0, Verdicts.noteShown and NOTE_H or 0)
 	Verdicts.PaintSellAll()
 	Verdicts.PaintCounts(data)
 	local offset = frame.scroll:GetVerticalScroll()
