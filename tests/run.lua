@@ -2921,6 +2921,18 @@ test("the verdict list opens beside a vendor when there is something to sell, an
 	ok(not _G.BagsNastyVerdicts.shown, "closed with the vendor")
 end)
 
+test("the verdict list opens at every vendor, or only with something to sell when set", function()
+	local state = QuestWorld()
+	Mock.Put(state, 0, 1, 209847, 1, BOOK, { bound = true })
+	local ns = Mock.Login(state)
+	Mock.Fire("MERCHANT_SHOW")
+	ok(_G.BagsNastyVerdicts and _G.BagsNastyVerdicts.shown, "opens with nothing to sell")
+	Mock.Fire("MERCHANT_CLOSED")
+	ns.db.vendorSellOnly = true
+	Mock.Fire("MERCHANT_SHOW")
+	ok(not _G.BagsNastyVerdicts.shown, "stays shut with nothing to sell")
+end)
+
 test("Don't show this again on the vendor-opened list turns off opening at vendors", function()
 	local state = QuestWorld()
 	state.completed = { [1002] = true }
@@ -3164,11 +3176,12 @@ test("the verdict list can be sized with its grip, within limits, and keeps the 
 	eq(ns.Verdicts.Render(f.data) > 0, true, "renders at the new size")
 end)
 
-test("the verdict list stays shut at a vendor when nothing sells", function()
+test("with Only when there's something to sell, the list stays shut when nothing sells", function()
 	local state = QuestWorld()
 	Mock.Put(state, 0, 1, 209847, 1, { name = "Arcanic Systems Manual", quality = 1, sellPrice = 0, classID = 12,
 		maxStack = 1 })
-	Mock.Login(state)
+	local ns = Mock.Login(state)
+	ns.db.vendorSellOnly = true
 	if _G.BagsNastyVerdicts then
 		_G.BagsNastyVerdicts.shown = false
 	end

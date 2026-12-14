@@ -236,7 +236,10 @@ local function BuildDisplay(page)
 		L["A coin or a red X on the bag slot."], Repaint)
 	page:Section(L["Verdict list"])
 	page:Toggle("openAtVendor", L["Open the verdict list at vendors"],
-		L["Only when there's something to sell. Right-click a row to sell it."])
+		L["Right-click a Sell row to sell it."])
+	page:Toggle("vendorSellOnly", L["Only when there's something to sell"], nil, nil, function()
+		return ns.db.openAtVendor ~= false
+	end)
 	page:Section(L["Minimap"])
 	page:Check(L["Minimap button"], L["Left-click: verdict list. Right-click: settings. Drag to move."],
 		function()

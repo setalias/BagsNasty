@@ -119,7 +119,8 @@ local DEFAULTS = {
 	bagIcons = true, -- coin / cross on the bag slot of Sell and Trash items
 	zoneIcons = true, -- "?" on the bag slot when the item can be turned in now (grey: NPC elsewhere)
 	mapPins = true, -- "?" on the world map where something carried can be turned in now
-	openAtVendor = true, -- open the verdict list beside a vendor when there is something to sell
+	openAtVendor = true, -- open the verdict list beside every vendor
+	vendorSellOnly = false, -- ...or only when something reads Sell
 	wayKey = "ALT-BUTTON2", -- waypoint key: Alt + Right click on a hovered item; false = turned off
 }
 

@@ -950,8 +950,9 @@ function Verdicts.IsShown()
 	return frame ~= nil and frame:IsShown()
 end
 
--- At a vendor: open beside the vendor's window when there is something to sell, with Sell unfolded.
--- Closes again with the vendor, unless the player had it open already.
+-- At a vendor: open beside the vendor's window, with Sell unfolded (with the vendorSellOnly
+-- setting, only when something reads Sell). Closes again with the vendor, unless the player had
+-- it open already.
 function Verdicts.OnMerchantShow()
 	Verdicts.merchantOpen = true
 	if not ns.db or ns.db.openAtVendor == false or Verdicts.IsShown() then
@@ -959,7 +960,7 @@ function Verdicts.OnMerchantShow()
 	end
 	local snap = ns.ScanNow("vendor") or ns.snapshot
 	local data = snap and Verdicts.Build(snap, true)
-	if not data or (data.sellable or 0) == 0 then
+	if not data or (ns.db.vendorSellOnly and (data.sellable or 0) == 0) then
 		return
 	end
 	if not frame then
