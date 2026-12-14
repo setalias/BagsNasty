@@ -240,6 +240,13 @@ local function BuildDisplay(page)
 	page:Toggle("vendorSellOnly", L["Only when there's something to sell"], nil, nil, function()
 		return ns.db.openAtVendor ~= false
 	end)
+	page:Cycler(L["Font size"], L["Also on a right-click of the list's header."], function()
+		return ns.Verdicts.FONT_SIZES
+	end, function()
+		return tonumber(ns.db.listFont) or 0
+	end, function(v)
+		ns.Verdicts.SetFontSize(v)
+	end)
 	page:Section(L["Minimap"])
 	page:Check(L["Minimap button"], L["Left-click: verdict list. Right-click: settings. Drag to move."],
 		function()

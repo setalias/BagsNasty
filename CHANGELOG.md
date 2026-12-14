@@ -11,6 +11,7 @@
 - A quest item with something inside (a lockbox, a pack of supplies) now reads "Open it." after its quest, never Trash.
 - Repeatable libram turn-ins (Libram of Resilience and the other Arcanum librams) now get the turn-in "?" on their bag slot once you carry everything the quest asks for, gold included.
 - The verdict list now opens beside every vendor, not only when something reads Sell. Turn on "Only when there's something to sell" on the Display page for the old way, or click "Don't show this again" on the list to stop it opening at vendors.
+- The verdict list's text size can be changed: right-click the list's header, or use Font size on the Display page.
 - After a /reload in combat, the verdict list says your bags are checked when combat ends, instead of asking you to open them.
 - New icon: painted art (an open backpack and a coin) replaces the lettered badge on the minimap button, in the AddOns list and in the settings menu.
 

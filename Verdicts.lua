@@ -164,6 +164,21 @@ local C = Kit.COLORS
 local panel
 local FONT = _G.STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
 
+-- The list's text size (db.listFont): points added to every size in the window. Set from the
+-- header's right-click menu or the Display page.
+Verdicts.FONT_SIZES = { { -1, L["Small"] }, { 0, L["Normal"] }, { 2, L["Large"] }, { 4, L["Larger"] } }
+
+-- The size to draw base-point text at.
+local function Size(base)
+	local add = ns.db and tonumber(ns.db.listFont) or 0
+	return base + add
+end
+
+-- Sets a font string to base points plus the list's text size.
+local function Sized(fs, base)
+	fs:SetFont(FONT, Size(base), "")
+end
+
 -- Clickable words: dim, gold under the mouse. Sized to the text.
 local function TextLink(parent, text, onClick)
 	local b = CreateFrame("Button", nil, parent)
@@ -230,6 +245,12 @@ local function BuildFrame()
 	counts:SetWordWrap(false)
 	frame.counts = counts
 	frame.segs, frame.bars = {}, {}
+	-- Right-click the header: the text size menu.
+	panel.header:SetScript("OnMouseUp", function(self, button)
+		if button == "RightButton" then
+			Verdicts.HeaderMenu(self)
+		end
+	end)
 
 	-- One line for what matters now: how to sell at a vendor, or why verdicts read Maybe.
 	local note = Kit.Text(panel.body, 10, C.dim)
@@ -395,6 +416,7 @@ end
 local function Widths(data, collapsed)
 	local list = math.max((frame:GetWidth() or WIDTH) - EDGE, 100)
 	local widest = 0
+	Sized(frame.measure, 11)
 	for _, section in ipairs(data.sections) do
 		if not collapsed[section.action] then
 			for _, item in ipairs(section.rows) do
@@ -443,18 +465,21 @@ function Verdicts.Render(data)
 			i = i + 1
 			local row = RowFrame(i)
 			Heading(row, section, collapsed)
-			Place(row, ROW)
+			Sized(row.heading, 12)
+			Place(row, Size(ROW))
 			if not collapsed[section.action] then
 				for _, item in ipairs(section.rows) do
 					i = i + 1
 					row = RowFrame(i)
+					Sized(row.name, 11)
+					Sized(row.why, 11)
 					row.name:SetWidth(nameW)
 					row.why:SetWidth(whyW)
 					row.why:ClearAllPoints()
 					row.why:SetPoint("TOPLEFT", COLUMNS.name + nameW + 12, -4)
 					Line(row, item)
 					local text = math.max(row.name:GetStringHeight() or 0, row.why:GetStringHeight() or 0)
-					Place(row, math.max(ROW, math.ceil(text) + 8))
+					Place(row, math.max(Size(ROW), math.ceil(text) + 8))
 				end
 			end
 		end
@@ -846,6 +871,7 @@ function Verdicts.PaintCounts(data)
 		seg.action = section.action
 		local c = section.color
 		local on = Verdicts.filter == nil or Verdicts.filter == section.action
+		Sized(seg.label, 12)
 		seg.label:SetText(("%d %s"):format(#section.rows, section.label))
 		seg.label:SetTextColor(c[1], c[2], c[3], on and 1 or 0.45)
 		seg.under:SetColorTexture(c[1], c[2], c[3], 0.9)
@@ -874,6 +900,42 @@ function Verdicts.PaintCounts(data)
 	-- No sections: the plain line ("No quest items or junk found.", or why nothing is judged).
 	frame.counts:SetText(shown == 0 and (data.empty or data.counts) or "")
 	return shown
+end
+
+-- Changes the list's text size and redraws the open list.
+function Verdicts.SetFontSize(add)
+	if ns.db then
+		ns.db.listFont = add
+	end
+	if frame and frame.data then
+		Verdicts.PaintCounts(frame.data)
+		Verdicts.Render(frame.data)
+	end
+end
+
+-- The header's right-click menu: text size. Without menus on this client a right-click steps
+-- to the next size.
+function Verdicts.HeaderMenu(owner)
+	local now = ns.db and tonumber(ns.db.listFont) or 0
+	local opened = Kit.ContextMenu(owner, function(_, root)
+		root:CreateTitle(L["Font size"])
+		for _, size in ipairs(Verdicts.FONT_SIZES) do
+			root:CreateRadio(size[2], function()
+				return (ns.db and tonumber(ns.db.listFont) or 0) == size[1]
+			end, function()
+				Verdicts.SetFontSize(size[1])
+			end)
+		end
+	end)
+	if not opened then
+		local sizes, nextOne = Verdicts.FONT_SIZES, 1
+		for i, size in ipairs(sizes) do
+			if size[1] == now then
+				nextOne = i % #sizes + 1
+			end
+		end
+		Verdicts.SetFontSize(sizes[nextOne][1])
+	end
 end
 
 -- A click on a header count: show only that section (unfolded); a second click shows all again.

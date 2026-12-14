@@ -2933,6 +2933,19 @@ test("the verdict list opens at every vendor, or only with something to sell whe
 	ok(not _G.BagsNastyVerdicts.shown, "stays shut with nothing to sell")
 end)
 
+test("the verdict list's text size steps from a header right-click and redraws", function()
+	local state = QuestWorld()
+	Mock.Put(state, 0, 1, 209847, 1, BOOK, { bound = true })
+	local ns = Mock.Login(state)
+	ns.Verdicts.Show()
+	eq(ns.db.listFont, 0, "normal to start")
+	ns.Verdicts.HeaderMenu(_G.BagsNastyVerdicts) -- no menus in the mock: steps to the next size
+	eq(ns.db.listFont, 2, "Large")
+	ns.Verdicts.SetFontSize(4)
+	ns.Verdicts.HeaderMenu(_G.BagsNastyVerdicts)
+	eq(ns.db.listFont, -1, "wraps round to Small")
+end)
+
 test("Don't show this again on the vendor-opened list turns off opening at vendors", function()
 	local state = QuestWorld()
 	state.completed = { [1002] = true }
