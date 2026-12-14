@@ -9,6 +9,11 @@ manual-changelog:
 required-dependencies:
   - questiedb
 
+# Sister addons that use BagsNasty's verdicts. Listed as optional on CurseForge, never installed for you.
+optional-dependencies:
+  - packyerbags
+  - fullsend
+
 ignore:
   - README.md
   - tests
