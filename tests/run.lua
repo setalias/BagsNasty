@@ -2900,6 +2900,21 @@ test("the verdict list opens beside a vendor when there is something to sell, an
 	ok(not _G.BagsNastyVerdicts.shown, "closed with the vendor")
 end)
 
+test("Don't show this again on the vendor-opened list turns off opening at vendors", function()
+	local state = QuestWorld()
+	state.completed = { [1002] = true }
+	Mock.Put(state, 0, 1, 5002, 1, TROPHY, { bound = false })
+	local ns = Mock.Login(state)
+	Mock.Fire("MERCHANT_SHOW")
+	ok(_G.BagsNastyVerdicts.shown, "opened at the vendor")
+	ns.Verdicts.NeverAtVendor()
+	eq(ns.db.openAtVendor, false, "the setting is off")
+	ok(not _G.BagsNastyVerdicts.shown, "closed")
+	Mock.Fire("MERCHANT_CLOSED")
+	Mock.Fire("MERCHANT_SHOW")
+	ok(not _G.BagsNastyVerdicts.shown, "no longer opens at vendors")
+end)
+
 test("right-click Sell at a vendor sells every carried stack of a Sell item, nothing else", function()
 	local state = QuestWorld()
 	state.completed = { [1002] = true }

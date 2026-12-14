@@ -218,11 +218,36 @@ local function BuildFrame()
 
 	frame.sellAll = panel.buttons[2]
 	frame.sellAll:Hide()
+
+	-- Only when a vendor opened the list: stop it opening at vendors (the Display page's
+	-- "Open the verdict list at vendors", which turns it back on).
+	local never = Kit.FlatButton(panel.footer, L["Don't show this again"], 150, Verdicts.NeverAtVendor)
+	never:SetHeight(24)
+	never:SetPoint("RIGHT", panel.closeButton, "LEFT", -8, 0)
+	never:Hide()
+	frame.never = never
+	frame.export = panel.buttons[1]
 	frame:SetScript("OnSizeChanged", function()
 		if frame.data then
 			Verdicts.Render(frame.data)
 		end
 	end)
+end
+
+-- The vendor footer: Sell all, Don't show this again and Close (no room for Export too), or
+-- back to Export, Sell all and Close.
+local function VendorFooter(on)
+	if not frame then
+		return
+	end
+	frame.never:SetShown(on)
+	frame.export:SetShown(not on)
+	frame.sellAll:ClearAllPoints()
+	if on then
+		frame.sellAll:SetPoint("LEFT", Kit.Panel.PAD, 0)
+	else
+		frame.sellAll:SetPoint("LEFT", frame.export, "RIGHT", 8, 0)
+	end
 end
 
 -- A row is either a section heading or an item line. Rows are reused between shows.
@@ -788,6 +813,7 @@ function Verdicts.OnMerchantShow()
 	local collapsed = Verdicts.Collapsed()
 	collapsed.VENDOR, collapsed.KEEP, collapsed.REVIEW = nil, true, true
 	frame.openedByVendor = true
+	VendorFooter(true)
 	if not Restore() then
 		-- Never dragged: beside the vendor's window, which the game shows just after this event.
 		frame:ClearAllPoints()
@@ -803,9 +829,23 @@ function Verdicts.OnMerchantShow()
 	Verdicts.Show(true)
 end
 
+-- The "Don't show this again" button: the list no longer opens by itself at vendors.
+function Verdicts.NeverAtVendor()
+	if ns.db then
+		ns.db.openAtVendor = false
+	end
+	if frame then
+		frame.openedByVendor = nil
+		VendorFooter(false)
+		frame:Hide()
+	end
+	ns.Print(L["The verdict list won't open at vendors any more. Turn it back on in settings, Display page."])
+end
+
 -- Closes the list with the vendor when the vendor opened it.
 function Verdicts.OnMerchantClosed()
 	Verdicts.merchantOpen = nil
+	VendorFooter(false)
 	if frame and frame.openedByVendor then
 		frame.openedByVendor = nil
 		frame:Hide()

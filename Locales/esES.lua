@@ -147,6 +147,8 @@ ns.AddLocale("esES", {
 	["== No name: hidden flags the game sets (%d) =="] = "== Sin nombre: marcas ocultas que pone el juego (%d) ==",
 	["Nothing judged yet. Open your bags once, or wait a moment after logging in."] = "Aún no se ha juzgado nada. Abre tus bolsas una vez o espera un momento tras conectarte.",
 	["Nothing judged yet. Your bags are checked when combat ends."] = "Aún no se ha juzgado nada. Tus bolsas se revisan al terminar el combate.",
+	["Don't show this again"] = "No volver a mostrar",
+	["The verdict list won't open at vendors any more. Turn it back on in settings, Display page."] = "La lista de veredictos ya no se abrirá en los vendedores. Vuelve a activarla en los ajustes, página Visualización.",
 	["No quest items or junk found."] = "No se encontraron objetos de misión ni basura.",
 	["Quest data is still loading, so some quest items read Maybe for now."] = "Los datos de misiones aún se están cargando, así que algunos objetos de misión quedan en Quizás por ahora.",
 	["QuestieDB is not available, so quest items read Maybe."] = "QuestieDB no está disponible, así que los objetos de misión quedan en Quizás.",
