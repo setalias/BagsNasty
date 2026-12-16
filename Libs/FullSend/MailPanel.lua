@@ -1611,7 +1611,7 @@ function Panel.Intro(force)
 			name = "FullSendIntro",
 			title = "FullSend",
 			width = 380,
-			height = 150,
+			height = 116,
 			y = 140,
 			buttons = {
 				{ L["Turn FullSend off"], 150, function()
@@ -1629,8 +1629,7 @@ function Panel.Intro(force)
 		text:SetSpacing(3)
 		intro.text = text
 	end
-	intro.text:SetText(L["FullSend comes with BagsNasty. It lists what is in your bags and mails it to an alt in one click."] -- luacheck: no max line length
-		.. "\n\n" .. L["Don't want it? Turn it off here, or any time with the power button beside FullSend in BagsNasty's menu."]) -- luacheck: no max line length
+	intro.text:SetText(L["FullSend included with BagsNasty. Turn off here or later in the menu if unwanted."])
 	intro.buttons[1]:SetShown(Panel.Enabled())
 	intro:Show()
 end

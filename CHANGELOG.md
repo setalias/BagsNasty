@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Changed
-- FullSend: the first time you open a mailbox, a small note says the mail list comes with BagsNasty and can be turned off in the menu. A button on the note turns it off right there. It shows once per account.
+- FullSend: the first time you open a mailbox, a small note says FullSend is included with BagsNasty, with a button to turn it off right there. It can also be turned off later in the menu. The note shows once per account.
 
 ## 2.9.2
 
