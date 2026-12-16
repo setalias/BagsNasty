@@ -1599,35 +1599,39 @@ function Panel.IntroDue()
 end
 
 -- The mailbox or the Send Mail tab opened: the first time ever, a small note says what this
--- list is and that it can be turned off, with a button that does so right there.
-function Panel.Intro()
-	if not Panel.IntroDue() then
+-- list is and that it can be turned off, with a button that does so right there. force (/fs
+-- intro, to look at it again): shows it whatever copy runs and however often it was seen.
+function Panel.Intro(force)
+	if force ~= true and not Panel.IntroDue() then
 		return
 	end
 	ns.db.introSeen = true
-	intro = Kit.NewPanel({
-		name = "FullSendIntro",
-		title = "FullSend",
-		width = 380,
-		height = 150,
-		y = 140,
-		buttons = {
-			{ L["Turn FullSend off"], 150, function()
-				Panel.TurnOff()
-				intro.text:SetText(L["FullSend is off. Turn it back on with the power button beside FullSend in BagsNasty's menu."]) -- luacheck: no max line length
-				intro.buttons[1]:Hide()
-			end, primary = true },
-		},
-	})
-	local text = Kit.Text(intro.body, 11, C.text)
-	text:SetPoint("TOPLEFT")
-	text:SetPoint("TOPRIGHT")
-	text:SetJustifyH("LEFT")
-	text:SetWordWrap(true)
-	text:SetSpacing(3)
-	text:SetText(L["FullSend comes with BagsNasty. It lists what is in your bags and mails it to an alt in one click."]
+	if not intro then
+		intro = Kit.NewPanel({
+			name = "FullSendIntro",
+			title = "FullSend",
+			width = 380,
+			height = 150,
+			y = 140,
+			buttons = {
+				{ L["Turn FullSend off"], 150, function()
+					Panel.TurnOff()
+					intro.text:SetText(L["FullSend is off. Turn it back on with the power button beside FullSend in BagsNasty's menu."]) -- luacheck: no max line length
+					intro.buttons[1]:Hide()
+				end, primary = true },
+			},
+		})
+		local text = Kit.Text(intro.body, 11, C.text)
+		text:SetPoint("TOPLEFT")
+		text:SetPoint("TOPRIGHT")
+		text:SetJustifyH("LEFT")
+		text:SetWordWrap(true)
+		text:SetSpacing(3)
+		intro.text = text
+	end
+	intro.text:SetText(L["FullSend comes with BagsNasty. It lists what is in your bags and mails it to an alt in one click."]
 		.. "\n\n" .. L["Don't want it? Turn it off here, or any time with the power button beside FullSend in BagsNasty's menu."]) -- luacheck: no max line length
-	intro.text = text
+	intro.buttons[1]:SetShown(Panel.Enabled())
 	intro:Show()
 end
 

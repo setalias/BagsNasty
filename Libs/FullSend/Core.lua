@@ -419,6 +419,10 @@ local COMMANDS = {
 		end
 		ns.MailPanel.Toggle()
 	end,
+	-- Not in the help: shows the first-time note again, to look at it.
+	intro = function()
+		ns.MailPanel.Intro(true)
+	end,
 	log = function()
 		logWindow = logWindow or Kit.NewTextWindow("FullSendLog")
 		logWindow:Show(L["FullSend log"], LogText())
