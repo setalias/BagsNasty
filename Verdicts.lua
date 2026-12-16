@@ -263,6 +263,15 @@ local function BuildFrame()
 	frame.never:SetPoint("RIGHT", frame.neverBar, "LEFT", -6, 0)
 	frame.never:Hide()
 	frame.neverBar:Hide()
+	-- The row hint: small and dim, in the empty middle of the footer (see Verdicts.ShowHint).
+	local hint = Kit.Text(foot, 10, C.dim)
+	hint:SetPoint("LEFT", frame.export, "RIGHT", 12, 0)
+	hint:SetPoint("RIGHT", panel.closeButton, "LEFT", -12, 0)
+	hint:SetJustifyH("CENTER")
+	hint:SetWordWrap(false)
+	hint:SetAlpha(0.8)
+	hint:Hide()
+	frame.hint = hint
 	frame:SetScript("OnSizeChanged", function()
 		if frame.data then
 			Verdicts.Render(frame.data)
@@ -328,56 +337,43 @@ local function RowFrame(i)
 	return row
 end
 
--- What the small hint over a row says when BagsNasty knows where the item goes: "Alt + Right
--- click to mark location" with the player's own waypoint click, or the left click when that key
--- is off or is a keyboard key. nil when there is no place to mark.
+-- What the footer hint says while the mouse is on a row whose item has a place: "Alt + Right
+-- click a row to mark its location" with the player's own waypoint click, or the left click when
+-- that key is off or is a keyboard key. nil when there is no place to mark.
 function Verdicts.HintText(itemID)
 	if not (itemID and ns.Waypoint and ns.Waypoint.Target(itemID)) then
 		return nil
 	end
 	local key = ns.db and ns.db.wayKey
 	local how = ns.Waypoint.IsClick(key) and ns.Waypoint.Label(key) or L["Left click"]
-	return L["%s to mark location"]:format(how)
+	return L["%s a row to mark its location"]:format(how)
 end
 
-local hint -- { frame, text }: one small plate, no border, just over the hovered row
-
--- Shows the hint over row, or hides it when the row's item has no place.
+-- Shows the hint for row: one small dim line in the footer, in the empty room between Export
+-- and Close. Nothing when the row's item has no place, or while the footer is full (Sell all,
+-- or the vendor's "Don't show this again").
 function Verdicts.ShowHint(row)
 	local text = Verdicts.HintText(row.itemID)
-	if not text then
+	if not text or not frame or frame.sellAll:IsShown() or frame.never:IsShown() then
 		Verdicts.HideHint()
 		return
 	end
-	if not hint then
-		local f = CreateFrame("Frame", nil, frame)
-		f:SetFrameStrata("TOOLTIP")
-		local bg = f:CreateTexture(nil, "BACKGROUND")
-		bg:SetColorTexture(0.04, 0.03, 0.02, 0.92)
-		bg:SetAllPoints()
-		local fs = Kit.Text(f, 11, Kit.COLORS.gold)
-		fs:SetPoint("CENTER")
-		hint = { frame = f, text = fs }
-	end
-	hint.text:SetText(text)
-	hint.frame:SetSize((hint.text:GetStringWidth() or 150) + 16, 20)
-	hint.frame:ClearAllPoints()
-	hint.frame:SetPoint("BOTTOMLEFT", row, "TOPLEFT", COLUMNS.name - 8, 1)
-	hint.frame:Show()
-	hint.shown = text -- for tests
+	frame.hint:SetText(text)
+	frame.hint:Show()
+	frame.hintShown = text -- for tests
 end
 
--- Hides the row hint.
+-- Hides the footer hint.
 function Verdicts.HideHint()
-	if hint then
-		hint.frame:Hide()
-		hint.shown = nil
+	if frame and frame.hint then
+		frame.hint:Hide()
+		frame.hintShown = nil
 	end
 end
 
 -- The hint showing now, or nil (for tests).
 function Verdicts.HintShown()
-	return hint and hint.shown or nil
+	return frame and frame.hintShown or nil
 end
 
 -- Which sections are folded shut. Keep starts folded: it is the long, safe list.

@@ -4,6 +4,7 @@
 
 ### Changed
 - FullSend settings: the section "Kinds in the list" is now called "Categories".
+- Verdict list: the hint about marking a location is now one small line in the footer, shown while the mouse is on a row with a place. It no longer covers the rows.
 
 ## 2.9.0
 
