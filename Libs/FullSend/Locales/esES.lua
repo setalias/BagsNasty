@@ -47,7 +47,7 @@ ns.AddLocale("esES", {
 	["It opens where the mail list does. Turn this off to bring it back."] = "Se abre donde se abre la lista de correo. Desactiva para recuperarlo.",
 	["Items"] = "Objetos",
 	["Junk"] = "Chatarra",
-	["Kinds in the list"] = "Tipos en la lista",
+	["Categories"] = "Categorías",
 	["Leather"] = "Cuero",
 	["Left-click: settings"] = "Clic izquierdo: ajustes",
 	["Letter %d of %d to %s..."] = "Carta %d de %d para %s...",

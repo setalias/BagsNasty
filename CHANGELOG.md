@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- FullSend settings: the section "Kinds in the list" is now called "Categories".
+
 ## 2.9.0
 
 ### Changed
