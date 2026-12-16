@@ -3267,14 +3267,20 @@ test("a new player gets the tour, not the patch notes", function()
 	eq(ns.db.notesSeen, ns.Welcome.NOTES.version)
 end)
 
-test("no card about separate addons any more: PackYerBags and FullSend are built in", function()
+test("the 2.9 card: PackYerBags and FullSend are back, three lines, no addon links", function()
 	local state = Mock.DefaultState()
-	state.savedDB = { version = 1, welcomed = true, notesSeen = 2 }
+	state.savedDB = { version = 1, welcomed = true, notesSeen = 4 }
 	_G.BagsNastyWelcome, _G.BagsNastyNotes = nil, nil
 	local ns = Mock.Login(state)
 	Mock.RunTimers()
-	ok(not _G.BagsNastyNotes, "nothing to say: no card")
-	eq(ns.db.notesSeen, ns.Welcome.NOTES.version, "and it never turns up later")
+	ok(_G.BagsNastyNotes and _G.BagsNastyNotes.shown, "shown once after the update")
+	eq(ns.db.notesSeen, ns.Welcome.NOTES.version)
+	local lines = ns.Welcome.NoteLines(true)
+	eq(#lines, 3)
+	ok(lines[1].text:find("PackYerBags", 1, true) and lines[1].text:find("FullSend", 1, true))
+	for _, line in ipairs(lines) do
+		ok(not line.url and not line.sub, "plain points only")
+	end
 end)
 
 test("PackYerBags hears when an item has been judged and when verdicts change", function()

@@ -29,12 +29,16 @@ Welcome.POINTS = {
 -- version alone for quiet releases; to announce one, write the points and raise version by one.
 -- New players never get it (they get the tour), and /bn notes shows it again.
 -- One short line per point, never wrapped. GOLD marks the words the eye should land on.
-local GOLD = "|cfff2c259" -- luacheck: ignore (for the next card's points)
+local GOLD = "|cfff2c259"
 local SUB = "\1" -- first character of a detail line in NOTES.points
 Welcome.NOTES = {
-	version = 4,
+	version = 5,
 	-- A point that starts with SUB is a detail under the point above it: indented and quieter.
-	points = {},
+	points = {
+		L["You asked: %sPackYerBags|r and %sFullSend|r are back in BagsNasty"]:format(GOLD, GOLD),
+		L["Turn either one off with the %spower button|r beside its name in the menu"]:format(GOLD),
+		L["Both are still available as their own addons"],
+	},
 }
 
 -- True when the player has the addon, loaded or not.

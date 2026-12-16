@@ -417,4 +417,7 @@ ns.AddLocale("deDE", {
 	["%s was not destroyed."] = "%s wurde nicht zerstört.",
 	["%s to mark location"] = "%s, um den Ort zu markieren",
 	["PackYerBags: Delete & Loot"] = "PackYerBags: Löschen & Plündern",
+	["You asked: %sPackYerBags|r and %sFullSend|r are back in BagsNasty"] = "Ihr habt gefragt: %sPackYerBags|r und %sFullSend|r sind zurück in BagsNasty",
+	["Turn either one off with the %spower button|r beside its name in the menu"] = "Schalte jedes mit dem %sEin/Aus-Knopf|r neben seinem Namen im Menü ab",
+	["Both are still available as their own addons"] = "Beide gibt es weiterhin auch als eigene Addons",
 })
