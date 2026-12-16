@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.9.3
 
 ### Changed
 - FullSend: the first time you open the Send Mail tab, a small card says FullSend is included with BagsNasty. "Turn off" on the card turns it off right there, and it can also be turned off later in the menu. The card shows once per account.
