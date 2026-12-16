@@ -1599,7 +1599,7 @@ function Panel.IntroDue()
 end
 
 -- The Send Mail tab opened: the first time ever, a small note says FullSend is included with
--- BagsNasty and can be turned off, with a button that does so right there. Built in, it is a card
+-- BagsNasty and can be turned off, with the quiet words Turn off and Close. Built in, it is a card
 -- in the look of BagsNasty's what's-new card (Welcome.Card there); without that, a plain kit
 -- panel. force (/fs intro, to look at it again): shows it whatever copy runs and however often
 -- it was seen.
@@ -1613,12 +1613,18 @@ function Panel.Intro(force)
 	local function Off()
 		Panel.TurnOff()
 		intro:Hide()
-		ns.Print(L["FullSend is off. Turn it back on with the power button beside FullSend in BagsNasty's menu."])
 	end
 	local host = ns.builtIn and ns.Welcome -- BagsNasty's own module, seen through this copy's table
 	if not intro and type(host) == "table" and type(host.Card) == "function" then
-		local card = host.Card({ name = "FullSendIntro", lines = { text }, button = { L["Turn FullSend off"], Off } })
-		intro = { frame = card, text = card.lines[1], buttons = { card.button } }
+		-- Two quiet words side by side, neither louder than the other.
+		local card
+		card = host.Card({ name = "FullSendIntro", lines = { text }, links = {
+			{ L["Turn off"], Off },
+			{ Kit.L.Close, function() -- the kit's own word, already translated
+				card:Hide()
+			end },
+		} })
+		intro = { frame = card, text = card.lines[1], buttons = card.links }
 		function intro:Show()
 			self.frame:Show()
 		end
@@ -1630,7 +1636,7 @@ function Panel.Intro(force)
 		end
 	elseif not intro then
 		intro = Kit.NewPanel({ name = "FullSendIntro", title = "FullSend", width = 380, height = 116, y = 140,
-			buttons = { { L["Turn FullSend off"], 150, Off, primary = true } } })
+			buttons = { { L["Turn off"], 80, Off } } })
 		intro.text = Kit.Text(intro.body, 11, C.text)
 		intro.text:SetPoint("TOPLEFT")
 		intro.text:SetPoint("TOPRIGHT")

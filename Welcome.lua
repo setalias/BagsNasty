@@ -434,9 +434,10 @@ end
 local made = {} -- cards from Welcome.Card, by name
 
 -- A small card in the what's-new look, for a one-time word from a part of BagsNasty (the built-in
--- FullSend's first mailbox). opts: { name = global frame name, lines = { text, ... } (one line
--- each, never wrapped), button = { label, onClick } (optional: the one gold button, bottom
--- right) }. Builds it once per name, shows it, and returns the frame (frame.lines, frame.button).
+-- FullSend's first Send Mail tab). opts: { name = global frame name, lines = { text, ... } (one
+-- line each, never wrapped), links = { { label, onClick }, ... } (quiet words at the bottom right,
+-- left to right, none louder than the other) }. Builds it once per name, shows it, and returns
+-- the frame (frame.lines, frame.links).
 function Welcome.Card(opts)
 	local C = Kit.COLORS
 	local card = made[opts.name]
@@ -463,14 +464,21 @@ function Welcome.Card(opts)
 			widest = math.max(widest, NOTE_PAD + 13 + math.ceil(tonumber((line:GetStringWidth())) or 300) + NOTE_PAD + 4)
 			y = y + NOTE_LINE + 1
 		end
+		-- The foot: quiet words, right to left, with a thin bar between neighbours.
 		local foot = 2 + 14 + 7
-		if opts.button then
-			local button = Kit.PrimaryButton(card, opts.button[1], 10, opts.button[2])
-			button:SetHeight(20)
-			button:SetWidth(math.ceil(tonumber((button.label:GetStringWidth())) or 110) + 22)
-			button:SetPoint("BOTTOMRIGHT", -NOTE_PAD + 2, 8)
-			card.button = button
-			foot = 6 + 20 + 8
+		card.links = {}
+		local previous
+		for i = #(opts.links or {}), 1, -1 do
+			local link = Kit.TextLink(card, opts.links[i][1], opts.links[i][2])
+			if previous then
+				local bar = Kit.Bar(card)
+				bar:SetPoint("RIGHT", previous, "LEFT", -6, 0)
+				link:SetPoint("RIGHT", bar, "LEFT", -6, 0)
+			else
+				link:SetPoint("BOTTOMRIGHT", -NOTE_PAD + 2, 6)
+			end
+			card.links[i] = link
+			previous = link
 		end
 		card:SetSize(widest, y + foot)
 		wash:SetWidth(math.floor(widest * 0.8))
