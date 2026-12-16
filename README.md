@@ -16,7 +16,7 @@ Languages: English, Deutsch, Français, Español.
 * **Waypoint to the turn-in.** Alt + right-click a quest item for a waypoint to whoever takes it in (change the key in the settings). Uses TomTom when installed, otherwise the game's map pin.
 * **Verdict list.** Everything in your bags, keyring and bank, most urgent first, with what clearing it gives you ("8 slots to free, 1g 20s from vendors"). Drag it, size it, fold sections.
 * **Sell at a vendor.** The list opens beside the vendor when you have something to sell. Right-click a Sell row to sell every stack you carry. Never from the bank, and Buyback undoes it.
-* **Works with PackYerBags and FullSend.** The full-bags loot swap and the bank alt mailer are their own addons on CurseForge, and both use BagsNasty's verdicts.
+* **PackYerBags and FullSend built in.** The full-bags loot swap and the bank alt mailer come with BagsNasty, each under its own name in the menu with a power button to turn it off.
 * **Always keep.** Disagree with a verdict? Right-click it in the list, or type `/bn keep`.
 * **Learns as you play.** Remembers which items each quest asked for or handed you, so Forever's own quests are covered once you've done them.
 * **Remembers your bank.** Seen each time you open it, per character.

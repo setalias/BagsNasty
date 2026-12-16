@@ -209,7 +209,8 @@ end
 
 -- -------------------------------------------------------------------- PackYerBags
 
--- The PackYerBags addon when it runs beside BagsNasty (it is no longer built in), else nil.
+-- The PackYerBags that runs: the copy built in here (Libs/PackYerBags) or the addon of its own,
+-- whichever started. nil before login.
 function ns.PackYerBags()
 	return _G.PackYerBags
 end
@@ -217,6 +218,9 @@ end
 -- What PackYerBags and FullSend ask BagsNasty: the verdict for an item from the last scan,
 -- and whether the player marked it always keep or always sell.
 BagsNastyAPI = {
+	-- BagsNasty's menu lists PackYerBags' and FullSend's pages and its minimap button is the one
+	-- door: the addons of their own, when installed too, then add no minimap button.
+	HostsMenus = true,
 	-- BagsNasty's result for an item ({ action = "DISCARD" | "VENDOR" | "KEEP" | ... }), or nil.
 	Verdict = function(itemID)
 		local a = ns.snapshot and ns.snapshot.assessment
@@ -391,6 +395,16 @@ ns.On("PLAYER_LOGIN", function()
 	ns.InitDB()
 	ns.Options.Setup()
 	ns.Waypoint.Setup()
+	-- PackYerBags (built in, Libs/PackYerBags) starts here, unless the addon of its own runs.
+	local started, why = pcall(ns.PYB.StartBundled, ns.db)
+	if not started then
+		ns.Fault("PackYerBags: " .. tostring(why))
+	end
+	-- FullSend (built in, Libs/FullSend) the same way: its mail list, saved in ns.db.fullsend.
+	started, why = pcall(ns.FullSend.StartBuiltIn, ns.db)
+	if not started then
+		ns.Fault("FullSend: " .. tostring(why))
+	end
 	for _, module in ipairs({ ns.Overlay, ns.Verdicts, ns.Welcome, ns.MapPins }) do
 		local ok, err = pcall(module.Setup)
 		if not ok then

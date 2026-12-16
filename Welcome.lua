@@ -29,23 +29,12 @@ Welcome.POINTS = {
 -- version alone for quiet releases; to announce one, write the points and raise version by one.
 -- New players never get it (they get the tour), and /bn notes shows it again.
 -- One short line per point, never wrapped. GOLD marks the words the eye should land on.
-local GOLD = "|cfff2c259"
+local GOLD = "|cfff2c259" -- luacheck: ignore (for the next card's points)
 local SUB = "\1" -- first character of a detail line in NOTES.points
 Welcome.NOTES = {
 	version = 4,
 	-- A point that starts with SUB is a detail under the point above it: indented and quieter.
 	points = {},
-	-- Over the sister addons the player doesn't have yet.
-	addonsIntro = L["%sPackYerBags|r and %sFullSend|r have been moved to their own mods to keep things streamlined"]:format(GOLD, GOLD), -- luacheck: no max line length
-	-- Sister addons, each a point with its CurseForge page under it in a box to copy from (an
-	-- addon can't open a browser). One the player already has is left off.
-	addons = {
-		{ name = "PackYerBags", url = "curseforge.com/wow/addons/packyerbags",
-			text = L["%sPackYerBags|r - Swap your cheapest junk for the loot in one efficient and informed click"]:format(GOLD) }, -- luacheck: no max line length
-		-- FullSend's first name was GetSent: a copy under that name counts as having it.
-		{ name = "FullSend", was = "GetSent", url = "curseforge.com/wow/addons/fullsend",
-			text = L["%sFullSend|r - Clean mail sending with memory of what you send and what you keep"]:format(GOLD) },
-	},
 }
 
 -- True when the player has the addon, loaded or not.

@@ -1,6 +1,6 @@
 std = "lua51"
 max_line_length = 120
--- Libs/ is checked in its own repository (setalias/packyerbags).
+-- Libs/ (the kit, PackYerBags, FullSend) is checked in each one's own repository.
 exclude_files = { "tools/**", ".luacheckrc", "Libs/**" }
 
 -- Globals the addon defines.

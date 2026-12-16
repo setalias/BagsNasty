@@ -80,11 +80,23 @@ at the top of that file).
 
 ## Sister addons and the kit
 
-PackYerBags and FullSend are their own addons (BagsNasty 2.8.0 stopped bundling PackYerBags).
-When BagsNasty runs beside them they read its verdicts and Always keep list through the global
-`BagsNastyAPI` (Core.lua), and BagsNasty tells an open PackYerBags window when verdicts change
-(`ns.PackYerBags()`). BagsNasty keeps `BagsNastyDB.pyb` untouched: standalone PackYerBags copies
-its settings and Never list from there the first time it starts.
+PackYerBags and FullSend are built in (2.9.0; 2.8 had them as separate addons only):
+`Libs/PackYerBags` and `Libs/FullSend` are exact copies from their repositories, never edited
+here. To change one: change it in its repository, push, run its `tools/sync-to-bagsnasty.sh
+../bagsnasty` and commit the result here. CI's `tools/check-bundle.sh` fails when a copy differs
+from the commit in its `SOURCE` file. A new file there also needs its line in `BagsNasty.toc`.
+
+Each built-in copy keeps its names apart from BagsNasty's (`ns.PYB`, `ns.FullSend`), saves inside
+BagsNasty's settings (`BagsNastyDB.pyb`, `BagsNastyDB.fullsend`), starts from Core.lua's login
+(`StartBundled`, `StartBuiltIn`) and shows its pages in BagsNasty's settings window through the
+kit (a `Kit.RegisterSuite` entry with `host = "BagsNasty"`): its own heading with a power button,
+no minimap button, no window of its own. The addons of their own still ship: when one is
+installed it runs and the built-in copy stays asleep.
+
+Either copy reads verdicts and the Always keep list through the global `BagsNastyAPI` (Core.lua),
+and BagsNasty tells an open PackYerBags window when verdicts change (`ns.PackYerBags()`). Never
+bring back `BagsNastyAPI.OpenSettings`: PackYerBags addons up to 1.5.0 take it as "hosted by an
+old BagsNasty" and drop their own minimap button.
 
 To change the kit: change it in ForeverKit (raise `MINOR` in `Kit.lua`), push, then run
 `tools/sync-to.sh ../bagsnasty` there and commit the result here. CI's `tools/check-kit.sh` fails

@@ -3267,44 +3267,14 @@ test("a new player gets the tour, not the patch notes", function()
 	eq(ns.db.notesSeen, ns.Welcome.NOTES.version)
 end)
 
-test("the 2.8.0 card names PackYerBags and FullSend with a box to copy each page from", function()
+test("no card about separate addons any more: PackYerBags and FullSend are built in", function()
 	local state = Mock.DefaultState()
 	state.savedDB = { version = 1, welcomed = true, notesSeen = 2 }
-	_G.BagsNastyWelcome, _G.BagsNastyNotes = nil, nil
-	local ns = Mock.Login(state)
-	Mock.RunTimers()
-	ok(_G.BagsNastyNotes and _G.BagsNastyNotes.shown, "shown to a player who had BagsNasty before")
-	eq(ns.db.notesSeen, 4)
-	local boxes = ns.Welcome.copyBoxes
-	eq(#boxes, 2, "one box per addon")
-	has(boxes[1].text, "curseforge.com/wow/addons/packyerbags")
-	has(boxes[2].text, "curseforge.com/wow/addons/fullsend")
-	ok(not boxes[1].text:find("setalias", 1, true), "no GitHub")
-	boxes[1].scripts.OnTextChanged(boxes[1], true)
-	has(boxes[1].text, "packyerbags", "typing never changes the link")
-	boxes[1].scripts.OnEditFocusGained(boxes[1])
-	ok(boxes[1].highlighted, "a click selects it for Ctrl+C")
-end)
-
-test("the 2.8.0 card leaves off addons the player has, and with both, never shows", function()
-	local state = Mock.DefaultState()
-	state.savedDB = { version = 1, welcomed = true, notesSeen = 2 }
-	state.loadedAddons = { PackYerBags = true }
-	_G.BagsNastyWelcome, _G.BagsNastyNotes = nil, nil
-	local first = Mock.Login(state)
-	Mock.RunTimers()
-	eq(#first.Welcome.copyBoxes, 1, "PackYerBags is running: only FullSend")
-	has(first.Welcome.copyBoxes[1].text, "fullsend")
-	state.savedDB = { version = 1, welcomed = true, notesSeen = 2 }
-	state.installedAddons = { GetSent = true } -- installed but switched off still counts, under its first name too
 	_G.BagsNastyWelcome, _G.BagsNastyNotes = nil, nil
 	local ns = Mock.Login(state)
 	Mock.RunTimers()
 	ok(not _G.BagsNastyNotes, "nothing to say: no card")
-	eq(ns.db.notesSeen, 4, "and it never turns up later")
-	SlashCmdList.BAGSNASTY("notes")
-	ok(_G.BagsNastyNotes.shown, "/bn notes still shows it")
-	eq(#ns.Welcome.copyBoxes, 2, "naming both")
+	eq(ns.db.notesSeen, ns.Welcome.NOTES.version, "and it never turns up later")
 end)
 
 test("PackYerBags hears when an item has been judged and when verdicts change", function()
@@ -3573,29 +3543,121 @@ test("a ? for an item whose quest in the log is complete, none while it is not",
 end)
 
 
--- ---------------------------------------------------------------- PackYerBags (its own addon)
--- PackYerBags is no longer bundled (2.8.0). It reads verdicts through BagsNastyAPI, and copies
--- its settings from BagsNastyDB.pyb the first time it starts (tested in its repository).
+-- ---------------------------------------------------------------- PackYerBags and FullSend (built in)
+-- Both are built in again (2.9.0): Libs/PackYerBags and Libs/FullSend are exact copies from their
+-- repositories. Each runs under its own name, shows its pages in BagsNasty's menu under its own
+-- heading with a power button, and has no minimap button of its own. The addons of their own
+-- still exist: when one is installed it runs and the built-in copy stays asleep.
 
-test("PackYerBags is not built in; its saved settings stay for the standalone addon to copy", function()
+-- The nav item (heading) of a group in the settings window.
+local function NavGroup(win, name)
+	for _, it in ipairs(win.navItems) do
+		if it.group and it.group.group == name then
+			return it
+		end
+	end
+end
+
+test("PackYerBags and FullSend are built in: they start at login and save inside BagsNasty's settings", function()
 	local state = Mock.DefaultState()
 	state.savedDB = { version = 1, pyb = { enabled = true, gear2 = true, never = { [802] = "Shiny Fish Scales" } } }
+	_G.PackYerBagsMinimapButton, _G.FullSendMinimapButton = nil, nil
 	local ns = Mock.Login(state)
-	eq(ns.PYB, nil, "no bundled copy")
-	eq(_G.PackYerBags, nil, "nothing runs it")
-	eq(BagsNastyDB.pyb.never[802], "Shiny Fish Scales", "the Never list is kept")
-	eq(BagsNastyDB.pyb.gear2, true, "settings are kept")
-	for _, fn in ipairs({ "Verdict", "IsKept", "Judged", "Keep", "Snapshot", "OnScan" }) do
-		eq(type(BagsNastyAPI[fn]), "function", "BagsNastyAPI." .. fn)
-	end
-	eq(BagsNastyAPI.OpenSettings, nil, "PackYerBags uses its own window, not BagsNasty's")
-	ns.Settings.Open("display")
-	eq(ns.Settings.pages.swap, nil, "no PackYerBags pages")
-	SlashCmdList.BAGSNASTY("pack on")
+	ok(_G.PackYerBags == ns.PYB and ns.PYB.running, "PackYerBags runs")
+	ok(BagsNastyDB.pyb == ns.PYB.db, "saved in BagsNastyDB.pyb")
+	eq(ns.PYB.db.never[802], "Shiny Fish Scales", "the old Never list is still there")
+	local FS = ns.FullSend
+	ok(FS and FS.running, "FullSend runs")
+	ok(BagsNastyDB.fullsend == FS.db, "saved in BagsNastyDB.fullsend")
+	eq(FS.db.mailEnabled, true)
+	ok(rawget(FS, "Settings") and rawget(FS, "L") and FS.Settings ~= ns.Settings and FS.L ~= ns.L,
+		"FullSend keeps its own names apart from BagsNasty's")
+	ok(FS.Assess == ns.Assess and FS.Compat == ns.Compat, "and reads BagsNasty's engine")
+	eq(_G.PackYerBagsMinimapButton, nil, "no PackYerBags minimap button")
+	eq(_G.FullSendMinimapButton, nil, "no FullSend minimap button")
+	ok(_G.BagsNastyMinimapButton, "BagsNasty's own")
+	eq(type(SlashCmdList.FULLSEND), "function", "/fs")
+	eq(type(SlashCmdList.PACKYERBAGS), "function", "/pyb")
 	eq(ns.lastError, nil, "no errors")
-	local toc = io.open("BagsNasty.toc"):read("*a")
-	ok(not toc:find("PackYerBags\\", 1, true), "no PackYerBags files in the TOC")
-	ok(not io.open("Bindings.xml"), "no Delete & Loot key binding")
+	eq(rawget(FS, "lastError"), nil, "none in FullSend")
+	eq(BagsNastyAPI.OpenSettings, nil, "an older PackYerBags addon keeps its own button")
+end)
+
+test("built in: one menu, each addon its own item with a power button that turns it off", function()
+	local ns = Mock.Login(Mock.DefaultState())
+	local FS = ns.FullSend
+	ns.Settings.Open("display")
+	local win = ns.Settings.Window()
+	ok(NavGroup(win, "BagsNasty") and NavGroup(win, "PackYerBags") and NavGroup(win, "FullSend"), "three items")
+	eq(NavGroup(win, "BagsNasty").power, nil, "BagsNasty itself has no off switch")
+	local pyb, fs = NavGroup(win, "PackYerBags"), NavGroup(win, "FullSend")
+	pyb.head.button.scripts.OnClick(pyb.head.button)
+	eq(win.current, "PackYerBags:swap", "PackYerBags opens on its Swap window page")
+	ok(ns.Settings.pages["PackYerBags:swap"], "built")
+	pyb.power.scripts.OnClick(pyb.power)
+	eq(ns.PYB.Enabled(), false, "its power button turns PackYerBags off")
+	pyb.power.scripts.OnClick(pyb.power)
+	eq(ns.PYB.Enabled(), true)
+	fs.head.button.scripts.OnClick(fs.head.button)
+	eq(win.current, "FullSend:mail", "FullSend opens on its Mail list page")
+	fs.power.scripts.OnClick(fs.power)
+	eq(FS.db.mailEnabled, false, "its power button turns FullSend off")
+	ok(not FS.MailPanel.Enabled())
+	fs.power.scripts.OnClick(fs.power)
+	for _, key in ipairs({ "PackYerBags:offer", "PackYerBags:never", "PackYerBags:general", "FullSend:help" }) do
+		ns.Settings.Open(key)
+		eq(win.current, key, key .. " opens")
+	end
+	ns.Settings.Open("FullSend:mail")
+	win:Close()
+	SlashCmdList.FULLSEND("")
+	ok(win:IsShown(), "/fs opens BagsNasty's window")
+	eq(win.current, "FullSend:mail", "on FullSend's page")
+	SlashCmdList.FULLSEND("")
+	ok(not win:IsShown(), "and closes it again")
+	SlashCmdList.PACKYERBAGS("")
+	eq(win.current, "PackYerBags:swap", "/pyb opens PackYerBags' first page")
+	eq(#(win.suiteButtons or {}), 0, "neither is an icon at the foot of the menu")
+	eq(ns.lastError, nil, "no errors")
+	eq(rawget(FS, "lastError"), nil)
+end)
+
+test("built in: the mail list opens and plans from BagsNasty's scan", function()
+	local state = Mock.DefaultState()
+	Mock.Put(state, 0, 1, 2589, 20, { name = "Linen Cloth", quality = 1, sellPrice = 13, classID = 7, maxStack = 20 })
+	local ns = Mock.Login(state)
+	local FS = ns.FullSend
+	ok(FS.snapshot == ns.snapshot and FS.snapshot ~= nil, "FullSend reads BagsNasty's scan")
+	SlashCmdList.FULLSEND("mail")
+	ok(FS.MailPanel.IsShown(), "/fs mail opens the list")
+	SlashCmdList.FULLSEND("mail")
+	ok(not FS.MailPanel.IsShown(), "and closes it")
+	eq(rawget(FS, "lastError"), nil, "no errors")
+end)
+
+test("built in: asleep when the addon of its own is installed too", function()
+	local state = Mock.DefaultState()
+	state.loadedAddons = { PackYerBags = true, FullSend = true }
+	SlashCmdList.FULLSEND = nil
+	local ns = Mock.Login(state)
+	eq(ns.PYB.running, nil, "PackYerBags' built-in copy sleeps")
+	eq(rawget(ns.FullSend, "running"), nil, "FullSend's built-in copy sleeps")
+	eq(BagsNastyDB.fullsend, nil, "and saves nothing")
+	eq(SlashCmdList.FULLSEND, nil, "/fs is left to the addon")
+	ns.Settings.Open("display")
+	eq(NavGroup(ns.Settings.Window(), "FullSend"), nil, "no FullSend item from the sleeping copy")
+	eq(ns.lastError, nil, "no errors")
+end)
+
+test("built in: Delete & Loot from BagsNasty's key binding; the copies name their commits", function()
+	local ns = Mock.Login(Mock.DefaultState())
+	BagsNasty_PackConfirm() -- no swap window open: nothing happens
+	eq(ns.lastError, nil)
+	ok(io.open("Bindings.xml"), "the key binding file")
+	for _, lib in ipairs({ "PackYerBags", "FullSend" }) do
+		local f = io.open("Libs/" .. lib .. "/SOURCE")
+		ok(f and f:read("*l"):match("^%x+$"), lib .. " names the commit it was copied from")
+	end
 end)
 
 test("the log keeps the last 500 lines, once per repeat, and /bn log shows it", function()

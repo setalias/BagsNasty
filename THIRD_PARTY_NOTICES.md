@@ -13,6 +13,11 @@ BagsNasty's own code is all rights reserved (see `LICENSE`). It contains or adap
 - What: `Libs/ForeverKit/`, the shared kit for these addons, by the same author (all rights
   reserved, same as this addon).
 
+## PackYerBags and FullSend
+
+- What: `Libs/PackYerBags/` and `Libs/FullSend/`, the PackYerBags and FullSend addons by the same
+  author, built in (all rights reserved, same as this addon).
+
 ## Krool World Forever
 
 - What: `tools/forever-api/` (the Forever API allowlist, its builder and the API lint script),

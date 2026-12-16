@@ -394,9 +394,6 @@ ns.AddLocale("esES", {
 	["Another item"] = "Otro objeto",
 	["Tooltip lines are off."] = "Las líneas en la descripción están desactivadas.",
 	["Nothing in your bags has a verdict yet."] = "Nada en tus bolsas tiene veredicto todavía.",
-	["%sPackYerBags|r and %sFullSend|r have been moved to their own mods to keep things streamlined"] = "%sPackYerBags|r y %sFullSend|r ahora son addons aparte, para que todo sea más ágil",
-	["%sPackYerBags|r - Swap your cheapest junk for the loot in one efficient and informed click"] = "%sPackYerBags|r - Cambia tu basura más barata por el botín con un clic eficiente e informado",
-	["%sFullSend|r - Clean mail sending with memory of what you send and what you keep"] = "%sFullSend|r - Envío de correo limpio que recuerda lo que envías y lo que te quedas",
 	["click to copy"] = "haz clic para copiar",
 	["Ctrl+C to copy"] = "Ctrl+C para copiar",
 	["You marked it to always sell.\nBagsNasty said: %s."] = "Lo marcaste para venderlo siempre.\nBagsNasty decía: %s.",
@@ -419,4 +416,5 @@ ns.AddLocale("esES", {
 	["Destroyed %d %s."] = "%d %s destruido(s).",
 	["%s was not destroyed."] = "%s no se destruyó.",
 	["%s to mark location"] = "%s para marcar el lugar",
+	["PackYerBags: Delete & Loot"] = "PackYerBags: Borrar y despojar",
 })

@@ -19,7 +19,7 @@ jobs:
         run: lua5.1 tools/check-locales.lua
       - name: Forever API check
         run: |
-          node tools/forever-api/api-lint.js . Libs/ForeverKit
+          node tools/forever-api/api-lint.js . Libs/ForeverKit Libs/PackYerBags Libs/FullSend
           node tools/check-events.js .
-      - name: Kit matches its repository
-        run: tools/check-kit.sh
+      - name: Kit and built-in addons match their repositories
+        run: tools/check-kit.sh && tools/check-bundle.sh

@@ -3,9 +3,12 @@
 ## Unreleased
 
 ### Changed
+- PackYerBags and FullSend are built in. The full-bags loot swap and the bank alt mail list come with BagsNasty, each under its own name in the menu, with a power button to turn it off. They add no minimap buttons of their own. `/pyb` and `/fs` work as before.
+- If you also have the PackYerBags or FullSend addon installed, that addon runs with your settings and the built-in one stays quiet. Its pages still sit in BagsNasty's menu.
+- The one-time card about PackYerBags and FullSend being separate addons is gone.
 - Verdict list: hovering a row that has a place shows a small hint, and Alt + Right click on the row (your waypoint click) marks the location. It no longer opens the row's menu.
 - Verdict list: in the Turn in rows the place name (Thunder Bluff, Undercity) reads brighter than the rest of the line.
-- One menu for the bag addons: with PackYerBags or FullSend installed, their settings show in BagsNasty's window. Each addon is its own menu item with its icon, and a power button turns PackYerBags or FullSend off.
+- "Delete & Loot" has a key binding again (Key Bindings > AddOns > BagsNasty).
 
 ## 2.8.1
 

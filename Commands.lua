@@ -214,6 +214,19 @@ function Commands.Help()
 	ns.Print(L["/bn debug on|off - extra chat messages for troubleshooting"])
 end
 
+-- Key Bindings > AddOns > BagsNasty: "PackYerBags: Delete & Loot" (Bindings.xml). A key press
+-- counts as the player's own action, like the button.
+BINDING_HEADER_BAGSNASTY = "BagsNasty"
+BINDING_NAME_BAGSNASTY_PACKCONFIRM = L["PackYerBags: Delete & Loot"]
+
+-- The key binding in Bindings.xml: press Delete & Loot in the PackYerBags window.
+function BagsNasty_PackConfirm()
+	local P = ns.PackYerBags()
+	if P and P.IsShown() then
+		P.Confirm()
+	end
+end
+
 local ROUTES = {
 	[""] = Commands.Summary,
 	export = Commands.Export,
