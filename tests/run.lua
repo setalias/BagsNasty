@@ -3651,6 +3651,22 @@ test("built in: the mail list opens and plans from BagsNasty's scan", function()
 	eq(rawget(FS, "lastError"), nil, "no errors")
 end)
 
+test("built in: the first mailbox shows FullSend's one-time note; its button turns the mail list off", function()
+	local state = Mock.DefaultState()
+	Mock.Put(state, 0, 1, 2589, 20, { name = "Linen Cloth", quality = 1, sellPrice = 13, classID = 7, maxStack = 20 })
+	local ns = Mock.Login(state)
+	local P = ns.FullSend.MailPanel
+	eq(P.IntroShown(), nil, "nothing before a mailbox")
+	Mock.Fire("MAIL_SHOW")
+	local intro = P.IntroShown()
+	ok(intro, "the note, at the first mailbox")
+	eq(ns.db.fullsend.introSeen, true, "saved in BagsNasty's settings: once per account")
+	intro.buttons[1]:GetScript("OnClick")(intro.buttons[1])
+	eq(ns.db.fullsend.mailEnabled, false, "the button is the power button")
+	ok(not P.IntroDue(), "never again")
+	eq(rawget(ns.FullSend, "lastError"), nil, "no errors")
+end)
+
 test("built in: asleep when the addon of its own is installed too", function()
 	local state = Mock.DefaultState()
 	state.loadedAddons = { PackYerBags = true, FullSend = true }

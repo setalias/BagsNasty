@@ -1545,6 +1545,7 @@ end
 -- to mail. Closes again with the tab, unless the player opened it.
 function Panel.OnSendTab(shown)
 	if shown then
+		Panel.Intro()
 		if not Panel.Enabled() or ns.db.mailOpen == false or Panel.IsShown() or ns.InCombat() then
 			return
 		end
@@ -1579,6 +1580,62 @@ local function HookSendTab()
 	end
 end
 
+-- ----------------------------------------------------------------- first-time note (built in)
+
+local intro -- the note's panel, built the first time it is due
+
+-- Turns the mail list off, like the power button beside FullSend in the menu.
+function Panel.TurnOff()
+	ns.db.mailEnabled = false
+	Panel.Hide()
+	ns.Others.Apply() -- the other addons' mail helpers come back
+end
+
+-- True when the first-time note is still owed: only for the copy built into BagsNasty (a player
+-- who installed FullSend on its own knows what it is), once per account, and not when the mail
+-- list is already off.
+function Panel.IntroDue()
+	return ns.builtIn == true and Panel.Enabled() and ns.db.introSeen ~= true
+end
+
+-- The mailbox or the Send Mail tab opened: the first time ever, a small note says what this
+-- list is and that it can be turned off, with a button that does so right there.
+function Panel.Intro()
+	if not Panel.IntroDue() then
+		return
+	end
+	ns.db.introSeen = true
+	intro = Kit.NewPanel({
+		name = "FullSendIntro",
+		title = "FullSend",
+		width = 380,
+		height = 150,
+		y = 140,
+		buttons = {
+			{ L["Turn FullSend off"], 150, function()
+				Panel.TurnOff()
+				intro.text:SetText(L["FullSend is off. Turn it back on with the power button beside FullSend in BagsNasty's menu."]) -- luacheck: no max line length
+				intro.buttons[1]:Hide()
+			end, primary = true },
+		},
+	})
+	local text = Kit.Text(intro.body, 11, C.text)
+	text:SetPoint("TOPLEFT")
+	text:SetPoint("TOPRIGHT")
+	text:SetJustifyH("LEFT")
+	text:SetWordWrap(true)
+	text:SetSpacing(3)
+	text:SetText(L["FullSend comes with BagsNasty. It lists what is in your bags and mails it to an alt in one click."]
+		.. "\n\n" .. L["Don't want it? Turn it off here, or any time with the power button beside FullSend in BagsNasty's menu."]) -- luacheck: no max line length
+	intro.text = text
+	intro:Show()
+end
+
+-- The note's panel while it shows, or nil (for tests).
+function Panel.IntroShown()
+	return intro and intro:IsShown() and intro or nil
+end
+
 -- False when Mail was turned off with the power button in the settings menu.
 function Panel.Enabled()
 	return ns.db ~= nil and ns.db.mailEnabled ~= false
@@ -1588,6 +1645,7 @@ end
 function Panel.Setup()
 	HookSendTab()
 	ns.Listen("MAIL_OPEN", HookSendTab) -- for a client that builds its mail window late
+	ns.Listen("MAIL_OPEN", Panel.Intro) -- the first mailbox ever with the built-in copy
 	-- A mailbox addon that replaces the game's mail window (Postbox) never shows the game's Send
 	-- Mail tab: beside it, the list opens with the mailbox and closes with it.
 	ns.Listen("MAIL_OPEN", function()

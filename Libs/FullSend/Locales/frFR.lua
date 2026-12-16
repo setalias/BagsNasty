@@ -120,4 +120,8 @@ ns.AddLocale("frFR", {
 	["send %s"] = "envoyer %s",
 	["to %s"] = "pour %s",
 	["FullSend is the new name of GetSent. Your settings came over. Type /reload to finish, then delete the old GetSent folder."] = "FullSend est le nouveau nom de GetSent. Vos réglages ont été repris. Tapez /reload pour terminer, puis supprimez l'ancien dossier GetSent.",
+	["Turn FullSend off"] = "Désactiver FullSend",
+	["FullSend is off. Turn it back on with the power button beside FullSend in BagsNasty's menu."] = "FullSend est désactivé. Réactivez-le avec le bouton marche/arrêt à côté de FullSend dans le menu de BagsNasty.",
+	["FullSend comes with BagsNasty. It lists what is in your bags and mails it to an alt in one click."] = "FullSend est fourni avec BagsNasty. Il liste le contenu de vos sacs et l'envoie à un reroll en un clic.",
+	["Don't want it? Turn it off here, or any time with the power button beside FullSend in BagsNasty's menu."] = "Vous n'en voulez pas ? Désactivez-le ici, ou à tout moment avec le bouton marche/arrêt à côté de FullSend dans le menu de BagsNasty.",
 })
