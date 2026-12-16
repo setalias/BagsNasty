@@ -306,56 +306,57 @@ local function CopyBox(parent, url, left, y)
 	return width + 8 + math.ceil(hintW)
 end
 
--- The what's-new card, top to bottom: the painted name on a soft green wash with a gold left
--- edge, a gold hairline that fades out to the right, one line per point, a quiet settings link.
--- No buttons: a small X (with a roomy click area) or Escape closes it.
-local function BuildNotes(all)
+-- The shell every card of this look shares: the painted name on a soft green wash with a gold
+-- left edge, a gold hairline that fades out to the right, a small X (with a roomy click area),
+-- Escape closes it, and it can be dragged. Returns the frame, the height of its head and the
+-- wash (as wide as the caller makes it).
+local function CardShell(name, onClose)
 	local C = Kit.COLORS
-	notes = CreateFrame("Frame", "BagsNastyNotes", UIParent)
-	notes:SetPoint("TOP", UIParent, "TOP", 0, -140)
-	notes:SetFrameStrata("MEDIUM")
-	notes:SetClampedToScreen(true)
-	notes:SetMovable(true)
-	notes:EnableMouse(true)
-	notes:RegisterForDrag("LeftButton")
-	notes:SetScript("OnDragStart", notes.StartMoving)
-	notes:SetScript("OnDragStop", notes.StopMovingOrSizing)
+	local card = CreateFrame("Frame", name, UIParent)
+	card:SetPoint("TOP", UIParent, "TOP", 0, -140)
+	card:SetFrameStrata("MEDIUM")
+	card:SetClampedToScreen(true)
+	card:SetMovable(true)
+	card:EnableMouse(true)
+	card:RegisterForDrag("LeftButton")
+	card:SetScript("OnDragStart", card.StartMoving)
+	card:SetScript("OnDragStop", card.StopMovingOrSizing)
 	if UISpecialFrames then
 		local listed = false
-		for _, name in ipairs(UISpecialFrames) do
-			listed = listed or name == "BagsNastyNotes"
+		for _, known in ipairs(UISpecialFrames) do
+			listed = listed or known == name
 		end
 		if not listed then
-			table.insert(UISpecialFrames, "BagsNastyNotes")
+			table.insert(UISpecialFrames, name)
 		end
 	end
 	-- A darker, more neutral ground than the settings window's leather, so the green wash stays
 	-- green (on the brown it read olive) and sits cleanly against the gold.
-	Kit.Tex(notes, NOTE_BG):SetAllPoints()
-	Kit.Outline(notes, { C.border[1], C.border[2], C.border[3], 0.6 })
+	Kit.Tex(card, NOTE_BG):SetAllPoints()
+	Kit.Outline(card, { C.border[1], C.border[2], C.border[3], 0.6 })
 
-	local wash = Fade(notes, NOTE_WASH, 0.2)
+	local wash = Fade(card, NOTE_WASH, 0.2)
 	wash:SetPoint("TOPLEFT", 1, -1)
 	wash:SetPoint("BOTTOMLEFT", 1, 1)
-	local edge = Kit.Tex(notes, C.gold, "BORDER")
+	local edge = Kit.Tex(card, C.gold, "BORDER")
 	edge:SetPoint("TOPLEFT")
 	edge:SetPoint("BOTTOMLEFT")
 	edge:SetWidth(2)
 
 	-- The wordmark carries the name, so no title text.
-	local mark = notes:CreateTexture(nil, "ARTWORK")
+	local mark = card:CreateTexture(nil, "ARTWORK")
 	mark:SetTexture(ns.MEDIA .. "wordmark")
 	mark:SetTexCoord(0, 442 / 512, 0, 1)
 	mark:SetSize(MARK_W, MARK_H)
 	mark:SetPoint("TOPLEFT", NOTE_PAD - 4, -4)
 	local headH = 4 + MARK_H + 3
 
-	local rule = Fade(notes, C.gold, 0.55, "ARTWORK")
+	local rule = Fade(card, C.gold, 0.55, "ARTWORK")
 	rule:SetHeight(1)
 	rule:SetPoint("TOPLEFT", NOTE_PAD, -headH)
 	rule:SetPoint("TOPRIGHT", -NOTE_PAD, -headH)
 
-	local close = CreateFrame("Button", nil, notes)
+	local close = CreateFrame("Button", nil, card)
 	close:SetSize(28, 28) -- the X stays small; the click area is the whole corner
 	close:SetPoint("TOPRIGHT", 0, 0)
 	local x = close:CreateTexture(nil, "ARTWORK")
@@ -363,7 +364,18 @@ local function BuildNotes(all)
 	x:SetSize(8, 8)
 	x:SetPoint("CENTER", 1, 1)
 	Hover(close, x)
-	close:SetScript("OnClick", CloseNotes)
+	close:SetScript("OnClick", onClose)
+
+	return card, headH, wash
+end
+
+-- The what's-new card, top to bottom: the painted name on a soft green wash with a gold left
+-- edge, a gold hairline that fades out to the right, one line per point, a quiet settings link.
+-- No buttons: a small X (with a roomy click area) or Escape closes it.
+local function BuildNotes(all)
+	local C = Kit.COLORS
+	local headH, wash
+	notes, headH, wash = CardShell("BagsNastyNotes", CloseNotes)
 
 	-- The card is as wide as its longest line.
 	local y, widest = headH + 10, NOTE_PAD + MARK_W + 90
@@ -417,6 +429,55 @@ local function BuildNotes(all)
 		notes:SetAlpha(1)
 	end)
 	notes:Hide()
+end
+
+local made = {} -- cards from Welcome.Card, by name
+
+-- A small card in the what's-new look, for a one-time word from a part of BagsNasty (the built-in
+-- FullSend's first mailbox). opts: { name = global frame name, lines = { text, ... } (one line
+-- each, never wrapped), button = { label, onClick } (optional: the one gold button, bottom
+-- right) }. Builds it once per name, shows it, and returns the frame (frame.lines, frame.button).
+function Welcome.Card(opts)
+	local C = Kit.COLORS
+	local card = made[opts.name]
+	if not card then
+		local headH, wash
+		card, headH, wash = CardShell(opts.name, function()
+			made[opts.name]:Hide()
+		end)
+		made[opts.name] = card
+		card:SetFrameStrata("DIALOG") -- over the window it speaks about (the mail window)
+		card.lines = {}
+		local y, widest = headH + 10, NOTE_PAD + MARK_W + 90
+		for i, text in ipairs(opts.lines or {}) do
+			local dot = card:CreateTexture(nil, "ARTWORK")
+			dot:SetTexture(Kit.MEDIA .. "dot")
+			dot:SetVertexColor(C.accent[1], C.accent[2], C.accent[3])
+			dot:SetSize(5, 5)
+			dot:SetPoint("CENTER", card, "TOPLEFT", NOTE_PAD + 3, -(y + 6))
+			local line = Kit.Text(card, 11, C.text)
+			line:SetWordWrap(false)
+			line:SetPoint("TOPLEFT", NOTE_PAD + 13, -y)
+			line:SetText(text)
+			card.lines[i] = line
+			widest = math.max(widest, NOTE_PAD + 13 + math.ceil(tonumber((line:GetStringWidth())) or 300) + NOTE_PAD + 4)
+			y = y + NOTE_LINE + 1
+		end
+		local foot = 2 + 14 + 7
+		if opts.button then
+			local button = Kit.PrimaryButton(card, opts.button[1], 10, opts.button[2])
+			button:SetHeight(20)
+			button:SetWidth(math.ceil(tonumber((button.label:GetStringWidth())) or 110) + 22)
+			button:SetPoint("BOTTOMRIGHT", -NOTE_PAD + 2, 8)
+			card.button = button
+			foot = 6 + 20 + 8
+		end
+		card:SetSize(widest, y + foot)
+		wash:SetWidth(math.floor(widest * 0.8))
+		card:Hide()
+	end
+	card:Show()
+	return card
 end
 
 local builtAll -- the card was built naming every addon (/bn notes), not only missing ones

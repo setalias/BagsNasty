@@ -1598,38 +1598,47 @@ function Panel.IntroDue()
 	return ns.builtIn == true and Panel.Enabled() and ns.db.introSeen ~= true
 end
 
--- The mailbox or the Send Mail tab opened: the first time ever, a small note says what this
--- list is and that it can be turned off, with a button that does so right there. force (/fs
--- intro, to look at it again): shows it whatever copy runs and however often it was seen.
+-- The Send Mail tab opened: the first time ever, a small note says FullSend is included with
+-- BagsNasty and can be turned off, with a button that does so right there. Built in, it is a card
+-- in the look of BagsNasty's what's-new card (Welcome.Card there); without that, a plain kit
+-- panel. force (/fs intro, to look at it again): shows it whatever copy runs and however often
+-- it was seen.
 function Panel.Intro(force)
 	if force ~= true and not Panel.IntroDue() then
 		return
 	end
 	ns.db.introSeen = true
-	if not intro then
-		intro = Kit.NewPanel({
-			name = "FullSendIntro",
-			title = "FullSend",
-			width = 380,
-			height = 116,
-			y = 140,
-			buttons = {
-				{ L["Turn FullSend off"], 150, function()
-					Panel.TurnOff()
-					intro.text:SetText(L["FullSend is off. Turn it back on with the power button beside FullSend in BagsNasty's menu."]) -- luacheck: no max line length
-					intro.buttons[1]:Hide()
-				end, primary = true },
-			},
-		})
-		local text = Kit.Text(intro.body, 11, C.text)
-		text:SetPoint("TOPLEFT")
-		text:SetPoint("TOPRIGHT")
-		text:SetJustifyH("LEFT")
-		text:SetWordWrap(true)
-		text:SetSpacing(3)
-		intro.text = text
+	local gold = "|cfff2c259"
+	local text = L["%sFullSend|r included with BagsNasty. Turn off here or later in the menu if unwanted."]:format(gold)
+	local function Off()
+		Panel.TurnOff()
+		intro:Hide()
+		ns.Print(L["FullSend is off. Turn it back on with the power button beside FullSend in BagsNasty's menu."])
 	end
-	intro.text:SetText(L["FullSend included with BagsNasty. Turn off here or later in the menu if unwanted."])
+	local host = ns.builtIn and ns.Welcome -- BagsNasty's own module, seen through this copy's table
+	if not intro and type(host) == "table" and type(host.Card) == "function" then
+		local card = host.Card({ name = "FullSendIntro", lines = { text }, button = { L["Turn FullSend off"], Off } })
+		intro = { frame = card, text = card.lines[1], buttons = { card.button } }
+		function intro:Show()
+			self.frame:Show()
+		end
+		function intro:Hide()
+			self.frame:Hide()
+		end
+		function intro:IsShown()
+			return self.frame:IsShown() and true or false
+		end
+	elseif not intro then
+		intro = Kit.NewPanel({ name = "FullSendIntro", title = "FullSend", width = 380, height = 116, y = 140,
+			buttons = { { L["Turn FullSend off"], 150, Off, primary = true } } })
+		intro.text = Kit.Text(intro.body, 11, C.text)
+		intro.text:SetPoint("TOPLEFT")
+		intro.text:SetPoint("TOPRIGHT")
+		intro.text:SetJustifyH("LEFT")
+		intro.text:SetWordWrap(true)
+		intro.text:SetSpacing(3)
+	end
+	intro.text:SetText(text)
 	intro.buttons[1]:SetShown(Panel.Enabled())
 	intro:Show()
 end
@@ -1648,7 +1657,6 @@ end
 function Panel.Setup()
 	HookSendTab()
 	ns.Listen("MAIL_OPEN", HookSendTab) -- for a client that builds its mail window late
-	ns.Listen("MAIL_OPEN", Panel.Intro) -- the first mailbox ever with the built-in copy
 	-- A mailbox addon that replaces the game's mail window (Postbox) never shows the game's Send
 	-- Mail tab: beside it, the list opens with the mailbox and closes with it.
 	ns.Listen("MAIL_OPEN", function()
