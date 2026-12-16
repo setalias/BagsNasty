@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Changed
-- FullSend: right-click an item in the mail list and the number you type is now an amount to send, unless the item already has a keep number. The two words beside the box read "send" then "keep".
+- FullSend: right-click an item in the mail list and the number you type is now an amount to send, unless the item already has a keep number. The two words beside the box read "send" then "keep". Right-click the item again while the box is open to switch between them.
 
 ## 2.9.1
 

@@ -243,10 +243,14 @@ end
 -- A right-click on an item: its row shows a box for its number and the two words keep and send
 -- beside it. The gold one says what the number means: keep (that many stay on hand) or send
 -- (that many go). mode picks the word; without it, the one the saved number has, else send for
--- an item and keep for the money line.
+-- an item and keep for the money line. The same click again while the box is open switches the word.
 function Panel.EditKeep(itemID, mode)
 	if state.keeping and state.keeping ~= itemID then
 		Panel.CommitTyping() -- the number being typed on another line is saved first
+	end
+	if state.keeping == itemID and not mode then
+		Panel.SwitchMode() -- the same click again, while its box is open: the other word
+		return
 	end
 	state.keeping = itemID
 	if itemID == "gold" then
