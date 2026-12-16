@@ -349,6 +349,8 @@ function Verdicts.HintText(itemID)
 	return L["%s a row to mark its location"]:format(how)
 end
 
+local hintShown -- the hint text showing now (a file local: for tests)
+
 -- Shows the hint for row: one small dim line in the footer, in the empty room between Export
 -- and Close. Nothing when the row's item has no place, or while the footer is full (Sell all,
 -- or the vendor's "Don't show this again").
@@ -360,20 +362,20 @@ function Verdicts.ShowHint(row)
 	end
 	frame.hint:SetText(text)
 	frame.hint:Show()
-	frame.hintShown = text -- for tests
+	hintShown = text
 end
 
 -- Hides the footer hint.
 function Verdicts.HideHint()
 	if frame and frame.hint then
 		frame.hint:Hide()
-		frame.hintShown = nil
+		hintShown = nil
 	end
 end
 
 -- The hint showing now, or nil (for tests).
 function Verdicts.HintShown()
-	return frame and frame.hintShown or nil
+	return hintShown
 end
 
 -- Which sections are folded shut. Keep starts folded: it is the long, safe list.
