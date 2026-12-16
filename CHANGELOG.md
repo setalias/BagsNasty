@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.10.2
+
+### Changed
+- Code comments tidied up. Nothing changes in game.
+
 ## 2.10.1
 
 ### Changed
