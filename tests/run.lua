@@ -3091,11 +3091,11 @@ test("the verdict list leads with Turn in, and a left-click on a row sets its wa
 	ns.Verdicts.RowClick({ itemID = 5002 }, "LeftButton")
 	eq(table.concat(asked, ","), "209847", "only the item with a turn-in place")
 	-- The hint over a row names the waypoint click, and that click marks the place (no menu).
-	eq(ns.Verdicts.HintText(209847), "Alt + Right click a row to mark its location")
+	eq(ns.Verdicts.HintText(209847), "Alt + Right click to mark location")
 	eq(ns.Verdicts.HintText(5002), nil, "no hint without a place")
-	-- It shows as one line in the footer while such a row is hovered, and goes with the mouse.
+	-- It shows beside the mouse while such a row is hovered, and goes when the mouse leaves.
 	ns.Verdicts.ShowHint({ itemID = 209847 })
-	eq(ns.Verdicts.HintShown(), "Alt + Right click a row to mark its location")
+	eq(ns.Verdicts.HintShown(), "Alt + Right click to mark location")
 	ns.Verdicts.ShowHint({ itemID = 5002 })
 	eq(ns.Verdicts.HintShown(), nil, "a row without a place clears it")
 	ns.Verdicts.ShowHint({ itemID = 209847 })
@@ -3109,7 +3109,7 @@ test("the verdict list leads with Turn in, and a left-click on a row sets its wa
 	_G.IsAltKeyDown = alt
 	eq(table.concat(asked, ","), "209847,209847", "Alt + Right click on the row sets the waypoint")
 	ns.db.wayKey = false
-	eq(ns.Verdicts.HintText(209847), "Left click a row to mark its location", "the left click when the key is off")
+	eq(ns.Verdicts.HintText(209847), "Left click to mark location", "the left click when the key is off")
 	ns.Waypoint.ForItem = real
 end)
 

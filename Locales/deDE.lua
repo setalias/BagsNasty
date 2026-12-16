@@ -415,7 +415,7 @@ ns.AddLocale("deDE", {
 	["Yes, destroy"] = "Ja, zerstören",
 	["Destroyed %d %s."] = "%d %s zerstört.",
 	["%s was not destroyed."] = "%s wurde nicht zerstört.",
-	["%s a row to mark its location"] = "%s auf eine Zeile markiert ihren Ort",
+	["%s to mark location"] = "%s, um den Ort zu markieren",
 	["PackYerBags: Delete & Loot"] = "PackYerBags: Löschen & Plündern",
 	["You asked: %sPackYerBags|r and %sFullSend|r are back in BagsNasty"] = "Ihr habt gefragt: %sPackYerBags|r und %sFullSend|r sind zurück in BagsNasty",
 	["Turn either one off with the %spower button|r beside its name in the menu"] = "Schalte jedes mit dem %sEin/Aus-Knopf|r neben seinem Namen im Menü ab",
