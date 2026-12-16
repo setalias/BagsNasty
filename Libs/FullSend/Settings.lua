@@ -9,7 +9,8 @@ local Kit = LibStub("ForeverKit-1")
 local Settings = {}
 ns.Settings = Settings
 
-local BANNER_W, BANNER_H = 1024, 341 -- the part of media/banner.tga the art uses (tools/make-banner.py)
+-- The part of media/banner.tga (1024x256) the art uses; cut by ForeverKit's tools/make-banner.py.
+local BANNER_W, BANNER_H = 697, 256
 
 -- ----------------------------------------------------------------- pages
 
@@ -105,7 +106,7 @@ function Settings.Window()
 			end,
 			-- The banner ships with the addon of its own; the copy inside BagsNasty has none.
 			header = ns.builtIn and { text = "FullSend" } or { texture = ns.MEDIA .. "banner", width = BANNER_W,
-				height = BANNER_H, texWidth = 1024, texHeight = 512, margin = 4, x = 8, fadeFrom = 0.7 },
+				height = BANNER_H, texWidth = 1024, texHeight = 256 },
 			pages = PAGES,
 			onError = ns.Fault,
 			version = Kit.Version(ns.ADDON),

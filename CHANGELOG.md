@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.10.0
+
+### Changed
+- New look for the settings window, the one TransmuteReminder has: night violet and gold, the banner at the top left with no box around it, and each page's title over its settings.
+- The menu lists BagsNasty's own pages first. PackYerBags and FullSend sit under them, each with its power button.
+- The verdict list, the Send Mail list and BagsNasty's other windows wear the same colors.
+
+### Fixed
+- The built-in PackYerBags swap window was missing its banner.
+
 ## 2.9.3
 
 ### Changed

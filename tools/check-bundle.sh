@@ -23,7 +23,7 @@ check() {
   done
   diff -r "$TMP/Locales" "Libs/$NAME/Locales" || status=1
   if [ -d "Libs/$NAME/media" ]; then
-    # Only the .tga textures the built-in copy uses (no banner, no source pictures).
+    # The .tga textures (no source pictures).
     for f in "Libs/$NAME"/media/*; do
       cmp "$TMP/media/$(basename "$f")" "$f" || status=1
     done

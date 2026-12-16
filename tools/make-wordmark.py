@@ -1,7 +1,7 @@
 """Builds media/wordmark.tga, the name on the what's-new card, from media/banner.png (sandy's
 banner): the painted "BagsNasty" without the bag.
 
-Crops to the name, makes the near-black background clear (by brightness, like make-banner.py),
+Crops to the name, makes the near-black background clear (by brightness),
 softens every edge along a cosine curve and scales it into the left of a 512x128 texture.
 The size it uses is printed for Welcome.lua (MARK_W, MARK_H).
 

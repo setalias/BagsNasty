@@ -1,8 +1,8 @@
 -- Settings: BagsNasty's own settings window, built with the shared kit (Libs/ForeverKit).
 --
 -- One window with a left nav: a search box and the BagsNasty pages. It opens from the minimap
--- button, /bn options, the AddOn Compartment and Options > AddOns > BagsNasty. The banner is media/banner (made from
--- sandy's banner by tools/make-banner.py).
+-- button, /bn options, the AddOn Compartment and Options > AddOns > BagsNasty. The banner is media/banner (cut from
+-- sandy's banner by ForeverKit's tools/make-banner.py).
 --
 -- Widgets are kit Page methods (page:Toggle, page:Slider, page:ItemList...). Each BagsNasty page
 -- is built by one Build<Page>(page), listed in PAGES.
@@ -15,7 +15,8 @@ local Settings = {}
 ns.Settings = Settings
 
 local C = Kit.COLORS
-local BANNER_W, BANNER_H = 1024, 332 -- the part of media/banner (1024x512) the picture uses
+-- The part of media/banner.tga (1024x256) the art uses; cut by ForeverKit's tools/make-banner.py.
+local BANNER_W, BANNER_H = 803, 256
 
 -- ----------------------------------------------------------------- controls
 
@@ -459,7 +460,7 @@ local function Window()
 			return ns.db
 		end,
 		header = { texture = ns.MEDIA .. "banner", width = BANNER_W, height = BANNER_H, texWidth = 1024,
-			texHeight = 512, margin = 4, x = 8, fadeFrom = 0.7 },
+			texHeight = 256 },
 		pages = defs,
 		onError = ns.Fault,
 		defaults = ns.DEFAULTS,
