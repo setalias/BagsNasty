@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- One menu for the bag addons: with PackYerBags or FullSend installed, their settings show in BagsNasty's window. Each addon is its own menu item with its icon, and a power button turns PackYerBags or FullSend off.
+
 ## 2.8.1
 
 - Clearer wording on the one-time card about PackYerBags and FullSend, now their own addons.
