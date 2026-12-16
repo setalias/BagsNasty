@@ -13,6 +13,7 @@
 --     sets["Name-Realm"] = { HERB = true, ... } the kinds selected for that recipient
 --     skips["Name-Realm"] = { [itemID] = true }  items left out for that recipient, until put back
 --     folded[kind] = true / false               kinds folded shut in the list (else the kind's default)
+--     routes = { [kind] = name, ["item:" .. id] = name }  what always goes to whom (Mail.Routes)
 --   }
 --   sets, skips, folded                       the same three as saved before 1.2, for the whole
 --                                             account: each character starts from a copy of them
@@ -24,7 +25,8 @@
 --   hidden[kind] = true                       kinds taken off the list on the Mail settings page
 --   friends[realm .. "-" .. faction] = { [name] = { level } }  Battle.net friends seen playing here
 --   favs[realm .. "-" .. faction] = { [name] = { classFile, level } }  starred friends and guild members
---   routes[realm .. "-" .. faction] = { [kind] = name, ["item:" .. id] = name }  what always goes to whom
+--   routes[realm .. "-" .. faction] = { ... }  routes saved before they were per character:
+--                                             each character there starts from a copy of them
 --   goldSend["Name-Realm" of the sender] = n  that character sends n copper to the alt it mails
 --   gold["Name-Realm" of the sender] = n      that character keeps n copper; the rest goes to the alt it mails
 --   goldInCopper = true                       gold/goldSend are copper (before 1.2.1 they were whole gold)
@@ -640,15 +642,25 @@ function Mail.RouteKey(itemID)
 	return "item:" .. tostring(itemID)
 end
 
--- What always goes to whom on this realm and faction: { [kind] = name, ["item:" .. id] = name }.
--- Saved, so setting a route writes straight into it.
+-- What always goes to whom from this character: { [kind] = name, ["item:" .. id] = name }.
+-- Saved per character (in Mail.Mine); a character seen for the first time starts from a copy of
+-- what its realm and faction had before routes were kept per character. Without the character's
+-- name (not known yet) it is the realm and faction's shared table. Setting a route writes
+-- straight into it.
 function Mail.Routes(me)
-	local routes = Mail.DB().routes
+	local db = Mail.DB()
 	local key = BankKey(me)
-	if type(routes[key]) ~= "table" then
-		routes[key] = {}
+	if me.key then
+		local mine = Mail.Mine(me.key)
+		if type(mine.routes) ~= "table" then
+			mine.routes = Copy(type(db.routes[key]) == "table" and db.routes[key] or {})
+		end
+		return mine.routes
 	end
-	return routes[key]
+	if type(db.routes[key]) ~= "table" then
+		db.routes[key] = {}
+	end
+	return db.routes[key]
 end
 
 -- The starred friends and guild members of this realm and faction, A to Z: { { name, classFile,
