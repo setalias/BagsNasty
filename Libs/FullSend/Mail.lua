@@ -214,7 +214,9 @@ end
 --   sendable,                                                          stacks of every kind, picked or not
 -- }
 -- row = { key, itemID, name, quality, icon, count (going), stacks, held (staying for a quest),
---         keep (the number kept on hand), skipped, route (always goes to that other character),
+--         keep (the number kept on hand), rest (a copy that stays: the send number is used up
+--         by the copies listed before it; it goes dim and says nothing), skipped, route (always goes to that
+--         other character),
 --         mine (always goes to the picked one) }
 -- route: { routes = { [kind] = name, ["item:" .. id] = name }, to = the picked recipient,
 -- self = this character's own mail name, send = { [itemID] = n } for items of which n go and no
@@ -233,7 +235,18 @@ function Mail.Plan(snapshot, picks, skip, hidden, keep, route)
 	end
 	local results = ResultsByGroup(snapshot)
 	local byKind = {}
-	for _, group in ipairs(snapshot.groups or {}) do
+	-- One item can sit in several groups (bags and other things that don't stack). Its send or
+	-- keep number is for the item, so it is shared out over them in the list's order: what one
+	-- group takes is gone for the next.
+	local groups = {}
+	for i, group in ipairs(snapshot.groups or {}) do
+		groups[i] = group
+	end
+	table.sort(groups, function(a, b)
+		return tostring(a.key) < tostring(b.key)
+	end)
+	local sendLeft, keepLeft = {}, {}
+	for _, group in ipairs(groups) do
 		local facts, result = group.item, results[group]
 		local kind = facts and not group.countUnknown and Mail.CategoryOf(facts, result and result.auction)
 		local free = kind and FreeStacks(group) or {}
@@ -252,18 +265,26 @@ function Mail.Plan(snapshot, picks, skip, hidden, keep, route)
 			local keepN = type(keep[group.itemID]) == "number" and keep[group.itemID] > 0 and keep[group.itemID] or nil
 			local sendN = sends[group.itemID]
 			sendN = type(sendN) == "number" and sendN > 0 and sendN or nil
+			local rest -- true for a copy left behind because the send number is already used up
 			if sendN then
-				keepN, going = nil, math.min(going, sendN)
+				local left = sendLeft[group.itemID] or sendN
+				rest = left <= 0
+				keepN, going = nil, math.min(going, left)
+				sendLeft[group.itemID] = left - going
 			elseif keepN then
-				going = math.max(math.min(going, InBags(group) - keepN), 0)
+				local carried = InBags(group)
+				local stays = math.min(keepLeft[group.itemID] or keepN, carried)
+				keepLeft[group.itemID] = (keepLeft[group.itemID] or keepN) - stays
+				going = math.max(math.min(going, carried - stays), 0)
 			end
-			if going > 0 or (keepN and going == 0) then
+			if going > 0 or (keepN and going == 0) or rest then
 				local row = {
 					key = group.key, itemID = group.itemID, name = facts.name, quality = facts.quality,
 					icon = free[1].icon, count = going, stacks = 0, slots = {},
 					held = held > 0 and held < math.huge and held or nil,
 					keep = keepN,
 					send = sendN,
+					rest = rest or nil,
 					skipped = skip[group.itemID] == true,
 				}
 				local left = going

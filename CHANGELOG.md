@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Fixed
+- FullSend: an item you carry as separate copies (two bags of one kind, for example) with "send 1" set: one goes, and only that one is lit in the list. Before, each copy was marked "send 1" and each would have gone.
+
 ### Changed
 - FullSend settings: the section "Kinds in the list" is now called "Categories".
 - Verdict list: the "Can't be undone / Yes, destroy" step of a row's menu opens on top of the list. It was behind it.

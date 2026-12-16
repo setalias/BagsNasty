@@ -1089,7 +1089,7 @@ local function RenderItems(plan)
 				end
 				row.text:SetText(name)
 				row.text:SetAlpha(out and 0.35 or 1)
-				local aside = (item.send and (L["send %d"]):format(item.send))
+				local aside = (item.rest and "") or (item.send and (L["send %d"]):format(item.send))
 					or (item.keep and (L["keep %d"]):format(item.keep)) or ""
 				if cat.state ~= "none" and item.stacks > 0 and (item.skipped or not (item.keep or item.send)) then
 					aside = item.skipped and L["don't send"] or (item.held and (L["quest keeps %d"]):format(item.held)) or ""
