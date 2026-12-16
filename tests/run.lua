@@ -2755,6 +2755,8 @@ test("destroy: deletes every carried stack of the item, nothing else", function(
 	Mock.Put(state, 0, 3, 5002, 1, TROPHY, { bound = false })
 	local ns = Mock.Login(state)
 	eq(ns.Verdicts.DestroyOffer(5002).count, 1, "any item, priced too")
+	eq(ns.Verdicts.DestroyLabel(1), "Destroy", "one item: no number")
+	eq(ns.Verdicts.DestroyLabel(5), "Destroy all |cff9e9180x5|r", "a stack: the amount, dim, with an x")
 	local offer = ns.Verdicts.DestroyOffer(5001)
 	eq(offer.count, 2)
 	eq(ns.Verdicts.Destroy(5001, "Dented Token"), 2)

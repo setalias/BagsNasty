@@ -854,6 +854,16 @@ function Verdicts.ToggleSellMark(itemID, result, name)
 		or (L["%s is no longer marked to sell."]):format(label))
 end
 
+-- The Destroy line of the row menu. One item: just "Destroy". More: "Destroy all" and the count
+-- after it, dim and with an x like the list's own "Bear Jaw x2", so it reads as an amount and
+-- not as part of a name.
+function Verdicts.DestroyLabel(count)
+	if (count or 1) <= 1 then
+		return L["Destroy"]
+	end
+	return ("%s |cff9e9180x%d|r"):format(L["Destroy all"], count)
+end
+
 -- The menu on an item row: sell (at a vendor), always keep, always sell (items a vendor pays
 -- for), undo either list, or destroy (any carried item, with a confirm step).
 function Verdicts.ItemMenu(row)
@@ -883,7 +893,7 @@ function Verdicts.ItemMenu(row)
 			end)
 		end
 		if destroy then
-			local sub = root:CreateButton((L["Destroy %d"]):format(destroy.count))
+			local sub = root:CreateButton(Verdicts.DestroyLabel(destroy.count))
 			sub:CreateTitle(L["Can't be undone."])
 			sub:CreateButton(L["Yes, destroy"], function()
 				Verdicts.Destroy(itemID, name)

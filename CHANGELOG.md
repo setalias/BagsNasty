@@ -4,6 +4,8 @@
 
 ### Changed
 - FullSend settings: the section "Kinds in the list" is now called "Categories".
+- Verdict list: the "Can't be undone / Yes, destroy" step of a row's menu opens on top of the list. It was behind it.
+- Verdict list: the row menu says "Destroy" for one item and "Destroy all x5" for a stack, instead of "Destroy 1".
 - Verdict list: the hint about marking a location is smaller and dim, and rides beside the mouse instead of sitting over the row. It follows the row the mouse is on.
 
 ## 2.9.0
