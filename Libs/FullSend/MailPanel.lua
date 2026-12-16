@@ -1629,7 +1629,7 @@ function Panel.Intro(force)
 		text:SetSpacing(3)
 		intro.text = text
 	end
-	intro.text:SetText(L["FullSend comes with BagsNasty. It lists what is in your bags and mails it to an alt in one click."]
+	intro.text:SetText(L["FullSend comes with BagsNasty. It lists what is in your bags and mails it to an alt in one click."] -- luacheck: no max line length
 		.. "\n\n" .. L["Don't want it? Turn it off here, or any time with the power button beside FullSend in BagsNasty's menu."]) -- luacheck: no max line length
 	intro.buttons[1]:SetShown(Panel.Enabled())
 	intro:Show()
