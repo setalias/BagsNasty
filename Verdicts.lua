@@ -76,7 +76,7 @@ function Verdicts.Build(snapshot, carriedOnly)
 		byAction[key] = list
 		local why
 		if turnin then
-			-- The place name reads brighter than the NPC and the coordinates (sandy).
+			-- The place name reads brighter than the NPC and the coordinates.
 			local where = turnin[2]
 			if where and turnin.zone and where:sub(1, #turnin.zone) == turnin.zone then
 				where = ZONE_COLOR .. turnin.zone .. "|r" .. where:sub(#turnin.zone + 1)

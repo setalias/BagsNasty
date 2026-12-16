@@ -2,7 +2,7 @@
 --
 -- One window with a left nav: a search box and the BagsNasty pages. It opens from the minimap
 -- button, /bn options, the AddOn Compartment and Options > AddOns > BagsNasty. The banner is media/banner (cut from
--- sandy's banner by ForeverKit's tools/make-banner.py).
+-- the painted banner by ForeverKit's tools/make-banner.py).
 --
 -- Widgets are kit Page methods (page:Toggle, page:Slider, page:ItemList...). Each BagsNasty page
 -- is built by one Build<Page>(page), listed in PAGES.
