@@ -5,6 +5,7 @@
 ### Changed
 - FullSend: the first time you open the Send Mail tab, a small card says FullSend is included with BagsNasty. "Turn off" on the card turns it off right there, and it can also be turned off later in the menu. The card shows once per account.
 - FullSend: the mail list window is titled "Send Mail" instead of "Mail".
+- FullSend: right-click the mail list window's header to set the text size of the lists, by its number (9 to 18).
 
 ## 2.9.2
 

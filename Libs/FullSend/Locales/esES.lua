@@ -122,4 +122,5 @@ ns.AddLocale("esES", {
 	["FullSend is the new name of GetSent. Your settings came over. Type /reload to finish, then delete the old GetSent folder."] = "FullSend es el nuevo nombre de GetSent. Tus ajustes se han traspasado. Escribe /reload para terminar y luego borra la carpeta antigua de GetSent.",
 	["Turn off"] = "Desactivar",
 	["%sFullSend|r included with BagsNasty. Turn off here or later in the menu if unwanted."] = "%sFullSend|r viene incluido con BagsNasty. Desactívalo aquí o más tarde en el menú si no lo quieres.",
+	["Font size"] = "Tamaño de letra",
 })

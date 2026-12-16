@@ -132,6 +132,7 @@ local DEFAULTS = {
 	mailEnabled = true, -- the mail list as a whole (the power button in the settings menu)
 	mailOpen = true, -- open the mail list at the mailbox when there is something to mail
 	mailGoing = false, -- the "what's being sent" window beside the mail list, as it was left
+	mailFont = 11, -- the mail list's text size in points (right-click the window's header)
 	minimapHide = false,
 	takeOver = true, -- turn off other addons' mail helpers that sit where the list opens (Others.lua)
 	outleveledThreshold = 10,

@@ -29,7 +29,8 @@ ns.MailPanel = Panel
 local NAME = "FullSendMail"
 local WIDTH, HEIGHT = 340, 500
 local MIN_W, MIN_H, MAX_W, MAX_H = 320, 380, 600, 1000 -- drag-resize limits
-local ROW = 20
+local ROW = 20 -- a list row's height at the standard text size; follows the text size (FitRows)
+local BASE_ROW, BASE_FONT = 20, 11
 local INDENT = 16 -- the fold arrow's column at the left of the items list
 local PEOPLE_ROWS = 5 -- names in view before the list scrolls
 local TAB_H, SEARCH_H, TO_H, NOTE_H, GAP = 22, 22, 20, 30, 6
@@ -830,6 +831,81 @@ local function PaintTabs()
 	end
 end
 
+-- ----------------------------------------------------------------- text size
+
+-- The sizes the header's right-click menu offers, in points, for the names in the two lists.
+Panel.FONT_SIZES = { 9, 10, 11, 12, 13, 14, 16, 18 }
+
+-- The list text size in points (the player's pick, else the standard 11).
+function Panel.FontSize()
+	local n = ns.db and tonumber(ns.db.mailFont) or BASE_FONT
+	return math.max(8, math.min(24, math.floor(n)))
+end
+
+-- Sets a font string to base points, moved by as much as the list text size is off the standard.
+local function Sized(fs, base)
+	if type(fs.GetFont) ~= "function" or type(fs.SetFont) ~= "function" then
+		return
+	end
+	local font, _, flags = fs:GetFont()
+	fs:SetFont(font or _G.STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", base + Panel.FontSize() - BASE_FONT, flags or "")
+end
+
+-- Row height for the text size now, and the parts of the window that are sized by it.
+local function FitRows()
+	ROW = math.max(16, BASE_ROW + Panel.FontSize() - BASE_FONT)
+	if frame and frame.people then
+		frame.people:SetHeight(PEOPLE_ROWS * ROW + 4)
+	end
+end
+
+-- A people row at the text size now.
+local function FitPerson(row)
+	row:SetHeight(ROW)
+	row.star:SetSize(ROW, ROW)
+	Sized(row.name, 11)
+	Sized(row.level, 10)
+end
+
+-- An item or kind row at the text size now.
+local function FitItem(row)
+	row:SetHeight(ROW)
+	row.icon:SetSize(ROW - 4, ROW - 4)
+	row.fold:SetSize(INDENT, ROW)
+	Sized(row.text, 11)
+	Sized(row.aside, 10)
+end
+
+-- Saves the list text size and redraws.
+function Panel.SetFontSize(points)
+	ns.db.mailFont = tonumber(points) or BASE_FONT
+	Panel.Refresh()
+end
+
+-- Right-click on the window's header: the text size, by its number. Where the client has no
+-- menus, each right-click takes the next size.
+function Panel.HeaderMenu(owner)
+	local opened = Kit.ContextMenu(owner, function(_, root)
+		root:CreateTitle(L["Font size"])
+		for _, points in ipairs(Panel.FONT_SIZES) do
+			root:CreateRadio(tostring(points), function()
+				return Panel.FontSize() == points
+			end, function()
+				Panel.SetFontSize(points)
+			end)
+		end
+	end)
+	if not opened then
+		local nextOne = 1
+		for i, points in ipairs(Panel.FONT_SIZES) do
+			if points == Panel.FontSize() then
+				nextOne = i % #Panel.FONT_SIZES + 1
+			end
+		end
+		Panel.SetFontSize(Panel.FONT_SIZES[nextOne])
+	end
+end
+
 -- A row of the people list, made on first use.
 local function PersonRow(i)
 	local row = frame.people.rows[i]
@@ -886,6 +962,7 @@ local function RenderPeople()
 	local width = math.max((frame.people:GetWidth() or WIDTH) - 6, 100)
 	for i, person in ipairs(list) do
 		local row = PersonRow(i)
+		FitPerson(row)
 		row.person, row.who = person.name, person
 		local starred = person.bank
 		if person.tab ~= "alts" and person.star ~= "alts" then
@@ -1021,6 +1098,7 @@ local function RenderItems(plan)
 	local function Next()
 		i = i + 1
 		local row = ItemRow(i)
+		FitItem(row)
 		row:SetWidth(width)
 		row:ClearAllPoints()
 		row:SetPoint("TOPLEFT", 0, -(i - 1) * ROW)
@@ -1210,6 +1288,12 @@ local function BuildFrame()
 	})
 	frame = panel.frame
 	frame.panel = panel
+	-- Right-click the header: the text size menu.
+	panel.header:SetScript("OnMouseUp", function(self, button)
+		if button == "RightButton" then
+			Panel.HeaderMenu(self)
+		end
+	end)
 	frame.send = panel.buttons[1]
 	-- One footer row: Send fills the left, then the quiet words List and Close at the right.
 	local link, close = panel.buttons[2], panel.closeButton
@@ -1465,6 +1549,7 @@ function Panel.Refresh()
 	if not frame or not frame:IsShown() then
 		return
 	end
+	FitRows()
 	local plan = Panel.Plan()
 	frame.plan = plan
 	PaintTabs()
