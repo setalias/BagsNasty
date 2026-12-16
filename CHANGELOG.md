@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.9.0
 
 ### Changed
 - PackYerBags and FullSend are built in. The full-bags loot swap and the bank alt mail list come with BagsNasty, each under its own name in the menu, with a power button to turn it off. They add no minimap buttons of their own. `/pyb` and `/fs` work as before.
