@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.9.1
 
 ### Fixed
 - FullSend: an item you carry as separate copies (two bags of one kind, for example) with "send 1" set: one goes, and only that one is lit in the list. Before, each copy was marked "send 1" and each would have gone.
