@@ -418,4 +418,5 @@ ns.AddLocale("deDE", {
 	["Yes, destroy"] = "Ja, zerstören",
 	["Destroyed %d %s."] = "%d %s zerstört.",
 	["%s was not destroyed."] = "%s wurde nicht zerstört.",
+	["%s to mark location"] = "%s, um den Ort zu markieren",
 })

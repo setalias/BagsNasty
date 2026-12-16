@@ -314,16 +314,70 @@ local function RowFrame(i)
 			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 			GameTooltip:SetItemByID(self.itemID)
 			GameTooltip:Show()
+			Verdicts.ShowHint(self)
 		end
 	end)
 	row:SetScript("OnLeave", function()
 		GameTooltip:Hide()
+		Verdicts.HideHint()
 	end)
 	row:SetScript("OnClick", function(self, button)
 		Verdicts.RowClick(self, button, type(IsShiftKeyDown) == "function" and IsShiftKeyDown())
 	end)
 	frame.rows[i] = row
 	return row
+end
+
+-- What the small hint over a row says when BagsNasty knows where the item goes: "Alt + Right
+-- click to mark location" with the player's own waypoint click, or the left click when that key
+-- is off or is a keyboard key. nil when there is no place to mark.
+function Verdicts.HintText(itemID)
+	if not (itemID and ns.Waypoint and ns.Waypoint.Target(itemID)) then
+		return nil
+	end
+	local key = ns.db and ns.db.wayKey
+	local how = ns.Waypoint.IsClick(key) and ns.Waypoint.Label(key) or L["Left click"]
+	return L["%s to mark location"]:format(how)
+end
+
+local hint -- { frame, text }: one small plate, no border, just over the hovered row
+
+-- Shows the hint over row, or hides it when the row's item has no place.
+function Verdicts.ShowHint(row)
+	local text = Verdicts.HintText(row.itemID)
+	if not text then
+		Verdicts.HideHint()
+		return
+	end
+	if not hint then
+		local f = CreateFrame("Frame", nil, frame)
+		f:SetFrameStrata("TOOLTIP")
+		local bg = f:CreateTexture(nil, "BACKGROUND")
+		bg:SetColorTexture(0.04, 0.03, 0.02, 0.92)
+		bg:SetAllPoints()
+		local fs = Kit.Text(f, 11, Kit.COLORS.gold)
+		fs:SetPoint("CENTER")
+		hint = { frame = f, text = fs }
+	end
+	hint.text:SetText(text)
+	hint.frame:SetSize((hint.text:GetStringWidth() or 150) + 16, 20)
+	hint.frame:ClearAllPoints()
+	hint.frame:SetPoint("BOTTOMLEFT", row, "TOPLEFT", COLUMNS.name - 8, 1)
+	hint.frame:Show()
+	hint.shown = text -- for tests
+end
+
+-- Hides the row hint.
+function Verdicts.HideHint()
+	if hint then
+		hint.frame:Hide()
+		hint.shown = nil
+	end
+end
+
+-- The hint showing now, or nil (for tests).
+function Verdicts.HintShown()
+	return hint and hint.shown or nil
 end
 
 -- Which sections are folded shut. Keep starts folded: it is the long, safe list.
@@ -714,14 +768,21 @@ function Verdicts.SellAllClick()
 	Verdicts.PaintSellAll()
 end
 
--- A click on a row. A heading folds its section. On an item: left-click sets a waypoint to who
--- takes it (when BagsNasty knows a place), right-click opens the menu. At a vendor a right-click
--- on a Sell row sells it at once, and Shift + right-click opens the menu instead.
+-- A click on a row. A heading folds its section. On an item: the waypoint click (Alt + Right
+-- click unless the player changed it) or a left-click sets a waypoint to who takes it (when
+-- BagsNasty knows a place), right-click opens the menu. At a vendor a right-click on a Sell row
+-- sells it at once, and Shift + right-click opens the menu instead.
 function Verdicts.RowClick(row, button, shift)
 	if row.action then
 		Verdicts.Toggle(row.action)
 	elseif not row.itemID then
 		return
+	elseif ns.Waypoint and ns.db.wayKey and ns.Waypoint.ClickCombo(button) == ns.db.wayKey then
+		-- The waypoint click never opens the menu. With the item's tooltip up the waypoint is
+		-- already set by the tooltip's own listener (Waypoint.Watch).
+		if not ns.Waypoint.Armed(row.itemID) and ns.Waypoint.Target(row.itemID) then
+			ns.Waypoint.ForItem(row.itemID)
+		end
 	elseif button == "RightButton" then
 		if not shift and Verdicts.SellOffer(row.itemID, row.sellPrice) then
 			Verdicts.Sell(row.itemID, row.sellPrice, row.itemName)

@@ -152,6 +152,7 @@ end
 local function IsClick(combo)
 	return type(combo) == "string" and combo:find("BUTTON%d$") ~= nil
 end
+Waypoint.IsClick = IsClick
 
 -- True when a modifier check (IsAltKeyDown...) says the key is held.
 local function Down(fn)
@@ -205,6 +206,12 @@ local function Stop()
 	end
 end
 Waypoint.Stop = Stop
+
+-- True while the waypoint key is being listened for on this item (its tooltip is up), so a
+-- click with that key is already taken care of.
+function Waypoint.Armed(itemID)
+	return listener ~= nil and listener.itemID ~= nil and listener.itemID == itemID and listener:IsShown() == true
+end
 
 -- The item a tooltip shows right now, or nil once it shows something else.
 local function ShownItem(tooltip)

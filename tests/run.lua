@@ -3089,8 +3089,20 @@ test("the verdict list leads with Turn in, and a left-click on a row sets its wa
 	end
 	ns.Verdicts.RowClick({ itemID = 209847 }, "LeftButton")
 	ns.Verdicts.RowClick({ itemID = 5002 }, "LeftButton")
-	ns.Waypoint.ForItem = real
 	eq(table.concat(asked, ","), "209847", "only the item with a turn-in place")
+	-- The hint over a row names the waypoint click, and that click marks the place (no menu).
+	eq(ns.Verdicts.HintText(209847), "Alt + Right click to mark location")
+	eq(ns.Verdicts.HintText(5002), nil, "no hint without a place")
+	local alt = _G.IsAltKeyDown
+	_G.IsAltKeyDown = function()
+		return true
+	end
+	ns.Verdicts.RowClick({ itemID = 209847 }, "RightButton")
+	_G.IsAltKeyDown = alt
+	eq(table.concat(asked, ","), "209847,209847", "Alt + Right click on the row sets the waypoint")
+	ns.db.wayKey = false
+	eq(ns.Verdicts.HintText(209847), "Left click to mark location", "the left click when the key is off")
+	ns.Waypoint.ForItem = real
 end)
 
 test("Sell rows sort by value; at a vendor right-click sells and Sell all takes two clicks", function()
