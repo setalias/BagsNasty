@@ -242,14 +242,20 @@ end
 
 -- A right-click on an item: its row shows a box for its number and the two words keep and send
 -- beside it. The gold one says what the number means: keep (that many stay on hand) or send
--- (that many go). mode picks the word; without it, the one the item's saved number has.
+-- (that many go). mode picks the word; without it, the one the saved number has, else send for
+-- an item and keep for the money line.
 function Panel.EditKeep(itemID, mode)
 	if state.keeping and state.keeping ~= itemID then
 		Panel.CommitTyping() -- the number being typed on another line is saved first
 	end
 	state.keeping = itemID
-	local sends = (itemID == "gold" and Panel.GoldSend()) or (itemID ~= "gold" and Panel.Send()[itemID])
-	state.keepMode = mode or (sends and "send") or "keep"
+	if itemID == "gold" then
+		state.keepMode = mode or (Panel.GoldSend() and "send") or "keep"
+	else
+		-- An item opens on send, unless it has a keep number (and no send number) saved.
+		local keeps = Panel.Keep()[itemID] and not Panel.Send()[itemID]
+		state.keepMode = mode or (keeps and "keep") or "send"
+	end
 	Panel.Refresh()
 end
 
@@ -1126,9 +1132,9 @@ local function RenderItems(plan)
 		input:SetParent(keepRow)
 		input:ClearAllPoints()
 		input:SetPoint("RIGHT", keepRow, "RIGHT", -4, 0)
-		-- keep, then send, then the box. The one in use is gold, the other dim.
+		-- send, then keep, then the box (placed from the right). The one in use is gold, the other dim.
 		local at = -((input:GetWidth() or 44) + 6)
-		for _, mode in ipairs({ "send", "keep" }) do
+		for _, mode in ipairs({ "keep", "send" }) do
 			local word = words[mode]
 			local color = ((state.keepMode or "keep") == mode) and C.gold or C.dim
 			word:SetParent(keepRow)
