@@ -1190,7 +1190,7 @@ end
 local function BuildFrame()
 	panel = Kit.NewPanel({
 		name = NAME,
-		title = L["Mail"],
+		title = L["Send Mail"],
 		width = WIDTH,
 		height = HEIGHT,
 		db = function()

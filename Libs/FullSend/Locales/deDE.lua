@@ -52,7 +52,7 @@ ns.AddLocale("deDE", {
 	["Left-click: settings"] = "Linksklick: Einstellungen",
 	["Letter %d of %d to %s..."] = "Brief %d von %d an %s...",
 	["Log in to %s once first"] = "Logge dich zuerst einmal mit %s ein",
-	["Mail"] = "Post",
+	["Send Mail"] = "Post verschicken",
 	["Mail list"] = "Postliste",
 	["Mailed %d stacks to %s in %d letters. Postage: %s."] = "%d Stapel an %s in %d Briefen verschickt. Porto: %s.",
 	["NaowhForever's mail buttons"] = "Post-Schaltflächen von NaowhForever",

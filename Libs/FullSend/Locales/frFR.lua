@@ -52,7 +52,7 @@ ns.AddLocale("frFR", {
 	["Left-click: settings"] = "Clic gauche : réglages",
 	["Letter %d of %d to %s..."] = "Lettre %d sur %d pour %s...",
 	["Log in to %s once first"] = "Connectez-vous d'abord une fois avec %s",
-	["Mail"] = "Courrier",
+	["Send Mail"] = "Envoyer un courrier",
 	["Mail list"] = "Liste de courrier",
 	["Mailed %d stacks to %s in %d letters. Postage: %s."] = "%d piles envoyées à %s en %d lettres. Affranchissement : %s.",
 	["NaowhForever's mail buttons"] = "Boutons de courrier de NaowhForever",
