@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Changed
+- Verdict list: in the Turn in rows the place name (Thunder Bluff, Undercity) reads brighter than the rest of the line.
 - One menu for the bag addons: with PackYerBags or FullSend installed, their settings show in BagsNasty's window. Each addon is its own menu item with its icon, and a power button turns PackYerBags or FullSend off.
 
 ## 2.8.1

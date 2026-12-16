@@ -31,6 +31,7 @@ Verdicts.ORDER = { "DISCARD", "VENDOR", "REVIEW", "USE", "KEEP" }
 -- The section above them all: items an NPC takes right now. Not a verdict of its own (they are
 -- Keep or Use), so it has its own key, label and color (the turn-in "?" yellow).
 Verdicts.TURNIN = "TURNIN"
+local ZONE_COLOR = "|cfff2ebdd" -- a Turn in row's place name: near white on the dim line
 local TURNIN_LABEL, TURNIN_COLOR = ns.Assess.TURNIN_LABEL, ns.Assess.TURNIN_COLOR
 local WHERE = { bags = L["Bags"], bank = L["Bank"], keyring = L["Keyring"] }
 
@@ -75,7 +76,12 @@ function Verdicts.Build(snapshot, carriedOnly)
 		byAction[key] = list
 		local why
 		if turnin then
-			why = turnin[2] and (turnin[1] .. ", " .. turnin[2]) or turnin[1]
+			-- The place name reads brighter than the NPC and the coordinates (sandy).
+			local where = turnin[2]
+			if where and turnin.zone and where:sub(1, #turnin.zone) == turnin.zone then
+				where = ZONE_COLOR .. turnin.zone .. "|r" .. where:sub(#turnin.zone + 1)
+			end
+			why = where and (turnin[1] .. ", " .. where) or turnin[1]
 		else
 			why = ns.Assess.OneLine(ns.Assess.Explain(e.result, snapshot, true).why)
 		end

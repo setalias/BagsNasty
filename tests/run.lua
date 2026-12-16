@@ -3074,7 +3074,7 @@ test("the verdict list leads with Turn in, and a left-click on a row sets its wa
 	eq(first.action, ns.Verdicts.TURNIN, "Turn in comes first")
 	eq(first.label, "Turn in")
 	eq(first.rows[1].itemID, 209847)
-	has(first.rows[1].why, "Owen Thadd, Undercity 73.2, 33.6")
+	has(first.rows[1].why, "Owen Thadd, |cfff2ebddUndercity|r 73.2, 33.6")
 	has(data.counts, "1 Turn in")
 	for i = 2, #data.sections do
 		for _, row in ipairs(data.sections[i].rows) do

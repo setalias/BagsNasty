@@ -445,7 +445,8 @@ function Assess.TurninLine(result)
 	if where and InZone(t) then
 		where = where .. L[" (you are here)"]
 	end
-	return { who, where }
+	-- zone: the place name alone, as where starts with it (the verdict list sets it apart).
+	return { who, where, zone = where and Esc(t.zone) or nil }
 end
 
 -- { "Summons Witherbark Goliath (level 35 elite)", "Arathi Highlands 68.3, 80.7" }. What it
