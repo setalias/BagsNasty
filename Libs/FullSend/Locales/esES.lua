@@ -16,6 +16,7 @@ ns.AddLocale("esES", {
 	["Click again: send to %d characters"] = "Clic otra vez: enviar a %d personajes",
 	["Click again: send to %s"] = "Haz clic otra vez: enviar a %s",
 	["Cloth"] = "Tela",
+	["Clear"] = "Vaciar",
 	["Collapse all"] = "Contraer todo",
 	["Commands"] = "Comandos",
 	["Confirm the letter in the game's own window."] = "Confirma la carta en la ventana del juego.",

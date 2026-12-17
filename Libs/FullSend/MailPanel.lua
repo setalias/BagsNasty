@@ -454,6 +454,40 @@ function Panel.FoldAll()
 	Panel.Refresh()
 end
 
+-- The Clear word over the list: nothing goes to the picked recipient any more. Every kind and
+-- item is unselected and no money goes; the keep and send numbers stay for next time. Routes
+-- are left alone (they say so on their own rows).
+function Panel.ClearAll()
+	if not state.to then
+		return
+	end
+	Panel.CommitTyping()
+	local picks, skips = Panel.Picks(), Panel.Skips()
+	for key in pairs(picks) do
+		picks[key] = false
+	end
+	for itemID in pairs(skips) do
+		skips[itemID] = nil
+	end
+	local numbers = Panel.Numbers()
+	numbers.gold, numbers.goldSend = nil, nil
+	state.armed = nil
+	Panel.Refresh()
+end
+
+-- True when the Clear word has something to clear: a kind selected or money set for the picked recipient.
+function Panel.CanClear()
+	if not state.to then
+		return false
+	end
+	for _, on in pairs(Panel.Picks()) do
+		if on then
+			return true
+		end
+	end
+	return Panel.Gold() ~= nil or Panel.GoldSend() ~= nil
+end
+
 -- A click on an item, remembered for the picked recipient. In a kind where nothing is going:
 -- that item alone goes, the kind turns half ticked. Otherwise the item flips between going and
 -- "don't send"; when the last one is taken out, the kind is unticked.
@@ -1505,7 +1539,7 @@ local function BuildFrame()
 
 	local to = Kit.Text(body, 12, C.gold)
 	to:SetPoint("TOPLEFT", people, "BOTTOMLEFT", 2, -GAP)
-	to:SetPoint("TOPRIGHT", people, "BOTTOMRIGHT", -92, -GAP)
+	to:SetPoint("TOPRIGHT", people, "BOTTOMRIGHT", -160, -GAP)
 	to:SetWordWrap(false)
 	frame.to = to
 
@@ -1525,6 +1559,24 @@ local function BuildFrame()
 		Panel.FoldAll()
 	end)
 	frame.all = all
+
+	-- "Clear", the same quiet text left of it: nothing goes to the picked recipient (Panel.ClearAll).
+	local clear = CreateFrame("Button", nil, body)
+	clear:SetSize(56, TO_H - 4)
+	clear:SetPoint("RIGHT", all.label, "LEFT", -12, 0)
+	clear.label = Kit.Text(clear, 10, C.dim)
+	clear.label:SetPoint("RIGHT", 0, 0)
+	clear.label:SetText(L["Clear"])
+	clear:SetScript("OnEnter", function(self)
+		self.label:SetTextColor(C.gold[1], C.gold[2], C.gold[3])
+	end)
+	clear:SetScript("OnLeave", function(self)
+		self.label:SetTextColor(C.dim[1], C.dim[2], C.dim[3])
+	end)
+	clear:SetScript("OnClick", function()
+		Panel.ClearAll()
+	end)
+	frame.clear = clear
 
 	-- The note line, only while there is news (Panel.NoteShown): the list gives it room then.
 	local note = Kit.Text(body, 10, C.dim)
@@ -1566,6 +1618,7 @@ function Panel.Refresh()
 	RenderItems(plan)
 	frame.all.label:SetText(Panel.AllFolded(plan) and L["Expand all"] or L["Collapse all"])
 	frame.all:SetShown(#plan.categories > 0)
+	frame.clear:SetShown(Panel.CanClear())
 	frame.note:SetText(news and Panel.NoteText(plan) or "")
 	frame.note:SetShown(news)
 	frame.list:SetRest(Panel.GoingOpen() and C.gold or C.dim)

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- FullSend: someone you have never mailed from this character now starts with nothing selected, so nothing goes until you choose it.
+- FullSend: new "Clear" over the list: nothing goes to the picked person (every category and item unselected, no money). Your keep and send numbers stay for next time.
+
 ## 2.10.3
 
 ### Changed

@@ -45,9 +45,9 @@ ns.Mail = Mail
 
 Mail.PER_LETTER = 12 -- attachments in one letter (the game's ATTACHMENTS_MAX_SEND)
 
--- The kinds of things to send, in the order shown. on: ticked for a recipient never mailed
--- before (materials yes; gear, recipes and potions only when asked for). folded: starts shut
--- (the player's own folding is remembered after that). Every unbound item lands in one of them.
+-- The kinds of things to send, in the order shown. on: the usual materials (a recipient never
+-- mailed before still starts with nothing selected). folded: starts shut (the player's own folding
+-- is remembered after that). Every unbound item lands in one of them.
 Mail.CATEGORIES = {
 	{ key = "HERB", label = L["Herbs"], on = true },
 	{ key = "ORE", label = L["Ore, stone and bars"], on = true },
@@ -687,15 +687,16 @@ function Mail.SkipsFor(recipientKey, senderKey)
 	return skips[recipientKey]
 end
 
--- The kinds ticked for a recipient ("Name-Realm"): what was ticked last time, else the
--- materials. The table is saved, so ticking writes straight into it.
+-- The kinds selected for a recipient ("Name-Realm"): what was selected last time, else nothing
+-- (a recipient this character never mailed starts with nothing going). The table is saved, so
+-- selecting writes straight into it.
 function Mail.PicksFor(recipientKey, senderKey)
 	local sets = Mail.Mine(senderKey).sets
 	Mail.Adopt(sets, recipientKey)
 	if type(sets[recipientKey]) ~= "table" then
 		local picks = {}
 		for _, def in ipairs(Mail.CATEGORIES) do
-			picks[def.key] = def.on == true
+			picks[def.key] = false
 		end
 		sets[recipientKey] = picks
 	end
