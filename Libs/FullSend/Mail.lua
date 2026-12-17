@@ -396,6 +396,15 @@ function Mail.Subject(letter)
 	return (L["%s and %d more"]):format(first, #letter - 1)
 end
 
+-- A letter with only coins: the amount as its subject ("125g 30s 0c"), so the inbox shows it.
+function Mail.GoldSubject(copper)
+	local Kit = LibStub and LibStub("ForeverKit-1", true)
+	if type(copper) == "number" and copper > 0 and Kit and Kit.MoneyText then
+		return Kit.MoneyText(copper)
+	end
+	return L["Gold"]
+end
+
 -- ----------------------------------------------------------------- saved picks
 
 -- db.mail, made on first use.

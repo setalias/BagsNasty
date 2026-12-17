@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Changed
+- FullSend: a letter with only gold in it now has the amount as its subject ("125g 30s 0c").
+
 ### Added
 - Option to sell grey junk by itself when a vendor opens (Settings > Verdict list, off to start). Only greys that read Sell, never an Always keep item. Hold Shift as you open the vendor to skip it, and Buyback undoes it.
 

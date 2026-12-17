@@ -402,7 +402,7 @@ local function SendNext()
 	job.token = letterToken
 	local token, since = job.token, ns.Now()
 	Changed()
-	local ok = pcall(Global("SendMail"), job.to, #items > 0 and ns.Mail.Subject(items) or L["Gold"], "")
+	local ok = pcall(Global("SendMail"), job.to, #items > 0 and ns.Mail.Subject(items) or ns.Mail.GoldSubject(gold), "")
 	if not ok then
 		ClearLetter()
 		return End(L["The game refused the letter."])
