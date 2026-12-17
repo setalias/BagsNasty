@@ -3781,6 +3781,56 @@ test("/bn quests says so when the game gives no completed list", function()
 	ok(ns.Export.Completed(ns.snapshot, nil):find("did not give the list", 1, true), "plain notice")
 end)
 
+test("/bn gear lists equipped gear first, then bag and bank gear, with SimulationCraft lines", function()
+	local state = BankState()
+	state.name = "Thrallson"
+	state.items[16947] = { name = "Helmet of Ten Storms", quality = 4, itemLevel = 76, equipLoc = "INVTYPE_HEAD" }
+	state.items[19019] = { name = "Thunderfury", quality = 5, itemLevel = 80, realLevel = 82, equipLoc = "INVTYPE_WEAPONMAINHAND" }
+	state.items[23094] = { name = "Teardrop Ruby", quality = 3 }
+	state.equipped = {
+		[1] = "|cffa335ee|Hitem:16947:2588:23094:0:0:0:0:0:60:0:0:0:0|h[Helmet of Ten Storms]|h|r",
+		[16] = "|cffff8000|Hitem:19019:0:0:0:0:0:0:0:60:0:0:0:2:101:102|h[Thunderfury]|h|r",
+	}
+	Mock.Put(state, 0, 1, 22234, 1, { name = "Mantle of Lost Hope", quality = 3, itemLevel = 65, equipLoc = "INVTYPE_SHOULDER" })
+	Mock.Put(state, 0, 2, 3300, 1, { name = "Tattered Boots", quality = 0, equipLoc = "INVTYPE_FEET" })
+	Mock.Put(state, 0, 3, 4500, 1, { name = "Traveler's Backpack", quality = 1, equipLoc = "INVTYPE_BAG" })
+	Mock.Put(state, 6, 4, 19376, 1, { name = "Archimtiros' Ring of Reckoning", quality = 4, itemLevel = 75, equipLoc = "INVTYPE_FINGER" })
+	local ns = Mock.Login(state)
+	Mock.Fire("BANKFRAME_OPENED")
+	Mock.RunTimers()
+	ns.Commands.Run("gear")
+	ok(ns.Window.IsShown(), "window open")
+	local snap = ns.snapshot
+	local gear = { name = "Thrallson", equipped = ns.Compat.EquippedGear() }
+	for _, piece in ipairs(gear.equipped) do
+		piece.item = ns.Compat.ItemFacts(piece.link)
+		piece.ilvl = ns.Compat.ItemLevel(piece.link)
+	end
+	local text = ns.Export.Gear(snap, gear, { Level = ns.Compat.ItemLevel, Gem = ns.Compat.GemName })
+	has(text, "Thrallson, level")
+	has(text, "== Equipped (2) ==")
+	has(text, "[equipped] head: Helmet of Ten Storms | id 16947 | ilvl 76 | enchant 2588 | gems Teardrop Ruby")
+	has(text, "[equipped] main_hand: Thunderfury | id 19019 | ilvl 82")
+	has(text, "[bags] shoulder: Mantle of Lost Hope | id 22234 | ilvl 65")
+	has(text, "[bank] finger1: Archimtiros' Ring of Reckoning")
+	hasnt(text, "Tattered Boots", "greys left out")
+	has(text, "Grey gear left out: 1.")
+	hasnt(text, "Backpack", "bags are not gear")
+	has(text, 'shaman="Thrallson"')
+	has(text, "race=orc")
+	has(text, "head=,id=16947,enchant_id=2588,gem_id=23094")
+	has(text, "main_hand=,id=19019,bonus_id=101/102")
+	has(text, "# shoulder=,id=22234")
+	ok(text:find("== Equipped", 1, true) < text:find("== In bags", 1, true), "equipped first")
+end)
+
+test("the gear export says when the bank was never seen", function()
+	local ns = Mock.Login(Mock.DefaultState())
+	local text = ns.Export.Gear(ns.snapshot, { equipped = {} })
+	has(text, "== Equipped (0) ==")
+	has(text, "In bank: not seen yet")
+end)
+
 test("BagsNastyAPI.Snapshot hands out the last scan, and OnScan hears every new one", function()
 	local ns = Mock.Login(QuestWorld())
 	eq(BagsNastyAPI.Snapshot(), ns.snapshot)

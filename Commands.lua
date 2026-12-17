@@ -74,6 +74,21 @@ function Commands.Export()
 	ns.Window.Show("BagsNasty: Export", ns.Export.Full(snap))
 end
 
+-- /bn gear: what the character wears, then gear in the bags and bank, with SimulationCraft
+-- lines, in the copyable window. Equipped items read fine in combat; bags and bank come from the
+-- last scan then.
+function Commands.Gear()
+	local snap = Snapshot() or ns.snapshot or {}
+	local Compat = ns.Compat
+	local equipped = Compat.EquippedGear()
+	for _, piece in ipairs(equipped) do
+		piece.item = Compat.ItemFacts(piece.link)
+		piece.ilvl = Compat.ItemLevel(piece.link)
+	end
+	local gear = { name = Compat.PlayerName(), equipped = equipped }
+	ns.Window.Show(L["BagsNasty: Gear"], ns.Export.Gear(snap, gear, { Level = Compat.ItemLevel, Gem = Compat.GemName }))
+end
+
 -- /bn quests: every quest the character has turned in, by zone, in the copyable window.
 function Commands.Quests()
 	local snap = Snapshot() or ns.snapshot or {}
@@ -202,6 +217,7 @@ function Commands.Help()
 	ns.Print(L["/bn list - the verdict list (also the minimap button)"])
 	ns.Print(L["/bn export - every verdict, then your bags, bank and quests, as text you can copy"])
 	ns.Print(L["/bn quests - every quest you have completed, by zone, as text you can copy"])
+	ns.Print(L["/bn gear - your equipped gear, then gear in your bags and bank, as text you can copy"])
 	ns.Print(L["/bn way - waypoint for the last item you hovered (or set a key in Settings > Turn-ins)"])
 	ns.Print(L["/bn keep - always keep the last item you hovered (again to undo)"])
 	ns.Print(L["/bn sell - always sell the last item you hovered (again to undo)"])
@@ -232,6 +248,7 @@ local ROUTES = {
 	export = Commands.Export,
 	quests = Commands.Quests,
 	completed = Commands.Quests,
+	gear = Commands.Gear,
 	diag = ns.Diagnostics and Commands.Diag, -- dev builds only: Diagnostics.lua is not packaged
 	log = Commands.Log,
 	diagnostics = ns.Diagnostics and Commands.Diag,

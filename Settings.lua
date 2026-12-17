@@ -225,6 +225,9 @@ local function BuildDisplay(page)
 		{ L["Welcome tour"], 120, function()
 			ns.Welcome.Show()
 		end },
+		{ L["Export gear"], 110, function()
+			ns.Commands.Gear()
+		end },
 	})
 	page:Section(L["Tooltips"])
 	page:Toggle("tooltips", L["Verdicts on item tooltips"], L["Verdict, reason, quest and where to turn it in."])
@@ -411,6 +414,7 @@ local function BuildHelp(page)
 		false,
 		{ "/bn export", L["Every verdict, then your bags, bank and quests, as text"] },
 		{ "/bn quests", L["Every quest you have completed, by zone"] },
+		{ "/bn gear", L["Your gear, equipped first, as text you can copy"] },
 		{ "/bn log", L["Swaps, sales and errors"] },
 		{ "/bn welcome", L["The welcome tour again"] },
 		{ "/bn notes", L["The latest patch notes"] },

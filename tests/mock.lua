@@ -269,6 +269,10 @@ local function Install(state)
 	_G.UnitFactionGroup = function()
 		return state.faction
 	end
+	-- Equipped gear: state.equipped[slot] = item link.
+	_G.GetInventoryItemLink = function(_, slot)
+		return state.equipped and state.equipped[slot] or nil
+	end
 	_G.UnitName = function()
 		return state.name or "Thrallson"
 	end
@@ -504,6 +508,20 @@ local function Install(state)
 			end
 			return id, i.typeName or "Miscellaneous", i.subtypeName or "Junk", i.equipLoc or "", 134400,
 				i.classID or 15, i.subclassID or 0
+		end,
+		GetDetailedItemLevelInfo = function(link)
+			local id = tonumber(tostring(link):match("item:(%d+)"))
+			local i = id and state.items[id]
+			return i and (i.realLevel or i.itemLevel) or nil
+		end,
+		GetItemGem = function(link, index)
+			local fields = {}
+			for f in ((tostring(link):match("item:([%-%d:]*)") or "") .. ":"):gmatch("([^:]*):") do
+				fields[#fields + 1] = f
+			end
+			local gemID = tonumber(fields[index + 2] or "")
+			local g = gemID and state.items[gemID]
+			return g and g.name or nil
 		end,
 		GetItemSpell = function(id)
 			local i = state.items[id]

@@ -254,3 +254,213 @@ function Export.Full(snapshot)
 	end
 	return table.concat(lines, "\n")
 end
+
+-- -------------------------------------------------------------------- gear
+
+-- Equipped slot numbers to SimulationCraft's slot names (the readable part uses them too).
+local SLOT_NAMES = {
+	"head", "neck", "shoulder", "shirt", "chest", "waist", "legs", "feet", "wrist", "hands",
+	"finger1", "finger2", "trinket1", "trinket2", "back", "main_hand", "off_hand", "ranged", "tabard",
+}
+Export.SLOT_NAMES = SLOT_NAMES
+
+-- An item's equip location to the slot it goes in, for gear carried or in the bank.
+local EQUIP_SLOTS = {
+	INVTYPE_HEAD = "head", INVTYPE_NECK = "neck", INVTYPE_SHOULDER = "shoulder", INVTYPE_BODY = "shirt",
+	INVTYPE_CHEST = "chest", INVTYPE_ROBE = "chest", INVTYPE_WAIST = "waist", INVTYPE_LEGS = "legs",
+	INVTYPE_FEET = "feet", INVTYPE_WRIST = "wrist", INVTYPE_HAND = "hands", INVTYPE_FINGER = "finger1",
+	INVTYPE_TRINKET = "trinket1", INVTYPE_CLOAK = "back", INVTYPE_WEAPON = "main_hand",
+	INVTYPE_2HWEAPON = "main_hand", INVTYPE_WEAPONMAINHAND = "main_hand", INVTYPE_WEAPONOFFHAND = "off_hand",
+	INVTYPE_SHIELD = "off_hand", INVTYPE_HOLDABLE = "off_hand", INVTYPE_RANGED = "ranged",
+	INVTYPE_RANGEDRIGHT = "ranged", INVTYPE_THROWN = "ranged", INVTYPE_RELIC = "ranged",
+	INVTYPE_TABARD = "tabard",
+}
+Export.EQUIP_SLOTS = EQUIP_SLOTS
+
+-- SimulationCraft's race names where the client's race file differs from "lower case".
+local SIMC_RACES = { Scourge = "undead", NightElf = "night_elf", BloodElf = "blood_elf" }
+
+-- The numbers inside an item link: itemID, enchantID, gems (ids, zeros left out), suffixID,
+-- bonus ids. nil when the text holds no item link.
+function Export.LinkParts(link)
+	local body = type(link) == "string" and link:match("item:([%-%d:]*)")
+	if not body then
+		return nil
+	end
+	local f = {}
+	for field in (body .. ":"):gmatch("([^:]*):") do
+		f[#f + 1] = tonumber(field) or 0
+	end
+	local parts = { itemID = f[1], enchant = f[2] or 0, gems = {}, suffix = f[7] or 0, bonus = {} }
+	for i = 3, 6 do
+		if (f[i] or 0) ~= 0 then
+			parts.gems[#parts.gems + 1] = f[i]
+		end
+	end
+	local numBonus = f[13] or 0
+	for i = 14, 13 + numBonus do
+		if f[i] and f[i] ~= 0 then
+			parts.bonus[#parts.bonus + 1] = f[i]
+		end
+	end
+	return parts
+end
+
+-- True for things worn in a gear slot: not bags, quivers, ammo or items that only look equippable.
+function Export.IsGear(item)
+	return type(item) == "table" and EQUIP_SLOTS[item.equipLoc or ""] ~= nil
+end
+
+-- One readable gear line: "head: Name | id 123 | ilvl 60 | enchant 2588 | gems Name, 456".
+local function GearLine(slotName, name, link, ilvl, look)
+	local parts = Export.LinkParts(link) or { gems = {}, bonus = {} }
+	local bits = { ("%s: %s"):format(slotName, Text(name)), "id " .. Text(parts.itemID), "ilvl " .. Text(ilvl) }
+	if (parts.enchant or 0) ~= 0 then
+		bits[#bits + 1] = "enchant " .. parts.enchant
+	end
+	if #parts.gems > 0 then
+		local gems = {}
+		for i, gemID in ipairs(parts.gems) do
+			gems[i] = look.Gem and look.Gem(link, i) or tostring(gemID)
+		end
+		bits[#bits + 1] = "gems " .. table.concat(gems, ", ")
+	end
+	if (parts.suffix or 0) ~= 0 then
+		bits[#bits + 1] = "suffix " .. parts.suffix
+	end
+	return table.concat(bits, " | ")
+end
+
+-- One SimulationCraft item line: "head=,id=123,enchant_id=2588,gem_id=1/2,bonus_id=3".
+local function SimcLine(slotName, link)
+	local parts = Export.LinkParts(link)
+	if not parts then
+		return nil
+	end
+	local line = ("%s=,id=%d"):format(slotName, parts.itemID or 0)
+	if (parts.enchant or 0) ~= 0 then
+		line = line .. ",enchant_id=" .. parts.enchant
+	end
+	if #parts.gems > 0 then
+		line = line .. ",gem_id=" .. table.concat(parts.gems, "/")
+	end
+	if #parts.bonus > 0 then
+		line = line .. ",bonus_id=" .. table.concat(parts.bonus, "/")
+	end
+	return line
+end
+
+-- Grey-free gear among stacks, sorted by slot then name: { { slotName, name, link, ilvl }, ... }.
+-- Returns the list and how many grey pieces were left out.
+local function StoredGear(stacks, look)
+	local list, greys = {}, 0
+	for _, stack in ipairs(stacks or {}) do
+		local item = stack.item
+		if Export.IsGear(item) then
+			if (item.quality or stack.quality) == 0 then
+				greys = greys + 1
+			else
+				list[#list + 1] = {
+					slotName = EQUIP_SLOTS[item.equipLoc],
+					name = item.name,
+					link = stack.link,
+					ilvl = look.Level and look.Level(stack.link) or item.itemLevel,
+				}
+			end
+		end
+	end
+	table.sort(list, function(a, b)
+		if a.slotName ~= b.slotName then
+			return a.slotName < b.slotName
+		end
+		return (a.name or "") < (b.name or "")
+	end)
+	return list, greys
+end
+
+-- The gear export: what the character wears (marked equipped), then gear in the bags and the
+-- bank, then the same as SimulationCraft input, ready to paste into a sim site or a chat.
+-- gear = { name, equipped = { { slot, link, item, ilvl }, ... } } (from Commands.Gear);
+-- look = { Level(link), Gem(link, index) } reads the game; both optional, for tests.
+function Export.Gear(snapshot, gear, look)
+	look = look or {}
+	local char = snapshot.character or {}
+	local specName = ns.SpecName(char.specialization and char.specialization.group, snapshot)
+	local lines = {
+		("%s %s: gear"):format(ns.TITLE, ns.Version()),
+		("%s, level %s %s %s%s"):format(
+			Text(gear.name),
+			Text(char.level),
+			Text(char.raceName),
+			Text(char.className),
+			specName and (", spec " .. specName) or ""
+		),
+		"",
+		("== Equipped (%d) =="):format(#gear.equipped),
+	}
+	for _, piece in ipairs(gear.equipped) do
+		local item = piece.item or {}
+		local slotName = SLOT_NAMES[piece.slot] or tostring(piece.slot)
+		lines[#lines + 1] = "[equipped] " .. GearLine(slotName, item.name, piece.link, piece.ilvl or item.itemLevel, look)
+	end
+	local bags, bagGreys = StoredGear(snapshot.stacks, look)
+	local bank = snapshot.bank or {}
+	local banked, bankGreys = StoredGear(bank.stacks, look)
+	lines[#lines + 1] = ""
+	lines[#lines + 1] = ("== In bags (%d) =="):format(#bags)
+	for _, piece in ipairs(bags) do
+		lines[#lines + 1] = "[bags] " .. GearLine(piece.slotName, piece.name, piece.link, piece.ilvl, look)
+	end
+	lines[#lines + 1] = ""
+	if bank.status == "unseen" or not bank.status then
+		lines[#lines + 1] = "== In bank: not seen yet (open it once) =="
+	else
+		local when = "open now"
+		if bank.status == "saved" then
+			when = type(bank.seenAt) == "number" and type(date) == "function"
+				and ("as seen " .. date("%Y-%m-%d %H:%M", bank.seenAt)) or "as last seen"
+		end
+		lines[#lines + 1] = ("== In bank, %s (%d) =="):format(when, #banked)
+		for _, piece in ipairs(banked) do
+			lines[#lines + 1] = "[bank] " .. GearLine(piece.slotName, piece.name, piece.link, piece.ilvl, look)
+		end
+	end
+	if bagGreys + bankGreys > 0 then
+		lines[#lines + 1] = ("Grey gear left out: %d."):format(bagGreys + bankGreys)
+	end
+
+	lines[#lines + 1] = ""
+	lines[#lines + 1] = "== SimulationCraft =="
+	lines[#lines + 1] = ('%s="%s"'):format((char.classFile or "unknown"):lower(), gear.name or "player")
+	if char.level then
+		lines[#lines + 1] = "level=" .. char.level
+	end
+	if char.raceFile then
+		lines[#lines + 1] = "race=" .. (SIMC_RACES[char.raceFile] or char.raceFile:lower())
+	end
+	if specName then
+		lines[#lines + 1] = "spec=" .. specName:lower():gsub("%s+", "_")
+	end
+	lines[#lines + 1] = ""
+	for _, piece in ipairs(gear.equipped) do
+		local line = SLOT_NAMES[piece.slot] and SimcLine(SLOT_NAMES[piece.slot], piece.link)
+		if line then
+			lines[#lines + 1] = line
+		end
+	end
+	if #bags + #banked > 0 then
+		lines[#lines + 1] = ""
+		lines[#lines + 1] = "### Gear from bags and bank"
+		for _, list in ipairs({ bags, banked }) do
+			for _, piece in ipairs(list) do
+				local line = SimcLine(piece.slotName, piece.link)
+				if line then
+					lines[#lines + 1] = ("# %s (%s)"):format(Text(piece.name), Text(piece.ilvl))
+					lines[#lines + 1] = "# " .. line
+					lines[#lines + 1] = "#"
+				end
+			end
+		end
+	end
+	return table.concat(lines, "\n")
+end
