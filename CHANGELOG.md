@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.10.4
 
 ### Changed
 - FullSend: someone you have never mailed from this character now starts with nothing selected, so nothing goes until you choose it.
