@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.11.0
 
 ### Changed
 - FullSend: a letter with only gold in it now has the amount as its subject ("125g 30s 0c").
