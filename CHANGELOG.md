@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.10.3
 
 ### Changed
 - FullSend: what you send is now remembered per character AND per recipient: how many to send or keep, and the gold, can differ for each person a character mails. Each recipient starts from the numbers you had before, so nothing is lost.
