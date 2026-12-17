@@ -14,12 +14,16 @@
 --     skips["Name-Realm"] = { [itemID] = true }  items left out for that recipient, until put back
 --     folded[kind] = true / false               kinds folded shut in the list (else the kind's default)
 --     routes = { [kind] = name, ["item:" .. id] = name }  what always goes to whom (Mail.Routes)
+--     numbers["Name-Realm"] = { keep, send, gold, goldSend }  the numbers set for that recipient
+--                                             (Mail.NumbersFor; "*" = no recipient picked)
+--     used["Name-Realm"] = n, tick = n          when each recipient was last used: at most
+--                                             Mail.MAX_RECIPIENTS are remembered (Mail.Touch)
 --   }
 --   sets, skips, folded                       the same three as saved before 1.2, for the whole
 --                                             account: each character starts from a copy of them
 --   last["Name-Realm" of the sender] = { name, tab } who that character mailed last
---   keep["Name-Realm" of the sender] = { [itemID] = n }  that character keeps n on hand
---   send["Name-Realm" of the sender] = { [itemID] = n }  that character sends n at a time, no more
+--   keep["Name-Realm" of the sender] = { [itemID] = n }  numbers saved before they were per recipient:
+--   send["Name-Realm" of the sender] = { [itemID] = n }  each recipient starts from a copy of them
 -- The rest is account-wide:
 --   bank[realm .. "-" .. faction] = "Name"   the starred bank alt
 --   hidden[kind] = true                       kinds taken off the list on the Mail settings page
@@ -27,8 +31,8 @@
 --   favs[realm .. "-" .. faction] = { [name] = { classFile, level } }  starred friends and guild members
 --   routes[realm .. "-" .. faction] = { ... }  routes saved before they were per character:
 --                                             each character there starts from a copy of them
---   goldSend["Name-Realm" of the sender] = n  that character sends n copper to the alt it mails
---   gold["Name-Realm" of the sender] = n      that character keeps n copper; the rest goes to the alt it mails
+--   goldSend["Name-Realm" of the sender] = n  copper sent / kept, saved before it was per recipient
+--   gold["Name-Realm" of the sender] = n      (seeds as keep and send do)
 --   goldInCopper = true                       gold/goldSend are copper (before 1.2.1 they were whole gold)
 --   manual = true                             this client wants a click for every letter
 
@@ -594,6 +598,81 @@ function Mail.Adopt(saved, recipientKey)
 	end
 end
 
+-- How many recipients one character remembers (selected kinds, items left out, numbers). Past
+-- that, the one it used longest ago is forgotten first.
+Mail.MAX_RECIPIENTS = 50
+
+-- Marks a recipient as just used by a character, and forgets the recipient used longest ago once
+-- more than Mail.MAX_RECIPIENTS are remembered. Recipients saved before this was counted are the
+-- oldest.
+function Mail.Touch(mine, recipientKey)
+	if type(mine.used) ~= "table" then
+		mine.used = {}
+	end
+	mine.tick = (tonumber(mine.tick) or 0) + 1
+	mine.used[recipientKey] = mine.tick
+	local tables = { mine.sets, mine.skips, type(mine.numbers) == "table" and mine.numbers or {} }
+	local known, count = {}, 0
+	for _, saved in ipairs(tables) do
+		for key in pairs(saved) do
+			if key ~= "*" and not known[key] then
+				known[key], count = true, count + 1
+			end
+		end
+	end
+	while count > Mail.MAX_RECIPIENTS do
+		local oldest, at
+		for key in pairs(known) do
+			local when = tonumber(mine.used[key]) or 0
+			if not at or when < at or (when == at and key < oldest) then
+				oldest, at = key, when
+			end
+		end
+		for _, saved in ipairs(tables) do
+			saved[oldest] = nil
+		end
+		mine.used[oldest], known[oldest], count = nil, nil, count - 1
+	end
+	for key in pairs(mine.used) do
+		if not known[key] then
+			mine.used[key] = nil
+		end
+	end
+end
+
+-- The numbers a character set for one recipient ("Name-Realm"): { keep = { [itemID] = n }, send =
+-- { [itemID] = n }, gold = copper kept, goldSend = copper sent }. Saved, so setting a number writes
+-- straight into it. A recipient seen for the first time starts from a copy of what the character
+-- set before numbers were kept per recipient (Mail.KeepFor, Mail.SendFor, gold, goldSend). Without
+-- a recipient it is the character's own record ("*"), started the same way.
+function Mail.NumbersFor(recipientKey, senderKey)
+	local db = Mail.DB()
+	local mine = Mail.Mine(senderKey)
+	if type(mine.numbers) ~= "table" then
+		mine.numbers = {}
+	end
+	local key = recipientKey or "*"
+	if recipientKey then
+		Mail.Adopt(mine.numbers, recipientKey)
+	end
+	local numbers = mine.numbers[key]
+	if type(numbers) ~= "table" then
+		local who = senderKey or "?"
+		numbers = { keep = Copy(db.keep[who]), send = Copy(db.send[who]), gold = tonumber(db.gold[who]),
+			goldSend = tonumber(db.goldSend[who]) }
+		mine.numbers[key] = numbers
+	end
+	for _, part in ipairs({ "keep", "send" }) do
+		if type(numbers[part]) ~= "table" then
+			numbers[part] = {}
+		end
+	end
+	if recipientKey and senderKey then
+		Mail.Touch(mine, recipientKey)
+	end
+	return numbers
+end
+
 -- The items left out for a recipient ("Name-Realm"): { [itemID] = true }, saved, so an item
 -- unticked once stays home on every later visit until it is ticked again.
 function Mail.SkipsFor(recipientKey, senderKey)
@@ -601,6 +680,9 @@ function Mail.SkipsFor(recipientKey, senderKey)
 	Mail.Adopt(skips, recipientKey)
 	if type(skips[recipientKey]) ~= "table" then
 		skips[recipientKey] = {}
+	end
+	if senderKey then
+		Mail.Touch(Mail.Mine(senderKey), recipientKey)
 	end
 	return skips[recipientKey]
 end
@@ -616,6 +698,9 @@ function Mail.PicksFor(recipientKey, senderKey)
 			picks[def.key] = def.on == true
 		end
 		sets[recipientKey] = picks
+	end
+	if senderKey then
+		Mail.Touch(Mail.Mine(senderKey), recipientKey)
 	end
 	return sets[recipientKey]
 end

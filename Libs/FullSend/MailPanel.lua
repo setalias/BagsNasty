@@ -170,14 +170,20 @@ function Panel.Skips()
 	return ns.Mail.SkipsFor(RecipientKey(), MyKey())
 end
 
--- What this character keeps on hand: { [itemID] = n } (saved per character).
-function Panel.Keep()
-	return ns.Mail.KeepFor(ns.MailBox.Me().key)
+-- The numbers this character set for the picked recipient (Mail.NumbersFor; saved per character
+-- and recipient).
+function Panel.Numbers()
+	return ns.Mail.NumbersFor(state.to and RecipientKey() or nil, MyKey())
 end
 
--- How many of an item this character sends at a time: { [itemID] = n } (saved per character).
+-- What this character keeps on hand when mailing the picked recipient: { [itemID] = n }.
+function Panel.Keep()
+	return Panel.Numbers().keep
+end
+
+-- How many of an item this character sends the picked recipient at a time: { [itemID] = n }.
 function Panel.Send()
-	return ns.Mail.SendFor(ns.MailBox.Me().key)
+	return Panel.Numbers().send
 end
 
 -- Sets an item's number for this character (nothing, 0 or less: no limit). mode "send": that
@@ -196,15 +202,13 @@ end
 -- The money (copper) this character keeps when it mails one of your alts (the rest goes along),
 -- or nil when no gold is sent.
 function Panel.Gold()
-	local me = ns.MailBox.Me()
-	return me.key and tonumber(ns.Mail.DB().gold[me.key]) or nil
+	return MyKey() and tonumber(Panel.Numbers().gold) or nil
 end
 
 -- The money (copper) this character sends each time it mails one of your alts (no more than it
 -- has), or nil when it keeps an amount instead or sends none.
 function Panel.GoldSend()
-	local me = ns.MailBox.Me()
-	return me.key and tonumber(ns.Mail.DB().goldSend[me.key]) or nil
+	return MyKey() and tonumber(Panel.Numbers().goldSend) or nil
 end
 
 -- True when the Send click would also send gold: an alt is picked and a number is set.
@@ -230,12 +234,11 @@ end
 -- Sets the money amount in copper (nil: no gold is sent). mode "send": that much goes (0:
 -- none). Otherwise that much is kept and the rest goes (0: all of it goes).
 function Panel.SetGold(copper, mode)
-	local me = ns.MailBox.Me()
 	local n = tonumber(copper)
-	if me.key then
-		local db = ns.Mail.DB()
-		db.gold[me.key] = (mode ~= "send" and n and n >= 0) and math.floor(n) or nil
-		db.goldSend[me.key] = (mode == "send" and n and n >= 1) and math.floor(n) or nil
+	if MyKey() then
+		local numbers = Panel.Numbers()
+		numbers.gold = (mode ~= "send" and n and n >= 0) and math.floor(n) or nil
+		numbers.goldSend = (mode == "send" and n and n >= 1) and math.floor(n) or nil
 	end
 	state.keeping, state.keepMode, state.armed = nil, nil, nil
 	Panel.Refresh()
@@ -315,6 +318,9 @@ end
 
 -- Picks who gets the mail, and remembers it for this character.
 function Panel.PickRecipient(name, tab)
+	if state.keeping and name ~= state.to then
+		Panel.CommitTyping() -- a number being typed belongs to the recipient it was typed for
+	end
 	state.to, state.toTab, state.armed = name, tab or state.tab, nil
 	local me = ns.MailBox.Me()
 	if me.key and name then
