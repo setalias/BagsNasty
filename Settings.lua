@@ -241,6 +241,8 @@ local function BuildDisplay(page)
 	page:Toggle("vendorSellOnly", L["Only when there's something to sell"], nil, nil, function()
 		return ns.db.openAtVendor ~= false
 	end)
+	page:Toggle("sellGreys", L["Sell grey junk when a vendor opens"],
+		L["Hold Shift as you open the vendor to skip it. Buyback undoes it."])
 	page:Cycler(L["Font size"], L["Also on a right-click of the list's header."], function()
 		return ns.Verdicts.FONT_SIZES
 	end, function()

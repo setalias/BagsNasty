@@ -421,4 +421,6 @@ ns.AddLocale("esES", {
 	["You asked: %sPackYerBags|r and %sFullSend|r are back in BagsNasty"] = "Lo pedisteis: %sPackYerBags|r y %sFullSend|r vuelven a BagsNasty",
 	["Turn either one off with the %spower button|r beside its name in the menu"] = "Desactiva cualquiera con el %sbotón de encendido|r junto a su nombre en el menú",
 	["Both are still available as their own addons"] = "Ambos siguen disponibles como addons propios",
+	["Sell grey junk when a vendor opens"] = "Vender la basura gris al abrir un vendedor",
+	["Hold Shift as you open the vendor to skip it. Buyback undoes it."] = "Mantén Mayús al abrir el vendedor para saltarlo. Recomprar lo deshace.",
 })

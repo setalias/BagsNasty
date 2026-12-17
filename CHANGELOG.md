@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Option to sell grey junk by itself when a vendor opens (Settings > Verdict list, off to start). Only greys that read Sell, never an Always keep item. Hold Shift as you open the vendor to skip it, and Buyback undoes it.
+
 ## 2.10.4
 
 ### Changed

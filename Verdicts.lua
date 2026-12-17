@@ -750,6 +750,38 @@ function Verdicts.SellAll()
 	return #rows
 end
 
+-- Option (off to start, 2026-12-17): grey junk sells by itself when a vendor opens. Only grey
+-- (poor quality) items whose verdict is Sell, never an Always keep item, never from the bank.
+-- Each one is checked again just before it sells (Verdicts.Sell). Hold Shift to skip it.
+-- Returns how many items were queued.
+function Verdicts.SellGreys()
+	if not (ns.db and ns.db.sellGreys and Verdicts.merchantOpen) or ns.InCombat() then
+		return 0
+	end
+	local snap = ns.ScanNow("vendor") or ns.snapshot
+	local data = snap and Verdicts.Build(snap, true)
+	local rows = {}
+	for _, section in ipairs(data and data.sections or {}) do
+		if section.action == "VENDOR" then
+			for _, row in ipairs(section.rows) do
+				if row.quality == 0 and row.carried and Verdicts.SellOffer(row.itemID, row.sellPrice) then
+					rows[#rows + 1] = row
+				end
+			end
+		end
+	end
+	local i = 0
+	local function Next()
+		i = i + 1
+		local row = rows[i]
+		if row and Verdicts.merchantOpen then
+			Verdicts.Sell(row.itemID, row.sellPrice, row.name, Next)
+		end
+	end
+	Next()
+	return #rows
+end
+
 local CONFIRM_FOR = 4 -- seconds the Sell all button waits for its second click
 local armed -- a token while Sell all waits for its second click
 
@@ -1089,6 +1121,9 @@ end
 -- it open already.
 function Verdicts.OnMerchantShow()
 	Verdicts.merchantOpen = true
+	if ns.db and ns.db.sellGreys and not (IsShiftKeyDown and IsShiftKeyDown()) then
+		C_Timer.After(0.3, Verdicts.SellGreys) -- once the vendor's window is up
+	end
 	if not ns.db or ns.db.openAtVendor == false or Verdicts.IsShown() then
 		return
 	end

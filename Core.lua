@@ -121,6 +121,7 @@ local DEFAULTS = {
 	mapPins = true, -- "?" on the world map where something carried can be turned in now
 	openAtVendor = true, -- open the verdict list beside every vendor
 	vendorSellOnly = false, -- ...or only when something reads Sell
+	sellGreys = false, -- sell grey items that read Sell by themselves when a vendor opens (2026-12-17)
 	listFont = 0, -- points added to the verdict list's text (Verdicts.FONT_SIZES)
 	wayKey = "ALT-BUTTON2", -- waypoint key: Alt + Right click on a hovered item; false = turned off
 }

@@ -3164,6 +3164,40 @@ test("Sell rows sort by value; at a vendor right-click sells and Sell all takes 
 	eq(table.concat(sold, ","), "0:3,0:1,0:2", "second click sold every Sell row, most valuable first")
 end)
 
+test("grey junk sells by itself at a vendor only when asked, never with Shift held", function()
+	local state = QuestWorld()
+	state.completed = { [1002] = true }
+	Mock.Put(state, 0, 1, 5002, 1, TROPHY, { bound = false }) -- Sell, but not grey
+	Mock.Put(state, 0, 2, 9001, 1, FANG) -- grey
+	local ns = Mock.Login(state)
+	local sold = {}
+	_G.C_Container.UseContainerItem = function(bag, slot)
+		sold[#sold + 1] = bag .. ":" .. slot
+	end
+	Mock.Fire("MERCHANT_SHOW")
+	Mock.RunTimers()
+	eq(#sold, 0, "off to start: nothing sells")
+	Mock.Fire("MERCHANT_CLOSED")
+	ns.db.sellGreys = true
+	local shift = _G.IsShiftKeyDown
+	_G.IsShiftKeyDown = function() return true end
+	Mock.Fire("MERCHANT_SHOW")
+	Mock.RunTimers()
+	_G.IsShiftKeyDown = shift
+	eq(#sold, 0, "Shift held: skipped")
+	Mock.Fire("MERCHANT_CLOSED")
+	Mock.Fire("MERCHANT_SHOW")
+	Mock.RunTimers()
+	eq(table.concat(sold, ","), "0:2", "only the grey one sold")
+	sold = {}
+	Mock.Fire("MERCHANT_CLOSED")
+	ns.Assess.ToggleMark(9001) -- Always keep
+	ns.ScanNow("test")
+	Mock.Fire("MERCHANT_SHOW")
+	Mock.RunTimers()
+	eq(#sold, 0, "an Always keep item never sells")
+end)
+
 test("the verdict list opens where it was dragged, at a vendor too, across sessions", function()
 	local state = QuestWorld()
 	state.completed = { [1002] = true }
