@@ -623,7 +623,8 @@ local GOING_W, GOING_ROW, GOING_HEAD, GOING_FOOT = 220, 18, 26, 20
 local goingFrame -- the "what's being sent" window, built the first time it is opened
 
 -- Exactly what the Send click would mail now, in the list's order: spare gold first, then every
--- item that goes. { { icon, name, quality, count, to (only when routed to someone else) } }.
+-- item that goes. { { icon, name, quality, count, to (only when routed to someone else), mine
+-- (routed to the picked recipient) } }.
 function Panel.Going(plan)
 	local out = {}
 	if Panel.SendsGold() and Panel.SpareGold() > 0 then
@@ -635,11 +636,31 @@ function Panel.Going(plan)
 			local picked = item.mine or (cat.state ~= "none" and not item.skipped)
 			if item.stacks > 0 and (item.route or picked) then
 				out[#out + 1] = { itemID = item.itemID, icon = item.icon, name = item.name, quality = item.quality,
-					count = item.count, to = item.route }
+					count = item.count, to = item.route, mine = item.mine or nil }
 			end
 		end
 	end
 	return out
+end
+
+-- True when a line of the "what's being sent" window comes out on a click: money, and items
+-- selected in the list. A routed item goes by its route, which the list changes, not this window.
+function Panel.CanDrop(entry)
+	return entry ~= nil and (entry.gold == true or (entry.itemID ~= nil and not entry.to and not entry.mine))
+end
+
+-- A click on a line of the "what's being sent" window takes it out: an item is marked
+-- "don't send" (as a click on it in the list does), money stops going.
+function Panel.Drop(entry)
+	if not Panel.CanDrop(entry) or not state.to then
+		return
+	end
+	Panel.CommitTyping()
+	if entry.gold then
+		Panel.SetGold(nil)
+	else
+		Panel.ToggleRow(entry.itemID)
+	end
 end
 
 -- True when the "what's being sent" window is set to show (remembered).
@@ -654,13 +675,36 @@ function Panel.ToggleGoing()
 end
 
 -- One line of the "what's being sent" window: icon, name with its count, who gets a routed one.
+-- A click takes it out (Panel.Drop); the line lights up under the mouse when it can.
 local function GoingRow(side, i)
 	local row = side.rows[i]
 	if row then
 		return row
 	end
-	row = CreateFrame("Frame", nil, side.content)
+	row = CreateFrame("Button", nil, side.content)
 	row:SetHeight(GOING_ROW)
+	row:RegisterForClicks("LeftButtonUp")
+	row.hover = Kit.Tex(row, C.gold)
+	row.hover:SetAllPoints()
+	row.hover:SetAlpha(0.12)
+	row.hover:Hide()
+	row:SetScript("OnEnter", function(self)
+		self.hover:SetShown(Panel.CanDrop(self.entry))
+		if self.entry and self.entry.itemID then
+			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+			GameTooltip:SetItemByID(self.entry.itemID)
+			GameTooltip:Show()
+		end
+	end)
+	row:SetScript("OnLeave", function(self)
+		self.hover:Hide()
+		GameTooltip:Hide()
+	end)
+	row:SetScript("OnClick", function(self)
+		self.hover:Hide()
+		GameTooltip:Hide()
+		Panel.Drop(self.entry)
+	end)
 	row.icon = row:CreateTexture(nil, "ARTWORK")
 	row.icon:SetSize(GOING_ROW - 4, GOING_ROW - 4)
 	row.icon:SetPoint("LEFT", 4, 0)
@@ -677,7 +721,7 @@ local function GoingRow(side, i)
 end
 
 -- Builds the "what's being sent" window: a small list that rides at the mail list's side and
--- closes with it. Nothing in it can be clicked but its X.
+-- closes with it. A click on a line takes it out; the X closes it.
 local function BuildGoing()
 	local side = CreateFrame("Frame", "FullSendGoing", frame)
 	side:SetWidth(GOING_W)
@@ -736,6 +780,7 @@ local function RenderGoing(plan)
 	local list = Panel.Going(plan)
 	for i, entry in ipairs(list) do
 		local row = GoingRow(side, i)
+		row.entry = entry
 		row:ClearAllPoints()
 		row:SetPoint("TOPLEFT", 0, -(i - 1) * GOING_ROW)
 		row:SetWidth(GOING_W - 14)
@@ -751,6 +796,7 @@ local function RenderGoing(plan)
 	end
 	for j = #list + 1, #side.rows do
 		side.rows[j]:Hide()
+		side.rows[j].entry = nil
 	end
 	side.empty:SetShown(#list == 0)
 	side.content:SetWidth(GOING_W - 14)

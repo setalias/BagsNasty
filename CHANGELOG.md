@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Changed
+- FullSend: click a line in the "What's being sent" window to take it out: the item is set to "don't send" and money stops going.
+
 ### Fixed
 - The other addons' icons at the foot of the settings menu no longer run past its edge when you have many of them: they wrap into rows, with the version on its own line.
 
