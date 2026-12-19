@@ -92,6 +92,7 @@ ns.AddLocale("frFR", {
 	["Still sending."] = "Envoi encore en cours.",
 	["Stop"] = "Arrêter",
 	["Stopped."] = "Arrêté.",
+	["No free bag slot to split a stack, so some items stayed."] = "Aucun emplacement de sac libre pour diviser une pile, certains objets sont donc restés.",
 	["Stopped: you are in combat."] = "Arrêté : vous êtes en combat.",
 	["Stopping..."] = "Arrêt en cours...",
 	["The game refused the letter."] = "Le jeu a refusé la lettre.",

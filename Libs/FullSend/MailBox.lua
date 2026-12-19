@@ -18,6 +18,7 @@ ns.MailBox = Box
 local ADDON = ns.ADDON
 local WAIT = 15 -- seconds a letter may stay unanswered before the run stops
 local PAUSE = 0.4 -- seconds between a confirmed letter and the next
+local SETTLE_STEP, SETTLE_TRIES = 0.2, 15 -- how often and how long a run waits for split stacks to land
 
 -- A global function by name, or nil.
 local function Global(name)
@@ -248,29 +249,79 @@ local function ClearLetter()
 	Ask(Global("ClearSendMail"))
 end
 
--- Attaches one planned stack: the whole stack, or only its planned count. Skipped when the slot
--- no longer holds that item, or holds fewer than planned. Returns true when it went on.
+-- Attaches one planned stack. Only whole stacks go on: the game attaches the WHOLE stack when
+-- a split part is dropped on a letter, so a part is first set down in a free bag slot of its
+-- own (SplitAside). Skipped when the slot no longer holds exactly what was planned.
+-- Returns true when it went on.
 local function Attach(s)
 	local now = ns.Compat.SlotItem(s.bag, s.slot)
-	if not now or now.itemID ~= s.itemID or now.isLocked or now.isBound ~= false or (now.count or 0) < s.count then
+	if not now or now.itemID ~= s.itemID or now.isLocked or now.isBound ~= false or now.count ~= s.count then
 		return false
 	end
 	local before = Box.Attached()
-	if s.count < now.count then
-		local split = Fn("C_Container", "SplitContainerItem")
-		if not split then
-			return false
-		end
-		pcall(split, s.bag, s.slot, s.count)
-	else
-		pcall(Fn("C_Container", "PickupContainerItem"), s.bag, s.slot)
-	end
+	pcall(Fn("C_Container", "PickupContainerItem"), s.bag, s.slot)
 	local held = ns.Known(Ask(Global("CursorHasItem"))) == true
 	pcall(Global("ClickSendMailItemButton"))
 	-- It went on when the letter shows one more, or when the stack left the cursor.
 	local on = Box.Attached() > before or (held and ns.Known(Ask(Global("CursorHasItem"))) ~= true)
 	EmptyCursor()
 	return on
+end
+
+-- An empty slot in the backpack or a bag that takes anything (not a profession or reagent
+-- bag), not in taken.
+local function FreeSlot(taken)
+	local slots, free = Fn("C_Container", "GetContainerNumSlots"), Fn("C_Container", "GetContainerNumFreeSlots")
+	for _, bag in ipairs(ns.Compat.CarriedBags()) do
+		local _, family = Ask(free, bag)
+		if bag <= (ns.Number(NUM_BAG_SLOTS) or 4) and (ns.Number(family) or 0) == 0 then
+			for slot = 1, ns.Number(Ask(slots, bag)) or 0 do
+				local key = bag .. ":" .. slot
+				if not taken[key] and not ns.Compat.SlotItem(bag, slot) then
+					taken[key] = true
+					return bag, slot
+				end
+			end
+		end
+	end
+end
+
+-- Sets every part of a stack the letter takes down in a free bag slot of its own, so Attach
+-- can put it on whole. The planned slot then points at the new one. A part with no free slot
+-- for it stays planned as a split, and Attach leaves it out. Returns the moved slots, and true
+-- when a part found no free slot.
+local function SplitAside(letter)
+	local split, taken, moved, noRoom = Fn("C_Container", "SplitContainerItem"), {}, {}, false
+	for _, s in ipairs(letter) do
+		local now = s.split and ns.Compat.SlotItem(s.bag, s.slot)
+		if now and now.itemID == s.itemID and not now.isLocked and (now.count or 0) > s.count and split then
+			local bag, slot = FreeSlot(taken)
+			if bag then
+				EmptyCursor()
+				pcall(split, s.bag, s.slot, s.count)
+				pcall(Fn("C_Container", "PickupContainerItem"), bag, slot)
+				EmptyCursor()
+				s.bag, s.slot, s.split = bag, slot, nil
+				moved[#moved + 1] = s
+			else
+				noRoom = true
+			end
+		elseif now and now.count == s.count then
+			s.split = nil -- the stack shrank to just what goes
+		end
+	end
+	return moved, noRoom
+end
+
+-- True when every moved part sits in its new slot, unlocked.
+local function Settled(moved)
+	for _, s in ipairs(moved) do
+		local now = ns.Compat.SlotItem(s.bag, s.slot)
+		if not now or now.isLocked or now.count ~= s.count then
+			return false
+		end
+	end
+	return true
 end
 
 -- ----------------------------------------------------------------- the run
@@ -313,6 +364,10 @@ local function End(why)
 		local gold = (L["Sent %s to %s."]):format(ns.Export.Money(done.goldSent), ns.Mail.Display(done.to, Box.Me()))
 		line = line and (line .. " " .. gold) or gold
 	end
+	if done.noRoom then
+		local room = L["No free bag slot to split a stack, so some items stayed."]
+		line = line and (line .. " " .. room) or room
+	end
 	if why then
 		line = line and (line .. " " .. why) or why
 	end
@@ -339,7 +394,7 @@ end
 -- Writes and sends the next letter of the run. Stacks that moved since the list was made are
 -- left out; a letter with nothing left is skipped.
 local function SendNext()
-	if not job or job.waiting then
+	if not job or job.waiting or job.settling then
 		return
 	end
 	job.pending = nil
@@ -434,7 +489,30 @@ function Box.Start(to, slots, keepGold, sendGold)
 	Box.last = nil
 	job = { to = to, letters = ns.Mail.Letters(slots), at = 0, sent = 0, postage = 0, keepGold = keepGold,
 		sendGold = sendGold }
-	SendNext()
+	-- Parts of stacks are set aside in free slots first; the first letter waits until the bags
+	-- show them (a moved stack is locked for a moment).
+	local moved
+	moved, job.noRoom = SplitAside(slots)
+	if Settled(moved) then
+		SendNext()
+		return true
+	end
+	job.settling = true
+	local run, tries = job, 0
+	local function Check()
+		if job ~= run then
+			return
+		end
+		tries = tries + 1
+		if Settled(moved) or tries >= SETTLE_TRIES then
+			job.settling = nil
+			SendNext()
+		else
+			C_Timer.After(SETTLE_STEP, Check)
+		end
+	end
+	C_Timer.After(SETTLE_STEP, Check)
+	Changed()
 	return true
 end
 
