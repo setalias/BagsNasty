@@ -1176,6 +1176,27 @@ local function ItemRow(i)
 	return row
 end
 
+-- True while the item search box over the list holds text.
+function Panel.Searching()
+	return state.itemSearch ~= nil and state.itemSearch:gsub("%s", "") ~= ""
+end
+
+-- The items of a kind the list shows: all of them, or while searching only those whose name
+-- holds the typed text (any case), nil when none does and the kind is left out.
+function Panel.VisibleRows(cat)
+	if not Panel.Searching() then
+		return cat.rows
+	end
+	local want = state.itemSearch:lower():gsub("^%s+", ""):gsub("%s+$", "")
+	local out = {}
+	for _, item in ipairs(cat.rows) do
+		if tostring(item.name or ""):lower():find(want, 1, true) then
+			out[#out + 1] = item
+		end
+	end
+	return #out > 0 and out or nil
+end
+
 -- Fills the items list: each kind with its checkbox, count and fold button, and its items under
 -- it unless it is folded. The items of an unticked kind are dimmed; so is an item left out.
 local function RenderItems(plan)
@@ -1192,7 +1213,7 @@ local function RenderItems(plan)
 		return row
 	end
 	local keepRow -- the row whose "keep on hand" number is being typed
-	if state.to and Panel.ToAlt() then
+	if state.to and Panel.ToAlt() and not Panel.Searching() then
 		-- Gold, for your own alts only: keep a number and the rest goes with the Send click, or
 		-- send a number.
 		local row = Next()
@@ -1221,61 +1242,64 @@ local function RenderItems(plan)
 		end
 	end
 	for _, cat in ipairs(plan.categories) do
-		local head = Next()
-		head.kind, head.groupKey, head.itemID, head.kindState, head.gold = cat.key, nil, nil, cat.state, nil
-		head.check:Show()
-		head.check.Paint()
-		head.check.some:SetShown(cat.state == "some")
-		head.icon:Hide()
-		head.text:ClearAllPoints()
-		head.text:SetPoint("LEFT", INDENT + 20, 0)
-		head.text:SetPoint("RIGHT", head.aside, "LEFT", -6, 0)
-		head.text:SetText(cat.route and (L["%s |cff999999to %s|r"]):format(cat.label, ns.EscapeText(Shown(cat.route)))
-			or cat.label)
-		head.text:SetAlpha(cat.state ~= "none" and 1 or 0.6)
-		local folded = ns.Mail.Folded(cat.key, MyKey())
-		head.aside:ClearAllPoints()
-		head.aside:SetPoint("RIGHT", -6, 0)
-		head.aside:SetText(tostring(cat.stacks))
-		head.fold.arrow:SetRotation(folded and math.pi / 2 or 0)
-		head.fold:Show()
-		if not folded then
-			for _, item in ipairs(cat.rows) do
-				local out = item.stacks == 0
-					or (not item.route and not item.mine and (item.skipped or cat.state == "none"))
-				local row = Next()
-				row.kind, row.groupKey, row.itemID, row.gold = nil, item.key, item.itemID, nil
-				row.check:Hide()
-				row.fold:Hide()
-				row.aside:ClearAllPoints()
-				row.aside:SetPoint("RIGHT", -6, 0)
-				row.icon:SetTexture(item.icon or ns.Compat.ItemIcon(item.itemID))
-				row.icon:Show()
-				row.icon:SetDesaturated(out)
-				row.text:ClearAllPoints()
-				row.text:SetPoint("LEFT", INDENT + 20 + ROW, 0)
-				row.text:SetPoint("RIGHT", row.aside, "LEFT", -6, 0)
-				local name = ns.Compat.QualityCode(item.quality) .. ns.EscapeText(item.name) .. "|r"
-				if item.stacks == 0 then
-					name = ns.Compat.QualityCode(item.quality) .. ns.EscapeText(item.name) .. "|r"
-				elseif item.count > 1 then
-					name = name .. " |cffaaaaaax" .. item.count .. "|r"
-				end
-				row.text:SetText(name)
-				row.text:SetAlpha(out and 0.35 or 1)
-				local aside = (item.rest and "") or (item.send and (L["send %d"]):format(item.send))
-					or (item.keep and (L["keep %d"]):format(item.keep)) or ""
-				if cat.state ~= "none" and item.stacks > 0 and (item.skipped or not (item.keep or item.send)) then
-					aside = item.skipped and L["don't send"] or (item.held and (L["quest keeps %d"]):format(item.held)) or ""
-				end
-				if item.stacks > 0 and (item.route or item.mine) and not cat.route then
-					-- Routed on its own (a routed kind says so on its heading).
-					aside = (L["to %s"]):format(ns.EscapeText(Shown(item.route or state.to)))
-				end
-				row.aside:SetText(aside)
-				if state.keeping == item.itemID and not keepRow then
-					keepRow = row
-					row.aside:SetText("") -- the words are the buttons beside the box (frame.words)
+		local shown = Panel.VisibleRows(cat)
+		if shown then
+			local head = Next()
+			head.kind, head.groupKey, head.itemID, head.kindState, head.gold = cat.key, nil, nil, cat.state, nil
+			head.check:Show()
+			head.check.Paint()
+			head.check.some:SetShown(cat.state == "some")
+			head.icon:Hide()
+			head.text:ClearAllPoints()
+			head.text:SetPoint("LEFT", INDENT + 20, 0)
+			head.text:SetPoint("RIGHT", head.aside, "LEFT", -6, 0)
+			head.text:SetText(cat.route and (L["%s |cff999999to %s|r"]):format(cat.label, ns.EscapeText(Shown(cat.route)))
+				or cat.label)
+			head.text:SetAlpha(cat.state ~= "none" and 1 or 0.6)
+			local folded = not Panel.Searching() and ns.Mail.Folded(cat.key, MyKey())
+			head.aside:ClearAllPoints()
+			head.aside:SetPoint("RIGHT", -6, 0)
+			head.aside:SetText(tostring(cat.stacks))
+			head.fold.arrow:SetRotation(folded and math.pi / 2 or 0)
+			head.fold:Show()
+			if not folded then
+				for _, item in ipairs(shown) do
+					local out = item.stacks == 0
+						or (not item.route and not item.mine and (item.skipped or cat.state == "none"))
+					local row = Next()
+					row.kind, row.groupKey, row.itemID, row.gold = nil, item.key, item.itemID, nil
+					row.check:Hide()
+					row.fold:Hide()
+					row.aside:ClearAllPoints()
+					row.aside:SetPoint("RIGHT", -6, 0)
+					row.icon:SetTexture(item.icon or ns.Compat.ItemIcon(item.itemID))
+					row.icon:Show()
+					row.icon:SetDesaturated(out)
+					row.text:ClearAllPoints()
+					row.text:SetPoint("LEFT", INDENT + 20 + ROW, 0)
+					row.text:SetPoint("RIGHT", row.aside, "LEFT", -6, 0)
+					local name = ns.Compat.QualityCode(item.quality) .. ns.EscapeText(item.name) .. "|r"
+					if item.stacks == 0 then
+						name = ns.Compat.QualityCode(item.quality) .. ns.EscapeText(item.name) .. "|r"
+					elseif item.count > 1 then
+						name = name .. " |cffaaaaaax" .. item.count .. "|r"
+					end
+					row.text:SetText(name)
+					row.text:SetAlpha(out and 0.35 or 1)
+					local aside = (item.rest and "") or (item.send and (L["send %d"]):format(item.send))
+						or (item.keep and (L["keep %d"]):format(item.keep)) or ""
+					if cat.state ~= "none" and item.stacks > 0 and (item.skipped or not (item.keep or item.send)) then
+						aside = item.skipped and L["don't send"] or (item.held and (L["quest keeps %d"]):format(item.held)) or ""
+					end
+					if item.stacks > 0 and (item.route or item.mine) and not cat.route then
+						-- Routed on its own (a routed kind says so on its heading).
+						aside = (L["to %s"]):format(ns.EscapeText(Shown(item.route or state.to)))
+					end
+					row.aside:SetText(aside)
+					if state.keeping == item.itemID and not keepRow then
+						keepRow = row
+						row.aside:SetText("") -- the words are the buttons beside the box (frame.words)
+					end
 				end
 			end
 		end
@@ -1332,6 +1356,7 @@ local function RenderItems(plan)
 		state.keeping, state.keepMode = nil, nil
 		box:Hide()
 	end
+	frame.items.empty:SetShown(i == 0 and Panel.Searching())
 	frame.items.content:SetWidth(width)
 	frame.items.content:SetHeight(math.max(i * ROW, 10))
 	frame.items.scroll.Update()
@@ -1349,7 +1374,7 @@ local function List(parent)
 	return holder
 end
 
--- Creates the window: tabs, search box, people, the "To" line, the items, the note line, and
+-- Creates the window: tabs, search box, people, the "To" line, the item search, the items, the note line, and
 -- Send and Close in the footer.
 local function BuildFrame()
 	panel = Kit.NewPanel({
@@ -1633,13 +1658,53 @@ local function BuildFrame()
 	note:SetJustifyV("MIDDLE")
 	frame.note = note
 
+	-- The item search box under the To: line: the list shows only the items whose name holds
+	-- the text (Panel.VisibleRows). Escape or closing the window empties it.
+	local find = CreateFrame("EditBox", nil, body)
+	find:SetHeight(SEARCH_H)
+	find:SetPoint("TOPLEFT", people, "BOTTOMLEFT", 0, -(GAP + TO_H))
+	find:SetPoint("TOPRIGHT", people, "BOTTOMRIGHT", 0, -(GAP + TO_H))
+	find:SetAutoFocus(false)
+	find:SetFontObject("GameFontHighlightSmall")
+	find:SetTextInsets(6, 6, 0, 0)
+	find:SetMaxLetters(40)
+	Kit.Tex(find, C.box):SetAllPoints()
+	Kit.Outline(find, C.border)
+	find.hint = Kit.Text(find, 10, C.dim)
+	find.hint:SetPoint("LEFT", 6, 0)
+	find.hint:SetText(L["Search items"])
+	find:SetScript("OnTextChanged", function(self)
+		local text = self:GetText() or ""
+		self.hint:SetShown(text == "")
+		if (state.itemSearch or "") ~= text then
+			state.itemSearch = text ~= "" and text or nil
+			Panel.Refresh()
+		end
+	end)
+	find:SetScript("OnEscapePressed", function(self)
+		self:SetText("")
+		self:ClearFocus()
+	end)
+	find:SetScript("OnEnterPressed", function(self)
+		self:ClearFocus()
+	end)
+	frame.find = find
+
 	local items = List(body)
-	items:SetPoint("TOPLEFT", people, "BOTTOMLEFT", 0, -(GAP + TO_H))
+	items:SetPoint("TOPLEFT", find, "BOTTOMLEFT", 0, -GAP)
 	items:SetPoint("BOTTOMRIGHT", 0, 0)
+	items.empty = Kit.Text(items, 10, C.dim)
+	items.empty:SetPoint("TOPLEFT", 8, -8)
+	items.empty:SetPoint("TOPRIGHT", -8, -8)
+	items.empty:SetJustifyH("LEFT")
+	items.empty:SetText(L["No items match."])
+	items.empty:Hide()
 	frame.items = items
 
 	frame:SetScript("OnHide", function()
 		Panel.CommitTyping()
+		state.itemSearch = nil
+		find:SetText("")
 		state.armed, state.openedByMail = nil, nil
 		ns.Others.note = nil
 	end)

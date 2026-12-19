@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- FullSend: a search box over the items list: type part of a name to see only those items. What is selected to send does not change.
+
 ## 2.11.2
 
 ### Fixed

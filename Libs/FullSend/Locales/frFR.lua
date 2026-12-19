@@ -83,6 +83,8 @@ ns.AddLocale("frFR", {
 	["Right-click a section to always send it to the character picked above. Shift + right-click does the same for one item. One Send then mails everyone their share."] = "Faites un clic droit sur une section pour toujours l'envoyer au personnage choisi ci-dessus. Maj + clic droit fait de même pour un seul objet. Un seul envoi poste alors à chacun sa part.",
 	["Right-click an item in the mail list and type a number. Pick keep to hold that many on hand, or send to mail that many."] = "Faites un clic droit sur un objet de la liste de courrier et saisissez un nombre. Choisissez garder pour en conserver autant sur vous, ou envoyer pour en expédier autant.",
 	["Right-click: the mail list"] = "Clic droit : la liste de courrier",
+	["Search items"] = "Rechercher des objets",
+	["No items match."] = "Aucun objet ne correspond.",
 	["Search"] = "Rechercher",
 	["Send next letter (%d of %d)"] = "Envoyer la lettre suivante (%d sur %d)",
 	["Send to %d characters"] = "Envoyer à %d personnages",
