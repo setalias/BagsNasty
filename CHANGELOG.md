@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.11.2
 
 ### Fixed
 - FullSend: a keep or send number that splits a stack now sends exactly that many. The game put the whole stack on the letter (keep 10 of 11 potions sent a stack of 5); the part that goes is now set down in a free bag slot first.
