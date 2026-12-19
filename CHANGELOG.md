@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.11.1
 
 ### Changed
 - FullSend: click a line in the "What's being sent" window to take it out: the item is set to "don't send" and money stops going.
