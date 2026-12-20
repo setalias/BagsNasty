@@ -384,6 +384,17 @@ Data.REWARD_NOTES = {
 	[280612] = "Some Forever secrets need it. Look them up before you get rid of it.",
 }
 
+-- What a repeatable turn-in's reward does, shown under "Reward:" when its name says nothing:
+-- [questID] = "one short line". The Burning Steppes librams (Mathredis Firestar), from the
+-- Lesser Arcanum tooltips on Wowhead's Forever item pages (11622, 11642-11645), 2026-12-20.
+Data.TURNIN_REWARD_NOTES = {
+	[4463] = "A head or leg enchant: +150 mana.", -- Libram of Rumination
+	[4481] = "A head or leg enchant: +150 health.", -- Libram of Constitution
+	[4482] = "A head or leg enchant: +125 armor.", -- Libram of Tenacity
+	[4483] = "A head or leg enchant: +20 fire resistance.", -- Libram of Resilience
+	[4484] = "A head or leg enchant: +8 to one stat you pick.", -- Libram of Voracity
+}
+
 -- Insignia of the Horde and of the Alliance, one per class.
 for _, itemID in ipairs({ 18834, 18845, 18846, 18849, 18850, 18851, 18852, 18853,
 	18854, 18856, 18857, 18858, 18859, 18862, 18863, 18864 }) do

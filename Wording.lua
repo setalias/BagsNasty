@@ -584,6 +584,11 @@ function Assess.RewardLine(result)
 		local more = #items > 3 and (" " .. (L["+ %d more"]):format(#items - 3)) or ""
 		parts[1] = (L["Reward: %s"]):format(table.concat(shown, ", ") .. more)
 	end
+	-- What the reward does, when its name says nothing (a libram's Lesser Arcanum).
+	local note = ns.Engine.TURNIN_REWARD_NOTES[t.questID]
+	if note then
+		parts[#parts + 1] = L[note]
+	end
 	if paid and paid.money > 0 then
 		parts[#parts + 1] = "+ " .. ns.Compat.CoinText(paid.money)
 	end

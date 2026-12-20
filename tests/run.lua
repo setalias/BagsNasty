@@ -1038,6 +1038,8 @@ test("Libram of Resilience: the ? needs the 4 Crystal Spires and 30 gold Questie
 	state.money = 300000
 	ns = Mock.Login(state)
 	ok(Verdict(ns, 11736).readyTurnin, "all of it")
+	local reward = table.concat(ns.Assess.RewardLine(Verdict(ns, 11736)) or {}, "\n")
+	has(reward, "A head or leg enchant: +20 fire resistance.", "says what the Lesser Arcanum does")
 end)
 
 test("a quest for another race reads review, never discard", function()

@@ -26,6 +26,9 @@ return {
 		for _, note in pairs(D.REWARD_NOTES) do
 			out[#out + 1] = note
 		end
+		for _, note in pairs(D.TURNIN_REWARD_NOTES) do
+			out[#out + 1] = note
+		end
 		for _, name in pairs(D.EVENT_SORTS) do
 			if type(name) == "string" then
 				out[#out + 1] = name
