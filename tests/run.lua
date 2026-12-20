@@ -3959,6 +3959,27 @@ test("right-click does nothing extra at a vendor, for items you use, or when the
 	_G.hooksecurefunc, _G.QuestMapFrame_OpenToQuestDetails = nil, nil
 end)
 
+test("a quest done in a dungeon names the dungeon after the quest", function()
+	local state = QuestWorld()
+	state.questieData.dungeons = {
+		[1584] = { "Blackrock Depths", { 1585 }, 51, {} },
+		[2257] = { "Deeprun Tram", nil, 1519, {} },
+	}
+	state.questieData.quests[1001].zoneOrSort = 1585 -- an alternative id of the dungeon
+	state.questieData.quests[1002].zoneOrSort = 2257
+	Mock.Put(state, 0, 1, 5001, 1, { name = "Old Token", quality = 1, sellPrice = 0, classID = 12 })
+	Mock.Put(state, 0, 2, 5002, 1, { name = "Old Trophy", quality = 1, sellPrice = 0, classID = 12 })
+	state.quests = {
+		{ questID = 1001, title = "Tokens of the Past", level = 30, objectives = {} },
+		{ questID = 1002, title = "Old Trophies", level = 30, objectives = {} },
+	}
+	local ns = Mock.Login(state)
+	has(ns.Assess.Explain(Verdict(ns, 5001)).why, "[30] Tokens of the Past - Blackrock Depths")
+	local trophy = ns.Assess.Explain(Verdict(ns, 5002)).why
+	has(trophy, "[30] Old Trophies")
+	hasnt(trophy, "Deeprun", "the tram is no dungeon")
+end)
+
 print(("%d passed, %d failed"):format(passed, failed))
 if failed > 0 then
 	os.exit(1)

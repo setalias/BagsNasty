@@ -845,7 +845,7 @@ function Mock.InstallQuestie(state, data)
 		Support = {
 			Get = function(name)
 				if name == "ZoneDB" then
-					return { private = { areaIdToUiMapId = data.uiMaps or {} } }
+					return { private = { areaIdToUiMapId = data.uiMaps or {}, dungeons = data.dungeons } }
 				end
 			end,
 		},

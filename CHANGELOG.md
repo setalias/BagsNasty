@@ -4,6 +4,7 @@
 
 ### Added
 - Right-click a quest item in your bags and its quest opens in your quest log, when that quest is in your log: a quest starter you already used, a piece a quest asks for, or a turn-in for a repeatable quest you have taken. A starter you have not used yet still offers its quest, items with a Use: still get used, and at a vendor, bank or mailbox right-click works as always.
+- Quests done inside a dungeon or raid name it after the quest, "[58] A Taste of Flame - Blackrock Depths", so you know the item only needs to come along when you go there.
 
 ## 2.13.1
 

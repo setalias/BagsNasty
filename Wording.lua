@@ -41,16 +41,70 @@ local TURNED_IN = { objective = true, required = true, makes = true }
 --   w.level  the character's level (for quest colors), w.color  false for plain text,
 --   w.main   set by QuestIn to the quest the sentence names (left out of "Also used for:").
 
+-- QuestieDB's dungeons and raids by zone (AreaID, alternative ids included): { [area] = main
+-- area }, plus their names. Built on first use; empty without QuestieDB.
+local dungeonOf, dungeonNames
+local NOT_A_DUNGEON = { [2257] = true } -- Deeprun Tram: QuestieDB files it with the dungeons
+
+local function LoadDungeons()
+	dungeonOf, dungeonNames = {}, {}
+	local lib = LibQuestieDB
+	local support = type(lib) == "table" and type(lib.Support) == "table" and lib.Support
+	local ok, zones = pcall(function()
+		return support and support.Get("ZoneDB")
+	end)
+	local list = ok and type(zones) == "table" and type(zones.private) == "table" and zones.private.dungeons
+	if type(list) ~= "table" then
+		return
+	end
+	for area, entry in pairs(list) do
+		if type(area) == "number" and type(entry) == "table" and type(entry[1]) == "string"
+			and not NOT_A_DUNGEON[area] then
+			dungeonOf[area], dungeonNames[area] = area, entry[1]
+			for _, alt in ipairs(type(entry[2]) == "table" and entry[2] or {}) do
+				dungeonOf[alt] = area
+			end
+		end
+	end
+end
+
+-- The dungeon or raid a quest is done in ("Blackrock Depths"), from its QuestieDB zone, or nil
+-- for quests out in the world. The game's own (localized) zone name when it has one.
+function Assess.QuestDungeon(questID)
+	local static = questID and ns.QuestData.StaticQuest(questID)
+	local zone = static and static.zoneOrSort
+	if type(zone) ~= "number" or zone <= 0 then
+		return nil
+	end
+	if not dungeonOf then
+		LoadDungeons()
+	end
+	local area = dungeonOf[zone]
+	if not area then
+		return nil
+	end
+	if type(C_Map) == "table" and type(C_Map.GetAreaInfo) == "function" then
+		local okName, name = pcall(C_Map.GetAreaInfo, area)
+		if okName and type(name) == "string" and name ~= "" and not ns.IsSecret(name) then
+			return name
+		end
+	end
+	return dungeonNames[area]
+end
+
 -- "[43] Storm, Earth, and Fire" in the quest's difficulty color, or just the name when the quest
--- level is unknown.
+-- level is unknown. A quest done in a dungeon says where: "[58] A Taste of Flame - Blackrock
+-- Depths", so the item only needs to come along there.
 local function QuestNamed(q, w)
 	if not q or not q.name then
 		return L["a quest"] -- never "quest 9353": an id means nothing to the player
 	end
+	local dungeon = Assess.QuestDungeon(q.questID)
+	local name = dungeon and (q.name .. " - " .. dungeon) or q.name
 	if not q.questLevel then
-		return Esc(q.name)
+		return Esc(name)
 	end
-	local text = ("[%d] %s"):format(q.questLevel, Esc(q.name))
+	local text = ("[%d] %s"):format(q.questLevel, Esc(name))
 	if w and w.color and w.deliver then
 		-- Handed in on the spot: how hard the quest would be does not matter, so no difficulty color.
 		return "|cffffd100" .. text .. "|r"
