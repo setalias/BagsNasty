@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- The grey ? now also shows on items that a quest in your log asks for by name, for the newer Forever quests the quest database does not know yet.
+
 ## 2.13.0
 
 ### Changed

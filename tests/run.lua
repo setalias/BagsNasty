@@ -1082,6 +1082,7 @@ test("the quest log keeps a Forever quest item QuestieDB does not know", functio
 	eq(v.action, "KEEP")
 	eq(v.decidedBy, "QUEST_LOG_OBJECTIVE")
 	has(ns.Assess.Explain(v).why, "A quest in your log asks for it:\nA Forever Quest (4/4)")
+	eq(select(2, ns.Overlay.TextureFor(7001)), "PROGRESS", "a grey ? on the bag slot")
 end)
 
 test("grey junk reads vendor and plain items get no verdict", function()

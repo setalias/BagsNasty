@@ -42,8 +42,13 @@ function Overlay.ZoneEnabled()
 	return ns.db ~= nil and ns.db.zoneIcons ~= false
 end
 
--- True when a quest in the log takes or needs the item (it is in progress, maybe not ready).
+-- True when a quest in the log takes or needs the item (it is in progress, maybe not ready):
+-- a linked quest in the log, or an objective in the log that names the item (Forever's own
+-- quests that QuestieDB does not know).
 local function InProgress(result)
+	if result.logQuest then
+		return true
+	end
 	for _, q in ipairs(result.quests or {}) do
 		if q.state == "ACTIVE" then
 			return true
