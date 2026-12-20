@@ -3980,6 +3980,22 @@ test("a quest done in a dungeon names the dungeon after the quest", function()
 	hasnt(trophy, "Deeprun", "the tram is no dungeon")
 end)
 
+test("right-click a repeatable hand-in for a quest in your log: that quest opens (Gorilla Fang)", function()
+	local state = QuestWorld()
+	state.questieData.quests[348] = { name = "Stranglethorn Fever", questLevel = 45, requiredLevel = 40,
+		objectives = { nil, nil, { { 2797 } } } }
+	state.questieData.quests[349] = { name = "Stranglethorn Fever", questLevel = 45, requiredLevel = 32,
+		objectives = { nil, nil, { { 2799 } } }, specialFlags = 1, parentQuest = 348 }
+	Mock.Put(state, 0, 1, 2799, 2, { name = "Gorilla Fang", quality = 1, sellPrice = 162, classID = 15,
+		subclassID = 0, maxStack = 10 })
+	state.quests = { { questID = 348, title = "Stranglethorn Fever", level = 45, objectives = {} } }
+	local _, Click, opened = QuestClickWorld(state)
+	Click(0, 1)
+	eq(#opened, 1)
+	eq(opened[1], 348)
+	_G.hooksecurefunc, _G.QuestMapFrame_OpenToQuestDetails = nil, nil
+end)
+
 print(("%d passed, %d failed"):format(passed, failed))
 if failed > 0 then
 	os.exit(1)

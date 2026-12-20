@@ -36,20 +36,32 @@ function QuestClick.QuestFor(result, inLog, hasSpell)
 	if hasSpell and not Starts(result) then
 		return nil
 	end
+	-- The quest itself, then the quest it is a step of (a repeatable hand-in that counts towards
+	-- a quest in the log, like the Gorilla Fangs for Stranglethorn Fever).
 	local seen = {}
+	local function Logged(q)
+		for _, id in ipairs({ q.questID, q.stepOf and q.stepOf.questID }) do
+			if not seen[id] then
+				seen[id] = true
+				if inLog(id) then
+					return id
+				end
+			end
+		end
+		return nil
+	end
 	for _, wanted in ipairs(STATE_ORDER) do
 		for _, q in ipairs(result.quests or {}) do
-			if q.state == wanted and not seen[q.questID] then
-				seen[q.questID] = true
-				if inLog(q.questID) then
-					return q.questID
-				end
+			local id = q.state == wanted and Logged(q)
+			if id then
+				return id
 			end
 		end
 	end
 	for _, q in ipairs(result.quests or {}) do
-		if not seen[q.questID] and inLog(q.questID) then
-			return q.questID
+		local id = Logged(q)
+		if id then
+			return id
 		end
 	end
 	local logged = result.logQuest

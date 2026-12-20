@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Right-clicking a hand-in for a quest in your log, like Gorilla Fangs for Stranglethorn Fever, now opens that quest too.
+
 ## 2.14.0
 
 ### Added
