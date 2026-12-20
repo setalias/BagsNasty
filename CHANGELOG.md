@@ -4,7 +4,6 @@
 
 ### Changed
 - The grey ? now shows on every quest item you still need, not only those for quests in your log: items for repeatable quests (Dadanga's Bloodpetal Sprouts, Timbermaw feathers), seasonal quests and quests you have not started yet.
-
 - The Cenarion Beacon reads Maybe instead of Keep, and says why you might keep it: Felwood's salve items only drop while you carry it, and Maybess Riverbreeze gives a new one.
 
 ### Fixed
