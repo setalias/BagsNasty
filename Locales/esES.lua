@@ -103,7 +103,7 @@ ns.AddLocale("esES", {
 	["A vendor buys it."] = "Un vendedor lo compra.",
 	["Vendors pay nothing."] = "Los vendedores no pagan nada.",
 	["Nothing else to keep it for."] = "No hay otro motivo para guardarlo.",
-	["No quest needs it. Keep it for its use."] = "Ninguna misión lo necesita. Guárdalo por su uso.",
+	["No quest needs it. Keep it if you use it."] = "Ninguna misión lo necesita. Guárdalo si lo usas.",
 	["walks around"] = "patrulla",
 	["nearest of %d spots"] = "el más cercano de %d sitios",
 	["%d spots"] = "%d sitios",

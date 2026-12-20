@@ -351,7 +351,7 @@ local SENTENCES = {
 		return table.concat(parts, "\n")
 	end,
 	QUEST_REWARD_USE = function(result, w)
-		return RewardFrom(result, w) .. "\n" .. L["No quest needs it. Keep it for its use."]
+		return RewardFrom(result, w) .. "\n" .. L["No quest needs it. Keep it if you use it."]
 	end,
 	QUEST_REWARD = function(result, w)
 		return RewardFrom(result, w) .. "\n" .. L["No quest needs it."]

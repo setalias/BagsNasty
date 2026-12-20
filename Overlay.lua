@@ -43,23 +43,54 @@ function Overlay.ZoneEnabled()
 	return ns.db ~= nil and ns.db.zoneIcons ~= false
 end
 
--- Quest states that mean the item is still wanted: in the log, repeatable, seasonal, or a quest
--- still ahead (not started yet, or one the item starts).
-local WANTED = { ACTIVE = true, REPEATABLE = true, SEASONAL = true, OPEN = true }
+-- Quest states that mean a quest item is still wanted beyond the log: repeatable, seasonal, or
+-- a quest still ahead. Never a reward: nothing is handed in.
+local WANTED = { REPEATABLE = true, SEASONAL = true, OPEN = true }
 
--- True when a quest still wants the item, though it cannot be handed in yet: a linked quest in
--- the log, repeatable, seasonal or still ahead, or an objective in the log that names the item
--- (Forever's own quests that QuestieDB does not know).
+-- True when a quest still wants the item, though it cannot be handed in yet: a quest in the log
+-- (linked, or an objective that names the item, for Forever's own quests QuestieDB does not
+-- know), an item that starts a quest, or any other item (not GOODS) a repeatable, seasonal or
+-- later quest takes. Ordinary goods (gear, bars, herbs, gems) only count for quests in the log: any
+-- of them fits some writ or supply crate turn-in, and marking them all would mark everything.
+-- Ordinary goods by the game's item class: consumables, containers, weapons, gems, armor,
+-- projectiles, trade goods, recipes, quivers, glyphs and the like. Library books and other
+-- delivery pieces are filed under Quest or Reagent, so they are not in here.
+local GOODS = { [0] = true, [1] = true, [2] = true, [3] = true, [4] = true, [6] = true, [7] = true,
+	[9] = true, [11] = true, [16] = true, [19] = true }
+
+local function Counts(result, q)
+	return q.state == "ACTIVE" or (q.state == "OPEN" and q.role == "starts")
+		or (not GOODS[result.classID] and WANTED[q.state]) or false
+end
+
+-- True when a quest that counts (Counts) still wants the item, ready or not.
 local function InProgress(result)
 	if result.logQuest then
 		return true
 	end
 	for _, q in ipairs(result.quests or {}) do
-		if WANTED[q.state] then
+		if Counts(result, q) then
 			return true
 		end
 	end
 	return false
+end
+
+-- True when the item can be handed in now. Goods only for a quest in the log: a writ that would
+-- take a pair of gloves you happen to carry does not count.
+local function Ready(result)
+	local t = result.readyTurnin
+	if t == nil then
+		return false
+	elseif not GOODS[result.classID] then
+		return true
+	end
+	for _, q in ipairs(result.quests or {}) do
+		if q.questID == t.questID then
+			return q.state == "ACTIVE"
+		end
+	end
+	return true -- a quest only the log knows
 end
 
 -- Which icon an item gets: a texture path, or nil for none. The second value names the tint of
@@ -77,7 +108,7 @@ function Overlay.TextureFor(itemID)
 	end
 	local path = Overlay.Enabled() and Overlay.TEXTURES[result.action] or nil
 	if not path and Overlay.ZoneEnabled() and result.action ~= "VENDOR" and result.action ~= "DISCARD" then
-		if result.readyTurnin ~= nil then
+		if Ready(result) then
 			return Overlay.TEXTURES.HERE, ns.Assess.TurninHere(result) and "HERE" or "AWAY"
 		elseif InProgress(result) then
 			return Overlay.TEXTURES.HERE, "PROGRESS"

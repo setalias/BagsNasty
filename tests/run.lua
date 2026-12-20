@@ -966,6 +966,27 @@ test("repeatable quests keep their items", function()
 	eq(Verdict(ns, 5003).decidedBy, "REPEATABLE_QUEST")
 end)
 
+test("gear a later quest takes gets no grey ? (writs and crates take all sorts); a quest item does", function()
+	local state = QuestWorld()
+	state.level = 60
+	state.questieData.quests[4802] = { name = "Craftsman's Writ: Herbalist's Gloves", questLevel = 60,
+		objectives = { nil, nil, { { 7349, 1 } } }, startedBy = { { 9836 } }, finishedBy = { { 9836 } } }
+	state.questieData.npcs[9836] = { name = "Murache", zoneID = 46,
+		spawns = { [46] = { { 65.0, 23.6 } } }, friendlyToFaction = "AH" }
+	Mock.Put(state, 0, 1, 7349, 1, { name = "Herbalist's Gloves", quality = 2, sellPrice = 840, classID = 4,
+		maxStack = 1, equipLoc = "INVTYPE_HAND" })
+	local ns = Mock.Login(state)
+	eq(Verdict(ns, 7349).quests[1].state, "OPEN")
+	ok(Verdict(ns, 7349).readyTurnin, "the writ could be handed in now")
+	eq(ns.Overlay.TextureFor(7349), nil, "gear: no mark, not even for a ready writ")
+	state.items[7349].classID = 12
+	ns = Mock.Login(state)
+	ok(select(2, ns.Overlay.TextureFor(7349)) ~= nil, "a quest item: marked")
+	state.questieData.quests[4802].objectives = { nil, nil, { { 7349, 1 }, { 7350, 1 } } }
+	ns = Mock.Login(state)
+	eq(select(2, ns.Overlay.TextureFor(7349)), "PROGRESS", "a quest item not ready: grey")
+end)
+
 test("a repeatable turn-in item is grey until every item it asks for is carried, then ready", function()
 	local state = QuestWorld()
 	state.level = 60
@@ -1143,13 +1164,13 @@ test("a quest reward no quest needs says which quest gave it, never unknown", fu
 		maxStack = 1 }, { bound = true })
 	local ns = Mock.Login(state)
 	local v = Verdict(ns, 211527)
-	eq(v.action, "KEEP", "a reward that does something is kept")
+	eq(v.action, "REVIEW", "a reward that does something: Maybe, it is just a reward")
 	local e = ns.Assess.Explain(v)
 	has(e.why, "Reward from quest:\n|c")
 	has(e.why, "[10] Sleep Tight")
-	has(e.why, "No quest needs it. Keep it for its use.")
+	has(e.why, "No quest needs it. Keep it if you use it.")
 	hasnt(e.why, "Unfurl", "never repeats the game's text")
-	eq(Verdict(ns, 280612).action, "KEEP")
+	eq(Verdict(ns, 280612).action, "REVIEW")
 	has(ns.Assess.Explain(Verdict(ns, 280612)).why, "An Unfortunate End")
 	eq(Verdict(ns, 9173).action, "KEEP", "the transponder is a travel item")
 	has(ns.Assess.Explain(Verdict(ns, 9173)).why, "travel item")
