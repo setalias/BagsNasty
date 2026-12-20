@@ -353,7 +353,7 @@ end
 local function BuildTurnins(page)
 	page:Section(L["Bags"])
 	page:Toggle("zoneIcons", L["Mark quest items on bag slots"],
-		L["A green ? when you can hand it in here, yellow when the NPC is elsewhere, grey while the quest still needs more."],
+		L["A green ? when you can hand it in here, yellow when the NPC is elsewhere, grey for quest items you still need."],
 		function()
 			ns.Overlay.Refresh()
 		end)

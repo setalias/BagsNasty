@@ -966,7 +966,7 @@ test("repeatable quests keep their items", function()
 	eq(Verdict(ns, 5003).decidedBy, "REPEATABLE_QUEST")
 end)
 
-test("a repeatable turn-in gets the ? only when every item it asks for is carried", function()
+test("a repeatable turn-in item is grey until every item it asks for is carried, then ready", function()
 	local state = QuestWorld()
 	state.level = 60
 	state.questieData.quests[4801] = { name = "Libram of Resilience", questLevel = 55, questFlags = 4096,
@@ -983,11 +983,12 @@ test("a repeatable turn-in gets the ? only when every item it asks for is carrie
 	local ns = Mock.Login(state)
 	eq(Verdict(ns, 11736).action, "KEEP")
 	eq(Verdict(ns, 11736).readyTurnin, nil, "two cloth short")
-	eq((ns.Overlay.TextureFor(11736)), nil)
+	eq(select(2, ns.Overlay.TextureFor(11736)), "PROGRESS", "still needed: grey")
 	Mock.Put(state, 0, 4, 4338, 2, CLOTH)
 	ns = Mock.Login(state)
 	ok(Verdict(ns, 11736).readyTurnin, "everything carried")
 	eq((ns.Overlay.TextureFor(11736)), ns.Overlay.TEXTURES.HERE)
+	ok(select(2, ns.Overlay.TextureFor(11736)) ~= "PROGRESS", "ready: no longer grey")
 end)
 
 test("Libram of Resilience: the ? needs the 4 Crystal Spires and 30 gold QuestieDB leaves out", function()

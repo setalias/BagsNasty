@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Changed
+- The grey ? now shows on every quest item you still need, not only those for quests in your log: items for repeatable quests (Dadanga's Bloodpetal Sprouts, Timbermaw feathers), seasonal quests and quests you have not started yet.
+
 ### Fixed
 - The grey ? now also shows on items that a quest in your log asks for by name, for the newer Forever quests the quest database does not know yet.
 

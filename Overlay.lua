@@ -1,7 +1,8 @@
 -- Overlay: a small icon on the bag slot of every item BagsNasty says to Sell or Trash, so bags
 -- can be read at a glance. Keep, Use and Maybe get no icon, except a quest "?": green when the
 -- item can be handed in now to an NPC in the zone the player is in, yellow when it can be handed
--- in now but the NPC is elsewhere, grey while a quest in the log still needs it but is not ready.
+-- in now but the NPC is elsewhere, grey for any other quest item a quest still wants (in the log, repeatable,
+-- or not started yet).
 -- Works with the game's own bags and the
 -- bag addons people use on Forever: EllesmereUI Bags (overlay API), Baganator (corner widgets),
 -- Bagnon and Combuctor (their item class), BetterBags (its item messages) and ArkInventory (its
@@ -42,15 +43,19 @@ function Overlay.ZoneEnabled()
 	return ns.db ~= nil and ns.db.zoneIcons ~= false
 end
 
--- True when a quest in the log takes or needs the item (it is in progress, maybe not ready):
--- a linked quest in the log, or an objective in the log that names the item (Forever's own
--- quests that QuestieDB does not know).
+-- Quest states that mean the item is still wanted: in the log, repeatable, seasonal, or a quest
+-- still ahead (not started yet, or one the item starts).
+local WANTED = { ACTIVE = true, REPEATABLE = true, SEASONAL = true, OPEN = true }
+
+-- True when a quest still wants the item, though it cannot be handed in yet: a linked quest in
+-- the log, repeatable, seasonal or still ahead, or an objective in the log that names the item
+-- (Forever's own quests that QuestieDB does not know).
 local function InProgress(result)
 	if result.logQuest then
 		return true
 	end
 	for _, q in ipairs(result.quests or {}) do
-		if q.state == "ACTIVE" then
+		if WANTED[q.state] then
 			return true
 		end
 	end
@@ -60,7 +65,7 @@ end
 -- Which icon an item gets: a texture path, or nil for none. The second value names the tint of
 -- a quest "?" (a key of Overlay.TINTS): HERE (green) when the item can be handed in now to an
 -- NPC in this zone, AWAY (yellow) when it can be handed in now elsewhere, PROGRESS (grey) while
--- a quest in the log still needs it. Ready follows Engine.ReadyTurnin, so it is never a guess.
+-- a quest still wants it. Ready follows Engine.ReadyTurnin, so it is never a guess.
 function Overlay.TextureFor(itemID)
 	if not itemID then
 		return nil
