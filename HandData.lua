@@ -375,6 +375,15 @@ Data.KEPT_FOR = {
 	[274444] = PVP, -- Greater Insignia of the Horde
 	[274445] = PVP, -- Greater Insignia of the Alliance
 }
+-- A quest reward no quest needs, with a word on why it might matter, said in place of "Keep it if
+-- you use it.": [itemID] = "one short line". The verdict stays Maybe, the player decides.
+Data.REWARD_NOTES = {
+	-- Night Watchman's Torch: reveals hidden objects for Forever secrets (the Dawn Waker hilt on
+	-- Zephras Isle, the Befouled Water Globe). warcraft.wiki.gg "An Unfortunate End" and
+	-- "Night Watchman's Torch", 2026-12-20.
+	[280612] = "Some Forever secrets need it. Look them up before you get rid of it.",
+}
+
 -- Insignia of the Horde and of the Alliance, one per class.
 for _, itemID in ipairs({ 18834, 18845, 18846, 18849, 18850, 18851, 18852, 18853,
 	18854, 18856, 18857, 18858, 18859, 18862, 18863, 18864 }) do

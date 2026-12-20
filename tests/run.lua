@@ -1173,6 +1173,8 @@ test("a quest reward no quest needs says which quest gave it, never unknown", fu
 	hasnt(e.why, "Unfurl", "never repeats the game's text")
 	eq(Verdict(ns, 280612).action, "REVIEW")
 	has(ns.Assess.Explain(Verdict(ns, 280612)).why, "An Unfortunate End")
+	has(ns.Assess.Explain(Verdict(ns, 280612)).why, "Forever secrets", "the torch says why it might matter")
+	hasnt(ns.Assess.Explain(Verdict(ns, 280612)).why, "Keep it if you use it.")
 	eq(Verdict(ns, 9173).action, "KEEP", "the transponder is a travel item")
 	has(ns.Assess.Explain(Verdict(ns, 9173)).why, "travel item")
 	eq(Verdict(ns, 7001).action, "REVIEW", "a reward that does nothing: your call")

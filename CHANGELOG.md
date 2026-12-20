@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Changed
+- The Night Watchman's Torch no longer says "Keep it if you use it": it says some Forever secrets need it, so look them up before you get rid of it.
+
 ### Fixed
 - Right-clicking a hand-in for a quest in your log, like Gorilla Fangs for Stranglethorn Fever, now opens that quest too.
 

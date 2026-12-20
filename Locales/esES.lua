@@ -323,6 +323,7 @@ ns.AddLocale("esES", {
 	["Right-click: settings"] = "Clic derecho: ajustes",
 	["A Darkmoon card. Ace to Eight of one suit make its deck."] = "Una carta de la Luna Negra. Del As al Ocho de un palo forman su baraja.",
 	["Engineers: opens the Discombobulator Ray schematic in Gnomeregan."] = "Ingenieros: abre el esquema del Rayo desconcertante en Gnomeregan.",
+	["Some Forever secrets need it. Look them up before you get rid of it."] = "Algunos secretos de Forever lo necesitan. Búscalos antes de deshacerte de él.",
 	["Felwood's salve items only drop while you carry it. Maybess Riverbreeze in Felwood gives a new one."] = "Los objetos para los ungüentos de Frondavil solo caen mientras lo llevas encima. Maybess Brisarrío, en Frondavil, te da uno nuevo.",
 	["A photo to look at, from Linken's pack. No quest uses it."] = "Una foto para mirar, de la mochila de Linken. Ninguna misión la usa.",
 	["Summons an Edge of Madness boss in Zul'Gurub."] = "Invoca a un jefe del Borde de la Locura en Zul'Gurub.",

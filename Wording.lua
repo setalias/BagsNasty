@@ -405,9 +405,17 @@ local SENTENCES = {
 		return table.concat(parts, "\n")
 	end,
 	QUEST_REWARD_USE = function(result, w)
+		local note = result and ns.Engine.REWARD_NOTES[result.itemID]
+		if note then
+			return RewardFrom(result, w) .. "\n" .. L[note] -- a reward with its own line (the torch)
+		end
 		return RewardFrom(result, w) .. "\n" .. L["No quest needs it. Keep it if you use it."]
 	end,
 	QUEST_REWARD = function(result, w)
+		local note = result and ns.Engine.REWARD_NOTES[result.itemID]
+		if note then
+			return RewardFrom(result, w) .. "\n" .. L[note]
+		end
 		return RewardFrom(result, w) .. "\n" .. L["No quest needs it."]
 	end,
 }
