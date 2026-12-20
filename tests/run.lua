@@ -995,7 +995,8 @@ test("a repeatable turn-in item is grey until every item it asks for is carried,
 		startedBy = { { 9836 } }, finishedBy = { { 9836 } } }
 	state.questieData.npcs[9836] = { name = "Mathredis Firestar", zoneID = 46,
 		spawns = { [46] = { { 65.0, 23.6 } } }, friendlyToFaction = "AH" }
-	local LIBRAM = { name = "Libram of Resilience", quality = 2, sellPrice = 0, classID = 12, maxStack = 1 }
+	-- The game files the librams under Recipe (class 9).
+	local LIBRAM = { name = "Libram of Resilience", quality = 2, sellPrice = 0, classID = 9, maxStack = 1 }
 	local GEM = { name = "Black Diamond", quality = 2, sellPrice = 0, classID = 7, maxStack = 20 }
 	local CLOTH = { name = "Mageweave Cloth", quality = 1, sellPrice = 100, classID = 7, maxStack = 20 }
 	Mock.Put(state, 0, 1, 11736, 1, LIBRAM)

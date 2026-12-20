@@ -53,10 +53,11 @@ local WANTED = { REPEATABLE = true, SEASONAL = true, OPEN = true }
 -- later quest takes. Ordinary goods (gear, bars, herbs, gems) only count for quests in the log: any
 -- of them fits some writ or supply crate turn-in, and marking them all would mark everything.
 -- Ordinary goods by the game's item class: consumables, containers, weapons, gems, armor,
--- projectiles, trade goods, recipes, quivers, glyphs and the like. Library books and other
--- delivery pieces are filed under Quest or Reagent, so they are not in here.
+-- projectiles, trade goods, quivers, glyphs and the like. Library books and other delivery
+-- pieces are filed under Quest or Reagent, and the Shen'dralar librams under Recipe, so those
+-- classes are not in here.
 local GOODS = { [0] = true, [1] = true, [2] = true, [3] = true, [4] = true, [6] = true, [7] = true,
-	[9] = true, [11] = true, [16] = true, [19] = true }
+	[11] = true, [16] = true, [19] = true }
 
 local function Counts(result, q)
 	return q.state == "ACTIVE" or (q.state == "OPEN" and q.role == "starts")
