@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.13.1
 
 ### Changed
 - The grey ? now shows on every quest item you still need, not only those for quests in your log: items for repeatable quests (Dadanga's Bloodpetal Sprouts, Timbermaw feathers), seasonal quests and quests you have not started yet. Gear, bars, herbs, gems and other goods are only marked for a quest in your log, never for a writ or supply crate turn-in you have not taken.
