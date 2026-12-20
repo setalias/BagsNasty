@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.14.0
 
 ### Added
 - Right-click a quest item in your bags and its quest opens in your quest log, when that quest is in your log: a quest starter you already used, a piece a quest asks for, or a turn-in for a repeatable quest you have taken. A starter you have not used yet still offers its quest, items with a Use: still get used, and at a vendor, bank or mailbox right-click works as always.
