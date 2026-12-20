@@ -323,6 +323,7 @@ ns.AddLocale("frFR", {
 	["Right-click: settings"] = "Clic droit : réglages",
 	["A Darkmoon card. Ace to Eight of one suit make its deck."] = "Une carte de Sombrelune. De l'As au Huit, celles d'une même couleur forment une suite.",
 	["Engineers: opens the Discombobulator Ray schematic in Gnomeregan."] = "Ingénieurs : donne accès au schéma du Rayon discombobulateur à Gnomeregan.",
+	["Felwood's salve items only drop while you carry it. Maybess Riverbreeze in Felwood gives a new one."] = "Les objets pour les baumes de Gangrebois ne tombent que si vous le portez sur vous. Maybess Rivebrise, à Gangrebois, vous en donne un nouveau.",
 	["A photo to look at, from Linken's pack. No quest uses it."] = "Une photo à regarder, tirée du sac de Linken. Aucune quête ne l'utilise.",
 	["Summons an Edge of Madness boss in Zul'Gurub."] = "Invoque un boss du Bord de la folie à Zul'Gurub.",
 	["A Darkmoon deck. Turn it in at the Darkmoon Faire."] = "Une suite de Sombrelune. Rendez-la à la foire de Sombrelune.",

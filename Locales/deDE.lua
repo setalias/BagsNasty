@@ -323,6 +323,7 @@ ns.AddLocale("deDE", {
 	["Right-click: settings"] = "Rechtsklick: Einstellungen",
 	["A Darkmoon card. Ace to Eight of one suit make its deck."] = "Eine Dunkelmond-Karte. Ass bis Acht einer Farbe ergeben das Kartenset.",
 	["Engineers: opens the Discombobulator Ray schematic in Gnomeregan."] = "Ingenieure: öffnet in Gnomeregan den Bauplan für den Diskombobulatorstrahl.",
+	["Felwood's salve items only drop while you carry it. Maybess Riverbreeze in Felwood gives a new one."] = "Die Salben-Gegenstände in Teufelswald fallen nur, solange du es bei dir trägst. Maybess Flussbrise in Teufelswald gibt dir ein neues.",
 	["A photo to look at, from Linken's pack. No quest uses it."] = "Ein Foto zum Anschauen, aus Linkens Rucksack. Keine Quest braucht es.",
 	["Summons an Edge of Madness boss in Zul'Gurub."] = "Beschwört einen Boss am Rand des Wahnsinns in Zul'Gurub.",
 	["A Darkmoon deck. Turn it in at the Darkmoon Faire."] = "Ein Dunkelmond-Kartenset. Gib es auf dem Dunkelmond-Jahrmarkt ab.",
