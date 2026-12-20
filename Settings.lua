@@ -149,12 +149,10 @@ local function PaintPreview()
 	preview.icon:SetTexture(ns.Compat.ItemIcon(itemID))
 	preview.icon:Show()
 	-- The mark, as Overlay paints it on a bag slot.
-	local path, away = ns.Overlay.TextureFor(itemID)
+	local path, tint = ns.Overlay.TextureFor(itemID)
 	if path then
-		local c = ns.Overlay.AWAY
 		preview.mark:SetTexture(path)
-		preview.mark:SetDesaturated(away == true)
-		preview.mark:SetVertexColor(away and c[1] or 1, away and c[2] or 1, away and c[3] or 1, away and c[4] or 1)
+		ns.Overlay.Tint(preview.mark, tint)
 	end
 	preview.mark:SetShown(path ~= nil)
 	preview.name:SetText(Kit.EscapeText(Kit.ItemName(itemID)))
@@ -350,12 +348,13 @@ local function BuildSell(page)
 	})
 end
 
--- Turn-ins: everything that points at who takes an item: the ? on bag slots, the pins on the
+-- Turn-ins: everything that points at who takes an item: the quest ? on bag slots, the pins on the
 -- world map and the waypoint key.
 local function BuildTurnins(page)
 	page:Section(L["Bags"])
-	page:Toggle("zoneIcons", L["Mark items you can turn in now"],
-		L["A yellow ? when the NPC who takes it is in this zone, a grey ? when elsewhere."], function()
+	page:Toggle("zoneIcons", L["Mark quest items on bag slots"],
+		L["A green ? when you can hand it in here, yellow when the NPC is elsewhere, grey while the quest still needs more."],
+		function()
 			ns.Overlay.Refresh()
 		end)
 	page:Section(L["World map"])

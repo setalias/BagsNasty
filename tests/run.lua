@@ -825,7 +825,7 @@ test("a banked item is ready when the log lists nothing else open, in either obj
 	end
 end)
 
-test("a banked item gets no turn-in mark while the quest still needs something else", function()
+test("a banked item gets a grey ? while the quest still needs something else", function()
 	local state = QuestWorld()
 	state.faction = "Alliance" -- the test world's turn-in NPC is Alliance
 	state.bags[6] = { size = 28, family = 0, slots = {} }
@@ -842,7 +842,7 @@ test("a banked item gets no turn-in mark while the quest still needs something e
 	eq(v.readyTurnin, nil)
 	eq(ns.Assess.Explain(v).label, "Keep")
 	has(table.concat(ns.Assess.Explain(v).lines, "\n"), "In bank")
-	eq((ns.Overlay.TextureFor(17760)), nil)
+	eq(select(2, ns.Overlay.TextureFor(17760)), "PROGRESS", "in progress: grey")
 end)
 
 test("an outleveled library book reads review and says who takes it, with the reward", function()
@@ -3490,7 +3490,7 @@ test("world map pins: one per NPC who takes something carried now, never for the
 	ns.MapPins.Refresh()
 end)
 
-test("a yellow ? on the slot when a library book can be handed in here, and (you are here)", function()
+test("a green ? on the slot when a library book can be handed in here (yellow elsewhere), and (you are here)", function()
 	local state = QuestWorld()
 	state.zone = "The Barrens"
 	-- As in QuestieDB's Forever data: the librarian gives and takes the book quest.
@@ -3502,7 +3502,7 @@ test("a yellow ? on the slot when a library book can be handed in here, and (you
 	eq(v.action, "REVIEW")
 	local path, away = ns.Overlay.TextureFor(209847)
 	eq(path, ns.Overlay.TEXTURES.HERE, "elsewhere: the turn-in icon")
-	eq(away, true, "drawn grey: the NPC is in another zone")
+	eq(away, "AWAY", "drawn yellow: the NPC is in another zone")
 	hasnt(table.concat(ns.Assess.Explain(v).lines, "\n"), "you are here")
 	-- The tooltip says what to do, with the turn-in icon, whatever the zone.
 	local tip = ns.Tooltip.LinesFor(209847)
@@ -3515,7 +3515,7 @@ test("a yellow ? on the slot when a library book can be handed in here, and (you
 	Mock.Fire("ZONE_CHANGED_NEW_AREA")
 	path, away = ns.Overlay.TextureFor(209847)
 	eq(path, ns.Overlay.TEXTURES.HERE, "in Undercity: turn-in icon")
-	eq(away, false, "yellow: the NPC is here")
+	eq(away, "HERE", "green: the NPC is here")
 	has(table.concat(ns.Assess.Explain(v, nil, true).lines, "\n"), "Undercity 73.2, 33.6 (you are here)")
 	ns.db.zoneIcons = false
 	eq(ns.Overlay.TextureFor(209847), nil, "setting off")
@@ -3550,7 +3550,7 @@ test("no ? when the delivery quest is not certain: other giver, stacks, prerequi
 	end), nil, "the quest also wants a kill")
 end)
 
-test("a ? for an item whose quest in the log is complete, none while it is not", function()
+test("a green ? for an item whose quest in the log is complete, grey while it is not", function()
 	local state = QuestWorld()
 	state.zone = "Undercity"
 	state.questieData.quests[1001].finishedBy = { { 211022 } }
@@ -3559,10 +3559,10 @@ test("a ? for an item whose quest in the log is complete, none while it is not",
 	Mock.Put(state, 0, 1, 5001, 1, TOKEN)
 	local ns = Mock.Login(state)
 	eq(Verdict(ns, 5001).action, "KEEP")
-	eq(ns.Overlay.TextureFor(5001), nil, "not complete: no mark")
+	eq(select(2, ns.Overlay.TextureFor(5001)), "PROGRESS", "not complete: grey")
 	state.quests[1].complete = true
 	ns.ScanNow("test")
-	eq(ns.Overlay.TextureFor(5001), nil, "the game says complete but the objective still reads 0/1: no mark")
+	eq(select(2, ns.Overlay.TextureFor(5001)), "PROGRESS", "the game says complete but the objective still reads 0/1: grey")
 	local info = ns.Assess.Explain(Verdict(ns, 5001))
 	has(table.concat(info.lines, "\n"), "(you are here)")
 	eq(info.ready, nil, "not ready: the turn-in lines stay grey")
@@ -3584,12 +3584,13 @@ test("a ? for an item whose quest in the log is complete, none while it is not",
 	has(tip[1][1], "Turn in:")
 	has(tip[1][1], "Quest ready:")
 	eq(Verdict(ns, 5001).action, "KEEP", "the verdict itself is still Keep")
-	-- In another zone the same item keeps its mark, grey.
+	eq(select(2, ns.Overlay.TextureFor(5001)), "HERE", "ready here: green")
+	-- In another zone the same item keeps its mark, yellow.
 	state.zone = "The Barrens"
 	Mock.Fire("ZONE_CHANGED_NEW_AREA")
 	local path, away = ns.Overlay.TextureFor(5001)
 	eq(path, ns.Overlay.TEXTURES.HERE)
-	eq(away, true, "ready, but the NPC is elsewhere: grey")
+	eq(away, "AWAY", "ready, but the NPC is elsewhere: yellow")
 end)
 
 

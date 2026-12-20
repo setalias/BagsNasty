@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- The ? on quest items in your bags now shows their progress: green when you can hand it in here, yellow when you can hand it in but the NPC is elsewhere, and grey while a quest in your log still needs more. Before, only ready items got a ?, and yellow meant here.
+
 ## 2.12.0
 
 ### Added
