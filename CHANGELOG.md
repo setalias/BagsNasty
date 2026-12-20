@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.14.1
 
 ### Changed
 - The Night Watchman's Torch no longer says "Keep it if you use it": it says some Forever secrets need it, so look them up before you get rid of it.
