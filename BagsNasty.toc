@@ -59,6 +59,7 @@ Overlay.lua
 Welcome.lua
 Waypoint.lua
 MapPins.lua
+QuestClick.lua
 Libs\PackYerBags\Core.lua
 Libs\PackYerBags\Locales\deDE.lua
 Libs\PackYerBags\Locales\frFR.lua

@@ -406,7 +406,7 @@ ns.On("PLAYER_LOGIN", function()
 	if not started then
 		ns.Fault("FullSend: " .. tostring(why))
 	end
-	for _, module in ipairs({ ns.Overlay, ns.Verdicts, ns.Welcome, ns.MapPins }) do
+	for _, module in ipairs({ ns.Overlay, ns.Verdicts, ns.Welcome, ns.MapPins, ns.QuestClick }) do
 		local ok, err = pcall(module.Setup)
 		if not ok then
 			ns.Fault("setup: " .. tostring(err))

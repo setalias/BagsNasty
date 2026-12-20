@@ -3877,6 +3877,88 @@ test("BagsNastyAPI.Snapshot hands out the last scan, and OnScan hears every new 
 	eq(heard, ns.snapshot)
 end)
 
+-- ---------------------------------------------------------------- right-click opens the quest
+
+-- Logs in with the game's item use hooked, as BagsNasty sees it in game. Returns ns, the bag
+-- right-click and the list of quests the quest log opened on.
+local function QuestClickWorld(state)
+	local ns = Mock.Boot(state)
+	WithHooks()
+	_G.C_Container.UseContainerItem = function() end
+	local opened = {}
+	_G.QuestMapFrame_OpenToQuestDetails = function(questID)
+		opened[#opened + 1] = questID
+	end
+	Mock.Fire("PLAYER_LOGIN")
+	Mock.RunTimers()
+	local function Click(bag, slot)
+		_G.C_Container.UseContainerItem(bag, slot)
+		Mock.RunTimers()
+	end
+	return ns, Click, opened
+end
+
+test("right-click a quest starter you already used: the quest log opens on its quest", function()
+	local state = QuestWorld()
+	Mock.Put(state, 0, 1, 4614, 1, { name = "Pendant of Myzrael", quality = 2, sellPrice = 0, classID = 12 },
+		{ bound = true })
+	state.quests = { { questID = 635, title = "Crystal in the Mountains", level = 35, objectives = {} } }
+	local _, Click, opened = QuestClickWorld(state)
+	Click(0, 1)
+	eq(#opened, 1)
+	eq(opened[1], 635)
+	_G.hooksecurefunc, _G.QuestMapFrame_OpenToQuestDetails = nil, nil
+end)
+
+test("right-click a quest starter you have not taken: the game offers it, the log stays shut", function()
+	local state = QuestWorld()
+	Mock.Put(state, 0, 1, 4614, 1, { name = "Pendant of Myzrael", quality = 2, sellPrice = 0, classID = 12 },
+		{ bound = true })
+	local _, Click, opened = QuestClickWorld(state)
+	Click(0, 1)
+	eq(#opened, 0)
+	_G.hooksecurefunc, _G.QuestMapFrame_OpenToQuestDetails = nil, nil
+end)
+
+test("right-click an item a quest in your log asks for (repeatable too): its quest opens", function()
+	local state = QuestWorld()
+	Mock.Put(state, 0, 1, 5001, 3, { name = "Old Token", quality = 1, sellPrice = 0, classID = 12 })
+	Mock.Put(state, 0, 2, 5003, 3, { name = "Daily Token", quality = 1, sellPrice = 0, classID = 12 })
+	state.quests = {
+		{ questID = 1001, title = "Tokens of the Past", level = 30, objectives = {} },
+		{ questID = 1003, title = "Daily Tokens", level = 45, objectives = {} },
+	}
+	local _, Click, opened = QuestClickWorld(state)
+	Click(0, 1)
+	Click(0, 2)
+	eq(#opened, 2)
+	eq(opened[1], 1001)
+	eq(opened[2], 1003, "repeatable in the log")
+	_G.hooksecurefunc, _G.QuestMapFrame_OpenToQuestDetails = nil, nil
+end)
+
+test("right-click does nothing extra at a vendor, for items you use, or when the quest is not in the log", function()
+	local state = QuestWorld()
+	Mock.Put(state, 0, 1, 5001, 3, { name = "Old Token", quality = 1, sellPrice = 0, classID = 12 })
+	Mock.Put(state, 0, 2, 5003, 3, { name = "Daily Token", quality = 1, sellPrice = 0, classID = 12,
+		spellID = 99, spellName = "Shine" })
+	Mock.Put(state, 0, 3, 5002, 1, { name = "Old Trophy", quality = 1, sellPrice = 0, classID = 12 })
+	state.quests = {
+		{ questID = 1001, title = "Tokens of the Past", level = 30, objectives = {} },
+		{ questID = 1003, title = "Daily Tokens", level = 45, objectives = {} },
+	}
+	local _, Click, opened = QuestClickWorld(state)
+	Click(0, 2) -- it has a Use: spell: the click used it
+	Click(0, 3) -- its quest is not in the log
+	Mock.Fire("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", 5)
+	Click(0, 1) -- right-click sells here
+	eq(#opened, 0)
+	Mock.Fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", 5)
+	Click(0, 1)
+	eq(#opened, 1, "vendor closed")
+	_G.hooksecurefunc, _G.QuestMapFrame_OpenToQuestDetails = nil, nil
+end)
+
 print(("%d passed, %d failed"):format(passed, failed))
 if failed > 0 then
 	os.exit(1)
