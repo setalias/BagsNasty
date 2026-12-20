@@ -149,10 +149,10 @@ local SENTENCES = {
 		if why then
 			return L[why] -- a one-of-a-kind item with its own line
 		end
-		return L["A key, attunement or travel item that stays useful. Never delete."]
+		return L["A key, attunement or travel item that stays useful."]
 	end,
 	CLASS_TOOL = function()
-		return L["A class tool or spell reagent, soulbound to you. Never delete."]
+		return L["A class tool or spell reagent, soulbound to you."]
 	end,
 	QUEST_LOG_OBJECTIVE = function(result, w)
 		local logged = result.logQuest
