@@ -8,6 +8,7 @@
 --   /bn sell       always sell the last item hovered (again to undo)
 --   /bn welcome    the welcome tour
 --   /bn notes      the latest patch notes
+--   /bn rolls      the loot roll popup's settings
 --   /bn debug on|off
 --   /bn help
 
@@ -223,6 +224,7 @@ function Commands.Help()
 	ns.Print(L["/bn sell - always sell the last item you hovered (again to undo)"])
 	ns.Print(L["/bn welcome - the welcome tour again"])
 	ns.Print(L["/bn notes - the latest patch notes"])
+	ns.Print(L["/bn rolls - the loot roll popup's settings"])
 	ns.Print(L["/bn tooltip on|off - verdict lines on item tooltips"])
 	ns.Print(L["/bn spec 1 resto - name a spec slot (/bn spec 2 clear forgets it)"])
 	ns.Print(L["/bn minimap - show or hide the minimap button"])
@@ -274,6 +276,9 @@ local ROUTES = {
 	sell = Commands.Sell,
 	welcome = function()
 		ns.Welcome.Show()
+	end,
+	rolls = function()
+		ns.Options.Open("rolls")
 	end,
 	notes = function()
 		if not ns.Welcome.ShowNotes(true) then

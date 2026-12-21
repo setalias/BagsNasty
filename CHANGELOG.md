@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Loot rolls: when your group rolls for an item, a small list shows who picked Need, Greed or Pass, who has not picked yet, and everyone's roll once it is over. It fades out 10 seconds after the roll, or right away with its X. Clicks pass through it, so it is never in the way in a fight. Settings > Loot rolls turns it off, changes how long it stays, and unlocks it to move or resize it.
+
 ## 2.14.1
 
 ### Changed

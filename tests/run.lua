@@ -4000,6 +4000,151 @@ test("right-click a repeatable hand-in for a quest in your log: that quest opens
 	_G.hooksecurefunc, _G.QuestMapFrame_OpenToQuestDetails = nil, nil
 end)
 
+-- ---------------------------------------------------------------- loot rolls
+
+-- A roll in the mock's loot history. states: 0 need, 3 greed, 4 not picked, 5 pass.
+local function RollDrop(key, rows, extra)
+	local drop = { lootListKey = key, itemHyperlink = "|cffa335ee|Hitem:2244::::|h[Krol Blade]|h|r", startTime = 100,
+		duration = 60, rollInfos = {} }
+	for i, r in ipairs(rows) do
+		drop.rollInfos[i] = { playerName = r[1], playerClass = r[4] or "MAGE", state = r[2], roll = r[3],
+			isWinner = r[5] or false, isSelf = false }
+	end
+	for k, v in pairs(extra or {}) do
+		drop[k] = v
+	end
+	return drop
+end
+
+test("loot rolls: lines go winner, Need, Greed, not picked, Pass, higher rolls first", function()
+	local ns = Mock.Login()
+	local drop = { rows = {
+		{ name = "Pat", state = "pass" },
+		{ name = "Wim", state = "wait" },
+		{ name = "Gus", state = "greed", roll = 99 },
+		{ name = "Ned", state = "need", roll = 12 },
+		{ name = "Nia", state = "need", roll = 80, winner = true },
+		{ name = "Nob", state = "need", roll = 40 },
+	} }
+	local names = {}
+	for i, row in ipairs(ns.Rolls.Lines(drop, 8, true)) do
+		names[i] = row.name
+	end
+	eq(table.concat(names, " "), "Nia Nob Ned Gus Wim Pat")
+	eq(#ns.Rolls.Lines(drop, 8, false), 5, "passes left out")
+	local short = ns.Rolls.Lines(drop, 4, true)
+	eq(#short, 4, "capped")
+	eq(short[4].more, 3, "the rest are counted")
+	eq(ns.Rolls.ShortName("Mira-Stone"), "Mira")
+end)
+
+test("loot rolls: a roll shows, updates, and leaves 10 seconds after it ends", function()
+	local state = Mock.DefaultState()
+	local ns = Mock.Login(state)
+	state.now = 500
+	state.loot = { time = 105, [7] = { RollDrop(1, { { "Ann-Lee", 0 }, { "Bo", 4 } }) } }
+	Mock.Fire("LOOT_HISTORY_UPDATE_DROP", 7, 1)
+	eq(#ns.Rolls.active, 1, "on show")
+	eq(_G.BagsNastyRolls.shown, true, "popup up")
+	eq(ns.Rolls.active[1].drop.rows[2].state, "wait", "Bo has not picked")
+	eq(ns.Rolls.active[1].doneAt, nil, "still rolling")
+	state.loot[7][1] = RollDrop(1, { { "Ann-Lee", 0, 77, "MAGE", true }, { "Bo", 3, 31 } },
+		{ winner = { playerName = "Ann-Lee" } })
+	Mock.Fire("LOOT_HISTORY_UPDATE_DROP", 7, 1)
+	eq(#ns.Rolls.active, 1, "same item, not a second one")
+	eq(ns.Rolls.active[1].doneAt, 500, "over")
+	eq(ns.Rolls.active[1].drop.rows[1].roll, 77, "roll number")
+	state.now = 509
+	ns.Rolls.Tick()
+	eq(#ns.Rolls.active, 1, "still there at 9 s")
+	state.now = 510
+	ns.Rolls.Tick()
+	eq(#ns.Rolls.active, 0, "gone at 10 s")
+	Mock.Fire("LOOT_HISTORY_UPDATE_DROP", 7, 1)
+	eq(#ns.Rolls.active, 0, "a late update does not bring it back")
+	eq(_G.BagsNastyRolls.shown, false, "popup hidden")
+end)
+
+test("loot rolls: the X closes it and it stays closed", function()
+	local state = Mock.DefaultState()
+	local ns = Mock.Login(state)
+	state.loot = { time = 105, [7] = { RollDrop(1, { { "Ann", 4 } }) } }
+	Mock.Fire("LOOT_HISTORY_UPDATE_DROP", 7, 1)
+	_G.BagsNastyRolls.close.scripts.OnClick()
+	eq(#ns.Rolls.active, 0)
+	Mock.Fire("LOOT_HISTORY_UPDATE_DROP", 7, 1)
+	eq(#ns.Rolls.active, 0, "does not come back")
+	state.loot[7][2] = RollDrop(2, { { "Ann", 4 } })
+	Mock.Fire("LOOT_HISTORY_UPDATE_DROP", 7, 2)
+	eq(#ns.Rolls.active, 1, "the next item still shows")
+end)
+
+test("loot rolls: old history, the setting turned off and secret names show nothing", function()
+	local state = Mock.DefaultState()
+	local ns = Mock.Login(state)
+	-- Finished long ago: in the history, never on show.
+	state.loot = { time = 5000, [7] = { RollDrop(1, { { "Ann", 0, 50, "MAGE", true } },
+		{ winner = { playerName = "Ann" } }) } }
+	Mock.Fire("START_LOOT_ROLL", 1, 60)
+	Mock.RunTimers()
+	Mock.Fire("LOOT_HISTORY_UPDATE_DROP", 7, 1)
+	eq(#ns.Rolls.active, 0, "old roll")
+	-- A secret name is left out, the others stay.
+	state.loot = { time = 105, [8] = { RollDrop(1, { { Mock.SECRET, 0 }, { "Bo", 3 } }) } }
+	Mock.Fire("START_LOOT_ROLL", 2, 60)
+	Mock.RunTimers()
+	eq(#ns.Rolls.active, 1, "found by the scan")
+	eq(#ns.Rolls.active[1].drop.rows, 1, "secret row skipped")
+	ns.db.rolls = false
+	ns.Rolls.Apply()
+	eq(#ns.Rolls.active, 0, "turned off")
+	Mock.Fire("LOOT_HISTORY_UPDATE_DROP", 8, 1)
+	eq(#ns.Rolls.active, 0, "stays off")
+end)
+
+test("loot rolls: a roll with no result ends by itself after its timer", function()
+	local state = Mock.DefaultState()
+	local ns = Mock.Login(state)
+	state.now = 500
+	state.loot = { time = 105, [7] = { RollDrop(1, { { "Ann", 4 } }) } }
+	Mock.Fire("LOOT_HISTORY_UPDATE_DROP", 7, 1)
+	state.loot.time = 171
+	ns.Rolls.Tick()
+	eq(ns.Rolls.active[1].doneAt, 500, "timer ran out")
+end)
+
+test("loot rolls: unlock shows a made-up roll, a fight locks it, Preview plays through", function()
+	local state = Mock.DefaultState()
+	local ns = Mock.Login(state)
+	state.now = 500
+	ns.Rolls.SetUnlocked(true)
+	eq(#ns.Rolls.active, 2, "samples")
+	state.now = 900
+	ns.Rolls.Tick()
+	eq(#ns.Rolls.active, 2, "samples stay while unlocked")
+	Mock.Fire("PLAYER_REGEN_DISABLED")
+	eq(ns.Rolls.IsUnlocked(), false, "locked by the fight")
+	eq(#ns.Rolls.active, 0)
+	ns.Rolls.Preview()
+	eq(#ns.Rolls.active, 1)
+	state.now = 905
+	ns.Rolls.Tick()
+	ok(ns.Rolls.active[1].doneAt, "preview roll ended")
+	state.now = 916
+	ns.Rolls.Tick()
+	eq(#ns.Rolls.active, 0, "preview gone")
+end)
+
+test("loot rolls: settings page and command", function()
+	local ns = Mock.Login()
+	SlashCmdList.BAGSNASTY("rolls")
+	ok(ns.Settings.pages.rolls, "page")
+	eq(ns.db.rollsHold, 10, "10 second default")
+	ns.db.rollsPoint = "broken"
+	ns.CleanDB(ns.db)
+	eq(ns.db.rollsPoint, nil, "a damaged spot is dropped")
+end)
+
 print(("%d passed, %d failed"):format(passed, failed))
 if failed > 0 then
 	os.exit(1)

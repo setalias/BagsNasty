@@ -124,6 +124,12 @@ local DEFAULTS = {
 	sellGreys = false, -- sell grey items that read Sell by themselves when a vendor opens (2026-12-17)
 	listFont = 0, -- points added to the verdict list's text (Verdicts.FONT_SIZES)
 	wayKey = "ALT-BUTTON2", -- waypoint key: Alt + Right click on a hovered item; false = turned off
+	rolls = true, -- the loot roll popup: who picked Need, Greed or Pass on group loot (2026-12-21)
+	rollsPass = true, -- ...lists players who passed too
+	rollsHold = 10, -- ...seconds it stays after the roll is over, fade included
+	rollsScale = 100, -- ...its size in percent
+	rollsWidth = 230, -- ...its width
+	rollsRows = 8, -- ...most players listed per item; the rest read "+N more"
 }
 
 ns.DEFAULTS = DEFAULTS
@@ -161,6 +167,10 @@ function ns.CleanDB(db)
 				db.chars[key] = nil
 			end
 		end
+	end
+	local spot = db.rollsPoint
+	if spot ~= nil and not (type(spot) == "table" and type(spot[1]) == "string" and tonumber(spot[3])) then
+		db.rollsPoint = nil
 	end
 	for _, key in ipairs({ "verdictsSize", "settingsSize" }) do
 		local size = db[key]
@@ -406,7 +416,7 @@ ns.On("PLAYER_LOGIN", function()
 	if not started then
 		ns.Fault("FullSend: " .. tostring(why))
 	end
-	for _, module in ipairs({ ns.Overlay, ns.Verdicts, ns.Welcome, ns.MapPins, ns.QuestClick }) do
+	for _, module in ipairs({ ns.Overlay, ns.Verdicts, ns.Welcome, ns.MapPins, ns.QuestClick, ns.Rolls }) do
 		local ok, err = pcall(module.Setup)
 		if not ok then
 			ns.Fault("setup: " .. tostring(err))

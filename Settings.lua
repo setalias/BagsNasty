@@ -417,10 +417,79 @@ local function BuildHelp(page)
 		{ "/bn log", L["Swaps, sales and errors"] },
 		{ "/bn welcome", L["The welcome tour again"] },
 		{ "/bn notes", L["The latest patch notes"] },
+		{ "/bn rolls", L["The loot roll popup's settings"] },
 		{ "/bn help", L["All commands in chat"] },
 	})
 end
 
+
+-- Loot rolls: the small popup that lists who picked what on group loot.
+local function BuildRolls(page)
+	local function Apply()
+		ns.Rolls.Apply()
+	end
+	local function On()
+		return ns.db.rolls ~= false
+	end
+	local row
+	row = page:Buttons({
+		{ L["Unlock"], 100, function()
+			ns.Rolls.SetUnlocked(not ns.Rolls.IsUnlocked())
+			Settings.Refresh()
+		end },
+		{ L["Reset spot"], 100, function()
+			ns.Rolls.ResetSpot()
+		end },
+		{ L["Preview"], 90, function()
+			ns.Rolls.Preview()
+		end },
+	})
+	-- The first button reads Lock while the popup is unlocked.
+	local lock = row and row.buttons and row.buttons[1]
+	if lock and lock.label then
+		page:Add({ refresh = function()
+			lock.label:SetText(ns.Rolls.IsUnlocked() and L["Lock"] or L["Unlock"])
+		end, place = function(y)
+			return y
+		end })
+	end
+	page:Section(L["Loot rolls"])
+	page:Toggle("rolls", L["Show who picks what on group loot"],
+		L["Need, Greed, Pass, who hasn't picked yet, and the rolls at the end."], Apply)
+	page:Toggle("rollsPass", L["List players who passed"], nil, Apply, On)
+	page:Slider(L["Stays after the roll"], L["Then it fades out. The X closes it right away."], 3, 30, 1, function()
+		return tonumber(ns.db.rollsHold) or ns.DEFAULTS.rollsHold
+	end, function(v)
+		ns.db.rollsHold = math.floor(v + 0.5)
+	end, function(v)
+		return L["%d s"]:format(v)
+	end, On)
+	page:Slider(L["Players listed per item"], L["In a raid the rest read \"+12 more\"."], 5, 40, 1, function()
+		return tonumber(ns.db.rollsRows) or ns.DEFAULTS.rollsRows
+	end, function(v)
+		ns.db.rollsRows = math.floor(v + 0.5)
+		Apply()
+	end, function(v)
+		return ("%d"):format(v)
+	end, On)
+	page:Section(L["Size"], L["or unlock and pull its corner"])
+	page:Slider(L["Size"], nil, 60, 160, 5, function()
+		return tonumber(ns.db.rollsScale) or ns.DEFAULTS.rollsScale
+	end, function(v)
+		ns.db.rollsScale = math.floor(v + 0.5)
+		Apply()
+	end, function(v)
+		return ("%d%%"):format(v)
+	end, On)
+	page:Slider(L["Width"], nil, ns.Rolls.MIN_W, ns.Rolls.MAX_W, 10, function()
+		return tonumber(ns.db.rollsWidth) or ns.DEFAULTS.rollsWidth
+	end, function(v)
+		ns.db.rollsWidth = math.floor(v + 0.5)
+		Apply()
+	end, function(v)
+		return ("%d"):format(v)
+	end, On)
+end
 
 -- The BagsNasty pages, top to bottom.
 local PAGES = {
@@ -434,6 +503,8 @@ local PAGES = {
 		build = BuildKeep },
 	{ key = "sell", label = L["Always sell"], subtitle = L["Items BagsNasty always tells you to sell."],
 		build = BuildSell },
+	{ key = "rolls", label = L["Loot rolls"], subtitle = L["Who picked Need, Greed or Pass, and what they rolled."],
+		build = BuildRolls },
 	{ key = "help", label = L["Help"], subtitle = L["Tools, and every command."], build = BuildHelp },
 }
 
@@ -447,6 +518,7 @@ function Settings.Apply()
 	ns.Options.UpdateMinimap()
 	ns.Overlay.Refresh()
 	ns.MapPins.Refresh()
+	ns.Rolls.Apply()
 	ns.RequestScan("options")
 end
 

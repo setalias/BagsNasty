@@ -265,6 +265,113 @@ function Compat.ItemIDAt(bag, slot)
 	return Number(Ask(Fn("C_Container", "GetContainerItemID"), bag, slot))
 end
 
+-- -------------------------------------------------------------------- group loot rolls
+
+-- [the game's roll state number] = "need" | "greed" | "wait" (has not picked yet) | "pass".
+local function RollStates()
+	local E = type(_G.Enum) == "table" and _G.Enum.EncounterLootDropRollState or {}
+	return {
+		[E.NeedMainSpec or 0] = "need",
+		[E.NeedOffSpec or 1] = "need",
+		[E.Transmog or 2] = "greed",
+		[E.Greed or 3] = "greed",
+		[E.NoRoll or 4] = "wait",
+		[E.Pass or 5] = "pass",
+	}
+end
+
+-- One rolled item from the game's loot history as plain values, or nil when it cannot be read.
+-- { id, encounterID, key, link, startTime, duration, allPassed, winner (a name),
+--   rows = { { name, class, isSelf, state, roll, winner } } }
+local function CleanDrop(encounterID, info)
+	if type(info) ~= "table" then
+		return nil
+	end
+	local key, link = Number(info.lootListKey), String(info.itemHyperlink)
+	if not (key and link) then
+		return nil
+	end
+	local states = RollStates()
+	local rows = {}
+	for _, r in ipairs(type(info.rollInfos) == "table" and info.rollInfos or {}) do
+		local name = type(r) == "table" and String(r.playerName) or nil
+		local state = name and states[Number(r.state) or -1]
+		if state then
+			rows[#rows + 1] = {
+				name = name,
+				class = String(r.playerClass),
+				isSelf = Known(r.isSelf) == true,
+				state = state,
+				roll = Number(r.roll),
+				winner = Known(r.isWinner) == true,
+			}
+		end
+	end
+	return {
+		id = encounterID .. ":" .. key,
+		encounterID = encounterID,
+		key = key,
+		link = link,
+		startTime = Number(info.startTime),
+		duration = Number(info.duration),
+		allPassed = Known(info.allPassed) == true,
+		winner = type(info.winner) == "table" and String(info.winner.playerName) or nil,
+		rows = rows,
+	}
+end
+
+-- One item being rolled for (see CleanDrop), or nil.
+function Compat.LootDrop(encounterID, key)
+	if not (Number(encounterID) and Number(key)) then
+		return nil
+	end
+	return CleanDrop(encounterID, Ask(Fn("C_LootHistory", "GetSortedInfoForDrop"), encounterID, key))
+end
+
+-- Every rolled item the loot history holds for one fight, or for all of them without an id.
+function Compat.LootDrops(encounterID)
+	local out = {}
+	local ids = { encounterID }
+	if not encounterID then
+		for _, e in ipairs(Ask(Fn("C_LootHistory", "GetAllEncounterInfos")) or {}) do
+			ids[#ids + 1] = type(e) == "table" and Number(e.encounterID) or nil
+		end
+	end
+	for _, id in ipairs(ids) do
+		for _, info in ipairs(Ask(Fn("C_LootHistory", "GetSortedDropsForEncounter"), id) or {}) do
+			out[#out + 1] = CleanDrop(id, info)
+		end
+	end
+	return out
+end
+
+-- The loot history's clock, the one a drop's startTime is measured on. Nil when unknown.
+function Compat.LootTime()
+	return Number(Ask(Fn("C_LootHistory", "GetLootHistoryTime")))
+end
+
+-- What a rolled item's link shows: its name (read from the link itself while the client has not
+-- loaded the item), icon and quality (nil when unknown).
+function Compat.LinkFacts(link)
+	local name, quality, icon
+	local info = Fn("C_Item", "GetItemInfo") or Global("GetItemInfo")
+	if info then
+		local ok, n, _, q = pcall(info, link)
+		if ok then
+			name, quality = String(n), Number(q)
+		end
+	end
+	local instant = Fn("C_Item", "GetItemInfoInstant") or Global("GetItemInfoInstant")
+	if instant then
+		local ok, _, _, _, _, texture = pcall(instant, link)
+		icon = ok and Known(texture) or nil
+	end
+	return name or (type(link) == "string" and link:match("%[(.-)%]")) or "?",
+		icon or "Interface\\Icons\\INV_Misc_QuestionMark", quality
+end
+
+-- -------------------------------------------------------------------- item facts
+
 -- An item's icon, or the question mark icon when the client does not say.
 function Compat.ItemIcon(itemID)
 	return Ask(Fn("C_Item", "GetItemIconByID"), itemID) or "Interface\\Icons\\INV_Misc_QuestionMark"

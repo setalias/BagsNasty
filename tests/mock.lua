@@ -486,6 +486,32 @@ local function Install(state)
 		end
 	end
 
+	-- The game's loot history: state.loot = { time = n, [encounterID] = { drop, ... } }.
+	_G.C_LootHistory = {
+		GetLootHistoryTime = function()
+			return state.loot and state.loot.time or nil
+		end,
+		GetAllEncounterInfos = function()
+			local out = {}
+			for id in pairs(state.loot or {}) do
+				if type(id) == "number" then
+					out[#out + 1] = { encounterID = id }
+				end
+			end
+			return out
+		end,
+		GetSortedDropsForEncounter = function(id)
+			return state.loot and state.loot[id] or nil
+		end,
+		GetSortedInfoForDrop = function(id, key)
+			for _, drop in ipairs(state.loot and state.loot[id] or {}) do
+				if drop.lootListKey == key then
+					return drop
+				end
+			end
+			return nil
+		end,
+	}
 	_G.C_Item = {
 		GetItemInfo = Maybe(state, "C_Item.GetItemInfo", function(item)
 			local id = type(item) == "number" and item or tonumber(tostring(item):match("item:(%d+)"))
