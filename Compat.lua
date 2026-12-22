@@ -282,6 +282,7 @@ end
 
 -- One rolled item from the game's loot history as plain values, or nil when it cannot be read.
 -- { id, encounterID, key, link, startTime, duration, allPassed, winner (a name),
+--   picked (true once you chose Need, Greed or Pass),
 --   rows = { { name, class, isSelf, state, roll, winner } } }
 local function CleanDrop(encounterID, info)
 	if type(info) ~= "table" then
@@ -292,6 +293,7 @@ local function CleanDrop(encounterID, info)
 		return nil
 	end
 	local states = RollStates()
+	local mine = states[Number(info.playerRollState) or -1]
 	local rows = {}
 	for _, r in ipairs(type(info.rollInfos) == "table" and info.rollInfos or {}) do
 		local name = type(r) == "table" and String(r.playerName) or nil
@@ -315,6 +317,7 @@ local function CleanDrop(encounterID, info)
 		startTime = Number(info.startTime),
 		duration = Number(info.duration),
 		allPassed = Known(info.allPassed) == true,
+		picked = mine and mine ~= "wait" or false,
 		winner = type(info.winner) == "table" and String(info.winner.playerName) or nil,
 		rows = rows,
 	}
@@ -348,6 +351,80 @@ end
 -- The loot history's clock, the one a drop's startTime is measured on. Nil when unknown.
 function Compat.LootTime()
 	return Number(Ask(Fn("C_LootHistory", "GetLootHistoryTime")))
+end
+
+-- The rolls you can still answer: { { id, link, duration } }.
+function Compat.OpenRolls()
+	local out = {}
+	for _, id in ipairs(Ask(Global("GetActiveLootRollIDs")) or {}) do
+		id = Number(id)
+		local link = id and String(Ask(Global("GetLootRollItemLink"), id))
+		if link then
+			out[#out + 1] = { id = id, link = link, duration = Number(Ask(Fn("C_Loot", "GetLootRollDuration"), id)) }
+		end
+	end
+	return out
+end
+
+-- True when one of the game's own Need/Greed/Pass windows is up for this roll.
+function Compat.RollWindowUp(rollID)
+	for i = 1, tonumber(_G.NUM_GROUP_LOOT_FRAMES) or 4 do
+		local frame = _G["GroupLootFrame" .. i]
+		if frame and frame:IsVisible() and frame.rollID == rollID then
+			return true
+		end
+	end
+	return false
+end
+
+-- A spare Need/Greed/Pass window made from the game's own template, or nil when it cannot be
+-- built. The game's four frames are left alone: they sit in the same managed column as the extra
+-- action button, and opening them from an addon could block that button in a fight.
+function Compat.NewRollWindow()
+	local ok, frame = pcall(CreateFrame, "Frame", nil, UIParent, "MKBGroupLootFrameTemplate")
+	if not (ok and frame) then
+		Note("NewRollWindow", "missing")
+		return nil
+	end
+	-- The template also listens for the loot master's menu, which the game's own frames handle.
+	local registry = _G.EventRegistry
+	if type(registry) == "table" and registry.UnregisterFrameEventAndCallback then
+		pcall(registry.UnregisterFrameEventAndCallback, registry, "OPEN_MASTER_LOOT_LIST", frame)
+	end
+	frame:SetScript("OnEvent", function(self, event, rollID)
+		if event == "CANCEL_ALL_LOOT_ROLLS" or (event == "CANCEL_LOOT_ROLL" and rollID == self.rollID) then
+			self:Hide()
+		end
+	end)
+	return frame
+end
+
+-- Puts a roll (see OpenRolls) in a window from NewRollWindow. True when it is up.
+function Compat.FillRollWindow(frame, roll)
+	frame.rollID = roll.id
+	frame.rollTime = roll.duration or 60000
+	frame.Timer:SetMinMaxValues(0, frame.rollTime)
+	local ok, err = pcall(frame.Show, frame)
+	if not ok then
+		ns.Fault("FillRollWindow: " .. tostring(err))
+	end
+	return ok
+end
+
+-- Opens the game's loot history window at one fight. True when it opened.
+function Compat.ShowLootHistory(encounterID)
+	local frame = _G.GroupLootHistoryFrame
+	if not (frame and frame.OpenToEncounter) then
+		return false
+	end
+	local ok, err = pcall(function()
+		frame:OpenToEncounter(encounterID)
+		frame:Show()
+	end)
+	if not ok then
+		ns.Fault("ShowLootHistory: " .. tostring(err))
+	end
+	return ok
 end
 
 -- What a rolled item's link shows: its name (read from the link itself while the client has not

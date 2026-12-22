@@ -4135,6 +4135,59 @@ test("loot rolls: unlock shows a made-up roll, a fight locks it, Preview plays t
 	eq(#ns.Rolls.active, 0, "preview gone")
 end)
 
+test("loot rolls: clicking an item brings back its window, or the loot history once you picked", function()
+	local state = Mock.DefaultState()
+	Mock.Login(state)
+	local link = RollDrop(1, {}).itemHyperlink
+	_G.GetActiveLootRollIDs = function()
+		return { 41, 42 }
+	end
+	_G.GetLootRollItemLink = function()
+		return link
+	end
+	local opened = {}
+	_G.GroupLootHistoryFrame = CreateFrame("Frame")
+	_G.GroupLootHistoryFrame.OpenToEncounter = function(_, id)
+		opened[#opened + 1] = id
+	end
+	local real, made = _G.CreateFrame, {}
+	_G.CreateFrame = function(kind, name, parent, template)
+		local frame = real(kind, name, parent, template)
+		if template == "MKBGroupLootFrameTemplate" then
+			frame.Timer = real("StatusBar")
+			frame:Hide()
+			made[#made + 1] = frame
+		end
+		return frame
+	end
+	-- The game's own window still shows roll 41: only 42 is missing.
+	_G.GroupLootFrame1 = real("Frame")
+	_G.GroupLootFrame1.rollID = 41
+	_G.GroupLootFrame1:Show()
+	state.loot = { time = 105, [7] = { RollDrop(1, {}, { playerRollState = 4 }) } }
+	Mock.Fire("LOOT_HISTORY_UPDATE_DROP", 7, 1)
+	local hit = _G.BagsNastyRolls.blocks[1].hit
+	hit.scripts.OnClick()
+	eq(#made, 1, "one window")
+	eq(made[1].rollID, 42, "the roll without a window")
+	eq(made[1].shown, true, "up")
+	eq(#opened, 0, "no history yet")
+	hit.scripts.OnClick()
+	eq(#made, 1, "not opened twice")
+	eq(opened[1], 7, "every window is up: the history instead")
+	made[1].scripts.OnEvent(made[1], "CANCEL_LOOT_ROLL", 41)
+	eq(made[1].shown, true, "another roll ended")
+	made[1].scripts.OnEvent(made[1], "CANCEL_LOOT_ROLL", 42)
+	eq(made[1].shown, false, "its roll ended")
+	state.loot[7][1].playerRollState = 0
+	Mock.Fire("LOOT_HISTORY_UPDATE_DROP", 7, 1)
+	hit.scripts.OnClick()
+	eq(made[1].shown, false, "already picked: no window")
+	eq(#opened, 2, "the history")
+	_G.CreateFrame = real
+	_G.GetActiveLootRollIDs, _G.GetLootRollItemLink, _G.GroupLootHistoryFrame, _G.GroupLootFrame1 = nil, nil, nil, nil
+end)
+
 test("loot rolls: settings page and command", function()
 	local ns = Mock.Login()
 	SlashCmdList.BAGSNASTY("rolls")

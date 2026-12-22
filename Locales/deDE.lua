@@ -441,7 +441,7 @@ ns.AddLocale("deDE", {
 	["Lock"] = "Sperren",
 	["Reset spot"] = "Standardplatz",
 	["Show who picks what on group loot"] = "Zeigen, wer bei Gruppenbeute was wählt",
-	["Need, Greed, Pass, who hasn't picked yet, and the rolls at the end."] = "Bedarf, Gier, Passen, wer noch nicht gewählt hat, und am Ende die Würfe.",
+	["Need, Greed, Pass, who hasn't picked yet, and the rolls at the end. Click an item to bring its rolls back up."] = "Bedarf, Gier, Passen, wer noch nicht gewählt hat, und am Ende die Würfe. Klick auf einen Gegenstand, um seine Würfe wieder zu öffnen.",
 	["List players who passed"] = "Spieler auflisten, die gepasst haben",
 	["Stays after the roll"] = "Bleibt nach dem Wurf",
 	["Then it fades out. The X closes it right away."] = "Dann blendet es aus. Das X schließt es sofort.",

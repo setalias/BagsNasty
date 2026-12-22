@@ -2,9 +2,13 @@
 -- and the roll numbers once the roll is over (asked 2026-12-21). One block per item being rolled
 -- for: icon, name and a timer bar, then one line per player.
 --
--- It comes up in fights, so it stays out of the way: clicks go through it (only the small X
--- takes one), nothing flashes, Escape is left alone, and it fades out by itself a few seconds
--- after the roll ends (10 by default). Unlock on its settings page to drag it or pull its corner.
+-- Clicking an item's icon, name or bar brings its rolls back up: the Need/Greed/Pass window when
+-- you have not picked yet, or else the game's loot history at that fight.
+--
+-- It comes up in fights, so it stays out of the way: clicks on the player lines go through it
+-- (only the items and the small X take one), nothing flashes, Escape is left alone, and it fades
+-- out by itself a few seconds after the roll ends (10 by default). Unlock on its settings page to
+-- drag it or pull its corner.
 --
 -- The facts come from the game's own loot history (C_LootHistory, the window behind /loot),
 -- read through Compat. Nothing here reads chat.
@@ -43,6 +47,8 @@ local f -- the frame, built on first use
 local unlocked = false
 local sizing = false -- the corner is being pulled
 local logged = {}
+local windows = {} -- our own Need/Greed/Pass windows, reused
+local WINDOW_STEP = 80 -- from one of those windows to the next
 
 -- ---------------------------------------------------------------- pure logic
 
@@ -193,6 +199,64 @@ local function Place()
 	end
 end
 
+-- ---------------------------------------------------------------- bringing a roll back up
+
+-- The roll you can still answer for a drop, when no window shows it already. Two of the same
+-- item are two rolls: the first one without a window.
+local function Unanswered(drop)
+	if drop.picked or drop.winner or drop.allPassed then
+		return nil
+	end
+	for _, roll in ipairs(Compat.OpenRolls()) do
+		if roll.link == drop.link and not Compat.RollWindowUp(roll.id) then
+			local up = false
+			for _, w in ipairs(windows) do
+				up = up or (w:IsShown() and w.rollID == roll.id)
+			end
+			if not up then
+				return roll
+			end
+		end
+	end
+	return nil
+end
+
+-- Shows the Need/Greed/Pass window for a roll, above the game's own ones. True when it is up.
+local function ShowWindow(roll)
+	local index
+	for i, w in ipairs(windows) do
+		if not w:IsShown() then
+			index = i
+			break
+		end
+	end
+	index = index or #windows + 1
+	local w = windows[index] or Compat.NewRollWindow()
+	if not w then
+		return false
+	end
+	windows[index] = w
+	local column = _G.GroupLootContainer
+	local base = column and column:IsShown() and column:GetTop() or 200
+	w:ClearAllPoints()
+	w:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, base + (index - 1) * WINDOW_STEP)
+	return Compat.FillRollWindow(w, roll)
+end
+
+-- An item on the popup was clicked.
+function Rolls.Open(entry)
+	if not entry or entry.sample then
+		return
+	end
+	local roll = Unanswered(entry.drop)
+	if roll and ShowWindow(roll) then
+		return
+	end
+	if not Compat.ShowLootHistory(entry.drop.encounterID) then
+		ns.Log("Loot rolls: the game's loot history window could not be opened.")
+	end
+end
+
 -- One item's block: icon, name, timer bar and a pool of player lines.
 local function NewBlock(index)
 	local C = Kit.COLORS
@@ -220,6 +284,19 @@ local function NewBlock(index)
 		b.rule:SetPoint("TOPLEFT", PAD, 0)
 		b.rule:SetPoint("TOPRIGHT", -PAD, 0)
 	end
+	-- The item itself takes a left click; the player lines below stay click-through.
+	local hit = CreateFrame("Button", nil, b)
+	hit:SetPoint("TOPLEFT")
+	hit:SetPoint("TOPRIGHT")
+	hit:SetHeight(HEAD_H)
+	hit:RegisterForClicks("LeftButtonUp")
+	local glow = Kit.Tex(hit, { 1, 1, 1, 0.06 }, "HIGHLIGHT")
+	glow:SetAllPoints()
+	hit:SetScript("OnClick", function()
+		Rolls.Open(b.entry)
+	end)
+	b.hit = hit
+	b.passes = false
 	b.lines = {}
 	return b
 end
@@ -450,6 +527,12 @@ function Rolls.Render()
 			block:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -y)
 			block:SetSize(width, height)
 			block.entry = entry
+			if not block.passes and not InCombatLockdown() then
+				-- A right-drag over the item still turns the camera.
+				block.hit:SetPassThroughButtons("RightButton") -- restricted-ok: only outside a fight
+				block.passes = true
+			end
+			block.hit:EnableMouse(not entry.sample) -- a made-up roll must not get in the way of dragging
 			block:Show()
 			y = y + height
 		elseif block then

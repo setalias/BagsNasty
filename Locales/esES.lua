@@ -441,7 +441,7 @@ ns.AddLocale("esES", {
 	["Lock"] = "Bloquear",
 	["Reset spot"] = "Recolocar",
 	["Show who picks what on group loot"] = "Mostrar quién elige qué en el botín de grupo",
-	["Need, Greed, Pass, who hasn't picked yet, and the rolls at the end."] = "Necesidad, Codicia, Pasar, quién no ha elegido aún, y las tiradas al final.",
+	["Need, Greed, Pass, who hasn't picked yet, and the rolls at the end. Click an item to bring its rolls back up."] = "Necesidad, Codicia, Pasar, quién no ha elegido aún, y las tiradas al final. Haz clic en un objeto para volver a abrir sus tiradas.",
 	["List players who passed"] = "Listar a los jugadores que han pasado",
 	["Stays after the roll"] = "Se queda tras la tirada",
 	["Then it fades out. The X closes it right away."] = "Luego se desvanece. La X la cierra al instante.",
