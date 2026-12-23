@@ -8,6 +8,7 @@
 --   PROTECTED        [itemID] = name: never Sell or Trash, whatever the quest data says
 --   EVENT_SORTS      [QuestSort id] = event name, or true for an event with no name to show
 --   SEASONAL_QUESTS  [questID] = holiday, for quests QuestieDB files under no holiday sort
+--   QUESTS           [questID] = facts for a Forever quest QuestieDB does not have yet
 
 local _, ns = ...
 
@@ -433,6 +434,30 @@ Data.SEASONAL_QUESTS = {
 	[1800] = "Children's Week", -- Lordaeron Throne Room
 	[4822] = "Children's Week", -- You Scream, I Scream...
 	[5502] = "Children's Week", -- A Warden of the Horde
+}
+
+-- Forever quests QuestieDB does not have yet, whose pieces drop in different places:
+--   facts   what QuestieDB would say (QuestData.StaticQuest uses it only while QuestieDB cannot)
+--   weekly  true for a weekly quest
+--   turnin  who takes it in: name, place (the town, when the zone alone is vague), zoneID, x, y
+--   pieces  every item it wants and who drops it: item, boss, zoneID, wing (of the dungeon)
+-- The tooltip of each piece lists where the missing ones drop (Assess.PiecesLine).
+local WEEKLY = 32768 -- questFlags
+Data.QUESTS = {
+	-- In Demand - Plague Records: Wowhead's Forever quest, item and NPC pages, 2026-12-23.
+	[96087] = {
+		facts = { name = "In Demand - Plague Records", questLevel = 60, requiredLevel = 60, questFlags = WEEKLY,
+			zoneOrSort = 33 },
+		weekly = true,
+		turnin = { name = "Pix Xizzix", place = "Booty Bay", zoneID = 33, x = 28.4, y = 75.8 },
+		pieces = {
+			{ item = 272023, boss = "Darkmaster Gandling", zoneID = 2057, zone = "Scholomance" }, -- Headmaster's Records
+			{ item = 272024, boss = "Baron Rivendare", zoneID = 2017, zone = "Stratholme",
+				wing = "undead side" }, -- Grain Shipment Records
+			{ item = 272025, boss = "Grand Crusader Dathrohan", zoneID = 2017, zone = "Stratholme",
+				wing = "Scarlet side" }, -- Dathrohan's Correspondence
+		},
+	},
 }
 
 -- What a repeatable turn-in really asks for, where QuestieDB leaves out the numbers or the

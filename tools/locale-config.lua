@@ -29,6 +29,11 @@ return {
 		for _, note in pairs(D.TURNIN_REWARD_NOTES) do
 			out[#out + 1] = note
 		end
+		for _, quest in pairs(D.QUESTS) do
+			for _, piece in ipairs(quest.pieces) do
+				out[#out + 1] = piece.wing
+			end
+		end
 		for _, name in pairs(D.EVENT_SORTS) do
 			if type(name) == "string" then
 				out[#out + 1] = name

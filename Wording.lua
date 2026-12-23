@@ -39,6 +39,7 @@ local TURNED_IN = { objective = true, required = true, makes = true }
 
 -- Each Explain call builds its sentence with its own state table w:
 --   w.level  the character's level (for quest colors), w.color  false for plain text,
+--   w.snapshot  the scan the verdict is from, w.inLog  set by NeededFor to the quest it names,
 --   w.main   set by QuestIn to the quest the sentence names (left out of "Also used for:").
 
 -- QuestieDB's dungeons and raids by zone (AreaID, alternative ids included): { [area] = main
@@ -129,6 +130,25 @@ local function QuestIn(result, w, ...)
 	return nil
 end
 
+-- "weekly" or "daily" for a quest in the log that resets, by the game's word or our own list, else nil.
+function Assess.QuestKind(questID, snapshot)
+	local hand = questID and ns.QuestData.HandQuest(questID)
+	if hand and hand.weekly then
+		return "weekly"
+	end
+	local kinds = type(Enum) == "table" and Enum.QuestFrequency
+	local log = snapshot and snapshot.questLog
+	if type(kinds) ~= "table" or not log then
+		return nil
+	end
+	for _, quest in ipairs(log.quests or {}) do
+		if quest.questID == questID and quest.frequency then
+			return quest.frequency == kinds.Weekly and "weekly" or quest.frequency == kinds.Daily and "daily" or nil
+		end
+	end
+	return nil
+end
+
 -- Who can take a quest the player cannot, by why the engine ruled it out.
 local NOT_FOR_YOU_WHO = {
 	Alliance = L["Alliance-only quest:"],
@@ -177,6 +197,19 @@ local function RewardFrom(result, w)
 	return L["Reward from quest:"] .. "\n" .. QuestNamed(q, w)
 end
 
+-- "Needed for weekly quest: [60] In Demand - Plague Records (1/1)": the quest in the log that wants
+-- the item, by name, on the verdict's own line. Kept on w.inLog for "Quest ready:" (Explain).
+local function NeededFor(questID, named, w)
+	w.inLog = named
+	local kind = Assess.QuestKind(questID, w.snapshot)
+	if kind == "weekly" then
+		return L["Needed for weekly quest: %s"]:format(named)
+	elseif kind == "daily" then
+		return L["Needed for daily quest: %s"]:format(named)
+	end
+	return L["Needed for quest: %s"]:format(named)
+end
+
 local SENTENCES = {
 	ITEM_DATA_PENDING = function()
 		return L["Item data is taking a moment to load..."]
@@ -209,21 +242,19 @@ local SENTENCES = {
 		return L["A class tool or spell reagent, soulbound to you."]
 	end,
 	QUEST_LOG_OBJECTIVE = function(result, w)
-		local logged = result.logQuest
+		local logged = result.logQuest or {}
 		local progress = ""
-		if logged and logged.have and logged.need then
+		if logged.have and logged.need then
 			progress = (" (%d/%d)"):format(logged.have, logged.need)
 		end
-		local title = logged and ns.String(logged.title)
-		if not title then
-			return L["A quest in your log asks for it%s."]:format(progress)
-		end
+		local title = ns.String(logged.title)
 		local q = QuestIn(result, w, "ACTIVE")
-		local named = q and q.name == title and QuestNamed(q, w) or Esc(title)
-		return L["A quest in your log asks for it:"] .. "\n" .. named .. progress
+		local named = (not title or (q and q.name == title)) and QuestNamed(q, w) or Esc(title)
+		return NeededFor(logged.questID, named .. progress, w)
 	end,
 	ACTIVE_QUEST_REQUIRED = function(result, w)
-		return L["A quest in your log asks for it:"] .. "\n" .. QuestNamed(QuestIn(result, w, "ACTIVE"), w)
+		local q = QuestIn(result, w, "ACTIVE")
+		return NeededFor(q and q.questID, QuestNamed(q, w), w)
 	end,
 	REPEATABLE_QUEST = function(result, w)
 		local q = QuestIn(result, w, "REPEATABLE")
@@ -502,7 +533,7 @@ function Assess.TurninLine(result)
 	if not t then
 		return nil
 	end
-	local who = Esc(t.name) -- no title ("Gadgetzan Water Co."): the name is enough to find them
+	local who = Esc(t.place and (t.name .. ", " .. t.place) or t.name) -- no title ("Gadgetzan Water Co."): the name is enough to find them
 	local where = t.zone and (Esc(t.zone) .. Coords(t)) or nil
 	if where and InZone(t) then
 		where = where .. L[" (you are here)"]
@@ -616,6 +647,58 @@ end
 -- this and nothing more: repeating the game's words adds nothing.
 Assess.UNKNOWN_TEXT = L["Unknown quest item"]
 
+-- True when any of these groups holds the item.
+local function Holds(groups, itemID)
+	for _, group in ipairs(groups or {}) do
+		if group.itemID == itemID then
+			return true
+		end
+	end
+	return false
+end
+
+-- For a piece of a quest in the log whose pieces drop in different places (HandData.QUESTS):
+-- { "Still needed from:", "Scholomance: Darkmaster Gandling", ..., "Then bring all 3 to:" }, the
+-- last one leading into the turn-in lines. nil for other items, and once every piece is in the bags.
+function Assess.PiecesLine(result, snapshot)
+	local questID = result.logQuest and result.logQuest.questID
+	for _, q in ipairs(result.quests or {}) do
+		if q.state == "ACTIVE" and ns.QuestData.HandQuest(q.questID) then
+			questID = q.questID
+		end
+	end
+	local quest = questID and ns.QuestData.HandQuest(questID)
+	if not quest or not snapshot then
+		return nil
+	end
+	local missing, banked = {}, {}
+	for _, piece in ipairs(quest.pieces) do
+		if not Holds(snapshot.groups, piece.item) then
+			local zone = ns.QuestData.ZoneName(piece.zoneID, piece.zone)
+			local place = Esc(piece.wing and ("%s (%s)"):format(zone, L[piece.wing]) or zone)
+			if not Holds(snapshot.bank and snapshot.bank.groups, piece.item) then
+				missing[#missing + 1] = ("%s: %s"):format(place, Esc(piece.boss))
+			elseif piece.item ~= result.itemID then
+				banked[#banked + 1] = L["In your bank: the one from %s"]:format(place)
+			end
+		end
+	end
+	if #missing == 0 and #banked == 0 then
+		return nil
+	end
+	local out = {}
+	if #missing > 0 then
+		out[1] = L["Still needed from:"]
+	end
+	for _, list in ipairs({ missing, banked }) do
+		for _, line in ipairs(list) do
+			out[#out + 1] = line
+		end
+	end
+	out[#out + 1] = L["Then bring all %d to:"]:format(#quest.pieces)
+	return out
+end
+
 -- What the item's other quests are, as the quest log would put it.
 local STATE_WORDS = {
 	ACTIVE = L["in your log"],
@@ -684,7 +767,8 @@ Assess.TURNIN_COLOR = { 1, 0.9, 0.2 } -- the turn-in "?" yellow
 -- ready, turnin }. plain: no color codes (for /bn export).
 function Assess.Explain(result, snapshot, plain)
 	snapshot = snapshot or ns.snapshot
-	local w = { level = snapshot and snapshot.character and snapshot.character.level, color = not plain }
+	local w = { level = snapshot and snapshot.character and snapshot.character.level, color = not plain,
+		snapshot = snapshot }
 	local lines = {}
 	local function Line(text)
 		if type(text) == "table" then
@@ -709,6 +793,7 @@ function Assess.Explain(result, snapshot, plain)
 	local why = Assess.Sentence(result.decidedBy or result.reasons[1], result, w)
 	Line(Assess.MakesLine(result))
 	Line(Assess.SummonLine(result))
+	Line(Assess.PiecesLine(result, snapshot))
 	local first = #lines + 1
 	Line(Assess.TurninLine(result))
 	local ready
@@ -725,8 +810,10 @@ function Assess.Explain(result, snapshot, plain)
 	local label = Assess.LABELS[result.action] or result.action
 	if ready then
 		label = Assess.TURNIN_LABEL
-		why = Swap(why, L["A quest in your log asks for it"],
-			banked and L["Take it out of your bank and the quest is ready"] or L["Quest ready"])
+		if w.inLog then
+			local lead = banked and L["Take it out of your bank and the quest is ready:"] or L["Quest ready:"]
+			why = lead .. "\n" .. w.inLog
+		end
 		-- Nothing to start first: the NPC below takes it and the quest is done.
 		why = Swap(why, L["Needed for unstarted quest:"], L["Hand it in now for:"])
 		why = Swap(why, L["Used for low level quest:"], L["Hand it in now for:"])

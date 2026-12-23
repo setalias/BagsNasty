@@ -1115,8 +1115,67 @@ test("the quest log keeps a Forever quest item QuestieDB does not know", functio
 	local v = Verdict(ns, 7001)
 	eq(v.action, "KEEP")
 	eq(v.decidedBy, "QUEST_LOG_OBJECTIVE")
-	has(ns.Assess.Explain(v).why, "A quest in your log asks for it:\nA Forever Quest (4/4)")
+	has(ns.Assess.Explain(v).why, "Needed for quest: A Forever Quest (4/4)")
 	eq(select(2, ns.Overlay.TextureFor(7001)), "PROGRESS", "a grey ? on the bag slot")
+end)
+
+test("a Plague Records drop names the weekly and lists the bosses still needed", function()
+	local function World(carried, banked)
+		local state = QuestWorld()
+		state.level = 60
+		state.areas[33], state.areas[2017], state.areas[2057] = "Stranglethorn Vale", "Stratholme", "Scholomance"
+		local names = { [272023] = "Headmaster's Records", [272024] = "Grain Shipment Records",
+			[272025] = "Dathrohan's Correspondence" }
+		local function Item(id)
+			return { name = names[id], quality = 1, sellPrice = 0, classID = 12 }
+		end
+		local held = {}
+		for slot, id in ipairs(carried) do
+			Mock.Put(state, 0, slot, id, 1, Item(id))
+			held[id] = true
+		end
+		if banked then
+			state.bags[6] = { size = 28, family = 0, slots = {} }
+			state.purchasedTabs = { 6 }
+			Mock.Put(state, 6, 1, banked, 1, Item(banked))
+		end
+		local objectives = {}
+		for _, id in ipairs({ 272023, 272024, 272025 }) do
+			objectives[#objectives + 1] = { text = (held[id] and "1/1 " or "0/1 ") .. names[id], type = "item",
+				finished = held[id] or false }
+		end
+		state.quests = { { questID = 96087, title = "In Demand - Plague Records", level = 60,
+			isComplete = #carried == 3, objectives = objectives } }
+		return Mock.Login(state)
+	end
+	local ns = World({ 272023 })
+	local info = ns.Assess.Explain(Verdict(ns, 272023), nil, true)
+	eq(info.label, "Keep")
+	eq(info.why, "Needed for weekly quest: [60] In Demand - Plague Records (1/1)")
+	eq(table.concat(info.lines, "\n"), table.concat({
+		"Still needed from:",
+		"Stratholme (undead side): Baron Rivendare",
+		"Stratholme (Scarlet side): Grand Crusader Dathrohan",
+		"Then bring all 3 to:",
+		"Pix Xizzix, Booty Bay",
+		"Stranglethorn Vale 28.4, 75.8",
+	}, "\n"))
+	ns = World({ 272024, 272025 })
+	for _, id in ipairs({ 272024, 272025 }) do
+		info = ns.Assess.Explain(Verdict(ns, id), nil, true)
+		eq(info.lines[2], "Scholomance: Darkmaster Gandling")
+		eq(info.lines[3], "Then bring all 3 to:")
+	end
+	ns = World({ 272023, 272024 }, 272025)
+	Mock.Fire("BANKFRAME_OPENED")
+	Mock.RunTimers()
+	info = ns.Assess.Explain(Verdict(ns, 272023), nil, true)
+	eq(info.lines[1], "In your bank: the one from Stratholme (Scarlet side)")
+	ns = World({ 272023, 272024, 272025 })
+	info = ns.Assess.Explain(Verdict(ns, 272023), nil, true)
+	eq(info.label, "Turn in")
+	eq(info.why, "Quest ready:\n[60] In Demand - Plague Records (1/1)")
+	eq(info.lines[1], "Pix Xizzix, Booty Bay")
 end)
 
 test("grey junk reads vendor and plain items get no verdict", function()
