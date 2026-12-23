@@ -1,16 +1,14 @@
 # Changelog
 
-## Unreleased
-
-### Changed
-- Quest items for a quest in your log now name that quest right after the verdict, instead of "A quest in your log asks for it". Weekly and daily quests say so.
-- The drops for Pix Xizzix's rotating In Demand weeklies (Blackrock Legal Records, Ancient Elven Curiosities, Plague Records, Titan Relics) list which bosses you still need, where they are, and who to bring everything to.
-
 ## 2.16.1
 
 ### Fixed
 - Loot rolls: clicking an item no longer causes errors about the game's loot history window. A click now only brings back the Need, Greed or Pass window of an item you have not picked on yet.
 - Loot rolls: the list now also shows who picked what in dungeons, where the game hides player names from addons and the list stayed empty.
+
+### Changed
+- Quest items for a quest in your log now name that quest right after the verdict, instead of "A quest in your log asks for it". Weekly and daily quests say so.
+- The drops for Pix Xizzix's rotating In Demand weeklies (Blackrock Legal Records, Ancient Elven Curiosities, Plague Records, Titan Relics) list which bosses you still need, where they are, and who to bring everything to.
 
 ## 2.16.0
 
