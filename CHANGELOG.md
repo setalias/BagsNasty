@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.16.0
 
 ### Added
 - Loot rolls: click an item on the list to bring its rolls back up. If you have not picked yet, its Need, Greed or Pass window opens again. If you have, the game's loot history opens at that fight.
