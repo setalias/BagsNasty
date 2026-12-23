@@ -36,7 +36,7 @@ Welcome.NOTES = {
 	version = 6,
 	-- A point that starts with SUB is a detail under the point above it: indented and quieter.
 	points = {
-		L["Hover a herb, cloth or any material to see what is %sCraftable|r"]:format(GOLD),
+		L["Hover a herb, cloth or any reagent to see what is %sCraftable|r"]:format(GOLD),
 		L["Only shows recipes known by %syour characters|r %s(account wide)|r"]:format(GOLD, DIM),
 		L["Available once each %sprofession window|r is opened once"]:format(GOLD),
 	},
