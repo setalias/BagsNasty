@@ -233,6 +233,8 @@ local function BuildDisplay(page)
 		L["They repeat BagsNasty's lines. NPC tooltips are untouched."], nil, function()
 			return ns.db.tooltips ~= false
 		end)
+	page:Toggle("recipeTooltips", L["Your recipes on material tooltips"],
+		L["What you can make with a herb, cloth or other material, on any of your characters. Open each profession window once so BagsNasty knows its recipes."])  -- luacheck: no max line length
 	page:Section(L["Bags"])
 	page:Toggle("bagIcons", L["Mark Sell and Trash on bag slots"],
 		L["A coin or a red X on the bag slot."], Repaint)

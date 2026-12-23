@@ -54,6 +54,7 @@ Harvest.lua
 #@end-do-not-package@
 Window.lua
 Verdicts.lua
+Recipes.lua
 Tooltip.lua
 Overlay.lua
 Welcome.lua

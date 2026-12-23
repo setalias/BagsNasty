@@ -111,6 +111,7 @@ end
 local DEFAULTS = {
 	debug = false,
 	tooltips = true, -- verdict lines on item tooltips
+	recipeTooltips = true, -- the account's recipes that use a crafting material, on its tooltip (2026-12-23)
 	outleveledThreshold = 10, -- above 0: grey (low level) quests read REVIEW; 0 turns it off
 	auction = true, -- "Sell on auction" from Auctionator's prices
 	minimapHide = false,
@@ -167,6 +168,9 @@ function ns.CleanDB(db)
 				db.chars[key] = nil
 			end
 		end
+	end
+	if db.recipes ~= nil and type(db.recipes) ~= "table" then
+		db.recipes = nil
 	end
 	local spot = db.rollsPoint
 	if spot ~= nil and not (type(spot) == "table" and type(spot[1]) == "string" and tonumber(spot[3])) then

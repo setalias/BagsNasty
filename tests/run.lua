@@ -2129,6 +2129,60 @@ local function FakeTooltip()
 	return t
 end
 
+test("material tooltips list the account's recipes that use them, without naming who knows them", function()
+	local state = QuestWorld()
+	local ns = Mock.Login(state)
+	local wasT = _G.C_TradeSkillUI
+	local recipes = {
+		[1] = { name = "Major Mana Potion", reagents = { { 13463, 3 }, { 13467, 2 } } },
+		[2] = { name = "Flask of Distilled Wisdom", reagents = { { 13463, 7 }, { 13468, 1 } } },
+		[3] = { name = "Unlearned Brew", learned = false, reagents = { { 13463, 1 } } },
+	}
+	_G.C_TradeSkillUI = {
+		GetBaseProfessionInfo = function() return { professionID = 171 } end,
+		GetAllRecipeIDs = function() return { 1, 2, 3 } end,
+		GetRecipeInfo = function(id) return { name = recipes[id].name, learned = recipes[id].learned ~= false } end,
+		GetRecipeSchematic = function(id)
+			local slots = {}
+			for _, r in ipairs(recipes[id].reagents) do
+				slots[#slots + 1] = { quantityRequired = r[2], reagents = { { itemID = r[1] } } }
+			end
+			return { reagentSlotSchematics = slots }
+		end,
+	}
+	Mock.Fire("TRADE_SKILL_SHOW")
+	Mock.RunTimers()
+	-- A second character knows the same potion: it is listed once.
+	ns.Recipes.Record("Other-Alt", 171, { [9] = { name = "Major Mana Potion", reagents = { [13463] = 3 } } })
+	local tip = FakeTooltip()
+	Mock.tooltipCalls[1].fn(tip, { id = 13463 })
+	local text = tip:Text()
+	has(text, "Your recipes that use it:", "header")
+	has(text, "Flask of Distilled Wisdom, Major Mana Potion", "both learned recipes, sorted, once each")
+	hasnt(text, "Unlearned Brew", "recipes not learned are left out")
+	hasnt(text, "Other", "no character names")
+	local plain = FakeTooltip()
+	Mock.tooltipCalls[1].fn(plain, { id = 99999 })
+	eq(#plain.lines, 0, "an item no recipe uses gets nothing")
+	ns.db.recipeTooltips = false
+	local off = FakeTooltip()
+	Mock.tooltipCalls[1].fn(off, { id = 13463 })
+	hasnt(off:Text(), "Your recipes", "the setting turns it off")
+	ns.db.recipeTooltips = true
+	_G.C_TradeSkillUI = wasT
+end)
+
+test("more than eight recipes read 'and N more'", function()
+	local ns = Mock.Login(QuestWorld())
+	local list = {}
+	for i = 1, 11 do
+		list[i] = { name = ("Recipe %02d"):format(i), reagents = { [2447] = 1 } }
+	end
+	ns.Recipes.Record("Main-X", 185, list)
+	local lines = ns.Recipes.LinesFor(2447)
+	has(lines[2][1], "Recipe 08 and 3 more", "capped at eight names")
+end)
+
 test("item tooltips show the verdict, why and where to deliver", function()
 	local state = QuestWorld()
 	Mock.Put(state, 0, 1, 209847, 1, BOOK, { bound = true })

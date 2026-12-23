@@ -104,8 +104,12 @@ local function Add(tooltip, itemID)
 	if ns.Waypoint then
 		ns.Waypoint.Watch(tooltip, itemID)
 	end
-	local lines = Tooltip.LinesFor(itemID)
-	if not lines then
+	local lines = Tooltip.LinesFor(itemID) or {}
+	-- The account's recipes that use it, under the verdict (2026-12-23).
+	for _, line in ipairs(ns.Recipes and ns.Recipes.LinesFor(itemID) or {}) do
+		lines[#lines + 1] = line
+	end
+	if #lines == 0 then
 		return
 	end
 	tooltip:AddLine(" ")
