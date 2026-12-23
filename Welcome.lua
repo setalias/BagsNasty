@@ -32,12 +32,12 @@ Welcome.POINTS = {
 local GOLD = "|cfff2c259"
 local SUB = "\1" -- first character of a detail line in NOTES.points
 Welcome.NOTES = {
-	version = 5,
+	version = 6,
 	-- A point that starts with SUB is a detail under the point above it: indented and quieter.
 	points = {
-		L["You asked: %sPackYerBags|r and %sFullSend|r are back in BagsNasty"]:format(GOLD, GOLD),
-		L["Turn either one off with the %spower button|r beside its name in the menu"]:format(GOLD),
-		L["Both are still available as their own addons"],
+		L["Hover a herb, cloth or any material to see what is %sCraftable|r"]:format(GOLD),
+		L["It counts recipes known by %sall your characters|r"]:format(GOLD),
+		L["Open each %sprofession window|r once so your recipes show up"]:format(GOLD),
 	},
 }
 

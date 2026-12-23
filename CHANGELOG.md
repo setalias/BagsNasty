@@ -4,6 +4,7 @@
 
 ### Added
 - Herbs, cloth and other crafting materials list which of your recipes use them, on any of your characters: open a profession window once on each character so BagsNasty learns its recipes. Settings > Tooltips turns it off.
+- A small what's-new card says so once after this update. `/bn notes` shows it again.
 
 ### Fixed
 - FullSend: clicking Clear over the items list no longer collapses the list: the Collapse all button covered part of it.

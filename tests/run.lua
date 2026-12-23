@@ -3518,9 +3518,9 @@ test("a new player gets the tour, not the patch notes", function()
 	eq(ns.db.notesSeen, ns.Welcome.NOTES.version)
 end)
 
-test("the 2.9 card: PackYerBags and FullSend are back, three lines, no addon links", function()
+test("the Craftable card: recipes on material tooltips, three lines, no addon links", function()
 	local state = Mock.DefaultState()
-	state.savedDB = { version = 1, welcomed = true, notesSeen = 4 }
+	state.savedDB = { version = 1, welcomed = true, notesSeen = 5 }
 	_G.BagsNastyWelcome, _G.BagsNastyNotes = nil, nil
 	local ns = Mock.Login(state)
 	Mock.RunTimers()
@@ -3528,7 +3528,7 @@ test("the 2.9 card: PackYerBags and FullSend are back, three lines, no addon lin
 	eq(ns.db.notesSeen, ns.Welcome.NOTES.version)
 	local lines = ns.Welcome.NoteLines(true)
 	eq(#lines, 3)
-	ok(lines[1].text:find("PackYerBags", 1, true) and lines[1].text:find("FullSend", 1, true))
+	ok(lines[1].text:find("Craftable", 1, true))
 	for _, line in ipairs(lines) do
 		ok(not line.url and not line.sub, "plain points only")
 	end
