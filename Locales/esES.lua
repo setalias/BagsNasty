@@ -416,7 +416,7 @@ ns.AddLocale("esES", {
 	["Another item"] = "Otro objeto",
 	["Craftable:"] = "Fabricable:",
 	["and %d more"] = "y %d más",
-	["Your recipes on reagent tooltips"] = "Tus recetas en los tooltips de materiales",
+	["Show Craftable on reagent tooltips"] = "Mostrar «Fabricable» en los tooltips de materiales",
 	["What you can make with a herb, cloth or other reagent, on any of your characters. Open each profession window once so BagsNasty knows its recipes."] = "Lo que puedes fabricar con una hierba, tela u otro material, en cualquiera de tus personajes. Abre cada ventana de profesión una vez para que BagsNasty conozca sus recetas.",
 	["Tooltip lines are off."] = "Las líneas en la descripción están desactivadas.",
 	["Nothing in your bags has a verdict yet."] = "Nada en tus bolsas tiene veredicto todavía.",
