@@ -2157,8 +2157,8 @@ test("material tooltips list the account's recipes that use them, without naming
 	local tip = FakeTooltip()
 	Mock.tooltipCalls[1].fn(tip, { id = 13463 })
 	local text = tip:Text()
-	has(text, "Your recipes that use it:", "header")
-	has(text, "Flask of Distilled Wisdom, Major Mana Potion", "both learned recipes, sorted, once each")
+	has(text, "Craftable:", "header")
+	has(text, "Flask of Distilled Wisdom\n    Major Mana Potion", "both learned recipes, sorted, once each, a line each")
 	hasnt(text, "Unlearned Brew", "recipes not learned are left out")
 	hasnt(text, "Other", "no character names")
 	local plain = FakeTooltip()
@@ -2167,7 +2167,7 @@ test("material tooltips list the account's recipes that use them, without naming
 	ns.db.recipeTooltips = false
 	local off = FakeTooltip()
 	Mock.tooltipCalls[1].fn(off, { id = 13463 })
-	hasnt(off:Text(), "Your recipes", "the setting turns it off")
+	hasnt(off:Text(), "Craftable", "the setting turns it off")
 	ns.db.recipeTooltips = true
 	_G.C_TradeSkillUI = wasT
 end)
@@ -2192,7 +2192,9 @@ test("more than twelve recipes read 'and N more'", function()
 	end
 	ns.Recipes.Record("Main-X", 185, list)
 	local lines = ns.Recipes.LinesFor(2447)
-	has(lines[2][1], "Recipe 12 and 3 more", "capped at twelve names")
+	eq(#lines, 14, "heading, twelve names, and the rest")
+	has(lines[13][1], "Recipe 12", "twelfth name")
+	has(lines[14][1], "and 3 more", "capped at twelve names")
 end)
 
 test("item tooltips show the verdict, why and where to deliver", function()

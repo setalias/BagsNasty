@@ -118,18 +118,14 @@ function Recipes.LinesFor(itemID)
 	if not names or #names == 0 then
 		return nil
 	end
-	local shown = {}
+	local lines = { { L["Craftable:"], 0.9, 0.9, 0.9, false } }
 	for i = 1, math.min(#names, Recipes.MAX_NAMES) do
-		shown[i] = names[i]
+		lines[#lines + 1] = { "    " .. names[i], 0.7, 0.7, 0.7, false }
 	end
-	local text = table.concat(shown, ", ")
 	if #names > Recipes.MAX_NAMES then
-		text = text .. " " .. L["and %d more"]:format(#names - Recipes.MAX_NAMES)
+		lines[#lines + 1] = { "    " .. L["and %d more"]:format(#names - Recipes.MAX_NAMES), 0.7, 0.7, 0.7, false }
 	end
-	return {
-		{ L["Your recipes that use it:"], 0.9, 0.9, 0.9, false },
-		{ "    " .. text, 0.7, 0.7, 0.7, true },
-	}
+	return lines
 end
 
 -- Reads the open profession window, a moment after it opens or changes (the list fills in

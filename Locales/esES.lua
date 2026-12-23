@@ -414,7 +414,7 @@ ns.AddLocale("esES", {
 	["Who takes an item, and how to get there."] = "Quién acepta un objeto y cómo llegar.",
 	["Preview"] = "Vista previa",
 	["Another item"] = "Otro objeto",
-	["Your recipes that use it:"] = "Tus recetas que lo usan:",
+	["Craftable:"] = "Fabricable:",
 	["and %d more"] = "y %d más",
 	["Your recipes on material tooltips"] = "Tus recetas en los tooltips de materiales",
 	["What you can make with a herb, cloth or other material, on any of your characters. Open each profession window once so BagsNasty knows its recipes."] = "Lo que puedes fabricar con una hierba, tela u otro material, en cualquiera de tus personajes. Abre cada ventana de profesión una vez para que BagsNasty conozca sus recetas.",
