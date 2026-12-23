@@ -1145,7 +1145,7 @@ test("a Plague Records drop names the weekly and lists the bosses still needed",
 				finished = held[id] or false }
 		end
 		state.quests = { { questID = 96087, title = "In Demand - Plague Records", level = 60,
-			isComplete = #carried == 3, objectives = objectives } }
+			complete = #carried == 3, objectives = objectives } }
 		return Mock.Login(state)
 	end
 	local ns = World({ 272023 })

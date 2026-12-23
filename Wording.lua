@@ -533,7 +533,8 @@ function Assess.TurninLine(result)
 	if not t then
 		return nil
 	end
-	local who = Esc(t.place and (t.name .. ", " .. t.place) or t.name) -- no title ("Gadgetzan Water Co."): the name is enough to find them
+	-- No title ("Gadgetzan Water Co."): the name is enough to find them.
+	local who = Esc(t.place and (t.name .. ", " .. t.place) or t.name)
 	local where = t.zone and (Esc(t.zone) .. Coords(t)) or nil
 	if where and InZone(t) then
 		where = where .. L[" (you are here)"]
