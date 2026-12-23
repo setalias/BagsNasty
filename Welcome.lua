@@ -30,14 +30,15 @@ Welcome.POINTS = {
 -- New players never get it (they get the tour), and /bn notes shows it again.
 -- One short line per point, never wrapped. GOLD marks the words the eye should land on.
 local GOLD = "|cfff2c259"
+local DIM = "|cff9d9a92" -- asides in brackets
 local SUB = "\1" -- first character of a detail line in NOTES.points
 Welcome.NOTES = {
 	version = 6,
 	-- A point that starts with SUB is a detail under the point above it: indented and quieter.
 	points = {
 		L["Hover a herb, cloth or any material to see what is %sCraftable|r"]:format(GOLD),
-		L["It counts recipes known by %sall your characters|r"]:format(GOLD),
-		L["Open each %sprofession window|r once so your recipes show up"]:format(GOLD),
+		L["Only shows recipes known by %syour characters|r %s(account wide)|r"]:format(GOLD, DIM),
+		L["Available once each %sprofession window|r is opened once"]:format(GOLD),
 	},
 }
 
