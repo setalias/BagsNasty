@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- FullSend: clicking Clear over the items list no longer collapses the list: the Collapse all button covered part of it.
+
 ## 2.16.1
 
 ### Fixed

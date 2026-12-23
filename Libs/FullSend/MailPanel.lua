@@ -51,6 +51,11 @@ Panel.state = state
 
 -- ----------------------------------------------------------------- what to show
 
+-- Makes a text button as wide as its text, so its click area never reaches a neighbor.
+local function FitWord(button)
+	button:SetWidth(math.ceil(button.label:GetStringWidth() or 30) + 8)
+end
+
 -- The first tab, in tab order, that lists anybody (search ignored); Alts when none does.
 function Panel.FirstFilledTab()
 	local search = state.search
@@ -1333,7 +1338,7 @@ local function RenderItems(plan)
 			word:ClearAllPoints()
 			word:SetPoint("RIGHT", keepRow, "RIGHT", at, 0)
 			word.label:SetTextColor(color[1], color[2], color[3])
-			word:SetWidth(math.ceil(word.label:GetStringWidth() or 30) + 8)
+			FitWord(word)
 			at = at - (word:GetWidth() or 38)
 		end
 		if money and not coins:IsShown() then
@@ -1634,10 +1639,11 @@ local function BuildFrame()
 	-- "Clear", the same quiet text left of it: nothing goes to the picked recipient (Panel.ClearAll).
 	local clear = CreateFrame("Button", nil, body)
 	clear:SetSize(56, TO_H - 4)
-	clear:SetPoint("RIGHT", all.label, "LEFT", -12, 0)
+	clear:SetPoint("RIGHT", all, "LEFT", -4, 0) -- the button, not its text: the two never overlap
 	clear.label = Kit.Text(clear, 10, C.dim)
 	clear.label:SetPoint("RIGHT", 0, 0)
 	clear.label:SetText(L["Clear"])
+	FitWord(clear)
 	clear:SetScript("OnEnter", function(self)
 		self.label:SetTextColor(C.gold[1], C.gold[2], C.gold[3])
 	end)
@@ -1728,6 +1734,7 @@ function Panel.Refresh()
 	frame.items:SetPoint("BOTTOMRIGHT", 0, news and NOTE_H + 2 or 0)
 	RenderItems(plan)
 	frame.all.label:SetText(Panel.AllFolded(plan) and L["Expand all"] or L["Collapse all"])
+	FitWord(frame.all)
 	frame.all:SetShown(#plan.categories > 0)
 	frame.clear:SetShown(Panel.CanClear())
 	frame.note:SetText(news and Panel.NoteText(plan) or "")
