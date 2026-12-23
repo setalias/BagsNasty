@@ -2172,15 +2172,27 @@ test("material tooltips list the account's recipes that use them, without naming
 	_G.C_TradeSkillUI = wasT
 end)
 
-test("more than eight recipes read 'and N more'", function()
+test("dropped professions lose their recipes, gathering ones may show under either skill line", function()
+	local ns = Mock.Login(QuestWorld())
+	for _, line in ipairs({ 171, 182, 185, 9999 }) do
+		ns.Recipes.Record("Main-X", line, { [line] = { name = "Recipe " .. line, reagents = { [line] = 1 } } })
+	end
+	ns.Recipes.Forget("Main-X", { [2944] = { rank = 300 }, [185] = { rank = 300 } })
+	eq(ns.Recipes.UsesFor(171), nil, "Alchemy was dropped")
+	eq(#ns.Recipes.UsesFor(182), 1, "Herbalism is still there as 2944")
+	eq(#ns.Recipes.UsesFor(185), 1, "Cooking is kept")
+	eq(#ns.Recipes.UsesFor(9999), 1, "an unknown skill line is never dropped")
+end)
+
+test("more than twelve recipes read 'and N more'", function()
 	local ns = Mock.Login(QuestWorld())
 	local list = {}
-	for i = 1, 11 do
+	for i = 1, 15 do
 		list[i] = { name = ("Recipe %02d"):format(i), reagents = { [2447] = 1 } }
 	end
 	ns.Recipes.Record("Main-X", 185, list)
 	local lines = ns.Recipes.LinesFor(2447)
-	has(lines[2][1], "Recipe 08 and 3 more", "capped at eight names")
+	has(lines[2][1], "Recipe 12 and 3 more", "capped at twelve names")
 end)
 
 test("item tooltips show the verdict, why and where to deliver", function()

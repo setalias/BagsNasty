@@ -12,8 +12,12 @@ local L = ns.L
 local Recipes = {}
 ns.Recipes = Recipes
 
--- Names listed on the tooltip before "and N more".
-Recipes.MAX_NAMES = 8
+-- Names listed on the tooltip before "and N more". High enough that a herb is never cut short (the
+-- most used one had 9 known recipes on a level 60 alchemist and cook); vials and spices are.
+Recipes.MAX_NAMES = 12
+
+-- Forever gives each gathering profession a second skill line, and either one may carry the rank.
+local TWIN_LINES = { [182] = 2944, [186] = 2946, [393] = 2947, [2944] = 182, [2946] = 186, [2947] = 393 }
 
 -- Reagent item -> sorted list of recipe names, built on first use and after every new scan.
 local index
@@ -50,7 +54,8 @@ function Recipes.Record(characterKey, skillLine, recipes)
 	index = nil
 end
 
--- Drops a character's professions they no longer have. skills: { [skillLine] = { rank } }.
+-- Drops a character's professions they no longer have. skills: { [skillLine] = { rank } }. A skill
+-- line Compat.Skills never looks up stays, since its absence says nothing.
 function Recipes.Forget(characterKey, skills)
 	local saved = Saved()
 	local mine = saved and characterKey and saved[characterKey]
@@ -58,7 +63,7 @@ function Recipes.Forget(characterKey, skills)
 		return
 	end
 	for skillLine in pairs(mine) do
-		if not skills[skillLine] then
+		if ns.Compat.PROFESSION_LINES[skillLine] and not skills[skillLine] and not skills[TWIN_LINES[skillLine] or 0] then
 			mine[skillLine] = nil
 			index = nil
 		end

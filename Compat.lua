@@ -829,7 +829,7 @@ function Compat.ProfessionRecipes()
 	for _, id in ipairs(ids) do
 		local info = Try("ProfessionRecipes", T.GetRecipeInfo, id)
 		local name = type(info) == "table" and String(info.name)
-		if name and info.learned ~= false and not ns.IsSecret(name) then
+		if name and info.learned and not ns.IsSecret(name) then
 			local schematic = Try("ProfessionRecipes", T.GetRecipeSchematic, id, false)
 			local reagents = {}
 			for _, slot in ipairs(type(schematic) == "table" and schematic.reagentSlotSchematics or {}) do
