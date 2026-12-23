@@ -4094,7 +4094,13 @@ test("loot rolls: old history, the setting turned off and secret names show noth
 	Mock.Fire("START_LOOT_ROLL", 2, 60)
 	Mock.RunTimers()
 	eq(#ns.Rolls.active, 1, "found by the scan")
-	eq(#ns.Rolls.active[1].drop.rows, 1, "secret row skipped")
+	eq(#ns.Rolls.active[1].drop.rows, 2, "a hidden name still has a line")
+	eq(ns.Rolls.active[1].drop.rows[1].hiddenName, Mock.SECRET, "kept as it is")
+	eq(_G.BagsNastyRolls.blocks[1].lines[1].name.text, Mock.SECRET, "shown untouched")
+	state.loot[8][1] = RollDrop(1, { { Mock.SECRET, 0, 77, "MAGE", true }, { Mock.SECRET, 0, 12 } },
+		{ winner = { playerName = Mock.SECRET } })
+	Mock.Fire("LOOT_HISTORY_UPDATE_DROP", 8, 1)
+	ok(ns.Rolls.active[1].doneAt, "a hidden winner ends the roll")
 	ns.db.rolls = false
 	ns.Rolls.Apply()
 	eq(#ns.Rolls.active, 0, "turned off")
@@ -4135,7 +4141,7 @@ test("loot rolls: unlock shows a made-up roll, a fight locks it, Preview plays t
 	eq(#ns.Rolls.active, 0, "preview gone")
 end)
 
-test("loot rolls: clicking an item brings back its window, or the loot history once you picked", function()
+test("loot rolls: clicking an item brings back its window until you picked", function()
 	local state = Mock.DefaultState()
 	Mock.Login(state)
 	local link = RollDrop(1, {}).itemHyperlink
@@ -4145,10 +4151,15 @@ test("loot rolls: clicking an item brings back its window, or the loot history o
 	_G.GetLootRollItemLink = function()
 		return link
 	end
-	local opened = {}
+	_G.GetLootRollTimeLeft = function()
+		return 30000
+	end
+	_G.GetLootRollItemInfo = function()
+		return 135274
+	end
 	_G.GroupLootHistoryFrame = CreateFrame("Frame")
-	_G.GroupLootHistoryFrame.OpenToEncounter = function(_, id)
-		opened[#opened + 1] = id
+	_G.GroupLootHistoryFrame.OpenToEncounter = function()
+		error("the game's loot history must stay untouched")
 	end
 	local real, made = _G.CreateFrame, {}
 	_G.CreateFrame = function(kind, name, parent, template)
@@ -4171,10 +4182,8 @@ test("loot rolls: clicking an item brings back its window, or the loot history o
 	eq(#made, 1, "one window")
 	eq(made[1].rollID, 42, "the roll without a window")
 	eq(made[1].shown, true, "up")
-	eq(#opened, 0, "no history yet")
 	hit.scripts.OnClick()
 	eq(#made, 1, "not opened twice")
-	eq(opened[1], 7, "every window is up: the history instead")
 	made[1].scripts.OnEvent(made[1], "CANCEL_LOOT_ROLL", 41)
 	eq(made[1].shown, true, "another roll ended")
 	made[1].scripts.OnEvent(made[1], "CANCEL_LOOT_ROLL", 42)
@@ -4183,9 +4192,9 @@ test("loot rolls: clicking an item brings back its window, or the loot history o
 	Mock.Fire("LOOT_HISTORY_UPDATE_DROP", 7, 1)
 	hit.scripts.OnClick()
 	eq(made[1].shown, false, "already picked: no window")
-	eq(#opened, 2, "the history")
 	_G.CreateFrame = real
 	_G.GetActiveLootRollIDs, _G.GetLootRollItemLink, _G.GroupLootHistoryFrame, _G.GroupLootFrame1 = nil, nil, nil, nil
+	_G.GetLootRollTimeLeft, _G.GetLootRollItemInfo = nil, nil
 end)
 
 test("loot rolls: settings page and command", function()

@@ -441,7 +441,7 @@ ns.AddLocale("frFR", {
 	["Lock"] = "Verrouiller",
 	["Reset spot"] = "Replacer",
 	["Show who picks what on group loot"] = "Montrer qui choisit quoi sur le butin de groupe",
-	["Need, Greed, Pass, who hasn't picked yet, and the rolls at the end. Click an item to bring its rolls back up."] = "Besoin, Cupidité, Passer, qui n'a pas encore choisi, et les jets à la fin. Cliquez sur un objet pour rouvrir ses jets.",
+	["Need, Greed, Pass, who hasn't picked yet, and the rolls at the end. Click an item to reopen its roll window."] = "Besoin, Cupidité, Passer, qui n'a pas encore choisi, et les jets à la fin. Cliquez sur un objet pour rouvrir sa fenêtre de jet.",
 	["List players who passed"] = "Lister les joueurs qui ont passé",
 	["Stays after the roll"] = "Reste après le jet",
 	["Then it fades out. The X closes it right away."] = "Puis elle s'estompe. Le X la ferme tout de suite.",

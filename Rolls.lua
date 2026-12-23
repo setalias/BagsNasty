@@ -2,8 +2,9 @@
 -- and the roll numbers once the roll is over (asked 2026-12-21). One block per item being rolled
 -- for: icon, name and a timer bar, then one line per player.
 --
--- Clicking an item's icon, name or bar brings its rolls back up: the Need/Greed/Pass window when
--- you have not picked yet, or else the game's loot history at that fight.
+-- Clicking an item's icon, name or bar brings back its Need/Greed/Pass window while you have not
+-- picked yet. The game's loot history window is never opened from here: it then runs as addon
+-- code, which may not measure the players' hidden names, and throws errors until a /reload.
 --
 -- It comes up in fights, so it stays out of the way: clicks on the player lines go through it
 -- (only the items and the small X take one), nothing flashes, Escape is left alone, and it fades
@@ -249,11 +250,8 @@ function Rolls.Open(entry)
 		return
 	end
 	local roll = Unanswered(entry.drop)
-	if roll and ShowWindow(roll) then
-		return
-	end
-	if not Compat.ShowLootHistory(entry.drop.encounterID) then
-		ns.Log("Loot rolls: the game's loot history window could not be opened.")
+	if roll and not ShowWindow(roll) then
+		ns.Log("Loot rolls: the roll window could not be opened.")
 	end
 end
 
@@ -369,7 +367,11 @@ local function Fill(block, entry)
 			line.word:SetText(Rolls.Word(row.state))
 			line.word:SetTextColor(wc[1], wc[2], wc[3], alpha)
 			local r, g, b = ClassColor(row.class)
-			line.name:SetText(Kit.EscapeText(Rolls.ShortName(row.name)))
+			if row.hidden then
+				line.name:SetText(row.hiddenName)
+			else
+				line.name:SetText(Kit.EscapeText(Rolls.ShortName(row.name)))
+			end
 			line.name:SetTextColor(r, g, b, alpha)
 			line.roll:SetText(row.roll and tostring(row.roll) or "")
 			if row.winner then
@@ -532,7 +534,8 @@ function Rolls.Render()
 				block.hit:SetPassThroughButtons("RightButton") -- restricted-ok: only outside a fight
 				block.passes = true
 			end
-			block.hit:EnableMouse(not entry.sample) -- a made-up roll must not get in the way of dragging
+			-- Only an item you can still pick on takes a click.
+			block.hit:EnableMouse(not (entry.sample or entry.doneAt or entry.drop.picked))
 			block:Show()
 			y = y + height
 		elseif block then

@@ -281,9 +281,10 @@ local function RollStates()
 end
 
 -- One rolled item from the game's loot history as plain values, or nil when it cannot be read.
--- { id, encounterID, key, link, startTime, duration, allPassed, winner (a name),
+-- { id, encounterID, key, link, startTime, duration, allPassed, winner (true once won),
 --   picked (true once you chose Need, Greed or Pass),
---   rows = { { name, class, isSelf, state, roll, winner } } }
+--   rows = { { name, hidden (true: the name is the secret value hiddenName, which must not even
+--   be tested), hiddenName, class, isSelf, state, roll, winner } } }
 local function CleanDrop(encounterID, info)
 	if type(info) ~= "table" then
 		return nil
@@ -296,17 +297,25 @@ local function CleanDrop(encounterID, info)
 	local mine = states[Number(info.playerRollState) or -1]
 	local rows = {}
 	for _, r in ipairs(type(info.rollInfos) == "table" and info.rollInfos or {}) do
+		-- In dungeons and fights the game hides players' names from addons, but still lets a text
+		-- line show them: such a name goes to the line untouched and is never read or compared.
+		local hidden = type(r) == "table" and ns.IsSecret(r.playerName)
 		local name = type(r) == "table" and String(r.playerName) or nil
-		local state = name and states[Number(r.state) or -1]
+		local state = (hidden or name) and states[Number(r.state) or -1]
 		if state then
-			rows[#rows + 1] = {
-				name = name,
+			local row = {
+				name = name or "",
+				hidden = hidden,
 				class = String(r.playerClass),
 				isSelf = Known(r.isSelf) == true,
 				state = state,
 				roll = Number(r.roll),
 				winner = Known(r.isWinner) == true,
 			}
+			if hidden then
+				row.hiddenName = r.playerName
+			end
+			rows[#rows + 1] = row
 		end
 	end
 	return {
@@ -318,7 +327,7 @@ local function CleanDrop(encounterID, info)
 		duration = Number(info.duration),
 		allPassed = Known(info.allPassed) == true,
 		picked = mine and mine ~= "wait" or false,
-		winner = type(info.winner) == "table" and String(info.winner.playerName) or nil,
+		winner = type(info.winner) == "table",
 		rows = rows,
 	}
 end
@@ -401,28 +410,16 @@ end
 
 -- Puts a roll (see OpenRolls) in a window from NewRollWindow. True when it is up.
 function Compat.FillRollWindow(frame, roll)
+	-- The window does sums with the time left: a hidden or missing value would throw errors.
+	if not Number(Ask(Global("GetLootRollTimeLeft"), roll.id)) or Ask(Global("GetLootRollItemInfo"), roll.id) == nil then
+		return false
+	end
 	frame.rollID = roll.id
 	frame.rollTime = roll.duration or 60000
 	frame.Timer:SetMinMaxValues(0, frame.rollTime)
 	local ok, err = pcall(frame.Show, frame)
 	if not ok then
 		ns.Fault("FillRollWindow: " .. tostring(err))
-	end
-	return ok
-end
-
--- Opens the game's loot history window at one fight. True when it opened.
-function Compat.ShowLootHistory(encounterID)
-	local frame = _G.GroupLootHistoryFrame
-	if not (frame and frame.OpenToEncounter) then
-		return false
-	end
-	local ok, err = pcall(function()
-		frame:OpenToEncounter(encounterID)
-		frame:Show()
-	end)
-	if not ok then
-		ns.Fault("ShowLootHistory: " .. tostring(err))
 	end
 	return ok
 end

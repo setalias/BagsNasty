@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.16.1
+
+### Fixed
+- Loot rolls: clicking an item no longer causes errors about the game's loot history window. A click now only brings back the Need, Greed or Pass window of an item you have not picked on yet.
+- Loot rolls: the list now also shows who picked what in dungeons, where the game hides player names from addons and the list stayed empty.
+
 ## 2.16.0
 
 ### Added

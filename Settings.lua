@@ -455,7 +455,7 @@ local function BuildRolls(page)
 	end
 	page:Section(L["Loot rolls"])
 	page:Toggle("rolls", L["Show who picks what on group loot"],
-		L["Need, Greed, Pass, who hasn't picked yet, and the rolls at the end. Click an item to bring its rolls back up."],
+		L["Need, Greed, Pass, who hasn't picked yet, and the rolls at the end. Click an item to reopen its roll window."],
 		Apply)
 	page:Toggle("rollsPass", L["List players who passed"], nil, Apply, On)
 	page:Slider(L["Stays after the roll"], L["Then it fades out. The X closes it right away."], 3, 30, 1, function()
