@@ -1178,6 +1178,49 @@ test("a Plague Records drop names the weekly and lists the bosses still needed",
 	eq(info.lines[1], "Pix Xizzix, Booty Bay")
 end)
 
+test("each In Demand weekly has its own items, and only the one in the log lists bosses", function()
+	local HD = Mock.Login(QuestWorld()).HandData
+	local owner, quests = {}, 0
+	for questID, quest in pairs(HD.QUESTS) do
+		quests = quests + 1
+		eq(#quest.pieces, 3)
+		for _, piece in ipairs(quest.pieces) do
+			eq(owner[piece.item], nil, "one item, one quest")
+			owner[piece.item] = questID
+		end
+	end
+	eq(quests, 4)
+	for questID, quest in pairs(HD.QUESTS) do
+		for i, piece in ipairs(quest.pieces) do
+			for _, taken in ipairs({ true, false }) do
+				local state = QuestWorld()
+				state.level = 60
+				Mock.Put(state, 0, 1, piece.item, 1, { name = "Piece", quality = 1, sellPrice = 0, classID = 12 })
+				-- Not taken: another week's quest is in the log instead.
+				local logged = taken and questID or (questID == 96075 and 96076 or 96075)
+				state.quests = { { questID = logged, title = HD.QUESTS[logged].facts.name, level = 60, objectives = {
+					{ text = (taken and "1/1 Piece" or "0/1 Other"), type = "item", finished = taken },
+				} } }
+				local ns = Mock.Login(state)
+				local v = Verdict(ns, piece.item)
+				eq(v.action, "KEEP")
+				local info = ns.Assess.Explain(v, nil, true)
+				has(info.why, quest.facts.name)
+				if taken then
+					has(info.why, "Needed for weekly quest: ")
+					eq(info.lines[1], "Still needed from:")
+					has(info.lines[2], quest.pieces[i == 1 and 2 or 1].boss)
+					has(info.lines[3], quest.pieces[i == 3 and 2 or 3].boss)
+				else
+					has(info.why, "Weekly quest, not in your log:")
+					eq(info.label, "Keep")
+					eq(info.lines[1], "Pix Xizzix, Booty Bay")
+				end
+			end
+		end
+	end
+end)
+
 test("grey junk reads vendor and plain items get no verdict", function()
 	local state = QuestWorld()
 	Mock.Put(state, 0, 1, 3300, 3, FANG)

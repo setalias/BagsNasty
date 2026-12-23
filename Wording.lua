@@ -262,6 +262,10 @@ local SENTENCES = {
 			-- Not a quest to farm: it only repeats until the quest it is a step of is done.
 			return (L["Needed until you finish:\n%s"]):format(QuestNamed(q.stepOf, w))
 		end
+		if q and Assess.QuestKind(q.questID) == "weekly" then
+			-- A rotating weekly the player does not have: the NPC may be offering another one.
+			return L["Weekly quest, not in your log:\n%s\nIt is only offered some weeks."]:format(QuestNamed(q, w))
+		end
 		return (L["Used by repeatable quest:\n%s"]):format(QuestNamed(q, w))
 	end,
 	SEASONAL_QUEST = function(result, w)

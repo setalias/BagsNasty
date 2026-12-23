@@ -4,7 +4,7 @@
 
 ### Changed
 - Quest items for a quest in your log now name that quest right after the verdict, instead of "A quest in your log asks for it". Weekly and daily quests say so.
-- The three drops for the weekly In Demand - Plague Records (Headmaster's Records, Grain Shipment Records, Dathrohan's Correspondence) list which bosses you still need, where they are, and who to bring everything to.
+- The drops for Pix Xizzix's rotating In Demand weeklies (Blackrock Legal Records, Ancient Elven Curiosities, Plague Records, Titan Relics) list which bosses you still need, where they are, and who to bring everything to.
 
 ## 2.16.1
 
