@@ -192,7 +192,8 @@ function Panel.Send()
 end
 
 -- Sets an item's number for this character (nothing, 0 or less: no limit). mode "send": that
--- many go and no more. Otherwise that many stay on hand. An item has one number or the other.
+-- many go and no more, and an item that was left out goes again. Otherwise that many stay on
+-- hand. An item has one number or the other. Returns true when the item was left out before.
 function Panel.SetKeep(itemID, n, mode)
 	n = tonumber(n)
 	n = (n and n >= 1) and math.floor(n) or nil
@@ -200,8 +201,42 @@ function Panel.SetKeep(itemID, n, mode)
 		Panel.Keep()[itemID] = mode ~= "send" and n or nil
 		Panel.Send()[itemID] = mode == "send" and n or nil
 	end
+	local added = n ~= nil and mode == "send" and Panel.PutIn(itemID)
 	state.keeping, state.keepMode, state.armed = nil, nil, nil
 	Panel.Refresh()
+	return added
+end
+
+-- Selects an item for the picked recipient when it is not going yet. In a kind that is off, it
+-- alone goes. An item with a route is left alone: it goes to its own character anyway. Returns
+-- true when the item was added.
+function Panel.PutIn(itemID)
+	if not state.to or not itemID then
+		return false
+	end
+	local found
+	for _, cat in ipairs(Panel.Plan().categories) do
+		for _, row in ipairs(cat.rows) do
+			if row.itemID == itemID then
+				if row.route or row.mine or (cat.picked and not row.skipped) then
+					return false
+				end
+				found = found or cat
+			end
+		end
+	end
+	if not found then
+		return false
+	end
+	local picks, skips = Panel.Picks(), Panel.Skips()
+	if not found.picked then
+		picks[found.key] = true
+		for _, row in ipairs(found.rows) do
+			skips[row.itemID] = true
+		end
+	end
+	skips[itemID] = nil
+	return true
 end
 
 -- The money (copper) this character keeps when it mails one of your alts (the rest goes along),
@@ -294,10 +329,18 @@ function Panel.CommitTyping(text)
 	if text == nil and frame and frame.keepBox then
 		text = frame.keepBox:GetText()
 	end
-	do
-		Panel.SetKeep(what, tonumber(text or ""), state.keepMode)
+	if Panel.SetKeep(what, tonumber(text or ""), state.keepMode) then
+		state.added, state.addedAt = what, GetTime()
 	end
 	return true
+end
+
+-- True when a click on an item only finished typing its number: leaving the box has just added
+-- the item, so the same click must not take it out again. Asked once per click.
+function Panel.ClickAdded(itemID)
+	local added = state.added == itemID and GetTime() - state.addedAt < 0.5
+	state.added, state.addedAt = nil, nil
+	return added
 end
 
 -- A click on keep or send beside the number box picks that word. Without a word (Tab in the
@@ -1172,7 +1215,12 @@ local function ItemRow(i)
 				Panel.Route(self.kind)
 			end
 		elseif self.groupKey then
-			Panel.ToggleRow(self.itemID)
+			if state.keeping == self.itemID then
+				Panel.CommitTyping()
+			end
+			if not Panel.ClickAdded(self.itemID) then
+				Panel.ToggleRow(self.itemID)
+			end
 		elseif self.kind then
 			Panel.ToggleCategory(self.kind)
 		end
