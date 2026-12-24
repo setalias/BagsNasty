@@ -4,6 +4,7 @@
 
 ### Changed
 - The settings menu and windows have a new look, in the style of the game's own: metal frame, worn brown panels, red buttons, and your other addons from this family as tabs down the right side. Prefer the old look? Click Menu look at the bottom of any settings page. It changes all of them at once.
+- Left click on the minimap button now opens the settings menu, and right click opens the verdict list. To turn that around: Settings > Display > Swap the minimap button's clicks.
 
 ## 2.17.1
 

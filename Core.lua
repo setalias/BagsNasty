@@ -115,7 +115,7 @@ local DEFAULTS = {
 	outleveledThreshold = 10, -- above 0: grey (low level) quests read REVIEW; 0 turns it off
 	auction = true, -- "Sell on auction" from Auctionator's prices
 	minimapHide = false,
-	minimapSwap = false, -- true: left-click settings, right-click the verdict list
+	minimapListLeft = false, -- true: left-click the verdict list, right-click settings
 	hideQuestieItems = true, -- leave out Questie's quest lines on item tooltips (ours cover them)
 	bagIcons = true, -- coin / cross on the bag slot of Sell and Trash items
 	zoneIcons = true, -- quest "?" on the bag slot (green: hand in here, yellow: elsewhere, grey: a quest still wants it)
@@ -152,6 +152,9 @@ function ns.InitDB()
 			db[key] = value
 		end
 	end
+	-- Until 2.17 the list was on the left click, and minimapSwap turned that around. Now everyone
+	-- starts with settings on the left click (minimapListLeft).
+	db.minimapSwap = nil
 	ns.CleanDB(db)
 	BagsNastyDB = db
 	ns.db = db

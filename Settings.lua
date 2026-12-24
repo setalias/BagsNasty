@@ -254,7 +254,7 @@ local function BuildDisplay(page)
 		ns.Verdicts.SetFontSize(v)
 	end)
 	page:Section(L["Minimap"])
-	page:Check(L["Minimap button"], L["Left-click: verdict list. Right-click: settings. Drag to move."],
+	page:Check(L["Minimap button"], L["Left-click: settings. Right-click: verdict list. Drag to move."],
 		function()
 			return not ns.db.minimapHide
 		end,
@@ -262,12 +262,12 @@ local function BuildDisplay(page)
 			ns.db.minimapHide = not v
 			ns.Options.UpdateMinimap()
 		end)
-	page:Check(L["Swap the minimap button's clicks"], L["Left-click: settings. Right-click: verdict list."],
+	page:Check(L["Swap the minimap button's clicks"], L["Left-click: verdict list. Right-click: settings."],
 		function()
-			return ns.db.minimapSwap == true
+			return ns.db.minimapListLeft == true
 		end,
 		function(v)
-			ns.db.minimapSwap = v and true or false
+			ns.db.minimapListLeft = v and true or false
 		end)
 end
 

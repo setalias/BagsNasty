@@ -111,21 +111,21 @@ local function FillTooltip(tooltip)
 		tooltip:AddLine(payoff:sub(1, 1):upper() .. payoff:sub(2) .. ".", 1, 0.82, 0, true)
 	end
 	tooltip:AddLine(" ")
-	local swapped = ns.db and ns.db.minimapSwap
-	tooltip:AddLine(swapped and L["Left-click: settings"] or L["Left-click: verdict list"], 0.7, 0.7, 0.7)
-	tooltip:AddLine(swapped and L["Right-click: verdict list"] or L["Right-click: settings"], 0.7, 0.7, 0.7)
+	local listLeft = ns.db and ns.db.minimapListLeft
+	tooltip:AddLine(listLeft and L["Left-click: verdict list"] or L["Left-click: settings"], 0.7, 0.7, 0.7)
+	tooltip:AddLine(listLeft and L["Right-click: settings"] or L["Right-click: verdict list"], 0.7, 0.7, 0.7)
 end
 Options.FillTooltip = FillTooltip
 
--- A click on the minimap button or the AddOn Compartment entry: left the verdict list (the
--- main window), right the settings. The "Swap the minimap button's clicks" setting turns
+-- A click on the minimap button or the AddOn Compartment entry: left the settings,
+-- right the verdict list. The "Swap the minimap button's clicks" setting turns
 -- them around. The same click again closes what it opened.
 local function Click(button)
-	local right = button == "RightButton"
-	if ns.db and ns.db.minimapSwap then
-		right = not right
+	local list = button == "RightButton"
+	if ns.db and ns.db.minimapListLeft then
+		list = not list
 	end
-	if right then
+	if not list then
 		ns.Settings.Toggle()
 	elseif ns.Verdicts.IsShown() then
 		ns.Verdicts.Hide()
@@ -159,7 +159,7 @@ end
 
 -- ----------------------------------------------------------------- AddOn Compartment (TOC globals)
 
--- Same as the minimap button: left-click the verdict list, right-click settings.
+-- Same as the minimap button: left-click settings, right-click the verdict list.
 function BagsNasty_OnCompartmentClick(_, button)
 	if Kit.IsBlocked() then
 		return

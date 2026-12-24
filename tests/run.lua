@@ -1819,39 +1819,54 @@ test("the settings window: every page builds, and the minimap, compartment and A
 	ns.Settings.frame:Hide()
 	local button = _G.BagsNastyMinimapButton
 	eq(button.shown, true, "minimap button shown by default")
-	button.scripts.OnClick(button, "RightButton")
-	ok(ns.Settings.IsShown(), "right-click opens the window")
+	button.scripts.OnClick(button, "LeftButton")
+	ok(ns.Settings.IsShown(), "left-click opens the window")
 	eq(ns.db.settingsPage, "display", "on the last page")
 	ns.Settings.frame:Hide()
-	_G.BagsNasty_OnCompartmentClick(nil, "RightButton")
+	_G.BagsNasty_OnCompartmentClick(nil, "LeftButton")
 	ok(ns.Settings.IsShown(), "the compartment opens it too")
 	ns.Settings.frame:Hide()
 	ns.Commands.Run("options")
 	ok(ns.Settings.IsShown(), "/bn options opens it")
-	button.scripts.OnClick(button, "LeftButton")
-	eq(_G.BagsNastyVerdicts and _G.BagsNastyVerdicts.shown, true, "left-click opens the verdict window")
+	button.scripts.OnClick(button, "RightButton")
+	eq(_G.BagsNastyVerdicts and _G.BagsNastyVerdicts.shown, true, "right-click opens the verdict window")
 	-- The same click again closes what it opened.
-	button.scripts.OnClick(button, "LeftButton")
-	eq(_G.BagsNastyVerdicts.shown, false, "left-click again closes the verdict list")
-	button.scripts.OnClick(button, "LeftButton")
+	button.scripts.OnClick(button, "RightButton")
+	eq(_G.BagsNastyVerdicts.shown, false, "right-click again closes the verdict list")
+	button.scripts.OnClick(button, "RightButton")
 	eq(_G.BagsNastyVerdicts.shown, true, "and once more opens it")
 	ok(ns.Settings.IsShown(), "settings still open from /bn options")
-	button.scripts.OnClick(button, "RightButton")
-	ok(not ns.Settings.IsShown(), "right-click closes the open settings")
-	button.scripts.OnClick(button, "RightButton")
+	button.scripts.OnClick(button, "LeftButton")
+	ok(not ns.Settings.IsShown(), "left-click closes the open settings")
+	button.scripts.OnClick(button, "LeftButton")
 	ok(ns.Settings.IsShown(), "and once more opens them")
 	-- The swap setting turns the clicks around.
 	ns.Settings.frame:Hide()
 	_G.BagsNastyVerdicts.shown = false
-	ns.db.minimapSwap = true
-	button.scripts.OnClick(button, "LeftButton")
-	ok(ns.Settings.IsShown(), "swapped: left-click opens settings")
+	ns.db.minimapListLeft = true
 	button.scripts.OnClick(button, "RightButton")
-	eq(_G.BagsNastyVerdicts.shown, true, "swapped: right-click opens the verdict list")
-	ns.db.minimapSwap = false
+	ok(ns.Settings.IsShown(), "swapped: right-click opens settings")
+	button.scripts.OnClick(button, "LeftButton")
+	eq(_G.BagsNastyVerdicts.shown, true, "swapped: left-click opens the verdict list")
+	ns.db.minimapListLeft = false
 	ns.Commands.Run("minimap")
 	eq(button.shown, false, "/bn minimap hides it")
 	eq(ns.db.minimapHide, true)
+end)
+
+test("settings are on the minimap button's left click, also for players from before 2.18", function()
+	for _, old in ipairs({ "none", true, false }) do
+		local state = QuestWorld()
+		if old ~= "none" then
+			state.savedDB = { version = 1, minimapSwap = old, tooltips = false }
+		end
+		local ns = Mock.Login(state)
+		eq(ns.db.minimapListLeft, false)
+		eq(ns.db.minimapSwap, nil, "the old key is gone")
+		if old ~= "none" then
+			eq(ns.db.tooltips, false, "other settings stay")
+		end
+	end
 end)
 
 test("the waypoint key is Alt + Right click by default; turning it off sticks", function()

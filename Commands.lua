@@ -214,7 +214,7 @@ end
 function Commands.Help()
 	ns.Print(L["version %s. Commands:"]:format(ns.Version()))
 	ns.Print(L["/bn - summary of your bags, quest log and verdicts"])
-	ns.Print(L["/bn options - settings window (also right-click the minimap button)"])
+	ns.Print(L["/bn options - settings window (also click the minimap button)"])
 	ns.Print(L["/bn list - the verdict list (also the minimap button)"])
 	ns.Print(L["/bn export - every verdict, then your bags, bank and quests, as text you can copy"])
 	ns.Print(L["/bn quests - every quest you have completed, by zone, as text you can copy"])

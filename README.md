@@ -29,7 +29,7 @@ Languages: English, Deutsch, Français, Español.
 2. Log in and hover any quest item. Alt + right-click it for a waypoint to the turn-in.
 3. Open your bank once on each character so BagsNasty can see it.
 
-Settings: right-click the minimap button, or type `/bn options`.
+Settings: click the minimap button, or type `/bn options`.
 
 ## Commands
 
