@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.17.1
 
 ### Fixed
 - FullSend: setting how many of an item to send now selects it too. It stayed gray until you clicked it.
