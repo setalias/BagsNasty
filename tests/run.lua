@@ -3046,9 +3046,9 @@ test("EllesmereUI Bags: items with a quest ? are filed under Quest Items", funct
 	state.completed = {}
 	local QUEST, MISC, CUSTOM, JUNK, REAGENT = 1, 2, 3, 4, 5
 	local cats = {
-		{ _defaultName = "Quest Items" },
+		{ _defaultName = "Quest Items", name = "Questgegenstände" },
 		{ _defaultName = "Miscellaneous", isCatchAll = true },
-		{ _defaultName = "Custom_1", isUserCreated = true },
+		{ _defaultName = "Custom_1", name = "Vendor", isUserCreated = true },
 		{ _defaultName = "Junk", isJunk = true },
 		{ _defaultName = "Reagent Bag", isReagentBag = true },
 	}
@@ -3063,8 +3063,8 @@ test("EllesmereUI Bags: items with a quest ? are filed under Quest Items", funct
 		GetAssignment = function(_, itemID)
 			return filed[itemID]
 		end,
-		IsCategoryOff = function()
-			return off
+		IsCategoryOff = function(_, cat)
+			return off and cat._defaultName == "Quest Items"
 		end,
 	}
 	_G.EllesmereUI = { _bagsDB = { profile = profile } }
@@ -3097,6 +3097,12 @@ test("EllesmereUI Bags: items with a quest ? are filed under Quest Items", funct
 	profile.bagCategoryBlock = nil
 	off = true
 	eq(Filed(MANUAL, 0), MISC, "Quest Items turned off: stays")
+	cats[CUSTOM].name = "Quest items"
+	eq(Filed(MANUAL, 0), CUSTOM, "...unless the player made their own Quest Items")
+	eq(Filed(TRASH, 0), MISC, "not marked: not in there either")
+	cats[CUSTOM].name = "Questgegenstände"
+	eq(Filed(MANUAL, 0), CUSTOM, "...named in the player's language too")
+	cats[CUSTOM].name = "Vendor"
 	off = false
 	ns.db.questCategory = false
 	eq(Filed(MANUAL, 0), MISC, "setting off: stays")

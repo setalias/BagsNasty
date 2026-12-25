@@ -314,25 +314,43 @@ local function EllesmereCategories()
 	return nil
 end
 
--- The index of its Quest Items category, or nil when there is none, it is turned off, or the
--- item is on its blacklist.
+-- The index of the category quest items go to: its own Quest Items, or, while that one is turned
+-- off, a category the player made with the same name. nil when there is neither, or the item is on
+-- that category's blacklist.
 local function QuestCategory(cm, itemID)
 	local eui = _G.EllesmereUI
 	local db = type(eui) == "table" and eui._bagsDB
 	local profile = type(db) == "table" and type(db.profile) == "table" and db.profile or {}
-	local blocked = type(profile.bagCategoryBlock) == "table" and profile.bagCategoryBlock["Quest Items"]
+	local cats = cm:GetCategories()
+	local function On(cat)
+		return type(cm.IsCategoryOff) ~= "function" or not cm:IsCategoryOff(cat, profile.bagDisabledCategories)
+	end
+	local function Name(cat)
+		return type(cat.name) == "string" and cat.name:match("^%s*(.-)%s*$"):lower() or ""
+	end
+	local names = { ["quest items"] = true }
+	local found
+	for i, cat in ipairs(cats) do
+		if cat._defaultName == "Quest Items" then
+			names[Name(cat)] = true -- the name in the player's language
+			found = On(cat) and i or nil
+			break
+		end
+	end
+	if not found then
+		for i, cat in ipairs(cats) do
+			if cat.isUserCreated and names[Name(cat)] and On(cat) then
+				found = i
+				break
+			end
+		end
+	end
+	local blocked = found and type(profile.bagCategoryBlock) == "table"
+		and profile.bagCategoryBlock[cats[found]._defaultName]
 	if type(blocked) == "table" and blocked[itemID] then
 		return nil
 	end
-	for i, cat in ipairs(cm:GetCategories()) do
-		if cat._defaultName == "Quest Items" then
-			if type(cm.IsCategoryOff) == "function" and cm:IsCategoryOff(cat, profile.bagDisabledCategories) then
-				return nil
-			end
-			return i
-		end
-	end
-	return nil
+	return found
 end
 
 -- Where an item belongs instead of the category EllesmereUI chose (index), or nil to leave it.
