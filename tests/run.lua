@@ -3040,6 +3040,87 @@ local function MarksWorld()
 	return state
 end
 
+test("EllesmereUI Bags: items with a quest ? are filed under Quest Items", function()
+	local MANUAL, TRASH = 209847, 5001
+	local state = MarksWorld()
+	state.completed = {}
+	local QUEST, MISC, CUSTOM, JUNK, REAGENT = 1, 2, 3, 4, 5
+	local cats = {
+		{ _defaultName = "Quest Items" },
+		{ _defaultName = "Miscellaneous", isCatchAll = true },
+		{ _defaultName = "Custom_1", isUserCreated = true },
+		{ _defaultName = "Junk", isJunk = true },
+		{ _defaultName = "Reagent Bag", isReagentBag = true },
+	}
+	local filed, chosen, off, refreshes, profile = {}, MISC, false, 0, {}
+	_G.EUI_CategoryManager = {
+		ClassifyItem = function()
+			return chosen
+		end,
+		GetCategories = function()
+			return cats
+		end,
+		GetAssignment = function(_, itemID)
+			return filed[itemID]
+		end,
+		IsCategoryOff = function()
+			return off
+		end,
+	}
+	_G.EllesmereUI = { _bagsDB = { profile = profile } }
+	_G.EUI_Bags = { RegisterItemOverlayIcon = function() end, RefreshInventory = function()
+		refreshes = refreshes + 1
+	end }
+	local ns = Mock.Login(state)
+	local cm = _G.EUI_CategoryManager
+	local function Filed(itemID, bag)
+		return cm:ClassifyItem("link", itemID, bag, 1, 1)
+	end
+	local marked = ns.Overlay.QuestMarked
+	local marks = { [MANUAL] = true }
+	ns.Overlay.QuestMarked = function(itemID)
+		return marks[itemID] == true
+	end
+	eq(Filed(MANUAL, 0), QUEST, "marked: Quest Items")
+	eq(Filed(TRASH, 0), MISC, "not marked: where EllesmereUI put it")
+	eq(Filed(MANUAL, nil), MISC, "another character's item: untouched")
+	for _, index in ipairs({ CUSTOM, JUNK, REAGENT }) do
+		chosen = index
+		eq(Filed(MANUAL, 0), index, cats[index]._defaultName .. " wins")
+	end
+	chosen = MISC
+	filed[MANUAL] = "Miscellaneous"
+	eq(Filed(MANUAL, 0), MISC, "filed by hand: stays")
+	filed[MANUAL] = nil
+	profile.bagCategoryBlock = { ["Quest Items"] = { [MANUAL] = true } }
+	eq(Filed(MANUAL, 0), MISC, "on the Quest Items blacklist: stays")
+	profile.bagCategoryBlock = nil
+	off = true
+	eq(Filed(MANUAL, 0), MISC, "Quest Items turned off: stays")
+	off = false
+	ns.db.questCategory = false
+	eq(Filed(MANUAL, 0), MISC, "setting off: stays")
+	ns.db.questCategory = true
+	-- An open window sorts again only when the marked items change.
+	ns.Overlay.SortEllesmere()
+	local before = refreshes
+	ns.Overlay.SortEllesmere()
+	eq(refreshes, before, "same marks: no refresh")
+	marks[MANUAL] = nil
+	ns.Overlay.SortEllesmere()
+	eq(refreshes, before + 1, "a mark went away: sorted again")
+	-- The real mark: any "?" color counts, a Trash cross does not.
+	ns.Overlay.QuestMarked = marked
+	local textureFor = ns.Overlay.TextureFor
+	ns.Overlay.TextureFor = function(itemID)
+		return "icon", itemID == MANUAL and "PROGRESS" or nil
+	end
+	eq(Filed(MANUAL, 0), QUEST, "grey ?: Quest Items")
+	eq(Filed(TRASH, 0), MISC, "cross: not a quest mark")
+	ns.Overlay.TextureFor = textureFor
+	_G.EUI_CategoryManager, _G.EllesmereUI, _G.EUI_Bags = nil, nil, nil
+end)
+
 -- hooksecurefunc as the game has it: runs the hook after the original.
 local function WithHooks()
 	_G.hooksecurefunc = function(t, name, hook)

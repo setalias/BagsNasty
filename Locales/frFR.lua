@@ -255,6 +255,8 @@ ns.AddLocale("frFR", {
 	["A coin or a red X on the bag slot."] = "Une pièce ou un X rouge sur l'emplacement du sac.",
 	["Mark quest items on bag slots"] = "Marquer les objets de quête dans les sacs",
 	["A green ? when you can hand it in here, yellow when the NPC is elsewhere, grey for quest items you still need."] = "Un ? vert quand vous pouvez le rendre ici, jaune quand le PNJ est ailleurs, gris pour les objets de quête dont vous avez encore besoin.",
+	["Put them in Quest Items in EllesmereUI Bags"] = "Les ranger dans les objets de quête d'EllesmereUI Bags",
+	["Every item with a ? goes there. Items you filed yourself stay put."] = "Chaque objet marqué d'un ? y va. Ceux que vous avez classés vous-même ne bougent pas.",
 	["World map"] = "Carte du monde",
 	["Mark turn-ins on the world map"] = "Marquer les objets à rendre sur la carte",
 	["A ? where an NPC takes something you carry now. Click it for a waypoint. Off while Questie is loaded."] = "Un ? là où un PNJ prend un objet que vous portez. Cliquez dessus pour un repère. Désactivé tant que Questie est chargé.",

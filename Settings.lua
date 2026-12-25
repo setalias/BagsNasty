@@ -358,7 +358,15 @@ local function BuildTurnins(page)
 		L["A green ? when you can hand it in here, yellow when the NPC is elsewhere, grey for quest items you still need."],
 		function()
 			ns.Overlay.Refresh()
+			ns.Overlay.SortEllesmere()
 		end)
+	if ns.Overlay.hooks and ns.Overlay.hooks.ellesmereCategories then
+		page:Toggle("questCategory", L["Put them in Quest Items in EllesmereUI Bags"],
+			L["Every item with a ? goes there. Items you filed yourself stay put."],
+			ns.Overlay.SortEllesmere, function()
+				return ns.db.zoneIcons ~= false
+			end)
+	end
 	page:Section(L["World map"])
 	page:Toggle("mapPins", L["Mark turn-ins on the world map"],
 		L["A ? where an NPC takes something you carry now. Click it for a waypoint. Off while Questie is loaded."],
@@ -520,6 +528,7 @@ local win -- the kit window, made on first use
 function Settings.Apply()
 	ns.Options.UpdateMinimap()
 	ns.Overlay.Refresh()
+	ns.Overlay.SortEllesmere()
 	ns.MapPins.Refresh()
 	ns.Rolls.Apply()
 	ns.RequestScan("options")

@@ -118,6 +118,12 @@ function Overlay.TextureFor(itemID)
 	return path
 end
 
+-- True when the item's bag slot carries a quest "?", whatever its color.
+function Overlay.QuestMarked(itemID)
+	local _, tint = Overlay.TextureFor(itemID)
+	return tint ~= nil
+end
+
 -- How each quest "?" is drawn: { r, g, b, a, desaturate }. The texture is yellow; green and grey
 -- are drawn from it without its own color.
 Overlay.TINTS = {
@@ -294,6 +300,109 @@ local function HookEllesmere()
 	return true
 end
 
+-- EllesmereUI Bags files an item by the game's item class, so quest items the game does not flag
+-- end up under Miscellaneous, Trade Goods and the like. Items with our "?" go to its Quest Items
+-- category instead. Nothing is saved on its side: an item whose "?" goes away is filed as before.
+
+-- Its category manager, when it has the parts used here.
+local function EllesmereCategories()
+	local cm = _G.EUI_CategoryManager
+	if type(cm) == "table" and type(cm.ClassifyItem) == "function" and type(cm.GetCategories) == "function"
+		and type(cm.GetAssignment) == "function" then
+		return cm
+	end
+	return nil
+end
+
+-- The index of its Quest Items category, or nil when there is none, it is turned off, or the
+-- item is on its blacklist.
+local function QuestCategory(cm, itemID)
+	local eui = _G.EllesmereUI
+	local db = type(eui) == "table" and eui._bagsDB
+	local profile = type(db) == "table" and type(db.profile) == "table" and db.profile or {}
+	local blocked = type(profile.bagCategoryBlock) == "table" and profile.bagCategoryBlock["Quest Items"]
+	if type(blocked) == "table" and blocked[itemID] then
+		return nil
+	end
+	for i, cat in ipairs(cm:GetCategories()) do
+		if cat._defaultName == "Quest Items" then
+			if type(cm.IsCategoryOff) == "function" and cm:IsCategoryOff(cat, profile.bagDisabledCategories) then
+				return nil
+			end
+			return i
+		end
+	end
+	return nil
+end
+
+-- Where an item belongs instead of the category EllesmereUI chose (index), or nil to leave it.
+-- What the player set up wins: items filed by hand, their own categories with rules, other
+-- addons' categories. So do categories that are really bags (reagents, quivers, keys), and Junk:
+-- what is in there gets sold with the greys, and hiding that would cost the item.
+local function Refile(cm, index, itemID)
+	if not index or not itemID or ns.db.questCategory == false or not Overlay.QuestMarked(itemID) then
+		return nil
+	end
+	local cat = cm:GetCategories()[index]
+	if not cat or cat.isUserCreated or cat.isVirtual or cat.isJunk or cat.isReagentBag or cat.isSpecialBag
+		or cat.isKeyring or cm:GetAssignment(itemID) then
+		return nil
+	end
+	return QuestCategory(cm, itemID)
+end
+
+-- Puts Refile behind its classifier. bag is nil for another character's items, which our verdicts
+-- (this character's quests) say nothing about. Returns true when hooked.
+local function HookEllesmereCategories()
+	local cm = EllesmereCategories()
+	if not cm then
+		return false
+	end
+	local classify = cm.ClassifyItem
+	cm.ClassifyItem = function(self, itemLink, itemID, bag, ...)
+		local index = classify(self, itemLink, itemID, bag, ...)
+		if bag == nil then
+			return index
+		end
+		local ok, quest = pcall(Refile, self, index, ns.Number(itemID))
+		return ok and quest or index
+	end
+	return true
+end
+
+-- The marked items its windows were last sorted for, as one string.
+local sortedFor
+
+-- Asks its open bag and bank windows to sort again when the set of "?" items changed. Closed
+-- windows sort when they open.
+function Overlay.SortEllesmere()
+	if not (Overlay.hooks and Overlay.hooks.ellesmereCategories) then
+		return
+	end
+	local ids = {}
+	local a = ns.snapshot and ns.snapshot.assessment
+	if a and ns.db.questCategory ~= false then
+		for itemID in pairs(a.byItem) do
+			if Overlay.QuestMarked(itemID) then
+				ids[#ids + 1] = itemID
+			end
+		end
+	end
+	table.sort(ids)
+	local key = table.concat(ids, ",")
+	if key == sortedFor then
+		return
+	end
+	sortedFor = key
+	local bags, bank = _G.EUI_Bags, _G.EUI_BankFrame
+	if type(bags) == "table" and type(bags.RefreshInventory) == "function" then
+		pcall(bags.RefreshInventory, bags)
+	end
+	if type(bank) == "table" and type(bank.RefreshBank) == "function" then
+		pcall(bank.RefreshBank, bank)
+	end
+end
+
 -- ----------------------------------------------------------------- Baganator
 
 -- Its corner widget API: onInit makes our texture for a button, onUpdate shows it or not.
@@ -416,6 +525,7 @@ function Overlay.Setup()
 	Overlay.hooks = {
 		blizzard = HookBlizzard(),
 		ellesmere = HookEllesmere(),
+		ellesmereCategories = HookEllesmereCategories(),
 		baganator = HookBaganator(),
 		bagbrother = HookBagBrother(),
 		betterbags = HookBetterBags(),
@@ -423,6 +533,7 @@ function Overlay.Setup()
 	}
 	local function RefreshAll()
 		Overlay.Refresh()
+		Overlay.SortEllesmere()
 		local B = _G.Baganator
 		if Overlay.baganator and type(B) == "table" and type(B.API) == "table"
 			and type(B.API.RequestItemButtonsRefresh) == "function" then

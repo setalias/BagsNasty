@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- EllesmereUI Bags: every item with a quest ? now goes to its Quest Items category instead of Miscellaneous. Items you filed in a category yourself stay there. To turn it off: Settings > Turn-ins.
+
 ## 2.18.0
 
 ### Changed
