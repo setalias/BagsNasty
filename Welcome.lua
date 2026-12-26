@@ -433,19 +433,20 @@ local function BuildNotes(all)
 end
 
 local made = {} -- cards from Welcome.Card, by name
+local fades = {} -- their fades, by name: { into, out }, for cards that fade
 
 -- A small card in the what's-new look, for a one-time word from a part of BagsNasty (the built-in
 -- FullSend's first Send Mail tab). opts: { name = global frame name, lines = { text, ... } (one
 -- line each, never wrapped), links = { { label, onClick }, ... } (quiet words at the bottom right,
--- left to right, none louder than the other) }. Builds it once per name, shows it, and returns
--- the frame (frame.lines, frame.links).
+-- left to right, none louder than the other), fade = true to fade in and out }. Builds it once per
+-- name, shows it, and returns the frame (frame.lines, frame.links, frame.Close).
 function Welcome.Card(opts)
 	local C = Kit.COLORS
 	local card = made[opts.name]
 	if not card then
 		local headH, wash
 		card, headH, wash = CardShell(opts.name, function()
-			made[opts.name]:Hide()
+			made[opts.name].Close()
 		end)
 		made[opts.name] = card
 		card:SetFrameStrata("DIALOG") -- over the window it speaks about (the mail window)
@@ -483,9 +484,37 @@ function Welcome.Card(opts)
 		end
 		card:SetSize(widest, y + foot)
 		wash:SetWidth(math.floor(widest * 0.8))
+		if opts.fade then
+			local fade = {}
+			fades[opts.name] = fade
+			fade.into = Alpha(card, 0, 1, 0.4, "OUT", function()
+				card:SetAlpha(1)
+			end)
+			fade.out = Alpha(card, 1, 0, 0.3, "IN", function()
+				card:Hide()
+				card:SetAlpha(1)
+			end)
+		end
+		-- Closes the card, fading out when it fades.
+		card.Close = function()
+			local fade = fades[opts.name]
+			if fade and fade.out then
+				fade.out:Play()
+			else
+				card:Hide()
+			end
+		end
 		card:Hide()
 	end
+	local fade = fades[opts.name] or {}
+	if fade.out then
+		fade.out:Stop()
+	end
 	card:Show()
+	if fade.into then
+		card:SetAlpha(0)
+		fade.into:Play()
+	end
 	return card
 end
 
@@ -518,6 +547,12 @@ function Welcome.ShowNotes(all)
 		fadeIn:Play()
 	end
 	return true
+end
+
+-- True while the tour or the what's-new card is on screen, so another card can wait its turn.
+function Welcome.Showing()
+	local tour = cards.welcome
+	return (tour ~= nil and tour:IsShown() == true) or (notes ~= nil and notes:IsShown() == true)
 end
 
 -- True when this player has never seen the tour (the setting is account-wide). Any earlier

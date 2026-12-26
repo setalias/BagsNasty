@@ -94,6 +94,12 @@ local function Ready(result)
 	return true -- a quest only the log knows
 end
 
+-- True when the item can be handed in now to an NPC in the player's zone (the green "?"),
+-- whether or not the marks are turned on.
+function Overlay.ReadyHere(result)
+	return result ~= nil and Ready(result) and ns.Assess.TurninHere(result) == true
+end
+
 -- Which icon an item gets: a texture path, or nil for none. The second value names the tint of
 -- a quest "?" (a key of Overlay.TINTS): HERE (green) when the item can be handed in now to an
 -- NPC in this zone, AWAY (yellow) when it can be handed in now elsewhere, PROGRESS (grey) while

@@ -3,6 +3,8 @@
 --   listens while you hover an item, out of combat; the rest of the time the key does its usual
 --   job, because every other key press is passed on to the game.
 --   /bn way: the same for the last item you hovered (works in a macro).
+--   The first time an item is hovered that can be handed in right here, a small card names the
+--   key, once per account (/bn tip shows it again).
 -- Uses TomTom's arrow when TomTom is installed, otherwise the game's own map pin.
 
 local _, ns = ...
@@ -116,6 +118,7 @@ function Waypoint.ForItem(itemID)
 		return false
 	end
 	ns.Print(L["Waypoint set (%s): %s.%s"]:format(how, ns.EscapeText(place), Waypoint.Hint(target.place)))
+	Waypoint.CloseTip() -- they know how now
 	return true
 end
 
@@ -229,6 +232,76 @@ local function ShownItem(tooltip)
 	return id
 end
 
+-- ----------------------------------------------------------------- the one-time tip
+
+local GOLD = "|cfff2c259"
+local TIP_DELAY = 0.4 -- seconds the mouse rests on the item first, so sweeping the bags shows nothing
+local tip, tipWaiting
+
+-- The tip's two lines, naming the player's own waypoint key.
+function Waypoint.TipLines()
+	local key = ns.db.wayKey or ns.DEFAULTS.wayKey
+	local how = IsClick(key) and L["%s it to mark the spot on your map"]
+		or L["Press %s while hovering it to mark the spot on your map"]
+	return {
+		L["You can %sturn in|r this quest item in this zone"]:format(GOLD),
+		how:format(GOLD .. Waypoint.Label(key) .. "|r"),
+	}
+end
+
+-- Shows the tip and remembers it was seen (account-wide).
+function Waypoint.ShowTip()
+	ns.db.wayTipSeen = true
+	local lines = Waypoint.TipLines()
+	tip = ns.Welcome.Card({ name = "BagsNastyWaypointTip", lines = lines, fade = true, links = {
+		{ L["open settings"], function()
+			tip:Hide()
+			ns.Options.Open("turnins")
+		end },
+	} })
+	for i, text in ipairs(lines) do
+		tip.lines[i]:SetText(text) -- the key may have changed since the card was built
+	end
+end
+
+-- Closes the tip if it is up.
+function Waypoint.CloseTip()
+	if tip and tip:IsShown() then
+		tip.Close()
+	end
+end
+
+-- True when hovering this item should show the tip: never seen, the key is on, the item can be
+-- handed in now in this zone, and the key would really mark that NPC.
+function Waypoint.TipDue(itemID)
+	local db = ns.db
+	if not db or db.wayTipSeen or not db.wayKey or ns.InCombat() or ns.Welcome.Showing() then
+		return false
+	end
+	local a = ns.snapshot and ns.snapshot.assessment
+	local result = a and a.byItem[itemID]
+	if not result or result.readyTurnin == nil or result.readyTurnin.fromBank
+		or not ns.Overlay.ReadyHere(result) or not ns.Assess.TurninReady(result) then
+		return false
+	end
+	local target = Waypoint.Target(itemID)
+	return target ~= nil and ns.QuestData.UiMapID(target.zoneID) ~= nil
+end
+
+-- An item is hovered: shows the tip if it is due and the mouse is still there a moment later.
+local function OfferTip(itemID)
+	if tipWaiting or ns.db.wayTipSeen or not Waypoint.TipDue(itemID) then
+		return
+	end
+	tipWaiting = true
+	C_Timer.After(TIP_DELAY, function()
+		tipWaiting = nil
+		if Waypoint.Armed(itemID) and Waypoint.TipDue(itemID) then
+			Waypoint.ShowTip()
+		end
+	end)
+end
+
 -- Called for every item tooltip, from any addon's tooltip (bag addons do not all use GameTooltip).
 -- Listens for the waypoint key while that tooltip stays up on an item.
 function Waypoint.Watch(tooltip, itemID)
@@ -260,6 +333,7 @@ function Waypoint.Watch(tooltip, itemID)
 	else
 		listener:EnableKeyboard(true)
 	end
+	OfferTip(itemID)
 end
 
 -- Checks the hovered tooltip a few times a second: gone, in combat, or no longer an item stops.

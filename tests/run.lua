@@ -3830,6 +3830,74 @@ test("a green ? on the slot when a library book can be handed in here (yellow el
 	eq(ns.Overlay.TextureFor(209847), nil, "setting off")
 end)
 
+test("the waypoint tip shows once, on the first hover of an item to hand in here", function()
+	local state = QuestWorld()
+	state.zone = "The Barrens"
+	state.savedDB = { version = 1, welcomed = true, notesSeen = 99 }
+	state.questieData.quests[78145].startedBy = { { 211022 }, { 409700 } }
+	state.questieData.uiMaps = { [1497] = 1458 }
+	Mock.Put(state, 0, 1, 209847, 1, BOOK, { bound = true })
+	Mock.Put(state, 0, 2, 5001, 1, TOKEN)
+	state.items[209847].maxStack = 1
+	_G.BagsNastyWaypointTip, _G.BagsNastyWelcome, _G.BagsNastyNotes = nil, nil, nil
+	local ns = Mock.Login(state)
+	local W = ns.Waypoint
+	-- Hovers an item and lets the short wait run out.
+	local function Hover(itemID)
+		W.Watch(_G.GameTooltip, itemID)
+		Mock.RunTimers()
+	end
+	local function Up()
+		return _G.BagsNastyWaypointTip ~= nil and _G.BagsNastyWaypointTip.shown == true
+	end
+	ok(not Up(), "not at login")
+	Hover(209847)
+	ok(not Up(), "the NPC is in another zone")
+	state.zone = "Undercity"
+	Mock.Fire("ZONE_CHANGED_NEW_AREA")
+	Hover(5001)
+	ok(not Up(), "not ready to hand in")
+	ns.db.wayKey = false
+	Hover(209847)
+	ok(not Up(), "the key is turned off: nothing to teach")
+	ns.db.wayKey = "ALT-BUTTON2"
+	state.combat = true
+	Hover(209847)
+	ok(not Up(), "not in combat")
+	state.combat = false
+	W.Watch(_G.GameTooltip, 209847)
+	W.Stop()
+	Mock.RunTimers()
+	ok(not Up(), "the mouse only passed over it")
+	eq(ns.db.wayTipSeen, nil, "none of those used it up")
+	ns.Welcome.Show()
+	Hover(209847)
+	ok(not Up(), "waits while the tour is up")
+	_G.BagsNastyWelcome:Hide()
+
+	Hover(209847)
+	ok(Up(), "shown")
+	eq(ns.db.wayTipSeen, true)
+	has(_G.BagsNastyWaypointTip.lines[2].text, "Alt + Right click|r it to mark the spot")
+	_G.BagsNastyWaypointTip:Hide()
+	Hover(209847)
+	ok(not Up(), "only once")
+	state.savedDB = ns.db
+	ns = Mock.Login(state)
+	W = ns.Waypoint
+	Hover(209847)
+	ok(not Up(), "not after a reload either")
+
+	ns.db.wayKey = "ALT-W"
+	SlashCmdList.BAGSNASTY("tip")
+	ok(Up(), "/bn tip shows it again")
+	has(_G.BagsNastyWaypointTip.lines[2].text, "Press |cfff2c259Alt + W|r while", "names the player's own key")
+	_G.TomTom = { AddWaypoint = function() end }
+	W.ForItem(209847)
+	_G.TomTom = nil
+	ok(not Up(), "setting a waypoint closes it")
+end)
+
 test("no ? when the delivery quest is not certain: other giver, stacks, prerequisite, level", function()
 	local function Book(change)
 		local state = QuestWorld()
