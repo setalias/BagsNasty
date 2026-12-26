@@ -15,7 +15,7 @@
 ## X-Curse-Project-ID: 1852354
 ## X-Localizations: enUS, deDE, frFR, esES, esMX
 ## IconTexture: Interface\AddOns\BagsNasty\Libs\ForeverKit\media\badge_BN
-## OptionalDeps: QuestieDB, Auctionator, auxForever, TradeSkillMaster, Pawn, Baganator, TomTom, EllesmereUIBags
+## OptionalDeps: QuestieDB, Auctionator, auxForever, TradeSkillMaster, Auc-Advanced, AuctionDB, Pawn, Baganator, TomTom, EllesmereUIBags
 #@debug@
 ## SavedVariables: BagsNastyDB, BagsNastyHarvest
 #@end-debug@
