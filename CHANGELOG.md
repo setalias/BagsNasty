@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.18.2
 
 ### Added
 - The first time you hover a quest item you can turn in right where you are, a small card shows how to mark the spot on your map (Alt + Right click). It shows once per account.
