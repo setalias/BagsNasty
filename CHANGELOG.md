@@ -1,9 +1,11 @@
 # Changelog
 
-## Unreleased
+## 2.19.0
 
 ### Changed
-- Tooltip: Keep is now grey with a grey ? while you can't hand the quest item in yet, the same mark as on its bag slot. The quest's name keeps its level color. A green check means there is another reason to keep the item.
+- The ? on quest items now says how far the quest is: green when you can hand it in, yellow when the quest is in your log but not done, grey when you don't have the quest. The tooltip shows the same ? in the same color, and says who takes it and where.
+- A ? in the tooltip now always means a quest, so Maybe no longer has one.
+- Quest names in the tooltip are no longer colored by level, since that looked like progress. A quest that is low level for you says so, along with what it still gives.
 
 ## 2.18.3
 

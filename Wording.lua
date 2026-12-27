@@ -10,35 +10,10 @@ local L = ns.L
 
 local Esc = ns.EscapeText
 
--- Quest difficulty colors, as the quest log shows them.
-Assess.QUEST_COLORS = {
-	red = "|cffff1919",
-	orange = "|cffff8040",
-	yellow = "|cffffd100",
-	green = "|cff40c040",
-	grey = "|cff808080",
-}
-
--- The quest log's color for a quest of this level, seen by a character of that level.
-function Assess.QuestColor(questLevel, level)
-	local diff = questLevel - level
-	if diff >= 5 then
-		return Assess.QUEST_COLORS.red
-	elseif diff >= 3 then
-		return Assess.QUEST_COLORS.orange
-	elseif diff >= -2 then
-		return Assess.QUEST_COLORS.yellow
-	elseif not ns.Engine.IsTrivial(questLevel, level) then
-		return Assess.QUEST_COLORS.green
-	end
-	return Assess.QUEST_COLORS.grey
-end
-
 -- Link roles where the quest takes the item (or what it makes) from the player.
 local TURNED_IN = { objective = true, required = true, makes = true }
 
 -- Each Explain call builds its sentence with its own state table w:
---   w.level  the character's level (for quest colors), w.color  false for plain text,
 --   w.snapshot  the scan the verdict is from, w.inLog  set by NeededFor to the quest it names,
 --   w.main   set by QuestIn to the quest the sentence names (left out of "Also used for:").
 
@@ -93,10 +68,10 @@ function Assess.QuestDungeon(questID)
 	return dungeonNames[area]
 end
 
--- "[43] Storm, Earth, and Fire" in the quest's difficulty color, or just the name when the quest
--- level is unknown. A quest done in a dungeon says where: "[58] A Taste of Flame - Blackrock
--- Depths", so the item only needs to come along there.
-local function QuestNamed(q, w)
+-- "[43] Storm, Earth, and Fire", or just the name when the quest level is unknown. Never in the
+-- quest's difficulty color: next to the "?" colors it read as "done". A quest done in a dungeon
+-- says where: "[58] A Taste of Flame - Blackrock Depths", so the item only needs to come along there.
+local function QuestNamed(q)
 	if not q or not q.name then
 		return L["a quest"] -- never "quest 9353": an id means nothing to the player
 	end
@@ -105,15 +80,7 @@ local function QuestNamed(q, w)
 	if not q.questLevel then
 		return Esc(name)
 	end
-	local text = ("[%d] %s"):format(q.questLevel, Esc(name))
-	if w and w.color and w.deliver then
-		-- Handed in on the spot: how hard the quest would be does not matter, so no difficulty color.
-		return "|cffffd100" .. text .. "|r"
-	end
-	if w and w.color and w.level then
-		return Assess.QuestColor(q.questLevel, w.level) .. text .. "|r"
-	end
-	return text
+	return ("[%d] %s"):format(q.questLevel, Esc(name))
 end
 
 -- The first linked quest in one of the given states.
@@ -194,7 +161,7 @@ local function RewardFrom(result, w)
 	if not q or not q.name then
 		return L["Reward from a quest."]
 	end
-	return L["Reward from quest:"] .. "\n" .. QuestNamed(q, w)
+	return L["Reward from quest:"] .. "\n" .. QuestNamed(q)
 end
 
 -- "Needed for weekly quest: [60] In Demand - Plague Records (1/1)": the quest in the log that wants
@@ -249,37 +216,37 @@ local SENTENCES = {
 		end
 		local title = ns.String(logged.title)
 		local q = QuestIn(result, w, "ACTIVE")
-		local named = (not title or (q and q.name == title)) and QuestNamed(q, w) or Esc(title)
+		local named = (not title or (q and q.name == title)) and QuestNamed(q) or Esc(title)
 		return NeededFor(logged.questID, named .. progress, w)
 	end,
 	ACTIVE_QUEST_REQUIRED = function(result, w)
 		local q = QuestIn(result, w, "ACTIVE")
-		return NeededFor(q and q.questID, QuestNamed(q, w), w)
+		return NeededFor(q and q.questID, QuestNamed(q), w)
 	end,
 	REPEATABLE_QUEST = function(result, w)
 		local q = QuestIn(result, w, "REPEATABLE")
 		if q and q.stepOf then
 			-- Not a quest to farm: it only repeats until the quest it is a step of is done.
-			return (L["Needed until you finish:\n%s"]):format(QuestNamed(q.stepOf, w))
+			return (L["Needed until you finish:\n%s"]):format(QuestNamed(q.stepOf))
 		end
 		if q and Assess.QuestKind(q.questID) == "weekly" then
 			-- A rotating weekly the player does not have: the NPC may be offering another one.
-			return L["Weekly quest, not in your log:\n%s\nIt is only offered some weeks."]:format(QuestNamed(q, w))
+			return L["Weekly quest, not in your log:\n%s\nIt is only offered some weeks."]:format(QuestNamed(q))
 		end
-		return (L["Used by repeatable quest:\n%s"]):format(QuestNamed(q, w))
+		return (L["Used by repeatable quest:\n%s"]):format(QuestNamed(q))
 	end,
 	SEASONAL_QUEST = function(result, w)
 		local q = QuestIn(result, w, "SEASONAL")
 		local event = q and q.why
 		if not event then
-			return (L["Used by holiday / event quest:\n%s"]):format(QuestNamed(q, w))
+			return (L["Used by holiday / event quest:\n%s"]):format(QuestNamed(q))
 		elseif q.role == "starts" then
-			return L["Starts %s quest:\n%s"]:format(L[event], QuestNamed(q, w))
+			return L["Starts %s quest:\n%s"]:format(L[event], QuestNamed(q))
 		elseif TURNED_IN[q.role] then
 			-- "Darkmoon Faire turn-in:" for paws, tickets, armor kits, decks and their cards.
-			return L["%s turn-in:\n%s"]:format(L[event], QuestNamed(q, w))
+			return L["%s turn-in:\n%s"]:format(L[event], QuestNamed(q))
 		end
-		return L["%s quest:\n%s"]:format(L[event], QuestNamed(q, w))
+		return L["%s quest:\n%s"]:format(L[event], QuestNamed(q))
 	end,
 	QUEST_STARTER = function(result, w)
 		local q = QuestIn(result, w, "OPEN")
@@ -289,13 +256,13 @@ local SENTENCES = {
 		elseif q and BLOCKED[q.blocked] then
 			how = BLOCKED[q.blocked]
 		end
-		return (L["Starts quest:\n%s\n%s"]):format(QuestNamed(q, w), how)
+		return (L["Starts quest:\n%s\n%s"]):format(QuestNamed(q), how)
 	end,
 	QUEST_STARTER_UNKNOWN = function()
 		return L["Starts a quest. Right-click it to see if you can take it."]
 	end,
 	FUTURE_QUEST_REQUIRED = function(result, w)
-		return L["Needed for unstarted quest:"] .. "\n" .. QuestNamed(QuestIn(result, w, "OPEN"), w)
+		return L["Needed for unstarted quest:"] .. "\n" .. QuestNamed(QuestIn(result, w, "OPEN"))
 	end,
 	QUEST_KEY = function()
 		return L["Key, quest complete but may still open something."]
@@ -335,7 +302,7 @@ local SENTENCES = {
 	QUEST_OUTLEVELED = function(result, w)
 		local q = QuestIn(result, w, "OUTLEVELED")
 		local label = q and q.role == "starts" and L["Starts low level quest:"] or L["Used for low level quest:"]
-		return label .. "\n" .. QuestNamed(q, w)
+		return label .. "\n" .. QuestNamed(q)
 	end,
 	QUEST_NOT_FOR_YOU = function(result, w)
 		-- The quest nearest to being the player's: the same quest often comes once per race.
@@ -348,7 +315,7 @@ local SENTENCES = {
 		w.main = w.main or (q and q.questID)
 		local who = q and q.why == "race" and q.race and L["%s-only quest:"]:format(Esc(q.race))
 			or q and NOT_FOR_YOU_WHO[q.why] or L["Quest your race or class cannot take:"]
-		local text = who .. "\n" .. QuestNamed(q, w)
+		local text = who .. "\n" .. QuestNamed(q)
 		if result.action == "VENDOR" then
 			text = text .. "\n" .. (result.auction and L["Sell on auction."] or L["Sell to vendor."])
 		end
@@ -358,16 +325,16 @@ local SENTENCES = {
 		local q = QuestIn(result, w, "COMPLETED")
 		if q and result.afterWhy == "summon" then
 			return (L["Used for summon during completed quest:\n%s\nKeep if you want to summon again."]):format(
-				QuestNamed(q, w))
+				QuestNamed(q))
 		end
 		local first
 		local sep = "\n"
 		if q then
-			first = (L["Quest complete:\n%s"]):format(QuestNamed(q, w))
+			first = (L["Quest complete:\n%s"]):format(QuestNamed(q))
 		else
 			sep = " " -- the action goes after the reason, on its line
 			q = QuestIn(result, w, "CLOSED")
-			first = (L["Cannot complete quest:\n%s\n%s"]):format(QuestNamed(q, w), WHY[q and q.why] or L["It is closed."])
+			first = (L["Cannot complete quest:\n%s\n%s"]):format(QuestNamed(q), WHY[q and q.why] or L["It is closed."])
 		end
 		if result.afterWhy == "oldgear" then
 			local verb = result.action == "VENDOR" and L["Sell to vendor."] or L["Throw away."]
@@ -410,11 +377,11 @@ local SENTENCES = {
 	CLASS_ITEM = function()
 		return L["Class item. Keep it to use."]
 	end,
-	OTHER_CLASS = function(result, w)
+	OTHER_CLASS = function(result)
 		local f = result.otherClass or {}
 		local first = f.classes and L["%s item. Not for your class."]:format(Esc(f.classes)) or L["Not for your class."]
 		if result.openQuest then
-			return first .. "\n" .. L["A quest you can take asks for it:"] .. "\n" .. QuestNamed(result.openQuest, w)
+			return first .. "\n" .. L["A quest you can take asks for it:"] .. "\n" .. QuestNamed(result.openQuest)
 		end
 		if result.action == "VENDOR" then
 			return first .. "\n" .. (result.auction and L["Sell on auction."] or L["Sell to vendor."])
@@ -596,6 +563,7 @@ function Assess.SummonLine(result)
 end
 
 -- { "Reward: Gadgetzan Water Co. Care Package", "+ 85s", "+ 6500 XP", "+ 10 Gadgetzan rep" }, or nil.
+-- For a quest that is low level for the player, "Little XP at your level. Still gives:" comes first.
 function Assess.RewardLine(result)
 	local t = result.turnin
 	if not t then
@@ -607,6 +575,7 @@ function Assess.RewardLine(result)
 			q = entry
 		end
 	end
+	local low = q ~= nil and q.state == "OUTLEVELED"
 	local parts = {}
 	-- What the quest hands out, so a repeatable can be weighed at a glance. Three names at most.
 	-- QuestieDB first; for a quest in the log the game itself knows (items, coin, experience).
@@ -643,7 +612,10 @@ function Assess.RewardLine(result)
 		end
 	end
 	if #parts == 0 then
-		return nil
+		return low and { L["Little XP at your level."] } or nil
+	end
+	if low then
+		table.insert(parts, 1, L["Little XP at your level. Still gives:"])
 	end
 	return parts
 end
@@ -718,7 +690,7 @@ Assess.MAX_OTHER_QUESTS = 3
 
 -- { "Also used for:", "[45] Errand for Apothecary Zinge (quest complete)", ... } for the
 -- quests the sentence does not name, or nil.
-function Assess.OtherQuestLines(result, main, w)
+function Assess.OtherQuestLines(result, main)
 	local out, seen, more = {}, {}, 0
 	-- Quests your race or class cannot take are left out (they have no state word), and so is
 	-- any quest sharing the main quest's name: the same quest for another race or faction.
@@ -733,7 +705,7 @@ function Assess.OtherQuestLines(result, main, w)
 		if q.questID ~= main and words and not seen[key] then
 			seen[key] = true
 			if #out < Assess.MAX_OTHER_QUESTS then
-				out[#out + 1] = ("%s (%s)"):format(QuestNamed(q, w), words)
+				out[#out + 1] = ("%s (%s)"):format(QuestNamed(q), words)
 			else
 				more = more + 1
 			end
@@ -766,14 +738,13 @@ end
 
 -- What the tooltip and the verdict list call an item that can be handed in now.
 Assess.TURNIN_LABEL = L["Turn in"]
-Assess.TURNIN_COLOR = { 1, 0.9, 0.2 } -- the turn-in "?" yellow
+Assess.TURNIN_COLOR = { 0.35, 1, 0.35 } -- the ready "?" green
 
 -- Everything worth saying about a verdict: { action, label, why = sentence, lines = { ... },
--- ready, turnin }. plain: no color codes (for /bn export).
-function Assess.Explain(result, snapshot, plain)
+-- ready, turnin }. No color codes: /bn export prints it as it is.
+function Assess.Explain(result, snapshot)
 	snapshot = snapshot or ns.snapshot
-	local w = { level = snapshot and snapshot.character and snapshot.character.level, color = not plain,
-		snapshot = snapshot }
+	local w = { snapshot = snapshot }
 	local lines = {}
 	local function Line(text)
 		if type(text) == "table" then
@@ -787,13 +758,6 @@ function Assess.Explain(result, snapshot, plain)
 	local banked = result.readyTurnin and result.readyTurnin.fromBank
 	if result.takeFromBank and not banked then
 		Line(L["In bank"])
-	end
-	-- A quest not yet taken that the item finishes on the spot (a library book): see below.
-	local r = result.readyTurnin
-	for _, q in ipairs(r and result.quests or {}) do
-		if q.questID == r.questID and q.state ~= "ACTIVE" then
-			w.deliver = true
-		end
 	end
 	local why = Assess.Sentence(result.decidedBy or result.reasons[1], result, w)
 	Line(Assess.MakesLine(result))
@@ -809,7 +773,7 @@ function Assess.Explain(result, snapshot, plain)
 		end
 	end
 	Line(Assess.RewardLine(result))
-	Line(Assess.OtherQuestLines(result, w.main or (result.turnin and result.turnin.questID), w))
+	Line(Assess.OtherQuestLines(result, w.main or (result.turnin and result.turnin.questID)))
 	-- Ready to hand in: the tooltip says "Turn in", which is what to do, where the verdict
 	-- (Keep, Use or Maybe) only says the item is safe. The verdict itself is unchanged.
 	local label = Assess.LABELS[result.action] or result.action
@@ -864,7 +828,7 @@ function Assess.ExportLines(snapshot)
 	end)
 	lines[#lines + 1] = L["verdict | name | count | where | confidence | why"]
 	for _, e in ipairs(entries) do
-		local info = Assess.Explain(e.result, snapshot, true)
+		local info = Assess.Explain(e.result, snapshot)
 		local why = Assess.OneLine(info.why)
 		for _, extra in ipairs(info.lines) do
 			why = why .. " " .. extra .. (extra:find("[%.!?:]$") and "" or ".")

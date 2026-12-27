@@ -29,7 +29,7 @@ local MIN_W, MIN_H, MAX_W, MAX_H = 360, 180, 1200, 1000 -- drag-resize limits
 local COLUMNS = { icon = 4, name = 24 } -- the why column starts where the name column ends
 Verdicts.ORDER = { "DISCARD", "VENDOR", "REVIEW", "USE", "KEEP" }
 -- The section above them all: items an NPC takes right now. Not a verdict of its own (they are
--- Keep or Use), so it has its own key, label and color (the turn-in "?" yellow).
+-- Keep or Use), so it has its own key, label and color (the ready "?" green).
 Verdicts.TURNIN = "TURNIN"
 local ZONE_COLOR = "|cfff2ebdd" -- a Turn in row's place name: near white on the dim line
 local TURNIN_LABEL, TURNIN_COLOR = ns.Assess.TURNIN_LABEL, ns.Assess.TURNIN_COLOR
@@ -83,7 +83,7 @@ function Verdicts.Build(snapshot, carriedOnly)
 			end
 			why = where and (turnin[1] .. ", " .. where) or turnin[1]
 		else
-			why = ns.Assess.OneLine(ns.Assess.Explain(e.result, snapshot, true).why)
+			why = ns.Assess.OneLine(ns.Assess.Explain(e.result, snapshot).why)
 		end
 		local price = e.group.item and e.group.item.sellPrice
 		list[#list + 1] = {

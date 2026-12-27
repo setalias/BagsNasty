@@ -42,7 +42,7 @@ for _, p in ipairs(PROFILES) do
 		local by = ns.snapshot.assessment.byItem
 		for _, id in ipairs(IDS) do
 			local r = by[id]
-			local info = r and r.action and ns.Assess.Explain(r, nil, true)
+			local info = r and r.action and ns.Assess.Explain(r)
 			out:write(table.concat({ p.key, bound and "bound" or "tradable", id, ITEMS[id].name, r and r.action or "-",
 				r and r.decidedBy or "", info and (info.why:gsub("\n", " / ")) or "" }, "\t"), "\n")
 		end

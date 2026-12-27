@@ -139,7 +139,7 @@ end
 
 local function Row(profile, path, id, r, err, ns)
 	local it = ITEMS[id]
-	local info = r and r.action and ns.Assess.Explain(r, nil, true)
+	local info = r and r.action and ns.Assess.Explain(r)
 	local links = table.concat(LinkList(id), ",")
 	out:write(table.concat({ profile, path, id, Clean(it.name), it.classID or "", it.subclassID or "",
 		it.quality or "", it.sellPrice or "", r and r.action or "", info and Clean(info.label) or "",

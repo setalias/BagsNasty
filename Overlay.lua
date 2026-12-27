@@ -1,8 +1,8 @@
 -- Overlay: a small icon on the bag slot of every item BagsNasty says to Sell or Trash, so bags
 -- can be read at a glance. Keep, Use and Maybe get no icon, except a quest "?": green when the
--- item can be handed in now to an NPC in the zone the player is in, yellow when it can be handed
--- in now but the NPC is elsewhere, grey for any other quest item a quest still wants (in the log, repeatable,
--- or not started yet).
+-- item can be handed in now, yellow while its quest is in the log but not done, grey when a quest
+-- the player does not have wants it (not started, repeatable, seasonal). The tooltip leads with
+-- the same "?" (Tooltip.LinesFor), so slot and tooltip always say the same.
 -- Works with the game's own bags and the
 -- bag addons people use on Forever: EllesmereUI Bags (overlay API), Baganator (corner widgets),
 -- Bagnon and Combuctor (their item class), BetterBags (its item messages) and ArkInventory (its
@@ -22,7 +22,7 @@ local MEDIA = ns.MEDIA
 Overlay.TEXTURES = {
 	VENDOR = MEDIA .. "sell", -- gold coin
 	DISCARD = MEDIA .. "trash", -- red X
-	HERE = MEDIA .. "turnin", -- the quest ?, tinted by Overlay.TINTS
+	QUEST = MEDIA .. "turnin", -- the quest ?, tinted by Overlay.TINTS
 }
 local SIZE = 12
 
@@ -64,17 +64,21 @@ local function Counts(result, q)
 		or (not GOODS[result.classID] and WANTED[q.state]) or false
 end
 
--- True when a quest that counts (Counts) still wants the item, ready or not.
+-- "ACTIVE" when a quest in the log wants the item, "WANTED" when only one the player does not have
+-- does (Counts), else nil. Ready or not.
 local function InProgress(result)
 	if result.logQuest then
-		return true
+		return "ACTIVE"
 	end
+	local state
 	for _, q in ipairs(result.quests or {}) do
-		if Counts(result, q) then
-			return true
+		if q.state == "ACTIVE" then
+			return "ACTIVE"
+		elseif Counts(result, q) then
+			state = "WANTED"
 		end
 	end
-	return false
+	return state
 end
 
 -- True when the item can be handed in now. Goods only for a quest in the log: a writ that would
@@ -94,22 +98,24 @@ local function Ready(result)
 	return true -- a quest only the log knows
 end
 
--- True when the item says Keep only because a quest will want it: not ready to hand in yet. Its
--- slot shows the grey "?", and the tooltip shows Keep in the same grey (Tooltip.LinesFor).
-function Overlay.Waiting(result)
-	return result ~= nil and result.action == "KEEP" and not Ready(result) and InProgress(result)
+-- How far an item's quest is, which is the color of its "?" (a key of Overlay.TINTS): READY when it
+-- can be handed in now (Engine.ReadyTurnin, never a guess), ACTIVE while its quest is in the log,
+-- WANTED when the player does not have the quest. nil: no "?". Never for Sell or Trash.
+function Overlay.QuestState(result)
+	if not result or result.action == "VENDOR" or result.action == "DISCARD" then
+		return nil
+	end
+	return Ready(result) and "READY" or InProgress(result)
 end
 
--- True when the item can be handed in now to an NPC in the player's zone (the green "?"),
--- whether or not the marks are turned on.
+-- True when the item can be handed in now to an NPC in the player's zone (for the
+-- waypoint tip), whether or not the marks are turned on.
 function Overlay.ReadyHere(result)
 	return result ~= nil and Ready(result) and ns.Assess.TurninHere(result) == true
 end
 
 -- Which icon an item gets: a texture path, or nil for none. The second value names the tint of
--- a quest "?" (a key of Overlay.TINTS): HERE (green) when the item can be handed in now to an
--- NPC in this zone, AWAY (yellow) when it can be handed in now elsewhere, PROGRESS (grey) while
--- a quest still wants it. Ready follows Engine.ReadyTurnin, so it is never a guess.
+-- a quest "?" (Overlay.QuestState).
 function Overlay.TextureFor(itemID)
 	if not itemID then
 		return nil
@@ -120,12 +126,9 @@ function Overlay.TextureFor(itemID)
 		return nil
 	end
 	local path = Overlay.Enabled() and Overlay.TEXTURES[result.action] or nil
-	if not path and Overlay.ZoneEnabled() and result.action ~= "VENDOR" and result.action ~= "DISCARD" then
-		if Ready(result) then
-			return Overlay.TEXTURES.HERE, ns.Assess.TurninHere(result) and "HERE" or "AWAY"
-		elseif InProgress(result) then
-			return Overlay.TEXTURES.HERE, "PROGRESS"
-		end
+	local state = not path and Overlay.ZoneEnabled() and Overlay.QuestState(result)
+	if state then
+		return Overlay.TEXTURES.QUEST, state
 	end
 	return path
 end
@@ -139,15 +142,15 @@ end
 -- How each quest "?" is drawn: { r, g, b, a, desaturate }. The texture is yellow; green and grey
 -- are drawn from it without its own color.
 Overlay.TINTS = {
-	HERE = { 0.25, 1, 0.25, 1, true },
-	AWAY = { 1, 1, 1, 1, false },
-	PROGRESS = { 0.75, 0.75, 0.75, 0.8, true },
+	READY = { 0.25, 1, 0.25, 1, true },
+	ACTIVE = { 1, 1, 1, 1, false },
+	WANTED = { 0.75, 0.75, 0.75, 0.8, true },
 }
 
 -- Colors a mark texture for a tint from TextureFor (nil: as painted). Our textures are reused
 -- between items, so the color is always set or cleared.
 function Overlay.Tint(texture, tint)
-	local c = Overlay.TINTS[tint] or Overlay.TINTS.AWAY
+	local c = Overlay.TINTS[tint] or Overlay.TINTS.ACTIVE
 	texture:SetDesaturated(c[5])
 	texture:SetVertexColor(c[1], c[2], c[3], c[4])
 end

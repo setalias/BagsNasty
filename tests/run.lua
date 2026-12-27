@@ -768,7 +768,7 @@ test("an item in the bank for an active quest: keep it and take it out", functio
 	ok(v.readyTurnin and v.readyTurnin.fromBank, "ready once it is out of the bank")
 	eq(info.label, "Turn in")
 	has(info.why, "Take it out of your bank")
-	eq((ns.Overlay.TextureFor(17760)), ns.Overlay.TEXTURES.HERE)
+	eq((ns.Overlay.TextureFor(17760)), ns.Overlay.TEXTURES.QUEST)
 	-- Seen later from the saved copy: still keep, still in the bank.
 	Mock.Fire("BANKFRAME_CLOSED")
 	ns.ScanNow("test")
@@ -837,7 +837,7 @@ test("a banked item is ready when the log lists nothing else open, in either obj
 	end
 end)
 
-test("a banked item gets a grey ? while the quest still needs something else", function()
+test("a banked item gets a yellow ? while the quest still needs something else", function()
 	local state = QuestWorld()
 	state.faction = "Alliance" -- the test world's turn-in NPC is Alliance
 	state.bags[6] = { size = 28, family = 0, slots = {} }
@@ -854,7 +854,7 @@ test("a banked item gets a grey ? while the quest still needs something else", f
 	eq(v.readyTurnin, nil)
 	eq(ns.Assess.Explain(v).label, "Keep")
 	has(table.concat(ns.Assess.Explain(v).lines, "\n"), "In bank")
-	eq(select(2, ns.Overlay.TextureFor(17760)), "PROGRESS", "in progress: grey")
+	eq(select(2, ns.Overlay.TextureFor(17760)), "ACTIVE", "in the log, not done: yellow")
 end)
 
 test("an outleveled library book reads review and says who takes it, with the reward", function()
@@ -865,7 +865,7 @@ test("an outleveled library book reads review and says who takes it, with the re
 	eq(v.action, "REVIEW")
 	eq(v.decidedBy, "QUEST_OUTLEVELED")
 	local info = ns.Assess.Explain(v)
-	has(info.why, "Used for low level quest:\n|cff808080[20] Arcanic Systems Manual|r")
+	has(info.why, "Used for low level quest:\n[20] Arcanic Systems Manual")
 	local extra = table.concat(info.lines, "\n")
 	has(extra, "Owen Thadd\nUndercity 73.2, 33.6")
 	has(extra, "+ 250 Undercity rep")
@@ -924,7 +924,7 @@ test("quest items are trash once their quest is done; other items are not", func
 	local ns = Mock.Login(state)
 	eq(Verdict(ns, 5001).action, "DISCARD")
 	eq(Verdict(ns, 5001).confidence, "High")
-	has(ns.Assess.Explain(Verdict(ns, 5001)).why, "Quest complete:\n|cff808080[30] Tokens of the Past|r\nThrow away.")
+	has(ns.Assess.Explain(Verdict(ns, 5001)).why, "Quest complete:\n[30] Tokens of the Past\nThrow away.")
 	has(ns.Assess.Explain(Verdict(ns, 5002)).why, "Sell to vendor.")
 	eq(Verdict(ns, 5002).action, "VENDOR", "bound, sells: vendor, not discard")
 	eq(Verdict(ns, 5002).confidence, "Medium")
@@ -942,9 +942,9 @@ test("a finished quest's soulbound item is trash even when not filed as a quest 
 	local ns = Mock.Login(state)
 	local v = Verdict(ns, 4614)
 	eq(v.action, "DISCARD")
-	has(ns.Assess.Explain(v).why, "Quest complete:\n|cff808080[35] Crystal in the Mountains|r\nLevel 30 (low) gear. Throw away.")
+	has(ns.Assess.Explain(v).why, "Quest complete:\n[35] Crystal in the Mountains\nLevel 30 (low) gear. Throw away.")
 	eq(Verdict(ns, 5008).action, "REVIEW", "gear near your level is your call")
-	eq(ns.Assess.Explain(Verdict(ns, 5008)).why, "Quest complete:\n|cff808080[30] A Gift of Gear|r\nWear it or throw it away.")
+	eq(ns.Assess.Explain(Verdict(ns, 5008)).why, "Quest complete:\n[30] A Gift of Gear\nWear it or throw it away.")
 end)
 
 local function AuctionatorWith(prices)
@@ -963,10 +963,10 @@ test("a tradable non-quest item whose quest is done reads sell, on auction when 
 	Mock.Put(state, 0, 1, 5002, 1, TROPHY, { bound = false })
 	local ns = Mock.Login(state)
 	eq(Verdict(ns, 5002).action, "VENDOR")
-	has(ns.Assess.Explain(Verdict(ns, 5002)).why, "Quest complete:\n|cff808080[30] Old Trophies|r\nSell to vendor.")
+	has(ns.Assess.Explain(Verdict(ns, 5002)).why, "Quest complete:\n[30] Old Trophies\nSell to vendor.")
 	state.auctionator = AuctionatorWith({ [5002] = { 100000, 0 } })
 	ns = Mock.Login(state)
-	has(ns.Assess.Explain(Verdict(ns, 5002)).why, "Quest complete:\n|cff808080[30] Old Trophies|r\nSell on auction.")
+	has(ns.Assess.Explain(Verdict(ns, 5002)).why, "Quest complete:\n[30] Old Trophies\nSell on auction.")
 end)
 
 test("repeatable quests keep their items", function()
@@ -996,7 +996,7 @@ test("gear a later quest takes gets no grey ? (writs and crates take all sorts);
 	ok(select(2, ns.Overlay.TextureFor(7349)) ~= nil, "a quest item: marked")
 	state.questieData.quests[4802].objectives = { nil, nil, { { 7349, 1 }, { 7350, 1 } } }
 	ns = Mock.Login(state)
-	eq(select(2, ns.Overlay.TextureFor(7349)), "PROGRESS", "a quest item not ready: grey")
+	eq(select(2, ns.Overlay.TextureFor(7349)), "WANTED", "a quest item not ready: grey")
 end)
 
 test("a repeatable turn-in item is grey until every item it asks for is carried, then ready", function()
@@ -1017,12 +1017,12 @@ test("a repeatable turn-in item is grey until every item it asks for is carried,
 	local ns = Mock.Login(state)
 	eq(Verdict(ns, 11736).action, "KEEP")
 	eq(Verdict(ns, 11736).readyTurnin, nil, "two cloth short")
-	eq(select(2, ns.Overlay.TextureFor(11736)), "PROGRESS", "still needed: grey")
+	eq(select(2, ns.Overlay.TextureFor(11736)), "WANTED", "still needed: grey")
 	Mock.Put(state, 0, 4, 4338, 2, CLOTH)
 	ns = Mock.Login(state)
 	ok(Verdict(ns, 11736).readyTurnin, "everything carried")
-	eq((ns.Overlay.TextureFor(11736)), ns.Overlay.TEXTURES.HERE)
-	ok(select(2, ns.Overlay.TextureFor(11736)) ~= "PROGRESS", "ready: no longer grey")
+	eq((ns.Overlay.TextureFor(11736)), ns.Overlay.TEXTURES.QUEST)
+	ok(select(2, ns.Overlay.TextureFor(11736)) == "READY", "ready: green")
 end)
 
 test("Libram of Resilience: the ? needs the 4 Crystal Spires and 30 gold QuestieDB leaves out", function()
@@ -1069,7 +1069,7 @@ test("a quest closed by the other path you took frees its item", function()
 	local ns = Mock.Login(state)
 	local v = Verdict(ns, 5005)
 	eq(v.action, "DISCARD")
-	has(ns.Assess.Explain(v).why, "Cannot complete quest:\n|cff40c040[45] Path A|r\nYou took another quest that rules it out. Throw away.")
+	has(ns.Assess.Explain(v).why, "Cannot complete quest:\n[45] Path A\nYou took another quest that rules it out. Throw away.")
 end)
 
 test("an item that starts a quest says use it, and who to bring it to", function()
@@ -1078,7 +1078,9 @@ test("an item that starts a quest says use it, and who to bring it to", function
 	local ns = Mock.Login(state)
 	local v = Verdict(ns, 5007)
 	eq(v.action, "USE")
-	has(ns.Assess.Explain(v).why, "Starts quest:\n|cffffd100[48] A Sealed Letter|r\nRight-click it to begin.")
+	has(ns.Assess.Explain(v).why, "Starts quest:\n[48] A Sealed Letter\nRight-click it to begin.")
+	eq(select(2, ns.Overlay.TextureFor(v.itemID)), "WANTED", "a grey ?: the quest is not in the log")
+	has(ns.Tooltip.LinesFor(v.itemID)[1][1], ns.Tooltip.ICONS.WANTED, "the same grey ? in the tooltip")
 	has(table.concat(ns.Assess.TurninLine(v), "\n"), "Gruff Courier\nThe Barrens 51.0, 30.2")
 end)
 
@@ -1128,15 +1130,15 @@ test("the tooltip shows Keep in the grey ? of the bag slot until the item can be
 	Mock.Put(state, 0, 1, 11736, 1,
 		{ name = "Libram of Resilience", quality = 2, sellPrice = 0, classID = 9, maxStack = 1 })
 	local ns = Mock.Login(state)
-	eq(select(2, ns.Overlay.TextureFor(11736)), "PROGRESS")
+	eq(select(2, ns.Overlay.TextureFor(11736)), "WANTED")
 	local first = ns.Tooltip.LinesFor(11736)[1][1]
-	has(first, ns.Tooltip.ICONS.WAITING .. "|cffbfbfbfKeep:")
+	has(first, ns.Tooltip.ICONS.WANTED .. "|cffbfbfbfKeep:")
 	-- Everything carried: ready to hand in, no longer grey.
 	Mock.Put(state, 0, 2, 11754, 1, { name = "Black Diamond", quality = 2, sellPrice = 0, classID = 7, maxStack = 20 })
 	ns = Mock.Login(state)
-	has(ns.Tooltip.LinesFor(11736)[1][1], ns.Tooltip.ICONS.TURNIN)
+	has(ns.Tooltip.LinesFor(11736)[1][1], ns.Tooltip.ICONS.READY)
 	-- Kept with no quest behind it: the green check stays.
-	ok(not ns.Overlay.Waiting({ action = "KEEP", quests = {} }), "no quest: green check")
+	eq(ns.Overlay.QuestState({ action = "KEEP", quests = {} }), nil, "no quest: green check")
 end)
 
 test("the quest log keeps a Forever quest item QuestieDB does not know", function()
@@ -1150,7 +1152,8 @@ test("the quest log keeps a Forever quest item QuestieDB does not know", functio
 	eq(v.action, "KEEP")
 	eq(v.decidedBy, "QUEST_LOG_OBJECTIVE")
 	has(ns.Assess.Explain(v).why, "Needed for quest: A Forever Quest (4/4)")
-	eq(select(2, ns.Overlay.TextureFor(7001)), "PROGRESS", "a grey ? on the bag slot")
+	eq(select(2, ns.Overlay.TextureFor(7001)), "ACTIVE", "a yellow ? on the bag slot")
+	has(ns.Tooltip.LinesFor(7001)[1][1], ns.Tooltip.ICONS.ACTIVE .. "|cffffe533Keep:", "and in the tooltip")
 end)
 
 test("a Plague Records drop names the weekly and lists the bosses still needed", function()
@@ -1183,7 +1186,7 @@ test("a Plague Records drop names the weekly and lists the bosses still needed",
 		return Mock.Login(state)
 	end
 	local ns = World({ 272023 })
-	local info = ns.Assess.Explain(Verdict(ns, 272023), nil, true)
+	local info = ns.Assess.Explain(Verdict(ns, 272023))
 	eq(info.label, "Keep")
 	eq(info.why, "Needed for weekly quest: [60] In Demand - Plague Records (1/1)")
 	eq(table.concat(info.lines, "\n"), table.concat({
@@ -1196,17 +1199,17 @@ test("a Plague Records drop names the weekly and lists the bosses still needed",
 	}, "\n"))
 	ns = World({ 272024, 272025 })
 	for _, id in ipairs({ 272024, 272025 }) do
-		info = ns.Assess.Explain(Verdict(ns, id), nil, true)
+		info = ns.Assess.Explain(Verdict(ns, id))
 		eq(info.lines[2], "Scholomance: Darkmaster Gandling")
 		eq(info.lines[3], "Then bring all 3 to:")
 	end
 	ns = World({ 272023, 272024 }, 272025)
 	Mock.Fire("BANKFRAME_OPENED")
 	Mock.RunTimers()
-	info = ns.Assess.Explain(Verdict(ns, 272023), nil, true)
+	info = ns.Assess.Explain(Verdict(ns, 272023))
 	eq(info.lines[1], "In your bank: the one from Stratholme (Scarlet side)")
 	ns = World({ 272023, 272024, 272025 })
-	info = ns.Assess.Explain(Verdict(ns, 272023), nil, true)
+	info = ns.Assess.Explain(Verdict(ns, 272023))
 	eq(info.label, "Turn in")
 	eq(info.why, "Quest ready:\n[60] In Demand - Plague Records (1/1)")
 	eq(info.lines[1], "Pix Xizzix, Booty Bay")
@@ -1238,7 +1241,7 @@ test("each In Demand weekly has its own items, and only the one in the log lists
 				local ns = Mock.Login(state)
 				local v = Verdict(ns, piece.item)
 				eq(v.action, "KEEP")
-				local info = ns.Assess.Explain(v, nil, true)
+				local info = ns.Assess.Explain(v)
 				has(info.why, quest.facts.name)
 				if taken then
 					has(info.why, "Needed for weekly quest: ")
@@ -1305,8 +1308,7 @@ test("a quest reward no quest needs says which quest gave it, never unknown", fu
 	local v = Verdict(ns, 211527)
 	eq(v.action, "REVIEW", "a reward that does something: Maybe, it is just a reward")
 	local e = ns.Assess.Explain(v)
-	has(e.why, "Reward from quest:\n|c")
-	has(e.why, "[10] Sleep Tight")
+	has(e.why, "Reward from quest:\n[10] Sleep Tight")
 	has(e.why, "No quest needs it. Keep it if you use it.")
 	hasnt(e.why, "Unfurl", "never repeats the game's text")
 	eq(Verdict(ns, 280612).action, "REVIEW")
@@ -1638,7 +1640,7 @@ test("a summoning item follows the quest of what the summoned creature drops", f
 	ns = Mock.Login(state)
 	v = Verdict(ns, 216483)
 	eq(v.action, "REVIEW", "quest done, but the Goliath still drops loot")
-	has(ns.Assess.Explain(v).why, "Used for summon during completed quest:\n|cffffd100[33] The Giant in the Den|r\nKeep if you want to summon again.")
+	has(ns.Assess.Explain(v).why, "Used for summon during completed quest:\n[33] The Giant in the Den\nKeep if you want to summon again.")
 
 	state = MalletWorld({ "Human", "Human", 1 })
 	state.faction = "Alliance"
@@ -1663,11 +1665,11 @@ test("a piece of a summoning item says what the summon calls up, not what the ga
 	local v = Verdict(ns, 9241)
 	eq(v.action, "KEEP")
 	local info = ns.Assess.Explain(v)
-	has(info.why, "|cffffd100[50] Gahz'rilla|r")
+	has(info.why, "[50] Gahz'rilla")
 	eq(info.lines[1], "Mallet of Zul'Farrak summons Gahz'rilla (level 46 elite)")
 	eq(info.lines[2], "Zul'Farrak", "no -1, -1 coordinates inside an instance")
 	eq(info.lines[3], nil, "no drops line")
-	hasnt(ns.Assess.Explain(v, nil, true).why, "|c", "export has no color codes")
+	hasnt(ns.Assess.Explain(v).why, "|c", "export has no color codes")
 
 	state.completed = { [2770] = true }
 	ns = Mock.Login(state)
@@ -1824,7 +1826,7 @@ test("the settings window: every page builds, and the minimap, compartment and A
 	-- The preview strip shows an item from the bags as its tooltip and bag slot show it.
 	local preview = ns.Settings.preview
 	ok(preview.frame and preview.name.text ~= "", "the preview names an item")
-	has(preview.lines[1].text, "|T", "its verdict line, icon first")
+	has(preview.lines[1].text, ":|r ", "its verdict line")
 	tooltips.check.scripts.OnClick(tooltips.check)
 	eq(ns.db.tooltips, false, "tooltips off")
 	eq(preview.lines[1].text, "Tooltip lines are off.", "the preview follows the switch")
@@ -2089,17 +2091,12 @@ test("Questie's quest lines on item tooltips are left out by default, its NPC li
 	eq(questieTooltips.GetTooltip("i_3917")[1], "Questie line for i_3917", "our tooltips off: keep Questie's")
 end)
 
-test("quest levels take the quest log's colors", function()
-	local ns = Mock.Login(QuestWorld())
-	local colors = ns.Assess.QUEST_COLORS
-	eq(ns.Assess.QuestColor(55, 49), colors.red)
-	eq(ns.Assess.QuestColor(52, 49), colors.orange)
-	eq(ns.Assess.QuestColor(47, 49), colors.yellow)
-	eq(ns.Assess.QuestColor(40, 49), colors.green)
-	eq(ns.Assess.QuestColor(43, 49), colors.green, "level 43 is green at 49, as in the quest log")
-	eq(ns.Assess.QuestColor(39, 49), colors.green)
-	eq(ns.Assess.QuestColor(38, 49), colors.grey)
-	eq(ns.Assess.QuestColor(30, 49), colors.grey)
+test("quest names carry no difficulty color, next to the ? colors it read as progress", function()
+	local state = QuestWorld()
+	Mock.Put(state, 0, 1, 209847, 1, BOOK, { bound = true })
+	local ns = Mock.Login(state)
+	local info = ns.Assess.Explain(Verdict(ns, 209847))
+	hasnt(info.why .. table.concat(info.lines, "\n"), "|c")
 end)
 
 test("our own list is only a fallback: QuestieDB links win", function()
@@ -2256,9 +2253,10 @@ test("item tooltips show the verdict, why and where to deliver", function()
 	eq(tip.lines[1].text, " ", "blank line first")
 	eq(tip.resized, nil, "no re-layout: that made tooltips flicker")
 	local text = tip:Text()
-	has(text, "Maybe:|r Used for low level quest:\n    |cff808080[20] Arcanic Systems Manual|r", "indented")
+	has(text, "Maybe:|r Used for low level quest:\n    [20] Arcanic Systems Manual", "indented")
 	hasnt(text, "BagsNasty:")
-	has(text, "media\\maybe", "the icon says the verdict")
+	hasnt(text, "|T", "Maybe has no icon: a ? always means a quest, by its color")
+	has(text, "    Little XP at your level. Still gives:\n    + 250 Undercity rep")
 	has(text, "    Owen Thadd\n    Undercity")
 	for _, l in ipairs(tip.lines) do
 		if l.text:find("Owen Thadd", 1, true) or l.text:find("Undercity 73", 1, true) then
@@ -2268,7 +2266,7 @@ test("item tooltips show the verdict, why and where to deliver", function()
 	eq(tip.lines[2].wrap, true, "the verdict sentence wraps")
 	eq(ns.Tooltip.Short("Chief Engineer Bilgewhizzle (Gadgetzan Water Co.)"), true)
 	eq(ns.Tooltip.Short("Class quest items often cannot be replaced, keep unless certain."), false)
-	eq(ns.Tooltip.Short("|cff40c040[46] Tanaris Field Sampling|r (1/1)"), true)
+	eq(ns.Tooltip.Short("[46] Tanaris Field Sampling (1/1)"), true)
 	-- Not carried, but QuestieDB knows it: worked out on hover, out of combat.
 	state.items[5001] = TOKEN
 	state.completed = { [1001] = true }
@@ -2331,9 +2329,9 @@ test("a tablet kept for a later delivery quest is not trash after the quest that
 	has(table.concat(ns.Assess.TurninLine(v), "\n"), "Magatha Grimtotem\nThunder Bluff")
 	-- The quest that found it is listed too, as other addons do.
 	local extra = table.concat(ns.Assess.Explain(v).lines, "\n")
-	has(extra, "Also used for:\n|cffff8040[52] Stealing Knowledge|r (quest complete)")
+	has(extra, "Also used for:\n[52] Stealing Knowledge (quest complete)")
 	hasnt(extra, "Delivery to Magatha", "the quest the sentence names is not repeated")
-	local plain = table.concat(ns.Assess.Explain(v, nil, true).lines, "\n")
+	local plain = table.concat(ns.Assess.Explain(v).lines, "\n")
 	has(plain, "[52] Stealing Knowledge (quest complete)")
 end)
 
@@ -2405,7 +2403,7 @@ end)
 -- The plain sentence for an item: from the bags when carried, else worked out as on hover.
 local function PlainWhy(ns, itemID)
 	local v = Verdict(ns, itemID) or ns.Assess.ForItem(itemID)
-	return v and ns.Assess.Explain(v, nil, true).why, v
+	return v and ns.Assess.Explain(v).why, v
 end
 
 test("Forever's \"<This item can be read>\" line marks a readable item: Maybe, something to read", function()
@@ -3153,7 +3151,7 @@ test("EllesmereUI Bags: items with a quest ? are filed under Quest Items", funct
 	ns.Overlay.QuestMarked = marked
 	local textureFor = ns.Overlay.TextureFor
 	ns.Overlay.TextureFor = function(itemID)
-		return "icon", itemID == MANUAL and "PROGRESS" or nil
+		return "icon", itemID == MANUAL and "WANTED" or nil
 	end
 	eq(Filed(MANUAL, 0), QUEST, "grey ?: Quest Items")
 	eq(Filed(TRASH, 0), MISC, "cross: not a quest mark")
@@ -3754,7 +3752,7 @@ test("a repeatable step of another quest is needed only until that quest is done
 	local ns = World(false)
 	local v = Verdict(ns, 2799)
 	eq(v.action, "KEEP")
-	eq(ns.Assess.Explain(v, nil, true).why, "Needed until you finish:\n[45] Stranglethorn Fever")
+	eq(ns.Assess.Explain(v).why, "Needed until you finish:\n[45] Stranglethorn Fever")
 	ns = World(true)
 	eq(Verdict(ns, 2799).action, "VENDOR", "the quest it was a step of is done")
 end)
@@ -3769,7 +3767,7 @@ test("the tooltip names what a quest hands out, above its reputation", function(
 	local ns = Mock.Login(state)
 	Mock.RunTimers()
 	eq(ns.QuestData.rewards.state, "ready")
-	local lines = table.concat(ns.Assess.Explain(Verdict(ns, 209847), nil, true).lines, "\n")
+	local lines = table.concat(ns.Assess.Explain(Verdict(ns, 209847)).lines, "\n")
 	has(lines, "Reward: Gadgetzan Water Co. Care Package\n+ 250 Undercity rep")
 	eq(ns.QuestData.RewardItems(1002), nil, "no reward listed: nothing said")
 end)
@@ -3833,7 +3831,7 @@ test("world map pins: one per NPC who takes something carried now, never for the
 	ns.MapPins.Refresh()
 end)
 
-test("a green ? on the slot when a library book can be handed in here (yellow elsewhere), and (you are here)", function()
+test("a green ? on the slot when a library book can be handed in, here or elsewhere, and (you are here)", function()
 	local state = QuestWorld()
 	state.zone = "The Barrens"
 	-- As in QuestieDB's Forever data: the librarian gives and takes the book quest.
@@ -3844,8 +3842,8 @@ test("a green ? on the slot when a library book can be handed in here (yellow el
 	local v = Verdict(ns, 209847)
 	eq(v.action, "REVIEW")
 	local path, away = ns.Overlay.TextureFor(209847)
-	eq(path, ns.Overlay.TEXTURES.HERE, "elsewhere: the turn-in icon")
-	eq(away, "AWAY", "drawn yellow: the NPC is in another zone")
+	eq(path, ns.Overlay.TEXTURES.QUEST, "elsewhere: the turn-in icon")
+	eq(away, "READY", "green, though the NPC is in another zone")
 	hasnt(table.concat(ns.Assess.Explain(v).lines, "\n"), "you are here")
 	-- The tooltip says what to do, with the turn-in icon, whatever the zone.
 	local tip = ns.Tooltip.LinesFor(209847)
@@ -3857,9 +3855,9 @@ test("a green ? on the slot when a library book can be handed in here (yellow el
 	state.zone = "Undercity"
 	Mock.Fire("ZONE_CHANGED_NEW_AREA")
 	path, away = ns.Overlay.TextureFor(209847)
-	eq(path, ns.Overlay.TEXTURES.HERE, "in Undercity: turn-in icon")
-	eq(away, "HERE", "green: the NPC is here")
-	has(table.concat(ns.Assess.Explain(v, nil, true).lines, "\n"), "Undercity 73.2, 33.6 (you are here)")
+	eq(path, ns.Overlay.TEXTURES.QUEST, "in Undercity: turn-in icon")
+	eq(away, "READY", "green")
+	has(table.concat(ns.Assess.Explain(v).lines, "\n"), "Undercity 73.2, 33.6 (you are here)")
 	ns.db.zoneIcons = false
 	eq(ns.Overlay.TextureFor(209847), nil, "setting off")
 end)
@@ -3961,7 +3959,7 @@ test("no ? when the delivery quest is not certain: other giver, stacks, prerequi
 	end), nil, "the quest also wants a kill")
 end)
 
-test("a green ? for an item whose quest in the log is complete, grey while it is not", function()
+test("a green ? for an item whose quest in the log is complete, yellow while it is not", function()
 	local state = QuestWorld()
 	state.zone = "Undercity"
 	state.questieData.quests[1001].finishedBy = { { 211022 } }
@@ -3970,17 +3968,17 @@ test("a green ? for an item whose quest in the log is complete, grey while it is
 	Mock.Put(state, 0, 1, 5001, 1, TOKEN)
 	local ns = Mock.Login(state)
 	eq(Verdict(ns, 5001).action, "KEEP")
-	eq(select(2, ns.Overlay.TextureFor(5001)), "PROGRESS", "not complete: grey")
+	eq(select(2, ns.Overlay.TextureFor(5001)), "ACTIVE", "not complete: yellow")
 	state.quests[1].complete = true
 	ns.ScanNow("test")
-	eq(select(2, ns.Overlay.TextureFor(5001)), "PROGRESS", "the game says complete but the objective still reads 0/1: grey")
+	eq(select(2, ns.Overlay.TextureFor(5001)), "ACTIVE", "the game says complete but the objective still reads 0/1: yellow")
 	local info = ns.Assess.Explain(Verdict(ns, 5001))
 	has(table.concat(info.lines, "\n"), "(you are here)")
 	eq(info.ready, nil, "not ready: the turn-in lines stay grey")
 	state.quests[1].objectives[1] = { text = "Dented Token: 1/1", type = "item", finished = true,
 		numFulfilled = 1, numRequired = 1 }
 	ns.ScanNow("test")
-	eq(ns.Overlay.TextureFor(5001), ns.Overlay.TEXTURES.HERE, "complete and every objective done: mark")
+	eq(ns.Overlay.TextureFor(5001), ns.Overlay.TEXTURES.QUEST, "complete and every objective done: mark")
 	info = ns.Assess.Explain(Verdict(ns, 5001))
 	eq(info.lines[1], "Owen Thadd")
 	ok(info.ready and info.ready[1] and info.ready[2], "ready: the NPC and place lines are green")
@@ -3995,13 +3993,13 @@ test("a green ? for an item whose quest in the log is complete, grey while it is
 	has(tip[1][1], "Turn in:")
 	has(tip[1][1], "Quest ready:")
 	eq(Verdict(ns, 5001).action, "KEEP", "the verdict itself is still Keep")
-	eq(select(2, ns.Overlay.TextureFor(5001)), "HERE", "ready here: green")
-	-- In another zone the same item keeps its mark, yellow.
+	eq(select(2, ns.Overlay.TextureFor(5001)), "READY", "ready here: green")
+	-- In another zone the same item keeps its mark: the color says how far the quest is, not where.
 	state.zone = "The Barrens"
 	Mock.Fire("ZONE_CHANGED_NEW_AREA")
 	local path, away = ns.Overlay.TextureFor(5001)
-	eq(path, ns.Overlay.TEXTURES.HERE)
-	eq(away, "AWAY", "ready, but the NPC is elsewhere: yellow")
+	eq(path, ns.Overlay.TEXTURES.QUEST)
+	eq(away, "READY", "ready, the NPC is elsewhere: still green")
 end)
 
 

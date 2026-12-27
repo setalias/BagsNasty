@@ -16,7 +16,9 @@ ns.Tooltip = Tooltip
 
 local WHITE = { 0.9, 0.9, 0.9 }
 local GREY = { 0.7, 0.7, 0.7 }
-local WAITING = { 0.75, 0.75, 0.75 } -- the grey of the bag slot's "?"
+
+-- The colors of Keep while a quest wants the item: those of its "?" (Overlay.QuestState).
+local QUEST_COLORS = { ACTIVE = { 1, 0.9, 0.2 }, WANTED = { 0.75, 0.75, 0.75 } }
 local READY = { 0.4, 0.85, 0.4 } -- the Keep green
 
 -- Short enough to keep on one line without widening the tooltip much: a quest name, an NPC
@@ -38,12 +40,14 @@ local MEDIA = ns.MEDIA
 Tooltip.ICONS = {
 	KEEP = Icon(MEDIA .. "keep"), -- green check
 	USE = Icon(MEDIA .. "use"), -- blue !
-	REVIEW = Icon(MEDIA .. "maybe"), -- amber ?
+	-- REVIEW has no icon: a "?" always means a quest, in its own colors below.
 	VENDOR = Icon(MEDIA .. "sell"), -- gold coin
 	DISCARD = Icon(MEDIA .. "trash"), -- red X
-	UNKNOWN = Icon(MEDIA .. "unknown"), -- grey ?
-	WAITING = Icon(MEDIA .. "unknown"), -- grey ?: a quest needs it, not ready to hand in
-	TURNIN = Icon(MEDIA .. "turnin"), -- yellow ?: ready to hand in
+	-- The bag slot's quest "?". Green is the yellow texture tinted: file size, then the whole
+	-- picture, then the color.
+	READY = "|T" .. MEDIA .. "turnin:0:0:0:0:64:64:0:64:0:64:64:255:64|t ",
+	ACTIVE = Icon(MEDIA .. "turnin"),
+	WANTED = Icon(MEDIA .. "unknown"), -- grey ?
 }
 
 -- Lines to add for an item id: { { text, r, g, b }, ... }, or nil. The first line is the verdict in
@@ -62,12 +66,12 @@ function Tooltip.LinesFor(itemID)
 	end
 	local color = ns.Assess.COLORS[info.action] or WHITE
 	local icon = Tooltip.ICONS[info.action] or ""
-	if info.turnin then
-		color, icon = ns.Assess.TURNIN_COLOR, Tooltip.ICONS.TURNIN
-	end
-	-- The same grey "?" as on its bag slot; the quest's name keeps its own level color.
-	if ns.Overlay.Waiting(result) then
-		color, icon = WAITING, Tooltip.ICONS.WAITING
+	-- The same "?" as on its bag slot. Use and Maybe keep their own word color: they say what to
+	-- do, not how far the quest is.
+	local state = info.turnin and "READY" or ns.Overlay.QuestState(result)
+	if state then
+		icon = Tooltip.ICONS[state]
+		color = info.turnin and ns.Assess.TURNIN_COLOR or info.action == "KEEP" and QUEST_COLORS[state] or color
 	end
 	-- The sentence can run over several lines ("Used by repeatable quest:" then the quest).
 	local lines = {}
