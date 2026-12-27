@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- Tooltip: Keep is now grey with a grey ? while you can't hand the quest item in yet, the same mark as on its bag slot. The quest's name keeps its level color. A green check means there is another reason to keep the item.
+
 ## 2.18.3
 
 ### Changed

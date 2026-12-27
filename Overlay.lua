@@ -94,6 +94,12 @@ local function Ready(result)
 	return true -- a quest only the log knows
 end
 
+-- True when the item says Keep only because a quest will want it: not ready to hand in yet. Its
+-- slot shows the grey "?", and the tooltip shows Keep in the same grey (Tooltip.LinesFor).
+function Overlay.Waiting(result)
+	return result ~= nil and result.action == "KEEP" and not Ready(result) and InProgress(result)
+end
+
 -- True when the item can be handed in now to an NPC in the player's zone (the green "?"),
 -- whether or not the marks are turned on.
 function Overlay.ReadyHere(result)

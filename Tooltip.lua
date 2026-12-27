@@ -16,6 +16,7 @@ ns.Tooltip = Tooltip
 
 local WHITE = { 0.9, 0.9, 0.9 }
 local GREY = { 0.7, 0.7, 0.7 }
+local WAITING = { 0.75, 0.75, 0.75 } -- the grey of the bag slot's "?"
 local READY = { 0.4, 0.85, 0.4 } -- the Keep green
 
 -- Short enough to keep on one line without widening the tooltip much: a quest name, an NPC
@@ -41,6 +42,7 @@ Tooltip.ICONS = {
 	VENDOR = Icon(MEDIA .. "sell"), -- gold coin
 	DISCARD = Icon(MEDIA .. "trash"), -- red X
 	UNKNOWN = Icon(MEDIA .. "unknown"), -- grey ?
+	WAITING = Icon(MEDIA .. "unknown"), -- grey ?: a quest needs it, not ready to hand in
 	TURNIN = Icon(MEDIA .. "turnin"), -- yellow ?: ready to hand in
 }
 
@@ -62,6 +64,10 @@ function Tooltip.LinesFor(itemID)
 	local icon = Tooltip.ICONS[info.action] or ""
 	if info.turnin then
 		color, icon = ns.Assess.TURNIN_COLOR, Tooltip.ICONS.TURNIN
+	end
+	-- The same grey "?" as on its bag slot; the quest's name keeps its own level color.
+	if ns.Overlay.Waiting(result) then
+		color, icon = WAITING, Tooltip.ICONS.WAITING
 	end
 	-- The sentence can run over several lines ("Used by repeatable quest:" then the quest).
 	local lines = {}

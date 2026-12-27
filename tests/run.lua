@@ -1117,6 +1117,28 @@ test("the Cenarion Beacon reads Maybe and says what it does", function()
 	has(ns.Assess.Explain(v).why, "Maybess Riverbreeze")
 end)
 
+test("the tooltip shows Keep in the grey ? of the bag slot until the item can be handed in", function()
+	local state = QuestWorld()
+	state.level = 60
+	state.questieData.quests[4801] = { name = "Libram of Resilience", questLevel = 55, questFlags = 4096,
+		objectives = { nil, nil, { { 11736, 1 }, { 11754, 1 } } },
+		startedBy = { { 9836 } }, finishedBy = { { 9836 } } }
+	state.questieData.npcs[9836] = { name = "Mathredis Firestar", zoneID = 46,
+		spawns = { [46] = { { 65.0, 23.6 } } }, friendlyToFaction = "AH" }
+	Mock.Put(state, 0, 1, 11736, 1,
+		{ name = "Libram of Resilience", quality = 2, sellPrice = 0, classID = 9, maxStack = 1 })
+	local ns = Mock.Login(state)
+	eq(select(2, ns.Overlay.TextureFor(11736)), "PROGRESS")
+	local first = ns.Tooltip.LinesFor(11736)[1][1]
+	has(first, ns.Tooltip.ICONS.WAITING .. "|cffbfbfbfKeep:")
+	-- Everything carried: ready to hand in, no longer grey.
+	Mock.Put(state, 0, 2, 11754, 1, { name = "Black Diamond", quality = 2, sellPrice = 0, classID = 7, maxStack = 20 })
+	ns = Mock.Login(state)
+	has(ns.Tooltip.LinesFor(11736)[1][1], ns.Tooltip.ICONS.TURNIN)
+	-- Kept with no quest behind it: the green check stays.
+	ok(not ns.Overlay.Waiting({ action = "KEEP", quests = {} }), "no quest: green check")
+end)
+
 test("the quest log keeps a Forever quest item QuestieDB does not know", function()
 	local state = QuestWorld()
 	Mock.Put(state, 0, 1, 7001, 4, { name = "Riverglade Reed", quality = 1, sellPrice = 0, classID = 12 })
