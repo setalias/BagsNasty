@@ -947,6 +947,32 @@ test("a finished quest's soulbound item is trash even when not filed as a quest 
 	eq(ns.Assess.Explain(Verdict(ns, 5008)).why, "Quest complete:\n[30] A Gift of Gear\nWear it or throw it away.")
 end)
 
+test("Weapons of Choice gear sells once the quest is done, and stays while it is not", function()
+	local function Bags(done)
+		local state = QuestWorld()
+		state.level = 26
+		state.questieData.quests[893] = { name = "Weapons of Choice", questLevel = 24, requiredLevel = 17,
+			objectives = { nil, nil, { { 5093 }, { 5092 }, { 5094 } } } }
+		state.completed = { [893] = done or nil }
+		local function Gear(name, req, class, loc)
+			return { name = name, quality = 2, sellPrice = 247, classID = class, equipLoc = loc, reqLevel = req }
+		end
+		Mock.Put(state, 0, 1, 5092, 1, Gear("Charred Razormane Wand", 18, 2, "INVTYPE_RANGEDRIGHT"), { bound = true })
+		Mock.Put(state, 0, 2, 5093, 1, Gear("Razormane Backstabber", 16, 2, "INVTYPE_WEAPON"), { bound = true })
+		Mock.Put(state, 0, 3, 5094, 1, Gear("Razormane War Shield", 19, 4, "INVTYPE_SHIELD"), { bound = true })
+		return Mock.Login(state)
+	end
+	local ns = Bags(true)
+	for _, id in ipairs({ 5092, 5093, 5094 }) do
+		eq(Verdict(ns, id).action, "VENDOR", id)
+		eq(ns.Assess.Explain(Verdict(ns, id)).why, "Quest complete:\n[24] Weapons of Choice\nSell to vendor.")
+	end
+	ns = Bags(false)
+	for _, id in ipairs({ 5092, 5093, 5094 }) do
+		assert(Verdict(ns, id).action ~= "VENDOR" and Verdict(ns, id).action ~= "DISCARD", id)
+	end
+end)
+
 local function AuctionatorWith(prices)
 	local function Price(_, id)
 		return prices[id] and prices[id][1]

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- The wand, dagger and shield for Weapons of Choice all read Sell once the quest is done. The wand and shield used to say "Wear it or sell it" until you were well past their level.
+
 ## 2.19.0
 
 ### Changed
