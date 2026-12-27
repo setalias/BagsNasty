@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- Student Fodder reads Keep instead of Trash once its quests are done: it heals you mid-fight, so save it for an elite or an ambush.
+
 ## 2.18.2
 
 ### Added

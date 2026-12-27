@@ -374,6 +374,7 @@ ns.AddLocale("deDE", {
 	["Enchanters need it to enchant."] = "Verzauberer brauchen ihn zum Verzaubern.",
 	["Earned in Alterac Valley. Each rank builds on the last."] = "Im Alteractal verdient. Jeder Rang baut auf dem vorigen auf.",
 	["Removes bleeds. Worth holding on to."] = "Entfernt Blutungen. Behalten lohnt sich.",
+	["Heals you mid-fight. Save it for an elite or an ambush."] = "Heilt dich mitten im Kampf. Heb es dir für einen Elitegegner oder einen Überfall auf.",
 	["Grows Morrowgrain, again and again."] = "Lässt immer wieder Morgenkorn wachsen.",
 	["A fishing prize you can't buy."] = "Ein Angelpreis, den man nicht kaufen kann.",
 	["Leatherworkers need it to refine Deeprock Salt."] = "Lederverarbeiter brauchen ihn, um Tiefensteinsalz zu veredeln.",

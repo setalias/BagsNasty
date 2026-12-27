@@ -789,6 +789,18 @@ test("Luffa is kept, with one line saying why", function()
 	eq(#info.lines, 0)
 end)
 
+test("Student Fodder is kept after the quests that hand it out are done", function()
+	local state = QuestWorld()
+	state.questieData.quests[79980] = { name = "Wet Job", questLevel = 32, requiredLevel = 25, sourceItemId = 216619 }
+	state.completed = { [79980] = true }
+	Mock.Put(state, 0, 1, 216619, 5, { name = "Student Fodder", quality = 2, sellPrice = 0, classID = 12,
+		maxStack = 20 }, { bound = true })
+	local ns = Mock.Login(state)
+	local v = Verdict(ns, 216619)
+	eq(v.action, "KEEP")
+	eq(ns.Assess.Explain(v).why, "Heals you mid-fight. Save it for an elite or an ambush.")
+end)
+
 test("one-of-a-kind items are kept even after the quest they came with is done", function()
 	local state = QuestWorld()
 	state.questieData.quests[4321] = { name = "Morrowgrain Research", questLevel = 50, requiredLevel = 45,
