@@ -331,6 +331,17 @@ end
 -- target frame icon stays, and none of Questie's own settings change: only its question "which icon?"
 -- is answered with none.
 local questie, onTarget
+
+-- True when Questie's nameplate icons are to go. Until the player chooses: only beside EllesmereUI's
+-- nameplates, which mark quest creatures themselves.
+function Fun.NoQuestie()
+	local how = ns.db.lootKeyQuestie
+	if how == "auto" then
+		return Compat.IsAddOnLoaded("EllesmereUINameplates")
+	end
+	return how == "hide"
+end
+
 local function HookQuestie()
 	local loader = _G.QuestieLoader
 	if questie or type(loader) ~= "table" or type(loader.ImportModule) ~= "function" then
@@ -344,7 +355,7 @@ local function HookQuestie()
 	questie = module
 	local icon, draw = module.GetIcon, module.DrawTargetFrame
 	module.GetIcon = function(...)
-		if not onTarget and ns.db.lootKeyNoQuestie and ns.LootKey.IsOn() then
+		if not onTarget and Fun.NoQuestie() and ns.LootKey.IsOn() then
 			return nil
 		end
 		return icon(...)

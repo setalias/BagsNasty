@@ -5271,21 +5271,29 @@ test("loot popup: Questie's icons leave the nameplates, not the target frame", f
 	eq(plate, "bag a")
 	local ns = LootKeyOn(state)
 	eq(plate, "bag a", "they stay at first")
-	ns.db.lootKeyNoQuestie = true
+	ns.db.lootKeyQuestie = "hide"
 	ns.LootKey.Apply()
 	eq(plate, nil, "one that was up goes")
 	module.NameplateCreated()
 	module:DrawTargetFrame()
 	eq(plate, nil)
 	eq(target, "bag b", "the target frame keeps it")
-	ns.db.lootKeyNoQuestie = false
+	ns.db.lootKeyQuestie = "show"
 	module.NameplateCreated()
 	eq(plate, "bag a", "the player wants them")
-	ns.db.lootKeyNoQuestie = true
+	ns.db.lootKeyQuestie = "hide"
 	ns.LootKey.Choose(false)
 	module.NameplateCreated()
 	eq(plate, "bag a", "loot key off")
 	ns.Settings.Open("lootkey")
+	ns.LootKey.Choose(true)
+	ns.db.lootKeyQuestie = "auto"
+	state.loadedAddons = { EllesmereUINameplates = true }
+	module.NameplateCreated()
+	eq(plate, nil, "beside EllesmereUI they would double up")
+	ns.db.lootKeyQuestie = "show"
+	module.NameplateCreated()
+	eq(plate, "bag a", "the player's choice wins")
 end)
 
 test("loot popup: the holiday marker waits until ten corpses, and for no changes", function()

@@ -483,7 +483,7 @@ local QUIET_AFTER = 3 -- corpses looted before the popup goes and only the marke
 local QUIET_FIREFLIES = 90 -- the fireflies' opacity from then on
 local TIP_AFTER = 6 -- corpses looted before the card comes
 local SETTLE_AFTER = 4 -- corpses looted after the card before the holiday markers may come
-local TIP_X, TIP_Y = 400, -25 -- where the card stands, from the middle of the screen
+local TIP_X, TIP_Y = 390, 25 -- where the card stands, from the middle of the screen
 local TIP_DELAY = 1.5 -- seconds after the popup went, so the looting is over
 local STOOD = 2 -- seconds after the popup went in which the loot window still belongs to its corpse
 local tip, tipWaiting, countedFor
@@ -846,7 +846,7 @@ local function ShowBack(left)
 end
 
 --@do-not-package@
--- Test builds only (/bn loot fresh, and once with test build 272): every setting of the page, the corpse
+-- Test builds only (/bn loot fresh, and once with test build 273): every setting of the page, the corpse
 -- counter and the one-time card are as for a player who just got the update.
 function LootKey.Fresh()
 	local db = ns.db
@@ -1134,10 +1134,6 @@ function LootKey.Setup()
 			ns.db.lootKey_fireflies_Opacity = QUIET_FIREFLIES
 		end
 	end
-	-- Test build 269 left Questie's nameplate icons out for everyone.
-	if not ns.db.lootKeyQuestieMoved then
-		ns.db.lootKeyQuestieMoved, ns.db.lootKeyNoQuestie = true, ns.DEFAULTS.lootKeyNoQuestie
-	end
 	-- Test builds up to 260 looted in fights.
 	if not ns.db.lootKeyWaitMoved then
 		ns.db.lootKeyWaitMoved = true
@@ -1247,8 +1243,8 @@ function LootKey.Setup()
 	GiveBack()
 	Borrow(PLATE, false)
 	--@do-not-package@
-	if ns.db.lootKeyFreshMoved ~= 272 then
-		ns.db.lootKeyFreshMoved = 272
+	if ns.db.lootKeyFreshMoved ~= 273 then
+		ns.db.lootKeyFreshMoved = 273
 		if tested then
 			LootKey.Fresh()
 		end
