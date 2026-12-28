@@ -1,7 +1,7 @@
 -- Settings: BagsNasty's own settings window, built with the shared kit (Libs/ForeverKit).
 --
 -- One window with a left nav: a search box and the BagsNasty pages. It opens from the minimap
--- button, /bn options, the AddOn Compartment and Options > AddOns > BagsNasty. The banner is media/banner (cut from
+-- button, /bn, the AddOn Compartment and Options > AddOns > BagsNasty. The banner is media/banner (cut from
 -- the painted banner by ForeverKit's tools/make-banner.py).
 --
 -- Widgets are kit Page methods (page:Toggle, page:Slider, page:ItemList...). Each BagsNasty page
@@ -419,9 +419,9 @@ local function BuildHelp(page)
 	end
 	page:Section(L["Commands"])
 	page:Table({
-		{ "/bn", L["Summary of your bags, quest log and verdicts"] },
+		{ "/bn", L["This window"] },
+		{ "/bn summary", L["Summary of your bags, quest log and verdicts"] },
 		{ "/bn list", L["The verdict list"] },
-		{ "/bn options", L["This window"] },
 		false,
 		{ "/bn way", L["Waypoint for the last item you hovered (for macros)"] },
 		{ "/bn keep", L["Always keep the last item you hovered (again to undo)"] },

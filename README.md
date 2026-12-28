@@ -29,12 +29,12 @@ Languages: English, Deutsch, Français, Español.
 2. Log in and hover any quest item. Alt + right-click it for a waypoint to the turn-in.
 3. Open your bank once on each character so BagsNasty can see it.
 
-Settings: click the minimap button, or type `/bn options`.
+Settings: click the minimap button, or type `/bn`.
 
 ## Commands
 
-* `/bn` shows a summary of your bags, quest log and verdicts
-* `/bn options` opens the settings
+* `/bn` opens the settings
+* `/bn summary` shows a summary of your bags, quest log and verdicts
 * `/bn list` opens the verdict list
 * `/bn way` sets a waypoint for the last item you hovered (for macros)
 * `/bn keep` always keeps the last item you hovered (again to undo)

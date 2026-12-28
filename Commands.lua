@@ -1,5 +1,6 @@
 -- Slash commands. Each command has one job.
---   /bn            short summary of your bags and quest log
+--   /bn            the settings window (/bn options does the same)
+--   /bn summary    short summary of your bags and quest log
 --   /bn export     verdicts, inventory, bank and quest log as copyable text
 --   /bn diag       what the client and optional addons answered (dev builds only)
 --   /bn log        swaps, sales and errors as copyable text (/bn log clear)
@@ -30,7 +31,7 @@ local function CombatNotice()
 	ns.Print(L["Waiting for combat to end before reading your bags."])
 end
 
--- /bn: bag space, quest log, verdict counts and the payoff, in chat.
+-- /bn summary: bag space, quest log, verdict counts and the payoff, in chat.
 function Commands.Summary()
 	local snap = Snapshot()
 	if not snap then
@@ -215,8 +216,8 @@ end
 -- /bn help: every command, in chat.
 function Commands.Help()
 	ns.Print(L["version %s. Commands:"]:format(ns.Version()))
-	ns.Print(L["/bn - summary of your bags, quest log and verdicts"])
-	ns.Print(L["/bn options - settings window (also click the minimap button)"])
+	ns.Print(L["/bn - settings window (also click the minimap button)"])
+	ns.Print(L["/bn summary - summary of your bags, quest log and verdicts"])
 	ns.Print(L["/bn list - the verdict list (also the minimap button)"])
 	ns.Print(L["/bn export - every verdict, then your bags, bank and quests, as text you can copy"])
 	ns.Print(L["/bn quests - every quest you have completed, by zone, as text you can copy"])
@@ -250,7 +251,10 @@ function BagsNasty_PackConfirm()
 end
 
 local ROUTES = {
-	[""] = Commands.Summary,
+	[""] = function()
+		ns.Options.Open()
+	end,
+	summary = Commands.Summary,
 	export = Commands.Export,
 	quests = Commands.Quests,
 	completed = Commands.Quests,
