@@ -5147,6 +5147,8 @@ test("loot extras: quest mark, crown, kill streak", function()
 	state.units.a, state.units.b = Corpse(), Corpse()
 	local objective = { itemName = "Ogre Tooth", finished = false }
 	ns.snapshot = { questLog = { quests = { { questID = 7, objectives = { objective } } } } }
+	eq(ns.LootFun.Extras("a").quest, false, "off by default")
+	ns.db.lootKeyQuest = true
 	eq(ns.LootFun.Extras("a").quest, true)
 	eq(ns.LootFun.Extras("b").quest, false, "drops nothing we need")
 	objective.finished = true

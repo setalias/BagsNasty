@@ -806,6 +806,10 @@ function LootKey.Setup()
 		end
 		ns.db["lootKey_" .. mark .. "_Opacity"] = tonumber(see) or ns.db["lootKey_" .. mark .. "_Opacity"]
 	end
+	-- Test builds up to 249 had the quest mark on.
+	if not ns.db.lootKeyQuestMoved then
+		ns.db.lootKeyQuestMoved, ns.db.lootKeyQuest = true, ns.DEFAULTS.lootKeyQuest
+	end
 	-- Test builds up to 248 saved the default marker and opacities of then.
 	if not ns.db.lootKeyFireMoved then
 		ns.db.lootKeyFireMoved = true
