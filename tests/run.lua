@@ -5186,7 +5186,7 @@ test("loot popup: after three corpses it goes, and the fireflies get brighter, o
 	local ns = Three()
 	eq(ns.db.lootKeyCount, 3)
 	eq(ns.db.lootKeyLook, "none")
-	eq(ns.db.lootKey_fireflies_Opacity, 75)
+	eq(ns.db.lootKey_fireflies_Opacity, 90)
 	ns.db.lootKeyLook = "key"
 	Mock.Fire("LOOT_CLOSED")
 	eq(ns.db.lootKeyLook, "key", "only once")
@@ -5438,6 +5438,22 @@ test("loot popup: the game's loot bag icon hides under the popup and comes back"
 	eq(icon.alpha, 0)
 	ns.LootKey.Choose(false)
 	eq(icon.alpha, 1, "loot key off")
+	ns.LootKey.Choose(true)
+	ns.LootKey.ChooseCombat(false)
+	ns.db.lootKeyWait = true -- kept ready there, so the corpse has its nameplate
+	state.units.softinteract = nil
+	Ticks()
+	Fight(state, ns)
+	eq(icon.alpha, 1)
+	state.units.softinteract = Corpse()
+	Ticks()
+	eq(icon.alpha, 0, "in a fight too, where the popup is not up")
+	state.units.softinteract.loot = false
+	Ticks()
+	eq(icon.alpha, 0, "the game leaves its bag on a looted corpse")
+	state.units.softinteract = { name = "Mailbox" }
+	Ticks()
+	eq(icon.alpha, 1)
 end)
 
 test("settings: Autoloot Popup and Loot rolls turn off with a power button in the menu", function()

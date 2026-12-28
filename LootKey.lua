@@ -425,7 +425,6 @@ local function StandOn(plate)
 		return
 	end
 	pinned = plate
-	HideBag(ns.db.lootKeyNoIcon and plate or nil)
 	if plate then
 		f:ClearAllPoints()
 		f:SetPoint("BOTTOM", plate, "CENTER", 0, Above())
@@ -454,7 +453,7 @@ end
 
 local GOLD = "|cfff2c259"
 local QUIET_AFTER = 3 -- corpses looted before the popup goes and only the marker stays
-local QUIET_FIREFLIES = 75 -- the fireflies' opacity from then on
+local QUIET_FIREFLIES = 90 -- the fireflies' opacity from then on
 local TIP_AFTER = 6 -- corpses looted before the card comes
 local TIP_X, TIP_Y = 400, -25 -- where the card stands, from the middle of the screen
 local TIP_DELAY = 1.5 -- seconds after the popup went, so the looting is over
@@ -642,6 +641,18 @@ local function On()
 		and (ns.db.lootKeyChosen == true or not LootKey.OtherLoots())
 end
 
+-- Hides the game's loot bag over the corpse beside you, also while our popup is not there: in a fight
+-- with the key off, or before the popup comes. The game draws the bag on until you look elsewhere, so
+-- it stays hidden on that corpse after the loot is gone.
+local function KeepBagAway()
+	local plate = On() and ns.db.lootKeyNoIcon and PlateOf(SOFT) or nil
+	local icon = plate and type(plate.UnitFrame) == "table" and plate.UnitFrame.SoftTargetFrame
+	if plate and not HasLoot(SOFT) and not (icon == bagHidden and Yes(_G.UnitIsDead, SOFT)) then
+		plate = nil
+	end
+	HideBag(plate)
+end
+
 -- True while the loot key works. On by default, but it stays off beside an addon that does the
 -- same, until the player turns it on (Choose).
 function LootKey.IsOn()
@@ -820,6 +831,7 @@ function LootKey.Poll()
 		Lend(held and "back" or act)
 	end
 	Show(act, unit)
+	KeepBagAway()
 	--@do-not-package@
 	left = left or testBack > GetTime() and (testBack - GetTime()) / 5 or nil
 	--@end-do-not-package@
@@ -904,6 +916,7 @@ function LootKey.Apply(preview)
 			hint:Hide()
 		end
 	end
+	KeepBagAway()
 	paintedAt = 0
 	if pinned then -- a new height: stand on the nameplate again
 		local plate = pinned
@@ -1017,6 +1030,13 @@ function LootKey.Setup()
 		if ns.db.lootKeyLook == "key" or ns.db.lootKeyLook == "none" then
 			ns.db.lootKeyLook, ns.db.lootKeyCount, ns.db.lootKeyTipSeen = "key", 0, nil
 			ns.db.lootKey_fireflies_Opacity = ns.DEFAULTS.lootKey_fireflies_Opacity
+		end
+	end
+	-- Test builds 264 and 265 set the fireflies to 75% when the popup went.
+	if not ns.db.lootKeyGlowMoved then
+		ns.db.lootKeyGlowMoved = true
+		if ns.db.lootKeyQuiet and ns.db.lootKey_fireflies_Opacity == 75 then
+			ns.db.lootKey_fireflies_Opacity = QUIET_FIREFLIES
 		end
 	end
 	-- Test builds up to 260 looted in fights.
