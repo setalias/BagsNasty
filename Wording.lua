@@ -739,6 +739,10 @@ function Assess.OneLine(text)
 	return out or ""
 end
 
+-- Verdicts whose sentence is about the item, not the quest: once the item can be handed in, "Turn in"
+-- names the quest instead.
+local ITEM_SENTENCES = { PROTECTED_ITEM = true, USER_PROTECTED = true, USER_REVIEW = true }
+
 -- What the tooltip and the verdict list call an item that can be handed in now.
 Assess.TURNIN_LABEL = L["Turn in"]
 Assess.TURNIN_COLOR = { 0.35, 1, 0.35 } -- the ready "?" green
@@ -782,6 +786,13 @@ function Assess.Explain(result, snapshot)
 	local label = Assess.LABELS[result.action] or result.action
 	if ready then
 		label = Assess.TURNIN_LABEL
+		if ITEM_SENTENCES[result.decidedBy] then
+			for _, q in ipairs(result.quests or {}) do
+				if q.questID == result.readyTurnin.questID then
+					w.inLog = QuestNamed(q)
+				end
+			end
+		end
 		if w.inLog then
 			local lead = banked and L["Take it out of your bank and the quest is ready:"] or L["Quest ready:"]
 			why = lead .. "\n" .. w.inLog

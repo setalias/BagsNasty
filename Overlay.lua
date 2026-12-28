@@ -72,9 +72,10 @@ local function InProgress(result)
 	end
 	local state
 	for _, q in ipairs(result.quests or {}) do
-		if q.state == "ACTIVE" then
+		-- q.tool: kept for its own use, the quest never takes it.
+		if q.state == "ACTIVE" and not q.tool then
 			return "ACTIVE"
-		elseif Counts(result, q) then
+		elseif not q.tool and Counts(result, q) then
 			state = "WANTED"
 		end
 	end

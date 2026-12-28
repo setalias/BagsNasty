@@ -807,6 +807,60 @@ test("Student Fodder is kept after the quests that hand it out are done", functi
 	end
 end)
 
+-- Logs in with one bound item and one finished quest in the log that has a turn-in NPC.
+local function ReadyWorld(itemID, item, quest, learned)
+	local state = QuestWorld()
+	state.faction = "Alliance" -- the test world's turn-in NPC is Alliance
+	quest.questLevel, quest.requiredLevel, quest.finishedBy = 48, 40, state.questieData.quests[7066].finishedBy
+	state.questieData.quests[79974] = quest
+	state.quests = { { questID = 79974, title = quest.name, level = 48, objectives = {}, complete = true } }
+	Mock.Put(state, 0, 1, itemID, 1, item, { bound = true })
+	if learned then
+		state.savedDB = { version = 1, learned = { items = { [itemID] = { [79974] = "provided" } }, quests = {} } }
+	end
+	return state
+end
+
+test("a kept item its quest only hands out is never something to turn in", function()
+	for itemID, name in pairs({ [11020] = "Evergreen Pouch", [5462] = "Dartol's Rod of Transformation",
+		[277507] = "Dalaran Sewer Key" }) do
+		local ns = Mock.Login(ReadyWorld(itemID, { name = name, quality = 1, sellPrice = 0, classID = 12, maxStack = 1 },
+			{ name = "Handed Out", sourceItemId = itemID }))
+		local v = Verdict(ns, itemID)
+		local info = ns.Assess.Explain(v)
+		eq(info.label, "Keep", name)
+		eq(v.turnin, nil, name)
+		eq(v.readyTurnin, nil, name)
+		eq(ns.Overlay.QuestState(v), nil, name)
+		eq(table.concat(info.lines, "/"), "Used for:/[48] Handed Out (in your log)", name)
+	end
+end)
+
+test("a kept item its quest does ask for names the quest when it is ready", function()
+	local ns = Mock.Login(ReadyWorld(17690, { name = "Frostwolf Insignia Rank 1", quality = 2, sellPrice = 0, classID = 4,
+		maxStack = 1 }, { name = "Rise and Be Recognized", objectives = { [3] = { { 17690 } } } }))
+	local v = Verdict(ns, 17690)
+	local info = ns.Assess.Explain(v)
+	eq(v.action, "KEEP")
+	eq(info.label, "Turn in")
+	eq(info.why, "Quest ready:\n[48] Rise and Be Recognized")
+end)
+
+test("a reward learned as handed out by the next quest is not tied to it", function()
+	for _, classID in ipairs({ 0, 12 }) do
+		local state = ReadyWorld(216619, { name = "Student Fodder", quality = 2, sellPrice = 0, classID = classID,
+			maxStack = 20 }, { name = "Wet Job" }, true)
+		state.questieData.items[216619] = { name = "Student Fodder", questRewards = { 79980 } }
+		local ns = Mock.Login(state)
+		local v = Verdict(ns, 216619)
+		local info = ns.Assess.Explain(v)
+		eq(info.label, "Keep")
+		has(info.why, "Heals about 1,550")
+		eq(#info.lines, 0)
+		eq(ns.Overlay.QuestState(v), nil)
+	end
+end)
+
 test("one-of-a-kind items are kept even after the quest they came with is done", function()
 	local state = QuestWorld()
 	state.questieData.quests[4321] = { name = "Morrowgrain Research", questLevel = 50, requiredLevel = 45,
@@ -2870,6 +2924,21 @@ test("without QuestieDB: a logged notice, and a learned item whose quest is done
 	eq(v.action, "REVIEW")
 	has(ns.Assess.Explain(v).why, "Unknown quest item")
 	has(ns.Diagnostics.Report(ns.snapshot), "learned from your quest log: 1 items across 1 quests")
+end)
+
+test("a reward from the quest just turned in is not learned as the next quest's item", function()
+	local state = QuestWorld()
+	local ns = Mock.Login(state)
+	state.now = 200
+	Mock.Fire("QUEST_TURNED_IN", 90059)
+	Mock.Fire("QUEST_ACCEPTED", 90060)
+	state.quests = { { questID = 90060, title = "Carry This", level = 48, objectives = {} } }
+	Mock.Put(state, 0, 1, 90601, 1, { name = "Tasty Reward", quality = 1, sellPrice = 0, classID = 0 }, { bound = true })
+	Mock.Put(state, 0, 2, 90602, 1, { name = "Sealed Letter", quality = 1, sellPrice = 0, classID = 12 })
+	state.now = 203
+	Mock.RunTimers()
+	eq(ns.db.learned.items[90601], nil)
+	eq(ns.db.learned.items[90602][90060], "provided", "quest items still count")
 end)
 
 test("with QuestieDB, a learned Forever quest's item reads Maybe after turn-in: only its name tied it", function()

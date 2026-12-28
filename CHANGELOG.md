@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Student Fodder no longer says "Turn in" or shows a ? while Wet Job is in your log. No quest takes it.
+- The same goes for the Evergreen Pouch, Dartol's Rod of Transformation and the Dalaran Sewer Key: their quests hand them out, but you keep them.
+- Alterac Valley insignias name the quest when you can turn them in for the next rank.
+- Quest rewards are no longer mistaken for items that belong to the quest you accept right after.
+
 ## 2.19.1
 
 ### Fixed
