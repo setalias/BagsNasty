@@ -4947,7 +4947,7 @@ test("loot key: on by default, off once another addon lends a key beside a corps
 		hooks.SetOverrideBinding(...)
 	end
 	eq(ns.LootKey.IsOn(), true, "on by default")
-	eq(ns.db.lootKeyMark, "pin")
+	eq(ns.db.lootKeyMark, "line")
 	_G.SetOverrideBinding({}, true, "G", "INTERACTTARGET")
 	Mock.RunTimers()
 	eq(ns.LootKey.IsOn(), true, "no corpse there: something else")
@@ -5039,14 +5039,14 @@ test("loot popup: its settings page, the tiles and Reset page", function()
 	end
 	eq(#tiles, #ns.LootPopup.MARKS)
 	tiles[2].scripts.OnClick(tiles[2])
-	eq(ns.db.lootKeyMark, "beam")
+	eq(ns.db.lootKeyMark, "pin")
 	ns.db.lootKeyCapColor = { 0, 1, 0 }
 	ns.db.lootKeyPin = false
 	ns.LootKey.Apply()
 	tiles[3].scripts.OnClick(tiles[3])
-	eq(ns.db.lootKeyMark, "beam", "greyed out without the pin")
+	eq(ns.db.lootKeyMark, "pin", "greyed out without the pin")
 	page:ResetToDefaults()
-	eq(ns.db.lootKeyMark, "pin")
+	eq(ns.db.lootKeyMark, "line")
 	eq(ns.db.lootKeyPin, true)
 	eq(ns.db.lootKeyCapColor[1], 1)
 	eq(ns.DEFAULTS.lootKeyCapColor[2], 0.80, "the defaults stay as they were")

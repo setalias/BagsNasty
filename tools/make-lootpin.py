@@ -27,6 +27,12 @@ rim = np.clip((1 - r) / 0.25, 0, 1)  # nothing may touch the edge of the picture
 # A soft round glow.
 save("loot-glow", np.exp(-(r / 0.38) ** 2) * rim)
 
+# A ball: a crisp round edge, smooth at any size, lit a little from the upper left.
+edge = np.clip((0.88 - r) * 32 / 1.5 + 0.5, 0, 1)
+shade = np.clip(1.08 - 0.45 * np.hypot(x + 0.3, y - 0.3) ** 1.5, 0.55, 1)
+c = Image.fromarray((shade * 255 + 0.5).astype(np.uint8))
+Image.merge("RGBA", [c, c, c, Image.fromarray((edge * 255 + 0.5).astype(np.uint8))]).save("media/loot-ball.tga")
+
 # A star: a small core, four long thin rays, four short faint ones between them.
 u, v = (x + y) / 2**0.5, (x - y) / 2**0.5
 

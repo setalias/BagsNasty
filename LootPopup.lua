@@ -12,8 +12,8 @@ ns.LootPopup = Popup
 
 Popup.LOOKS = { { "name", L["Name and key"] }, { "plaque", L["Plaque"] }, { "ribbon", L["Ribbon"] },
 	{ "key", L["Just the key"] } }
-Popup.MARKS = { { "pin", L["Pin"] }, { "beam", L["Light beam"] }, { "sparkles", L["Sparkles"] },
-	{ "fireflies", L["Fireflies"] }, { "ring", L["Ring"] }, { "none", L["None"] } }
+Popup.MARKS = { { "line", L["Line"] }, { "pin", L["Line and ball"] }, { "beam", L["Light beam"] },
+	{ "sparkles", L["Sparkles"] }, { "fireflies", L["Fireflies"] }, { "ring", L["Ring"] }, { "none", L["None"] } }
 Popup.FONTS = {
 	{ "game", L["The game's font"] },
 	{ "alegreya", "Alegreya Sans" },
@@ -112,9 +112,13 @@ STYLES.ring = { lights = "star", few = 0, parts = { "glow", "ring", "ring2" }, D
 	end
 end }
 
+STYLES.line = { lights = "star", few = 0, parts = { "stem" }, Draw = function(mark, _, high)
+	mark.stem:SetHeight(math.max(1, high * mark.scale))
+end }
+
 STYLES.pin = { lights = "star", few = 0, parts = { "stem", "glow", "dot" }, Draw = function(mark, t, high)
 	mark.stem:SetHeight(math.max(1, high * mark.scale))
-	Put(mark, mark.dot, 0, 0, 10, 10, 1)
+	Put(mark, mark.dot, 0, 0, 12, 12, 1)
 	Put(mark, mark.glow, 0, 0, 34, 34, 0.45 + 0.2 * math.sin(t * 2.2))
 end }
 
@@ -148,7 +152,11 @@ function Popup.NewMark(parent)
 	mark.stem:SetPoint("BOTTOM")
 	mark.stem:Hide()
 	mark.dot = mark:CreateTexture(nil, "ARTWORK")
-	mark.dot:SetTexture(Kit.MEDIA .. "dot")
+	mark.dot:SetTexture(ns.MEDIA .. "loot-ball", nil, nil, "TRILINEAR")
+	for _, part in ipairs({ mark.stem, mark.dot }) do -- off the pixel grid, or the ball loses its shape
+		part:SetSnapToPixelGrid(false)
+		part:SetTexelSnappingBias(0)
+	end
 	mark.dot:Hide()
 	mark.light = {}
 	return mark

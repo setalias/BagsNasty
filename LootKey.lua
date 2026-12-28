@@ -712,10 +712,11 @@ function LootKey.Setup()
 		ns.db.lootKeyKept = {}
 	end
 	--@do-not-package@
-	-- Test build 233 saved the old default marker.
-	if not ns.db.lootKeyMarkMoved then
-		ns.db.lootKeyMarkMoved = true
-		if ns.db.lootKeyMark == "beam" then
+	-- Test builds 233 to 235 saved the default marker of then.
+	if ns.db.lootKeyMarkMoved ~= 236 then
+		local old = ns.db.lootKeyMarkMoved and "pin" or "beam"
+		ns.db.lootKeyMarkMoved = 236
+		if ns.db.lootKeyMark == old then
 			ns.db.lootKeyMark = ns.DEFAULTS.lootKeyMark
 		end
 	end
