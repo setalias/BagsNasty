@@ -557,12 +557,19 @@ end
 -- The strip pinned to the top of the Autoloot Popup page: a made-up corpse's popup and its marker,
 -- drawn by the same code as the real ones, so every change shows here at once.
 local stage = {}
-local STAGE_H, STAGE_REACH = 214, 104
+-- Low, so the settings below it get the room: the marker is shorter and smaller than on a corpse.
+local STAGE_H, STAGE_REACH, STAGE_FOOT, STAGE_MARK = 92, 36, 13, 0.6
 
 -- Paints the strip with the settings as they are now.
 local function PaintStage()
 	if stage.popup then
-		ns.LootPopup.Paint(stage.popup, ns.LootKey.SAMPLE, L["Loot"], "", STAGE_REACH, 1)
+		ns.LootPopup.Paint(stage.popup, ns.LootKey.SAMPLE, L["Loot"], "", STAGE_REACH, STAGE_MARK)
+		-- A large font or look is shrunk to fit the strip.
+		local high = tonumber((stage.popup:GetHeight())) or 31
+		local scale = math.min(1, (STAGE_H - STAGE_FOOT - 5) / (high + STAGE_REACH))
+		stage.popup:SetScale(scale)
+		stage.popup:ClearAllPoints()
+		stage.popup:SetPoint("BOTTOM", 0, STAGE_FOOT / scale + STAGE_REACH)
 	end
 end
 
@@ -573,7 +580,6 @@ local function BuildStage(frame)
 	label:SetPoint("TOPLEFT", 8, -6)
 	label:SetText(L["Preview"]:upper())
 	stage.popup = ns.LootPopup.New(frame)
-	stage.popup:SetPoint("BOTTOM", 0, 22 + STAGE_REACH)
 	stage.popup:Show()
 	frame:SetScript("OnUpdate", function()
 		ns.LootPopup.DrawMark(stage.popup.mark, GetTime())
