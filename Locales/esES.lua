@@ -541,5 +541,4 @@ ns.AddLocale("esES", {
 	["%s loots the corpse beside you"] = "%s despoja el cadáver que tienes al lado",
 	["Change its keybind and look, or turn it off, in the %ssettings|r"] = "Cambia la tecla y el aspecto, o desactívala, en los %sajustes|r",
 	["New: tap %s to autoloot nearby corpses"] = "Nuevo: pulsa %s para despojar los cadáveres cercanos",
-	["Turn it off"] = "Desactivar",
 })

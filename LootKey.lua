@@ -390,11 +390,6 @@ function LootKey.ShowTip()
 		L["Change its keybind and look, or turn it off, in the %ssettings|r"]:format(GOLD),
 	}
 	tip = ns.Welcome.Card({ name = "BagsNastyLootTip", title = title, lines = lines, fade = true, links = {
-		{ L["Turn it off"], function()
-			tip:Hide()
-			LootKey.Choose(false)
-			ns.Options.refresh()
-		end },
 		{ L["Open settings"], function()
 			tip:Hide()
 			ns.Options.Open("lootkey")

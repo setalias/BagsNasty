@@ -5036,8 +5036,8 @@ test("loot key: after three corpses a card offers the settings, once", function(
 	SlashCmdList.BAGSNASTY("loot tip")
 	ok(Up(), "/bn loot tip shows it again")
 	_G.BagsNastyLootTip.links[1].scripts.OnClick(_G.BagsNastyLootTip.links[1])
-	eq(ns.LootKey.IsOn(), false, "turn it off")
-	ok(not Up(), "and closes")
+	eq(ns.Settings.pages.lootkey.scroll.shown, true, "the one button opens the menu")
+	ok(not Up(), "and the card closes")
 	_G.UnitGUID = realGUID
 end)
 
