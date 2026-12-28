@@ -342,7 +342,7 @@ end
 -- Paints the popup. act: what the key does. The marker needs to know where the corpse is, so it
 -- only shows on a nameplate, or with a made-up corpse. The nameplate floats where the creature's
 -- head was; the body lies lootKeyDrop below it.
-local function Paint(name, act)
+local function Paint(name, act, unit)
 	Build()
 	local space = ns.db.lootKeySlots and (unlocked and L["%d free slots"]:format(2)
 		or LootKey.SlotText(FreeSlots())) or ""
@@ -351,7 +351,8 @@ local function Paint(name, act)
 	if pinned or ns.db.lootKeyPin and (unlocked or previewUntil) then
 		reach = Above() + Popup.Number("lootKeyDrop", 0, 250) * zoom
 	end
-	Popup.Paint(f, name, act == "pick" and L["Press twice to loot"] or L["Loot"], space, reach, zoom)
+	Popup.Paint(f, name, act == "pick" and L["Press twice to loot"] or L["Loot"], space, reach, zoom,
+		ns.LootFun.Extras(unit))
 end
 
 -- ---------------------------------------------------------------- the one-time card
@@ -454,6 +455,7 @@ local function Show(act, unit)
 	local same = act == lootOf and unit == shownUnit and pinned == stoodOn and now - paintedAt < REPAINT
 	if act then
 		Count(unit, not lootOf)
+		ns.LootFun.Stand(unit, pinned)
 	end
 	lootOf, shownUnit = act, unit
 	if act and not same then
@@ -462,7 +464,7 @@ local function Show(act, unit)
 		if not ok or (not Kit.IsSecret(name) and name == nil) then
 			name = ""
 		end
-		Paint(name, act)
+		Paint(name, act, unit)
 		f:Show()
 	end
 end
@@ -756,6 +758,7 @@ function LootKey.Preview()
 	end
 	previewUntil = GetTime() + PREVIEW
 	ShowSample()
+	ns.LootFun.Sample(f)
 	owner:Show()
 end
 
@@ -843,6 +846,7 @@ function LootKey.Setup()
 	end
 	Secure()
 	Watch()
+	ns.LootFun.Setup()
 	GiveBack()
 	Borrow(PLATE, false)
 	LootKey.Apply()

@@ -12,10 +12,15 @@ ns.LootPopup = Popup
 
 Popup.LOOKS = { { "name", L["Name and key"] }, { "plaque", L["Plaque"] }, { "ribbon", L["Ribbon"] },
 	{ "key", L["Just the key"] } }
-Popup.MARKS = { { "line", L["Line"] }, { "pin", L["Line and ball"] }, { "beam", L["Light beam"] },
-	{ "sparkles", L["Sparkles"] }, { "fireflies", L["Fireflies"] }, { "ring", L["Ring"] },
-	{ "butterflies", L["Butterflies"] }, { "ghosts", L["Ghost butterflies"] }, { "fireworks", L["Fireworks"] },
-	{ "none", L["None"] } }
+-- Every marker and its name, as the settings page shows them: the playful ones first, none last.
+Popup.MARKS = {
+	{ "butterflies", L["Butterflies"] }, { "ghosts", L["Ghost butterflies"] }, { "frogs", L["Frogs"] },
+	{ "moths", L["Moths"] }, { "wisps", L["Wisps"] }, { "fireworks", L["Fireworks"] }, { "hearts", L["Hearts"] },
+	{ "bats", L["Bats"] },
+	{ "snow", L["Snowflakes"] }, { "fireflies", L["Fireflies"] }, { "sparkles", L["Sparkles"] },
+	{ "beam", L["Light beam"] }, { "ring", L["Ring"] }, { "pin", L["Line and ball"] }, { "line", L["Line"] },
+	{ "none", L["None"] },
+}
 Popup.FONTS = {
 	{ "game", L["The game's font"] },
 	{ "alegreya", "Alegreya Sans" },
@@ -85,12 +90,13 @@ local function Put(mark, light, x, y, w, h, alpha)
 end
 
 -- Each style: lights = the texture its small lights use, few = how many there are (else the
--- player's number), parts = what else it shows, per = textures for each light, and
+-- player's number), parts = what else it shows, own = the first color is for those parts, per =
+-- textures for each light, pieces = the picture of each ({ picture, mirrored, own color }), and
 -- Draw(mark, t, high), called every frame. t is in seconds, high is the marker's height in its
 -- own scale.
 local STYLES = {}
 
-STYLES.beam = { lights = "star", parts = { "beam", "core", "glow" }, Draw = function(mark, t, high)
+STYLES.beam = { lights = "star", own = true, parts = { "beam", "core", "glow" }, Draw = function(mark, t, high)
 	local breath = math.sin(t * 1.7)
 	Put(mark, mark.beam, 0, high / 2, 84, high, 0.88 + 0.12 * breath)
 	Put(mark, mark.core, 0, high / 2, 26, high, 0.6 + 0.1 * breath)
@@ -142,7 +148,9 @@ local function Wings(mark, n, x, y, size, open, lean, alpha)
 end
 
 -- Butterflies: wings and a body. blend: painted, not light, so they show their colors on bright ground too.
-STYLES.butterflies = { lights = "wing", per = 3, blend = "BLEND", parts = {}, Draw = function(mark, t)
+local BODY = { 0.13, 0.09, 0.07 } -- of a butterfly
+local INSECT = { { "wing", true }, { "wing" }, { "ball", false, BODY } }
+STYLES.butterflies = { pieces = INSECT, per = 3, blend = "BLEND", parts = {}, Draw = function(mark, t)
 	for i = 1, mark.count do
 		local a, b, c = Chance(i, 1), Chance(i, 2), Chance(i, 3)
 		local x = 58 * math.sin(t * (0.3 + 0.25 * a) + i * 2.4) + 9 * math.sin(t * 1.9 + i)
@@ -160,7 +168,8 @@ end }
 
 -- Ghost butterflies: made of light, they rise out of the body with slow wings and fade away. Each has
 -- a soft glow around it and a faint echo of its wings a moment behind.
-STYLES.ghosts = { lights = "wing", per = 5, parts = {}, Draw = function(mark, t, high)
+STYLES.ghosts = { pieces = { { "wing", true }, { "wing" }, { "glow" }, { "wing", true }, { "wing" } },
+	per = 5, parts = {}, Draw = function(mark, t, high)
 	for i = 1, mark.count do
 		local a, c = Chance(i, 1), Chance(i, 3)
 		local n, size, pace = i * 5 - 4, 21 + 8 * c, 5 + 2.5 * a
@@ -185,7 +194,7 @@ end }
 -- A rocket climbs from the body, bursts and rains down, each time in another place and color.
 -- Its first light is the rocket and then the flash, the others are the sparks.
 local SPARKS, CLIMB = 16, 0.22
-STYLES.fireworks = { lights = "star", per = SPARKS + 1, parts = {}, Thin = function(count)
+STYLES.fireworks = { lights = "star", pieces = { { "glow" } }, per = SPARKS + 1, parts = {}, Thin = function(count)
 	return math.ceil(count / 2)
 end, Draw = function(mark, t, high)
 	for i = 1, mark.count do
@@ -222,6 +231,96 @@ end, Draw = function(mark, t, high)
 	end
 end }
 
+-- Moths circle a warm light, close and restless.
+STYLES.moths = { own = true, pieces = INSECT, per = 3, blend = "BLEND", parts = { "glow" }, Draw = function(mark, t)
+	Put(mark, mark.glow, 0, 40, 92 + 5 * math.sin(t * 2.3), 92 + 5 * math.sin(t * 2.3), 0.75 + 0.1 * math.sin(t * 7))
+	for i = 1, mark.count do
+		local a, c = Chance(i, 1), Chance(i, 3)
+		local angle = t * (1.1 + 0.9 * a) * (i % 2 == 0 and 1 or -1) + i * 2.1
+		local far = 24 + 20 * c + 7 * math.sin(t * (2.7 + a) + i)
+		local x = math.cos(angle) * far + 3 * math.sin(t * 9 + i)
+		local y = 40 + math.sin(angle) * far * 0.75 + 3 * math.sin(t * 11 + i * 2)
+		local size, n = 13 + 5 * c, i * 3 - 2
+		Wings(mark, n, x, y, size, 0.35 + 0.65 * math.abs(math.sin(t * (13 + 4 * a) + i)), 0.1 * math.sin(angle), 1)
+		Put(mark, mark.light[n + 2], x, y, size * 0.2, size * 0.6, 1)
+	end
+end }
+
+-- Wisps: soft lights that swirl up around the body, each with a tail.
+STYLES.wisps = { lights = "glow", per = 5, parts = {}, Draw = function(mark, t, high)
+	for i = 1, mark.count do
+		local a, pace = Chance(i, 1), 4.5 + 2 * Chance(i, 2)
+		for n = 1, 5 do
+			local ago = (n - 1) * 0.09
+			local way = ((t - ago) / pace + i / mark.count) % 1
+			local angle = way * 9 + i * 2.4
+			local size = (n == 1 and 34 or 30 - 4 * n) * (1 + 0.15 * math.sin(t * 5 + i))
+			Put(mark, mark.light[(i - 1) * 5 + n], math.cos(angle) * (18 + 34 * a) * (1 - 0.5 * way),
+				8 + way * high * 0.8 + 7 * math.sin(angle), size, size, math.sin(way * math.pi) * (n == 1 and 1 or 0.7 - 0.12 * n))
+		end
+	end
+end }
+
+-- Frogs sit, breathe, and now and then hop to another spot around the body.
+STYLES.frogs = { lights = "frog", blend = "BLEND", parts = {}, Thin = function(count)
+	return math.ceil(count * 0.7)
+end, Draw = function(mark, t)
+	for i = 1, mark.count do
+		local clock = t / (1.6 + 1.3 * Chance(i, 1)) + Chance(i, 2)
+		local turn = math.floor(clock)
+		local hop = math.max(0, (clock - turn - 0.65) / 0.35)
+		-- Where it sits after its n-th hop: its own lane, so they don't pile up.
+		local function Spot(n)
+			return (i - 0.5) / mark.count * 130 - 65 + (Chance(i, n + 3) - 0.5) * 34, 8 + 26 * Chance(i, n + 5)
+		end
+		local x1, y1 = Spot(turn)
+		local x2, y2 = Spot(turn + 1)
+		local size = 25 + 7 * Chance(i, 3)
+		local tall = hop > 0 and 1 + 0.18 * math.sin(hop * math.pi) or 1 + 0.03 * math.sin(t * 4 + i)
+		Put(mark, mark.light[i], x1 + (x2 - x1) * hop, y1 + (y2 - y1) * hop + 30 * math.sin(hop * math.pi),
+			size * (2 - tall), size * tall, 1)
+	end
+end }
+
+-- Snowflakes sink from the plaque to the body.
+STYLES.snow = { lights = "snow", blend = "BLEND", parts = {}, Thin = function(count)
+	return count * 2
+end, Draw = function(mark, t, high)
+	for i = 1, mark.count do
+		local clock = t / (4 + 3 * Chance(i, 1)) + Chance(i, 2)
+		local turn = math.floor(clock)
+		local way = clock - turn
+		local size = 11 + 11 * Chance(i, 3)
+		Put(mark, mark.light[i], (Chance(i, turn + 4) - 0.5) * 140 + 9 * math.sin(t * 1.1 + i * 2), (1 - way) * high * 0.95,
+			size, size, math.min(1, way * 6, (1 - way) * 4))
+	end
+end }
+
+-- Hearts float up and beat.
+STYLES.hearts = { lights = "heart", blend = "BLEND", parts = {}, Draw = function(mark, t, high)
+	for i = 1, mark.count do
+		local clock = t / (3.2 + 2 * Chance(i, 1)) + i / mark.count
+		local turn = math.floor(clock)
+		local way = clock - turn
+		local beat = 1 + 0.12 * math.max(0, math.sin(t * 6 + i)) ^ 3
+		local size = (14 + 12 * Chance(i, 3)) * beat * math.min(1, 0.4 + way * 3)
+		Put(mark, mark.light[i], (Chance(i, turn + 4) - 0.5) * 100 + 10 * math.sin(way * 8 + i), 4 + way * high * 0.9,
+			size, size, math.min(1, (1 - way) * 2.5))
+	end
+end }
+
+-- Bats flap around an orange glow.
+STYLES.bats = { own = true, pieces = { { "bat", true }, { "bat" } }, per = 2, blend = "BLEND", parts = { "glow" },
+	Draw = function(mark, t)
+		Put(mark, mark.glow, 0, 14, 170, 80, 0.75 + 0.1 * math.sin(t * 5) + 0.08 * math.sin(t * 13))
+		for i = 1, mark.count do
+			local a, b, c = Chance(i, 1), Chance(i, 2), Chance(i, 3)
+			local x = 66 * math.sin(t * (0.6 + 0.5 * a) + i * 2.2)
+			local y = 46 + 32 * math.sin(t * (0.9 + 0.5 * b) + i * 1.4) + 4 * math.sin(t * 8 + i)
+			Wings(mark, i * 2 - 1, x, y, 21 + 8 * c, 0.5 + 0.5 * math.abs(math.sin(t * (7 + 3 * a) + i)), 0, 1)
+		end
+	end }
+
 -- The line's height. In three colors it is two pieces, one above the other.
 local function DrawStem(mark, high)
 	local h = math.max(1, high * mark.scale)
@@ -239,9 +338,12 @@ STYLES.pin = { lights = "star", few = 0, parts = { "stem", "glow", "dot" }, Draw
 	Put(mark, mark.glow, 0, 0, 34, 34, 0.45 + 0.2 * math.sin(t * 2.2))
 end }
 
-local FILES = { star = ns.MEDIA .. "loot-star", glow = ns.MEDIA .. "loot-glow",
-	wing = ns.MEDIA .. "loot-wing", ball = ns.MEDIA .. "loot-ball" }
-local BODY = { 0.13, 0.09, 0.07 } -- a butterfly's body
+local FILES = {}
+for _, name in ipairs({ "star", "glow", "wing", "ball", "frog", "snow", "heart", "bat", "flame", "quest", "crown" }) do
+	FILES[name] = ns.MEDIA .. "loot-" .. name
+end
+local HEAT = { { 1, 0.74, 0.22 }, { 1, 0.40, 0.08 }, { 0.30, 0.58, 1 } } -- the flames of a kill streak
+local FLAMES = 7
 
 -- One light texture. Off the pixel grid, or a small slow light moves in steps.
 local function Light(mark, file, layer)
@@ -281,7 +383,7 @@ function Popup.NewMark(parent)
 		part:SetTexelSnappingBias(0)
 	end
 	mark.dot:Hide()
-	mark.light = {}
+	mark.light, mark.flame = {}, {}
 	return mark
 end
 
@@ -289,29 +391,53 @@ end
 local function DressLight(mark, def, n)
 	local light = mark.light[n]
 	local per = def.per or 1
-	local i, piece = math.floor((n - 1) / per) + 1, (n - 1) % per + 1
-	local wing = def.lights == "wing"
-	local body = mark.style == "butterflies" and piece == 3
-	local soft = mark.style == "fireworks" and piece == 1 or mark.style == "ghosts" and piece == 3
-	local left = wing and (piece == 1 or piece == 4)
-	light:SetTexture(FILES[body and "ball" or soft and "glow" or def.lights], nil, nil, "TRILINEAR")
-	light:SetTexCoord(left and 1 or 0, left and 0 or 1, 0, 1)
+	local i = math.floor((n - 1) / per) + 1
+	local piece = def.pieces and def.pieces[(n - 1) % per + 1] or { def.lights }
+	light:SetTexture(FILES[piece[1]], nil, nil, "TRILINEAR")
+	light:SetTexCoord(piece[2] and 1 or 0, piece[2] and 0 or 1, 0, 1)
 	light:SetBlendMode(def.blend or "ADD")
-	light:SetDrawLayer("ARTWORK", body and 1 or 0)
-	local c = body and BODY or Pick(mark.colors, i)
-	if mark.style == "beam" and #mark.colors > 1 then -- the first color is the beam's own
+	light:SetDrawLayer("ARTWORK", piece[3] and 1 or 0)
+	local c = piece[3] or Pick(mark.colors, i)
+	if def.own and not piece[3] and #mark.colors > 1 then -- the first color is the beam's (the lamp's) own
 		c = mark.colors[2 + (i - 1) % (#mark.colors - 1)]
 	end
 	light:SetVertexColor(c[1], c[2], c[3])
 end
 
+-- The flames of a kill streak around a marker's foot. heat: 0 (none) to 3.
+local function SetHeat(mark, heat)
+	mark.heat = heat
+	for i = 1, heat > 0 and FLAMES or #mark.flame do
+		mark.flame[i] = mark.flame[i] or Light(mark, FILES.flame)
+		mark.flame[i]:SetShown(heat > 0)
+		if heat > 0 then
+			mark.flame[i]:SetVertexColor(unpack(HEAT[heat]))
+		end
+	end
+end
+
+-- Moves the flames.
+local function DrawHeat(mark, t)
+	for i = 1, FLAMES do
+		local x = (i - (FLAMES + 1) / 2) / FLAMES * 2 -- -1 to 1, the tallest in the middle
+		local flick = 0.8 + 0.2 * math.sin(t * (9 + 3 * Chance(i, 1)) + i * 2) + 0.12 * math.sin(t * 23 + i)
+		local h = (34 + 12 * mark.heat) * (1 - 0.55 * x * x) * flick
+		Put(mark, mark.flame[i], x * 44 + 2 * math.sin(t * 6 + i), h / 2 - 6, 30, h, 0.85)
+	end
+end
+
 -- Sets a marker up for a style, scale, number of lights and height (all in pixels on screen).
-function Popup.SetMark(mark, style, scale, count, high)
+-- extras (LootFun.Extras, optional): color, in place of its own, and heat, the kill streak.
+function Popup.SetMark(mark, style, scale, count, high, extras)
 	local def = STYLES[style]
 	mark.style, mark.scale, mark.high = def and style or "none", scale, high
 	count = math.min(count, Popup.MAX_LIGHTS)
 	mark.count = def and (def.few or def.Thin and def.Thin(count) or count) or 0
 	mark.colors, mark.turns = def and Popup.Colors(style) or { WHITE }, {}
+	if extras and extras.color then
+		mark.colors = { extras.color }
+	end
+	SetHeat(mark, extras and extras.heat or 0)
 	mark:SetHeight(math.max(1, high))
 	local shown = {}
 	for _, part in ipairs(def and def.parts or {}) do
@@ -338,7 +464,7 @@ function Popup.SetMark(mark, style, scale, count, high)
 			DressLight(mark, def, n)
 		end
 	end
-	mark:SetShown(def ~= nil)
+	mark:SetShown(def ~= nil or mark.heat > 0)
 end
 
 -- True when the player can say how many lights a marker has.
@@ -352,6 +478,67 @@ function Popup.DrawMark(mark, t)
 	if def then
 		def.Draw(mark, t, mark.high / mark.scale)
 	end
+	if mark.heat > 0 then
+		DrawHeat(mark, t)
+	end
+end
+
+-- ---------------------------------------------------------------- the burst
+
+-- A burst for a rare drop: a flash, a ring and sparks, once. It lives on its own, because the popup
+-- goes as soon as the corpse is empty.
+local BURST, BURST_SPARKS = 1.2, 20 -- seconds, most sparks
+
+-- Moves a burst along; over: it hides itself.
+local function DrawBurst(b)
+	local p = (GetTime() - b.since) / BURST
+	if p >= 1 then
+		b:Hide()
+		return
+	end
+	local out = 1 - (1 - p) ^ 3
+	Put(b, b.glow, 0, 0, 90 + 150 * out, 90 + 150 * out, (1 - p) ^ 2)
+	Put(b, b.ring, 0, 0, 40 + 210 * out, (40 + 210 * out) * 0.45, 1.3 * (1 - p) ^ 1.5)
+	for i = 1, b.count do
+		local angle = (i + Chance(i, 1) * 0.6) / b.count * 2 * math.pi
+		local reach = (i % 2 == 0 and 105 or 62) * (0.8 + 0.35 * Chance(i, 2)) * out
+		local size = 48 - 18 * p
+		Put(b, b.light[i], math.cos(angle) * reach, math.sin(angle) * reach * 0.85 + 26 * out - 60 * p * p, size, size,
+			math.min(1, 2 * (1 - p)) * (1 - 0.3 * p * (1 + math.sin(p * 40 + i * 2.3))))
+	end
+end
+
+-- A new burst, hidden. Anchored by its middle.
+function Popup.NewBurst()
+	local b = CreateFrame("Frame", nil, UIParent)
+	b:SetSize(1, 1)
+	b:SetFrameStrata("MEDIUM")
+	b:Hide()
+	b.glow, b.ring, b.light = Light(b, FILES.glow, "BACKGROUND"), Light(b, ns.MEDIA .. "loot-ring", "BORDER"), {}
+	b.glow:Show()
+	b.ring:Show()
+	for i = 1, BURST_SPARKS do
+		b.light[i] = Light(b, FILES.star)
+	end
+	b:SetScript("OnUpdate", DrawBurst)
+	return b
+end
+
+-- Lights a burst in a color. quality: 3 (rare) to 5 (legendary), larger each time. quiet: half the
+-- size, faint and without the ring.
+function Popup.StartBurst(b, color, quality, quiet)
+	b.since, b.scale = GetTime(), (0.25 + 0.16 * quality) * (quiet and 0.5 or 1)
+	b.count = quiet and 8 or 5 * quality - 5
+	b:SetAlpha(quiet and 0.4 or 0.65)
+	b.ring:SetShown(not quiet)
+	for i, light in ipairs(b.light) do
+		light:SetShown(i <= b.count)
+		light:SetVertexColor(color[1], color[2], color[3])
+	end
+	b.glow:SetVertexColor(color[1], color[2], color[3])
+	b.ring:SetVertexColor(color[1], color[2], color[3])
+	b:Show()
+	DrawBurst(b)
 end
 
 -- ---------------------------------------------------------------- the plaque
@@ -428,6 +615,15 @@ function Popup.New(parent, name)
 	p.space:SetPoint("LEFT", p.word, "RIGHT", 9, 0)
 	p.space:SetTextColor(Kit.COLORS.dim[1], Kit.COLORS.dim[2], Kit.COLORS.dim[3])
 
+	-- What a corpse is, above the name: the quest mark and the crown.
+	p.badges = {}
+	for _, kind in ipairs({ "quest", "crown" }) do
+		local badge = p.front:CreateTexture(nil, "OVERLAY")
+		badge:SetTexture(FILES[kind], nil, nil, "TRILINEAR")
+		badge:Hide()
+		p.badges[kind] = badge
+	end
+
 	p.mark = Popup.NewMark(p)
 	p.mark:SetFrameLevel(level)
 	p.mark:SetPoint("TOP", p, "BOTTOM", 0, -GAP)
@@ -438,7 +634,8 @@ end
 -- name may be a hidden (secret) value: it is handed to the game as it is. word: what the key does.
 -- space: the word on bag space, or "". reach: how far below the popup the corpse is, in pixels;
 -- nil when that is unknown, and then there is no marker. zoom: how big things look out there.
-function Popup.Paint(p, name, word, space, reach, zoom)
+-- extras: what LootFun.Extras says about the corpse.
+function Popup.Paint(p, name, word, space, reach, zoom, extras)
 	local look = ns.db.lootKeyLook
 	local file = FONT_FILES[ns.db.lootKeyFont] or FONT_FILES.game
 	local size = Popup.Number("lootKeyFontSize", 10, 36)
@@ -505,8 +702,17 @@ function Popup.Paint(p, name, word, space, reach, zoom)
 			p.row:SetPoint("BOTTOM", 0, plaque and 8 or 0)
 		end
 	end
-	local style = reach and STYLES[ns.db.lootKeyMark] and ns.db.lootKeyMark or "none"
+	local badge = size * 1.2 + 14
+	local both = extras and extras.quest and extras.crown
+	for kind, tex in pairs(p.badges) do
+		tex:SetShown(extras and extras[kind] and true or false)
+		tex:SetSize(badge, badge)
+		tex:ClearAllPoints()
+		tex:SetPoint("BOTTOM", p, "TOP", both and (kind == "quest" and -0.45 or 0.45) * badge or 0, 4)
+	end
+	local style = ns.LootFun.Style()
+	style = reach and STYLES[style] and style or "none"
 	p.mark:SetAlpha(style == "none" and 1 or Popup.Number("lootKey_" .. style .. "_Opacity", 10, 100) / 100)
-	Popup.SetMark(p.mark, style, Popup.Number("lootKeyMarkSize", 50, 200) / 100
-		* (zoom or 1), Popup.Number("lootKeyMarkCount", 1, Popup.MAX_LIGHTS), math.max(1, (reach or 1) - GAP))
+	Popup.SetMark(p.mark, style, Popup.Number("lootKeyMarkSize", 50, 200) / 100 * (zoom or 1),
+		Popup.Number("lootKeyMarkCount", 1, Popup.MAX_LIGHTS), math.max(1, (reach or 1) - GAP), reach and extras or nil)
 end

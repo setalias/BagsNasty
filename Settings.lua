@@ -725,7 +725,7 @@ local function OnlyWhen(item, shown)
 end
 
 -- Tiles, one for each marker, each showing itself. pick(key) is called on a click.
-local TILE_H, TILE_GAP, TILES_WIDE = 66, 5, 5
+local TILE_H, TILE_GAP, TILES_WIDE = 74, 4, 8
 local function MarkTiles(page, enabled, pick)
 	local row = CreateFrame("Frame", nil, page.content)
 	local lines = math.ceil(#ns.LootPopup.MARKS / TILES_WIDE)
@@ -736,13 +736,16 @@ local function MarkTiles(page, enabled, pick)
 		Kit.Tex(tile, C.row):SetAllPoints()
 		tile.rim = Kit.Outline(tile, C.border)
 		tile.label = Kit.Text(tile, 10, C.text)
-		tile.label:SetWordWrap(false)
-		tile.label:SetPoint("BOTTOMLEFT", 2, 5)
-		tile.label:SetPoint("BOTTOMRIGHT", -2, 5)
+		tile.label:SetWordWrap(true) -- two words may take two lines
+		tile.label:SetSpacing(0)
+		tile.label:SetPoint("BOTTOMLEFT", 1, 3)
+		tile.label:SetPoint("BOTTOMRIGHT", -1, 3)
+		tile.label:SetHeight(24)
+		tile.label:SetJustifyV("MIDDLE")
 		tile.label:SetJustifyH("CENTER")
 		tile.label:SetText(def[2])
 		tile.mark = ns.LootPopup.NewMark(tile)
-		tile.mark:SetPoint("BOTTOM", 0, 25)
+		tile.mark:SetPoint("BOTTOM", 0, 31)
 		tile:SetScript("OnClick", function()
 			if enabled() then
 				pick(def[1])
@@ -766,19 +769,20 @@ local function MarkTiles(page, enabled, pick)
 				-math.floor((i - 1) / TILES_WIDE) * (TILE_H + TILE_GAP))
 			tile:SetSize(w, TILE_H)
 		end
-		return y + lines * (TILE_H + TILE_GAP) + 7
+		return y + lines * (TILE_H + TILE_GAP) + 8
 	end, refresh = function()
 		row:SetAlpha(enabled() and 1 or 0.35)
+		local style = ns.LootFun.Style()
 		for i, def in ipairs(ns.LootPopup.MARKS) do
-			local on = ns.db.lootKeyMark == def[1]
+			local on = style == def[1]
 			tiles[i].rim(on and C.gold or C.border)
 			tiles[i].label:SetTextColor(unpack(on and C.gold or C.text))
-			ns.LootPopup.SetMark(tiles[i].mark, def[1], 0.36, 5, 36)
+			ns.LootPopup.SetMark(tiles[i].mark, def[1], 0.33, 5, 36)
 		end
 	end })
 	-- What the row is set to, for "Reset page".
 	page.probes[#page.probes + 1] = function()
-		return ns.db.lootKeyMark
+		return ns.db.lootKeyMark .. ns.db.lootKeySeasonPick
 	end
 	-- ...and what each marker is set to, also those whose settings are not on the page now.
 	for _, def in ipairs(ns.LootPopup.MARKS) do
@@ -833,9 +837,9 @@ local function BuildLoot(page)
 	local function Marked()
 		return ns.db.lootKeyMark ~= "none"
 	end
-	-- The saved name of one of the picked marker's own settings.
+	-- The saved name of one of the shown marker's own settings.
 	local function Mine(what)
-		return "lootKey_" .. ns.db.lootKeyMark .. "_" .. what
+		return "lootKey_" .. ns.LootFun.Style() .. "_" .. what
 	end
 	page:Add({ refresh = PaintStage, place = function(y)
 		return y
@@ -844,7 +848,7 @@ local function BuildLoot(page)
 
 	page:Section(L["Marker"], L["on the corpse"])
 	MarkTiles(page, Pinned, function(key)
-		ns.db.lootKeyMark = key
+		ns.LootFun.Pick(key)
 		Look()
 	end)
 	OnlyWhen(page:Row(L["Colors"], L["Without color it is white."], function(parent)
@@ -859,8 +863,43 @@ local function BuildLoot(page)
 	end, Percent, Pinned), Marked)
 	OnlyWhen(Slider("lootKeyMarkSize", L["Size"], nil, 50, 200, 5, Percent, Pinned), Marked)
 	OnlyWhen(Slider("lootKeyMarkCount", L["How many"], nil, 1, LP.MAX_LIGHTS, 1, Whole, Pinned), function()
-		return LP.Counts(ns.db.lootKeyMark)
+		return LP.Counts(ns.LootFun.Style())
 	end)
+
+	page:Section(L["Extras"])
+	page:Check(L["Seasonal markers"],
+		L["Hallow's End, Winter Veil, New Year's and Love is in the Air. A marker you select yourself wins."],
+		function()
+			return ns.db.lootKeySeason
+		end, function(on)
+			ns.LootFun.ChooseSeason(on)
+			Look()
+		end)
+	page:Toggle("lootKeyQuest", L["Quest mark"],
+		L["A gold ! over corpses that can drop an item your quests still need. Needs Questie."], Look, function()
+			return ns.QuestData.Provider() ~= nil
+		end)
+	page:Toggle("lootKeyCrown", L["Crown"], L["Over rares and bosses, and over elites outside dungeons."], Look)
+	page:Toggle("lootKeyRarity", L["Rarity colors"],
+		L["A blue, purple or orange burst as you loot. The marker keeps that color while the item is still there."], Look)
+	page:Toggle("lootKeyStreak", L["Kill streak"],
+		L["Gold flames after 5 kills, orange after 10, blue after 20. Dying puts them out."], Look)
+
+	page:Section(L["Sounds"])
+	page:Cycler(L["Sound"], nil, function()
+		return { { "off", L["Off"] }, { "chime", L["Chime"] }, { "coin", L["Coin clink"] } }
+	end, function()
+		return ns.db.lootKeySound
+	end, function(v)
+		ns.db.lootKeySound = v
+		ns.LootFun.Ring()
+		page:Refresh()
+	end)
+	local function Sounding()
+		return ns.db.lootKeySound ~= "off"
+	end
+	OnlyWhen(page:Toggle("lootKeySoundCorpse", L["When a corpse is ready"]), Sounding)
+	OnlyWhen(page:Toggle("lootKeySoundRare", L["Louder for rare drops, rares and elites"]), Sounding)
 
 	page:Section(L["Plaque"], L["above the corpse"])
 	Choice("lootKeyLook", L["Look"], LP.LOOKS)

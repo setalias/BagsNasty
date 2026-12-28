@@ -105,6 +105,7 @@ read_globals = {
 	"unpack",
 	"GetNumLootItems",
 	"GetLootSlotInfo",
+	"C_DateAndTime",
 	"GetLootSlotLink",
 	"LootSlot",
 	"CloseLoot",

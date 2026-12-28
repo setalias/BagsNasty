@@ -3,7 +3,8 @@
 ## Unreleased
 
 ### Added
-- Loot key: walk up to a corpse and press F to loot it, in combat too. The popup stands over the corpse. On from the start, unless HarvestMate or another addon already does this. If F has an ability on it, it works out of combat only until you turn combat on. Pick the keybind or turn it off under Autoloot Popup in the settings, which also sets the marker on the corpse (a line, a line with a ball, a light beam, sparkles, fireflies, a ring, butterflies, ghost butterflies or fireworks, each in up to three colors or none) and the plaque above it: colors, opacity, sizes, font and look.
+- Loot key: walk up to a corpse and press F to loot it, in combat too. The popup stands over the corpse. On from the start, unless HarvestMate or another addon already does this. If F has an ability on it, it works out of combat only until you turn combat on. Pick the keybind or turn it off under Autoloot Popup in the settings, which also sets the marker on the corpse (butterflies, ghost butterflies, frogs, moths, wisps, fireworks, hearts, bats, snowflakes, fireflies, sparkles, a light beam, a ring or a line, each in up to three colors or none) and the plaque above it: colors, opacity, sizes, font and look.
+- Loot key extras, each with its own switch: event markers (Hallow's End, Winter Veil, New Year's, Love is in the Air), a gold ! over corpses that can drop an item your quests still need, a crown over rares and elites, and, off at first, rarity colors, kill streak flames and sounds.
 
 ### Changed
 - `/bn` opens the settings. The chat summary it used to print is now `/bn summary`.

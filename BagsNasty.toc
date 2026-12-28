@@ -63,6 +63,7 @@ MapPins.lua
 QuestClick.lua
 Rolls.lua
 LootPopup.lua
+LootFun.lua
 LootKey.lua
 Libs\PackYerBags\Core.lua
 Libs\PackYerBags\Locales\deDE.lua

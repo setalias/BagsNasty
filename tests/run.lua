@@ -5064,9 +5064,11 @@ test("loot popup: every marker draws, stays within its lights, and only shows on
 		end
 		local mark = _G.BagsNastyLootKey.mark
 		eq(mark.style, def[1])
-		eq(mark.seen, ({ none = 1, butterflies = 0.9, ghosts = 0.8, fireworks = 0.85 })[def[1]] or 0.5, def[1] .. " opacity")
+		eq(mark.seen, ({ line = 0.5, pin = 0.5, ring = 0.5, beam = 0.5, sparkles = 0.5, fireflies = 0.5, none = 1 })[def[1]]
+			or ns.DEFAULTS["lootKey_" .. def[1] .. "_Opacity"] / 100, def[1] .. " opacity")
 		eq(mark.shown, def[1] ~= "none", def[1] .. " shown")
-		eq(mark.count, ({ beam = 6, sparkles = 6, fireflies = 6, butterflies = 6, ghosts = 6, fireworks = 3 })[def[1]] or 0, def[1])
+		eq(mark.count, ({ beam = 6, sparkles = 6, fireflies = 6, butterflies = 6, ghosts = 6, fireworks = 3,
+			wisps = 6, moths = 6, frogs = 5, snow = 12, hearts = 6, bats = 6 })[def[1]] or 0, def[1])
 		eq(ns.LootPopup.Counts(def[1]), mark.count > 0)
 	end
 	ns.db.lootKeyMark = "beam"
@@ -5077,6 +5079,150 @@ test("loot popup: every marker draws, stays within its lights, and only shows on
 	end
 	eq(_G.BagsNastyLootKey.shown, true)
 	eq(_G.BagsNastyLootKey.mark.shown, false, "nobody knows where the body is: no marker")
+end)
+
+test("loot extras: the seasons, and the player's own pick", function()
+	local state = Mock.DefaultState()
+	local ns = LootKeyOn(state)
+	local Fun = ns.LootFun
+	eq(Fun.SeasonOn(6, 1), nil)
+	eq(Fun.SeasonOn(12, 14), nil)
+	eq(Fun.SeasonOn(12, 28), "winter")
+	eq(Fun.SeasonOn(1, 2), "winter")
+	eq(Fun.SeasonOn(1, 3), nil)
+	eq(Fun.SeasonOn(12, 31), "newyear")
+	eq(Fun.SeasonOn(1, 1), "newyear")
+	eq(Fun.SeasonOn(2, 14), "love")
+	eq(Fun.SeasonOn(10, 31), "hallow")
+	eq(Fun.Style(), "line")
+	state.today = { year = 2026, month = 12, monthDay = 28 }
+	eq(Fun.Style(), "snow")
+	eq(ns.db.lootKeyMark, "line", "the player's marker is kept")
+	Fun.Pick("frogs")
+	eq(Fun.Style(), "frogs", "a pick wins")
+	state.today = { year = 2027, month = 2, monthDay = 14 }
+	eq(Fun.Style(), "hearts", "until the next event")
+	Fun.ChooseSeason(false)
+	eq(Fun.Style(), "frogs")
+	Fun.ChooseSeason(true)
+	Fun.Pick("none")
+	state.today = { year = 2027, month = 10, monthDay = 20 }
+	eq(Fun.Style(), "none", "no marker means no marker")
+end)
+
+test("loot extras: quest mark, crown, kill streak", function()
+	local state = Mock.DefaultState()
+	state.questieData = {
+		quests = { [7] = { name = "Ogre Teeth", objectives = { nil, nil, { { 500 } } } } },
+		items = { [500] = { name = "Ogre Tooth", npcDrops = { 42 } } },
+	}
+	local ns = LootKeyOn(state)
+	local realGUID = _G.UnitGUID
+	_G.UnitGUID = function(unit)
+		return unit == "player" and "Player-1" or unit == "a" and "Creature-0-1-2-3-42-0001" or "Creature-0-1-2-3-43-0002"
+	end
+	state.units.a, state.units.b = Corpse(), Corpse()
+	local objective = { itemName = "Ogre Tooth", finished = false }
+	ns.snapshot = { questLog = { quests = { { questID = 7, objectives = { objective } } } } }
+	eq(ns.LootFun.Extras("a").quest, true)
+	eq(ns.LootFun.Extras("b").quest, false, "drops nothing we need")
+	objective.finished = true
+	ns.snapshot = { questLog = ns.snapshot.questLog }
+	eq(ns.LootFun.Extras("a").quest, false, "all collected")
+
+	eq(ns.LootFun.Extras("a").crown, false)
+	state.units.a.rank = "elite"
+	eq(ns.LootFun.Extras("a").crown, true)
+	state.instance = "party"
+	eq(ns.LootFun.Extras("a").crown, false, "everything is elite in a dungeon")
+	state.units.a.rank = "rareelite"
+	eq(ns.LootFun.Extras("a").crown, true)
+
+	for _ = 1, 10 do
+		Mock.Fire("PARTY_KILL", "Player-1", "x")
+	end
+	eq(ns.LootFun.Heat(), 0, "off by default")
+	ns.db.lootKeyStreak = true
+	eq(ns.LootFun.Heat(), 2)
+	for _ = 1, 10 do
+		Mock.Fire("PARTY_KILL", "Player-2", "x")
+	end
+	eq(ns.LootFun.Heat(), 2, "somebody else's kills")
+	Mock.Fire("PLAYER_DEAD")
+	eq(ns.LootFun.Heat(), 0)
+	_G.UnitGUID = realGUID
+end)
+
+test("loot extras: rarity colors and sounds", function()
+	local state = Mock.DefaultState()
+	state.now = 100
+	local ns = LootKeyOn(state)
+	local Popup, bursts = ns.LootPopup, {}
+	Popup.StartBurst = function(_, _, quality, quiet)
+		bursts[#bursts + 1] = quality .. (quiet and "q" or "")
+	end
+	local realGUID = _G.UnitGUID
+	local guid = "Creature-0-1-2-3-42-0001"
+	_G.UnitGUID = function(unit)
+		return unit == "player" and "Player-1" or guid
+	end
+	state.items[901] = { name = "Green Hat", quality = 2 }
+	state.items[902] = { name = "Purple Hat", quality = 4 }
+	-- Walks up to a corpse, opens it, takes the slots in `takes` and closes it.
+	local function Loot(items, takes)
+		state.now = state.now + 5
+		ns.db.lootKeyPin = false
+		state.units.softinteract = Corpse()
+		ns.LootKey.Tick(0.1)
+		state.loot = items
+		Mock.Fire("LOOT_READY", true)
+		Mock.Fire("LOOT_OPENED", true, false)
+		for _, slot in ipairs(takes) do
+			Mock.Fire("LOOT_SLOT_CLEARED", slot)
+		end
+		Mock.Fire("LOOT_CLOSED")
+	end
+	Loot({ { itemID = 902 } }, { 1 })
+	eq(#bursts, 0, "off by default")
+	eq(#Mock.sounds, 0, "silent by default")
+	ns.db.lootKeyRarity, ns.db.lootKeySound = true, "coin"
+	guid = "Creature-0-1-2-3-42-0002"
+	Loot({ { itemID = 901 }, { itemID = 902 } }, { 1 })
+	eq(table.concat(bursts, ","), "4", "once, for the best item")
+	eq(table.concat(Mock.sounds, ","), "coin,coin-big")
+	eq(ns.LootFun.Extras("softinteract").color, ns.LootFun.QUALITY[4], "it is still there")
+	Loot({ { itemID = 902 } }, { 1 })
+	eq(ns.LootFun.Extras("softinteract").color, nil, "taken")
+	bursts = {}
+	Loot({ { itemID = 901 } }, { 1 })
+	eq(#bursts, 0, "nothing for green")
+	state.instance = "raid"
+	Loot({ { itemID = 902 } }, { 1 })
+	eq(table.concat(bursts, ","), "4q", "quiet in a raid")
+	-- A clam opened far from any corpse.
+	state.units.softinteract = nil
+	ns.LootKey.Tick(0.1)
+	state.now = state.now + 10
+	state.loot = { { itemID = 902 } }
+	bursts = {}
+	Mock.Fire("LOOT_OPENED", true, true)
+	eq(#bursts, 0, "not a corpse")
+	_G.UnitGUID = realGUID
+end)
+
+test("loot extras: the burst draws and goes", function()
+	local state = Mock.DefaultState()
+	state.now = 50
+	local ns = LootKeyOn(state)
+	local b = ns.LootPopup.NewBurst()
+	ns.LootPopup.StartBurst(b, { 1, 0, 1 }, 5)
+	eq(b.shown, true)
+	state.now = 50.6
+	b.scripts.OnUpdate(b)
+	eq(b.shown, true)
+	state.now = 52
+	b.scripts.OnUpdate(b)
+	eq(b.shown, false)
 end)
 
 test("loot popup: Just the key has the same key and word as Name and key", function()
@@ -5108,12 +5254,20 @@ test("loot popup: its settings page, the tiles and Reset page", function()
 		tiles = tiles or it.tiles
 	end
 	eq(#tiles, #ns.LootPopup.MARKS)
-	tiles[2].scripts.OnClick(tiles[2])
+	eq(ns.LootPopup.MARKS[#tiles][1], "none", "none is last")
+	local function Click(mark)
+		for i, def in ipairs(ns.LootPopup.MARKS) do
+			if def[1] == mark then
+				tiles[i].scripts.OnClick(tiles[i])
+			end
+		end
+	end
+	Click("pin")
 	eq(ns.db.lootKeyMark, "pin")
 	ns.db.lootKeyCapColor = { 0, 1, 0 }
 	ns.db.lootKeyPin = false
 	ns.LootKey.Apply()
-	tiles[3].scripts.OnClick(tiles[3])
+	Click("ring")
 	eq(ns.db.lootKeyMark, "pin", "greyed out without the pin")
 	ns.db.lootKeyPin = true
 	-- Each marker keeps its own colors, and a row shows only while the picked marker uses it.

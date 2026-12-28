@@ -462,6 +462,21 @@ local function Install(state)
 		return "Testrealm"
 	end
 	_G.date = os.date
+	-- The game's calendar: state.today = { year, month, monthDay }.
+	_G.C_DateAndTime = { GetCurrentCalendarTime = function()
+		return state.today or { year = 2026, month = 6, monthDay = 1 }
+	end }
+	_G.IsInInstance = function()
+		return state.instance ~= nil, state.instance or "none"
+	end
+	_G.UnitClassification = function(unit)
+		return state.units[unit] and state.units[unit].rank or "normal"
+	end
+	Mock.sounds = {}
+	_G.PlaySoundFile = function(file)
+		Mock.sounds[#Mock.sounds + 1] = file:match("loot%-(.+)%.ogg")
+		return true
+	end
 	-- Forever: keyring at -1, reagent bag 5, character bank tabs 6 to 11 (Mainline layout).
 	_G.Enum = state.enum or {
 		BagIndex = {
