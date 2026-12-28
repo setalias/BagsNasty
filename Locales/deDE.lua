@@ -524,6 +524,7 @@ ns.AddLocale("deDE", {
 	["None"] = "Keine",
 	["Marker color"] = "Farbe der Markierung",
 	["Color of the small lights"] = "Farbe der kleinen Lichter",
+	["Marker opacity"] = "Deckkraft der Markierung",
 	["Marker size"] = "Größe der Markierung",
 	["Small lights"] = "Kleine Lichter",
 	["Reach down to the body"] = "Abstand nach unten zum Körper",
@@ -533,6 +534,6 @@ ns.AddLocale("deDE", {
 	["Name color"] = "Farbe des Namens",
 	["Keybind color"] = "Farbe der Taste",
 	["Background color"] = "Hintergrundfarbe",
-	["Background strength"] = "Deckkraft des Hintergrunds",
+	["Background opacity"] = "Deckkraft des Hintergrunds",
 	["Position"] = "Position",
 })

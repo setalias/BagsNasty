@@ -698,6 +698,7 @@ local function BuildLoot(page)
 	end)
 	Color("lootKeyMarkColor", L["Marker color"], Marked)
 	Color("lootKeySparkColor", L["Color of the small lights"], Lights)
+	Slider("lootKeyMarkOpacity", L["Marker opacity"], nil, 10, 100, 5, Percent, Marked)
 	Slider("lootKeyMarkSize", L["Marker size"], nil, 50, 200, 5, Percent, Marked)
 	Slider("lootKeyMarkCount", L["Small lights"], nil, 1, LP.MAX_LIGHTS, 1, Whole, Lights)
 	Slider("lootKeyDrop", L["Reach down to the body"], L["Raise it if the marker floats over the corpse."],
@@ -715,7 +716,7 @@ local function BuildLoot(page)
 		return ns.db.lootKeyLook == "plaque" or ns.db.lootKeyLook == "ribbon"
 	end
 	Color("lootKeyBackColor", L["Background color"], Backed)
-	Slider("lootKeyBack", L["Background strength"], nil, 0, 100, 5, Percent, Backed)
+	Slider("lootKeyBack", L["Background opacity"], nil, 0, 100, 5, Percent, Backed)
 	page:Toggle("lootKeySlots", L["Say when bags are nearly full"], L["Out of combat, at 4 free slots or less."], Look)
 
 	page:Section(L["Position"])

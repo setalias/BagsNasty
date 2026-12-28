@@ -345,6 +345,7 @@ function Popup.Paint(p, name, word, space, reach, zoom)
 			p.row:SetPoint("BOTTOM", 0, plaque and 8 or 0)
 		end
 	end
+	p.mark:SetAlpha(Popup.Number("lootKeyMarkOpacity", 10, 100) / 100)
 	Popup.SetMark(p.mark, reach and ns.db.lootKeyMark or "none", Popup.Number("lootKeyMarkSize", 50, 200) / 100
 		* (zoom or 1), Popup.Number("lootKeyMarkCount", 1, Popup.MAX_LIGHTS), math.max(1, (reach or 1) - GAP))
 end

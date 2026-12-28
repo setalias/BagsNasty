@@ -146,6 +146,7 @@ local DEFAULTS = {
 	lootKeyDrop = 110, -- ...how far below its nameplate the body lies, in pixels
 	lootKeyMark = "pin", -- ...the marker on the body: LootPopup.MARKS
 	lootKeyMarkSize = 100, -- ...in percent
+	lootKeyMarkOpacity = 50, -- ...in percent
 	lootKeyMarkCount = 6, -- ...its small lights
 	lootKeyMarkColor = { 1, 0.80, 0.30 },
 	lootKeySparkColor = { 1, 0.96, 0.85 },
@@ -154,7 +155,7 @@ local DEFAULTS = {
 	lootKeyBackColor = { 0.10, 0.07, 0.14 }, -- ...behind the Plaque and Ribbon looks
 	lootKeyBack = 85, -- ...in percent
 	lootKeyFont = "game", -- ...its font: LootPopup.FONTS
-	lootKeyFontSize = 16, -- ...the size of the name; the rest follows
+	lootKeyFontSize = 12, -- ...the size of the name; the rest follows
 }
 
 ns.DEFAULTS = DEFAULTS

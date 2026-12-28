@@ -524,6 +524,7 @@ ns.AddLocale("esES", {
 	["None"] = "Ninguna",
 	["Marker color"] = "Color de la marca",
 	["Color of the small lights"] = "Color de las luces pequeñas",
+	["Marker opacity"] = "Opacidad de la marca",
 	["Marker size"] = "Tamaño de la marca",
 	["Small lights"] = "Luces pequeñas",
 	["Reach down to the body"] = "Distancia hasta el cuerpo",
@@ -533,6 +534,6 @@ ns.AddLocale("esES", {
 	["Name color"] = "Color del nombre",
 	["Keybind color"] = "Color de la tecla",
 	["Background color"] = "Color del fondo",
-	["Background strength"] = "Opacidad del fondo",
+	["Background opacity"] = "Opacidad del fondo",
 	["Position"] = "Posición",
 })

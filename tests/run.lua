@@ -4971,6 +4971,10 @@ test("loot popup: every marker draws, stays within its lights, and only shows on
 	end
 	state.plates = { softinteract = plate }
 	state.units.softinteract = Corpse()
+	ns.LootKey.Tick(0.1)
+	_G.BagsNastyLootKey.mark.SetAlpha = function(self, alpha)
+		self.seen = alpha
+	end
 	for _, def in ipairs(ns.LootPopup.MARKS) do
 		ns.db.lootKeyMark = def[1]
 		ns.LootKey.Apply()
@@ -4980,6 +4984,7 @@ test("loot popup: every marker draws, stays within its lights, and only shows on
 		end
 		local mark = _G.BagsNastyLootKey.mark
 		eq(mark.style, def[1])
+		eq(mark.seen, 0.5, "half see-through by default")
 		eq(mark.shown, def[1] ~= "none", def[1] .. " shown")
 		eq(mark.count > 0, def[1] == "beam" or def[1] == "sparkles" or def[1] == "fireflies", def[1] .. " lights")
 	end
@@ -5024,7 +5029,7 @@ test("loot key: the old default font moves to the new one, a chosen one stays", 
 	state.savedDB = { lootKeyFont = "alegreya", lootKeyFontSize = 20 }
 	local ns = Mock.Login(state)
 	eq(ns.db.lootKeyFont, "game")
-	eq(ns.db.lootKeyFontSize, 16)
+	eq(ns.db.lootKeyFontSize, 12)
 	state = Mock.DefaultState()
 	state.savedDB = { lootKeyFont = "skurri", lootKeyFontSize = 20 }
 	ns = Mock.Login(state)

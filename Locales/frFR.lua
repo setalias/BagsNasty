@@ -524,6 +524,7 @@ ns.AddLocale("frFR", {
 	["None"] = "Aucun",
 	["Marker color"] = "Couleur du repère",
 	["Color of the small lights"] = "Couleur des petites lumières",
+	["Marker opacity"] = "Opacité du repère",
 	["Marker size"] = "Taille du repère",
 	["Small lights"] = "Petites lumières",
 	["Reach down to the body"] = "Distance jusqu'au corps",
@@ -533,6 +534,6 @@ ns.AddLocale("frFR", {
 	["Name color"] = "Couleur du nom",
 	["Keybind color"] = "Couleur de la touche",
 	["Background color"] = "Couleur du fond",
-	["Background strength"] = "Opacité du fond",
+	["Background opacity"] = "Opacité du fond",
 	["Position"] = "Position",
 })

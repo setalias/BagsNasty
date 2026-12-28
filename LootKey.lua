@@ -683,6 +683,13 @@ function LootKey.Setup()
 			ns.db.lootKeyMark = ns.DEFAULTS.lootKeyMark
 		end
 	end
+	-- Test builds 232 to 234 saved the default size of then.
+	if not ns.db.lootKeySizeMoved then
+		ns.db.lootKeySizeMoved = true
+		if ns.db.lootKeyFontSize == 16 then
+			ns.db.lootKeyFontSize = ns.DEFAULTS.lootKeyFontSize
+		end
+	end
 	-- Test builds before test232 saved the old default font and size: move those to the new ones, once.
 	if not ns.db.lootKeyFontMoved then
 		ns.db.lootKeyFontMoved = true
