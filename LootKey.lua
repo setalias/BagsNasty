@@ -123,6 +123,9 @@ LootKey.SNIPPET = [[
 			end
 		end
 	end
+	if self:GetAttribute("lootwait") then
+		act = act == "loot" and "wait" or "none"
+	end
 	if act ~= self:GetAttribute("lootact") then
 		self:SetAttribute("lootact", act)
 		self:ClearBindings()
@@ -132,6 +135,8 @@ LootKey.SNIPPET = [[
 			self:SetBindingClick(true, key, "BagsNastyLootPick", "LeftButton")
 		elseif act == "back" then
 			self:SetBindingClick(true, key, "BagsNastyLootBack", "LeftButton")
+		elseif act == "wait" then
+			self:SetBindingClick(true, key, "BagsNastyLootWait", "LeftButton")
 		end
 	end
 	if step == "back" and tostring(self:GetAttribute("state-look")) == "1" then
@@ -634,6 +639,13 @@ function LootKey.InFights()
 	return ns.db.lootKeyCombat == true
 end
 
+-- True while the loot key does not work in fights but is kept ready there: near a corpse the key does
+-- nothing until the fight ends, and corpses have their nameplates already. Without that the popup waits
+-- up to PLATE_WAIT for one after the fight.
+function LootKey.Waits()
+	return ns.db.lootKeyWait == true and not LootKey.InFights()
+end
+
 -- The player turned the loot key on or off for fights.
 function LootKey.ChooseCombat(on)
 	ns.db.lootKeyCombat = on and true or false
@@ -838,7 +850,9 @@ local function Configure()
 	if ns.InCombat() or not header then
 		return
 	end
-	header:SetAttribute("lootkey", On() and LootKey.InFights() and ns.db.lootKeyBind or nil)
+	local held = On() and (LootKey.InFights() or LootKey.Waits())
+	header:SetAttribute("lootkey", held and ns.db.lootKeyBind or nil)
+	header:SetAttribute("lootwait", LootKey.Waits() or nil)
 	header:SetAttribute("loottwice", ns.db.lootKeyTwice and true or nil)
 	header:SetAttribute("lootstep", step)
 	-- The game looks around between two frames only.
@@ -847,7 +861,7 @@ local function Configure()
 	local look = math.ceil(DRIVER_PERIOD / frame) * frame
 	header:SetAttribute("lootlooks", math.ceil(BACK * SPARE / look))
 	header:SetAttribute("loothold", math.ceil(HOLD / look))
-	Hurry(On() and LootKey.InFights() and true or false)
+	Hurry(held and true or false)
 end
 
 -- A setting changed. preview: show what the popup looks like now.
@@ -1053,6 +1067,8 @@ function LootKey.Setup()
 	end)
 	--@end-do-not-package@
 
+	CreateFrame("Button", "BagsNastyLootWait", UIParent, "SecureActionButtonTemplate") -- does nothing, see Waits
+
 	-- A /reload in a fight: the secure side is set up when it ends.
 	local function Secure()
 		if header or ns.InCombat() or type(RegisterStateDriver) ~= "function" then
@@ -1085,7 +1101,8 @@ function LootKey.Setup()
 		Configure()
 		GiveBack()
 		-- Nameplate settings may be locked in a fight, so this one stays on for all of it.
-		Borrow(PLATE, On() and LootKey.InFights() and ns.db.lootKeyPin or ns.LootKill.NeedsPlates())
+		Borrow(PLATE, On() and (LootKey.InFights() or LootKey.Waits()) and ns.db.lootKeyPin
+			or ns.LootKill.NeedsPlates())
 		if tip and tip:IsShown() then
 			tip:Hide()
 		end

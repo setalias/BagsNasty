@@ -4964,6 +4964,32 @@ test("loot key: a third press brings the last target back, for a moment, in a fi
 	end
 end)
 
+test("loot key: not in fights, but kept ready near a corpse", function()
+	local state = Mock.DefaultState()
+	local ns = LootKeyOn(state)
+	ns.db.lootKeyWait = true
+	ns.LootKey.ChooseCombat(false)
+	Fight(state, ns)
+	eq(Mock.keys.F, nil, "no corpse: the player's")
+	state.units.target = { hostile = true, name = "Ogre" }
+	state.units.softinteract = Corpse()
+	Mock.Drive()
+	eq(Mock.keys.F, nil, "a living enemy targeted: the player's")
+	state.units.target = nil
+	Mock.Drive()
+	ns.LootKey.Poll()
+	eq(Mock.keys.F, "CLICK BagsNastyLootWait")
+	eq(state.cvars.SoftTargetNameplateInteract, "1", "the popup needs no wait after the fight")
+	eq(_G.BagsNastyLootWait:GetAttribute("type"), nil, "does nothing")
+	eq(state.cvars.autoInteract, "0")
+	state.combat = false
+	Mock.Fire("PLAYER_REGEN_ENABLED")
+	eq(Mock.keys.F, "INTERACTTARGET", "with the end of the fight")
+	Mock.Drive()
+	ns.LootKey.Poll()
+	eq(Mock.keys.F, "INTERACTTARGET")
+end)
+
 test("loot key: the steps of pressing twice", function()
 	local After = LootKeyOn(Mock.DefaultState()).LootKey.After
 	eq(After(nil, "none"), nil)

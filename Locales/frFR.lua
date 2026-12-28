@@ -503,6 +503,8 @@ ns.AddLocale("frFR", {
 	["(off may slow down responsiveness as keybind needs to take over once combat ends)"] = "(désactivé, la réponse peut ralentir : la touche ne prend le relais qu'après le combat)",
 	["Works in combat"] = "Fonctionne en combat",
 	["Takes over the keybind near any corpse, even an empty one, so pick one you don't fight with."] = "Prend le raccourci près de tout cadavre, même vide : choisissez-en un qui ne vous sert pas en combat.",
+	["Keep the keybind ready in combat"] = "Garder la touche prête en combat",
+	["Near a corpse the keybind is already taken over, but does nothing until combat ends."] = "Près d'un cadavre, la touche est déjà prise, mais ne fait rien avant la fin du combat.",
 	["Living enemy targeted: press twice"] = "Ennemi vivant ciblé : appuyer deux fois",
 	["The first press targets the corpse, the second loots it, a third brings your last target back."] = "Le premier appui cible le cadavre, le second le fouille, un troisième reprend votre dernière cible.",
 	["Target last"] = "Cible précédente",

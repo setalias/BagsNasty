@@ -503,6 +503,8 @@ ns.AddLocale("deDE", {
 	["(off may slow down responsiveness as keybind needs to take over once combat ends)"] = "(aus kann die Reaktion verlangsamen, da die Taste erst nach dem Kampf übernimmt)",
 	["Works in combat"] = "Funktioniert im Kampf",
 	["Takes over the keybind near any corpse, even an empty one, so pick one you don't fight with."] = "Übernimmt die Taste neben jeder Leiche, auch einer leeren. Nimm also eine, die du im Kampf nicht brauchst.",
+	["Keep the keybind ready in combat"] = "Taste im Kampf bereithalten",
+	["Near a corpse the keybind is already taken over, but does nothing until combat ends."] = "Bei einer Leiche ist die Taste schon übernommen, tut aber bis zum Kampfende nichts.",
 	["Living enemy targeted: press twice"] = "Lebender Gegner im Ziel: zweimal drücken",
 	["The first press targets the corpse, the second loots it, a third brings your last target back."] = "Der erste Druck nimmt die Leiche ins Ziel, der zweite plündert sie, ein dritter holt dein letztes Ziel zurück.",
 	["Target last"] = "Letztes Ziel",

@@ -407,17 +407,31 @@ local function Install(state)
 	local function Guard()
 		assert(Mock.secure or not state.combat, "binding changed by plain code in combat")
 	end
-	_G.SetOverrideBinding = function(_, _, key, action)
+	-- Each frame has bindings of its own; the one set last wins.
+	local lent = {}
+	local function Bind(frame, key, action)
 		Guard()
-		Mock.keys[key] = action
-	end
-	_G.SetOverrideBindingClick = function(_, _, key, button)
-		Guard()
-		Mock.keys[key] = "CLICK " .. button
-	end
-	_G.ClearOverrideBindings = function()
-		Guard()
+		for i = #lent, 1, -1 do
+			if lent[i].frame == frame and (key == nil or lent[i].key == key) then
+				table.remove(lent, i)
+			end
+		end
+		if key then
+			lent[#lent + 1] = { frame = frame, key = key, action = action }
+		end
 		Mock.keys = {}
+		for _, b in ipairs(lent) do
+			Mock.keys[b.key] = b.action
+		end
+	end
+	_G.SetOverrideBinding = function(frame, _, key, action)
+		Bind(frame, key, action)
+	end
+	_G.SetOverrideBindingClick = function(frame, _, key, button)
+		Bind(frame, key, "CLICK " .. button)
+	end
+	_G.ClearOverrideBindings = function(frame)
+		Bind(frame)
 	end
 	-- The game's own watcher of macro conditions, shared by every addon.
 	Mock.driverEvents = {}
