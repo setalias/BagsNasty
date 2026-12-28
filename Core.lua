@@ -141,8 +141,18 @@ local DEFAULTS = {
 	lootKeySlots = true, -- ...the popup says when bags are nearly full
 	lootKeyPin = true, -- ...the popup stands over the corpse on a pin; off: at its own spot
 	lootKeyHeight = 34, -- ...how far above it
-	lootKeyLook = "name", -- ...the popup's look: LootKey.LOOKS
-	lootKeyFont = "game", -- ...its font: LootKey.FONTS
+	lootKeyLook = "name", -- ...the popup's look: LootPopup.LOOKS
+	lootKeyDrop = 110, -- ...how far below its nameplate the body lies, in pixels
+	lootKeyMark = "beam", -- ...the marker on the body: LootPopup.MARKS
+	lootKeyMarkSize = 100, -- ...in percent
+	lootKeyMarkCount = 6, -- ...its small lights
+	lootKeyMarkColor = { 1, 0.80, 0.30 },
+	lootKeySparkColor = { 1, 0.96, 0.85 },
+	lootKeyNameColor = { 1, 1, 1 },
+	lootKeyCapColor = { 1, 0.80, 0.30 },
+	lootKeyBackColor = { 0.10, 0.07, 0.14 }, -- ...behind the Plaque and Ribbon looks
+	lootKeyBack = 85, -- ...in percent
+	lootKeyFont = "game", -- ...its font: LootPopup.FONTS
 	lootKeyFontSize = 16, -- ...the size of the name; the rest follows
 }
 
@@ -193,6 +203,14 @@ function ns.CleanDB(db)
 		local spot = db[key]
 		if spot ~= nil and not (type(spot) == "table" and type(spot[1]) == "string" and tonumber(spot[3])) then
 			db[key] = nil
+		end
+	end
+	for key, value in pairs(DEFAULTS) do
+		if key:find("^lootKey.*Color$") then
+			local c = db[key]
+			if not (type(c) == "table" and type(c[1]) == "number" and type(c[2]) == "number" and type(c[3]) == "number") then
+				db[key] = value
+			end
 		end
 	end
 	for _, key in ipairs({ "verdictsSize", "settingsSize" }) do

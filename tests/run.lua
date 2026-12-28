@@ -4912,7 +4912,7 @@ test("loot key: secret answers and names, every look, unlock and bag space", fun
 	ns.LootKey.Poll()
 	eq(Mock.keys.F, nil, "unknown counts as no loot")
 	state.units.softinteract = Corpse({ name = Mock.SECRET })
-	for _, look in ipairs(ns.LootKey.LOOKS) do
+	for _, look in ipairs(ns.LootPopup.LOOKS) do
 		ns.db.lootKeyLook = look[1]
 		ns.LootKey.Poll()
 	end
@@ -4925,6 +4925,64 @@ test("loot key: secret answers and names, every look, unlock and bag space", fun
 	eq(ns.LootKey.SlotText(2), "2 free slots")
 	eq(ns.LootKey.SlotText(1), "1 free slot")
 	eq(ns.LootKey.SlotText(0), "Bags full")
+end)
+
+test("loot popup: every marker draws, stays within its lights, and only shows on a corpse", function()
+	local state = Mock.DefaultState()
+	state.now = 100
+	local ns = LootKeyOn(state)
+	local plate = CreateFrame("Frame")
+	plate.IsVisible = function()
+		return true
+	end
+	state.plates = { softinteract = plate }
+	state.units.softinteract = Corpse()
+	for _, def in ipairs(ns.LootPopup.MARKS) do
+		ns.db.lootKeyMark = def[1]
+		ns.LootKey.Apply()
+		for _ = 1, 3 do
+			state.now = state.now + 0.37
+			ns.LootKey.Tick(0.37)
+		end
+		local mark = _G.BagsNastyLootKey.mark
+		eq(mark.style, def[1])
+		eq(mark.shown, def[1] ~= "none", def[1] .. " shown")
+		eq(mark.count > 0, def[1] == "beam" or def[1] == "sparkles" or def[1] == "fireflies", def[1] .. " lights")
+	end
+	ns.db.lootKeyMark = "beam"
+	state.plates = nil
+	for _ = 1, 3 do
+		state.now = state.now + 1
+		ns.LootKey.Tick(1)
+	end
+	eq(_G.BagsNastyLootKey.shown, true)
+	eq(_G.BagsNastyLootKey.mark.shown, false, "nobody knows where the body is: no marker")
+end)
+
+test("loot popup: its settings page, the tiles and Reset page", function()
+	local state = Mock.DefaultState()
+	state.savedDB = { version = 1, lootKeyMarkColor = { "red" } }
+	local ns = LootKeyOn(state)
+	eq(ns.db.lootKeyMarkColor[2], 0.80, "a damaged color goes back")
+	ns.Settings.Open("lootpopup")
+	local page = ns.Settings.pages.lootpopup
+	local tiles
+	for _, it in ipairs(page.items) do
+		tiles = tiles or it.tiles
+	end
+	eq(#tiles, #ns.LootPopup.MARKS)
+	tiles[2].scripts.OnClick(tiles[2])
+	eq(ns.db.lootKeyMark, "sparkles")
+	ns.db.lootKeyCapColor = { 0, 1, 0 }
+	ns.db.lootKeyPin = false
+	ns.LootKey.Apply()
+	tiles[3].scripts.OnClick(tiles[3])
+	eq(ns.db.lootKeyMark, "sparkles", "greyed out without the pin")
+	page:ResetToDefaults()
+	eq(ns.db.lootKeyMark, "beam")
+	eq(ns.db.lootKeyPin, true)
+	eq(ns.db.lootKeyCapColor[1], 1)
+	eq(ns.DEFAULTS.lootKeyCapColor[2], 0.80, "the defaults stay as they were")
 end)
 
 test("loot key: the old default font moves to the new one, a chosen one stays", function()

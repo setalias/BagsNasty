@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Added
-- Loot key: walk up to a corpse and press F to loot it, in combat too. The popup stands over the corpse. Off until you turn it on under Loot key in the settings, where you also pick the keybind and the popup's look, font and size.
+- Loot key: walk up to a corpse and press F to loot it, in combat too. The popup stands over the corpse. Off until you turn it on under Loot key in the settings, where you pick the keybind. The Loot popup page sets the marker on the corpse (a light beam, sparkles, fireflies, a ring or a pin) and the plaque above it: colors, sizes, font and look.
 
 ### Changed
 - `/bn` opens the settings. The chat summary it used to print is now `/bn summary`.

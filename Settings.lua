@@ -516,37 +516,11 @@ end
 -- Loot key: one key loots the corpse beside you, and the small popup that says so.
 local function BuildLootKey(page)
 	local LK = ns.LootKey
-	-- The setting itself, or how the popup looks, changed.
 	local function Apply()
 		LK.Apply()
 	end
-	local function Look()
-		LK.Apply(true)
-	end
 	local function On()
 		return ns.db.lootKey == true
-	end
-	local row
-	row = page:Buttons({
-		{ L["Unlock"], 100, function()
-			LK.SetUnlocked(not LK.IsUnlocked())
-			Settings.Refresh()
-		end },
-		{ L["Reset spot"], 100, function()
-			LK.ResetSpot()
-		end },
-		{ L["Preview"], 90, function()
-			LK.Preview()
-		end },
-	})
-	-- The first button reads Lock while the popup is unlocked.
-	local lock = row and row.buttons and row.buttons[1]
-	if lock and lock.label then
-		page:Add({ refresh = function()
-			lock.label:SetText(LK.IsUnlocked() and L["Lock"] or L["Unlock"])
-		end, place = function(y)
-			return y
-		end })
 	end
 	page:Section(L["Loot key"])
 	page:Toggle("lootKey", L["Loot nearby corpses with a keybind"],
@@ -570,43 +544,205 @@ local function BuildLootKey(page)
 	page:Toggle("lootKeyTwice", L["Living enemy targeted: press twice"],
 		L["The first press targets the corpse, the second loots it. You lose your target."], Apply, On)
 	page:Section(L["Popup"])
+	page:Text(L["Pick the marker on the corpse and the plaque above it under %s."]
+		:format(page:PageLink("lootpopup", L["Loot popup"])))
+end
+
+-- The strip pinned to the top of the Loot popup page: a made-up corpse's popup and its marker,
+-- drawn by the same code as the real ones, so every change shows here at once.
+local stage = {}
+local STAGE_H, STAGE_REACH = 214, 104
+
+-- Paints the strip with the settings as they are now.
+local function PaintStage()
+	if stage.popup then
+		ns.LootPopup.Paint(stage.popup, ns.LootKey.SAMPLE, L["Loot"], "", STAGE_REACH, 1)
+	end
+end
+
+-- Builds the strip.
+local function BuildStage(frame)
+	Kit.Tex(frame, C.row):SetAllPoints()
+	local label = Kit.Text(frame, 10, C.gold)
+	label:SetPoint("TOPLEFT", 8, -6)
+	label:SetText(L["Preview"]:upper())
+	stage.popup = ns.LootPopup.New(frame)
+	stage.popup:SetPoint("BOTTOM", 0, 22 + STAGE_REACH)
+	stage.popup:Show()
+	frame:SetScript("OnUpdate", function()
+		ns.LootPopup.DrawMark(stage.popup.mark, GetTime())
+	end)
+end
+
+-- A row of tiles, one for each marker, each showing itself. pick(key) is called on a click.
+local TILE_H, TILE_GAP = 84, 5
+local function MarkTiles(page, enabled, pick)
+	local row = CreateFrame("Frame", nil, page.content)
+	row:SetHeight(TILE_H)
+	local tiles = {}
+	for i, def in ipairs(ns.LootPopup.MARKS) do
+		local tile = CreateFrame("Button", nil, row)
+		Kit.Tex(tile, C.row):SetAllPoints()
+		tile.rim = Kit.Outline(tile, C.border)
+		tile.label = Kit.Text(tile, 11, C.text)
+		tile.label:SetPoint("BOTTOMLEFT", 2, 7)
+		tile.label:SetPoint("BOTTOMRIGHT", -2, 7)
+		tile.label:SetJustifyH("CENTER")
+		tile.label:SetText(def[2])
+		tile.mark = ns.LootPopup.NewMark(tile)
+		tile.mark:SetPoint("BOTTOM", 0, 32)
+		tile:SetScript("OnClick", function()
+			if enabled() then
+				pick(def[1])
+			end
+		end)
+		tiles[i] = tile
+	end
+	row:SetScript("OnUpdate", function()
+		for _, tile in ipairs(tiles) do
+			ns.LootPopup.DrawMark(tile.mark, GetTime())
+		end
+	end)
+	local item = page:Add({ frame = row, tiles = tiles, place = function(y, width)
+		local w = math.floor((width - 20 - TILE_GAP * (#tiles - 1)) / #tiles)
+		row:ClearAllPoints()
+		row:SetPoint("TOPLEFT", 10, -(y + 4))
+		row:SetPoint("TOPRIGHT", -10, -(y + 4))
+		for i, tile in ipairs(tiles) do
+			tile:ClearAllPoints()
+			tile:SetPoint("TOPLEFT", (i - 1) * (w + TILE_GAP), 0)
+			tile:SetSize(w, TILE_H)
+		end
+		return y + TILE_H + 12
+	end, refresh = function()
+		row:SetAlpha(enabled() and 1 or 0.35)
+		for i, def in ipairs(ns.LootPopup.MARKS) do
+			local on = ns.db.lootKeyMark == def[1]
+			tiles[i].rim(on and C.gold or C.border)
+			tiles[i].label:SetTextColor(unpack(on and C.gold or C.text))
+			ns.LootPopup.SetMark(tiles[i].mark, def[1], 0.42, 5, 46)
+		end
+	end })
+	-- What the row is set to, for "Reset page".
+	page.probes[#page.probes + 1] = function()
+		return ns.db.lootKeyMark
+	end
+	page:Index(L["Marker"], nil, item)
+	return item
+end
+
+-- Loot popup: the marker on the corpse and the plaque above it.
+local function BuildLootPopup(page)
+	local LK, LP = ns.LootKey, ns.LootPopup
+	-- A setting changed: the strip, the tiles and a popup on screen follow.
+	local function Look()
+		LK.Apply()
+		page:Refresh()
+	end
+	local function Whole(v)
+		return ("%d"):format(v)
+	end
+	local function Percent(v)
+		return ("%d%%"):format(v)
+	end
+	-- A slider for a whole number saved under key.
+	local function Slider(key, label, note, low, high, step, format, enabled)
+		page:Slider(label, note, low, high, step, function()
+			return tonumber(ns.db[key]) or ns.DEFAULTS[key]
+		end, function(v)
+			ns.db[key] = math.floor(v + 0.5)
+			LK.Apply()
+			PaintStage()
+		end, format, enabled)
+	end
+	-- A color saved under key. The color window calls this while the player drags.
+	local function Color(key, label, enabled)
+		page:Color(label, nil, function()
+			return ns.db[key]
+		end, function(c)
+			ns.db[key] = c
+			Look()
+		end, enabled)
+	end
+	-- A < > choice from list, saved under key.
+	local function Choice(key, label, list)
+		page:Cycler(label, nil, function()
+			return list
+		end, function()
+			return ns.db[key]
+		end, function(v)
+			ns.db[key] = v
+			Look()
+		end)
+	end
+	local function Pinned()
+		return ns.db.lootKeyPin == true
+	end
+	local function Marked()
+		return Pinned() and ns.db.lootKeyMark ~= "none"
+	end
+	-- These markers have small lights to count and color.
+	local function Lights()
+		local m = ns.db.lootKeyMark
+		return Pinned() and (m == "beam" or m == "sparkles" or m == "fireflies")
+	end
+	page:Add({ refresh = PaintStage, place = function(y)
+		return y
+	end })
+
+	page:Section(L["Marker"], L["on the corpse"])
+	MarkTiles(page, Pinned, function(key)
+		ns.db.lootKeyMark = key
+		Look()
+	end)
+	Color("lootKeyMarkColor", L["Marker color"], Marked)
+	Color("lootKeySparkColor", L["Color of the small lights"], Lights)
+	Slider("lootKeyMarkSize", L["Marker size"], nil, 50, 200, 5, Percent, Marked)
+	Slider("lootKeyMarkCount", L["Small lights"], nil, 1, LP.MAX_LIGHTS, 1, Whole, Lights)
+	Slider("lootKeyDrop", L["Reach down to the body"], L["Raise it if the marker floats over the corpse."],
+		0, 250, 5, Whole, Marked)
+
+	page:Section(L["Plaque"], L["above the corpse"])
+	Choice("lootKeyLook", L["Look"], LP.LOOKS)
+	Choice("lootKeyFont", L["Font"], LP.FONTS)
+	Slider("lootKeyFontSize", L["Font size"], nil, 12, 36, 1, Whole)
+	Color("lootKeyNameColor", L["Name color"], function()
+		return ns.db.lootKeyLook ~= "key"
+	end)
+	Color("lootKeyCapColor", L["Keybind color"])
+	local function Backed()
+		return ns.db.lootKeyLook == "plaque" or ns.db.lootKeyLook == "ribbon"
+	end
+	Color("lootKeyBackColor", L["Background color"], Backed)
+	Slider("lootKeyBack", L["Background strength"], nil, 0, 100, 5, Percent, Backed)
+	page:Toggle("lootKeySlots", L["Say when bags are nearly full"], L["Out of combat, at 4 free slots or less."], Look)
+
+	page:Section(L["Position"])
 	page:Toggle("lootKeyPin", L["Pin it to the corpse"],
 		L["Off, or when the game shows no nameplate there: it uses the spot you drag it to with Unlock."], Look)
-	page:Slider(L["Height above the corpse"], nil, 10, 120, 2, function()
-		return tonumber(ns.db.lootKeyHeight) or ns.DEFAULTS.lootKeyHeight
-	end, function(v)
-		ns.db.lootKeyHeight = math.floor(v + 0.5)
-		Look()
-	end, function(v)
-		return ("%d"):format(v)
-	end, function()
-		return ns.db.lootKeyPin == true
-	end)
-	page:Cycler(L["Look"], nil, function()
-		return LK.LOOKS
-	end, function()
-		return ns.db.lootKeyLook
-	end, function(v)
-		ns.db.lootKeyLook = v
-		Look()
-	end)
-	page:Cycler(L["Font"], nil, function()
-		return LK.FONTS
-	end, function()
-		return ns.db.lootKeyFont
-	end, function(v)
-		ns.db.lootKeyFont = v
-		Look()
-	end)
-	page:Slider(L["Font size"], nil, 12, 36, 1, function()
-		return tonumber(ns.db.lootKeyFontSize) or ns.DEFAULTS.lootKeyFontSize
-	end, function(v)
-		ns.db.lootKeyFontSize = math.floor(v + 0.5)
-		Look()
-	end, function(v)
-		return ("%d"):format(v)
-	end)
-	page:Toggle("lootKeySlots", L["Say when bags are nearly full"], L["Out of combat, at 4 free slots or less."], Look)
+	Slider("lootKeyHeight", L["Height above the corpse"], nil, 10, 120, 2, Whole, Pinned)
+	local row
+	row = page:Buttons({
+		{ L["Unlock"], 100, function()
+			LK.SetUnlocked(not LK.IsUnlocked())
+			Settings.Refresh()
+		end },
+		{ L["Reset spot"], 100, function()
+			LK.ResetSpot()
+		end },
+		{ L["Preview"], 90, function()
+			LK.Preview()
+		end },
+	})
+	-- The first button reads Lock while the popup is unlocked.
+	local lock = row and row.buttons and row.buttons[1]
+	if lock and lock.label then
+		page:Add({ refresh = function()
+			lock.label:SetText(LK.IsUnlocked() and L["Lock"] or L["Unlock"])
+		end, place = function(y)
+			return y
+		end })
+	end
 end
 
 -- The BagsNasty pages, top to bottom.
@@ -625,6 +761,8 @@ local PAGES = {
 		build = BuildRolls },
 	{ key = "lootkey", label = L["Loot key"], subtitle = L["Loot the corpse beside you with one keybind."],
 		build = BuildLootKey },
+	{ key = "lootpopup", label = L["Loot popup"], subtitle = L["The marker on the corpse, and the plaque above it."],
+		build = BuildLootPopup, pinned = { height = STAGE_H, build = BuildStage } },
 	{ key = "help", label = L["Help"], subtitle = L["Tools, and every command."], build = BuildHelp },
 }
 

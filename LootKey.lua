@@ -17,6 +17,7 @@ local _, ns = ...
 local L = ns.L
 local Kit = LibStub("ForeverKit-1")
 local Compat = ns.Compat
+local Popup = ns.LootPopup
 
 local LootKey = {}
 ns.LootKey = LootKey
@@ -33,23 +34,8 @@ local GRID = 8
 local PLATE = "SoftTargetNameplateInteract" -- the game setting that puts a nameplate on the corpse
 local PLATE_WAIT = 0.25 -- seconds the popup waits for that nameplate before it uses its own spot
 
+LootKey.SAMPLE = "Gravelgut the Hungry" -- the made-up corpse
 LootKey.DEFAULT_SPOT = { "CENTER", "CENTER", 0, -140 }
-LootKey.LOOKS = { { "name", L["Name and key"] }, { "ribbon", L["Ribbon"] }, { "key", L["Just the key"] } }
-LootKey.FONTS = {
-	{ "game", L["The game's font"] },
-	{ "alegreya", "Alegreya Sans" },
-	{ "morpheus", "Morpheus" },
-	{ "skurri", "Skurri" },
-	{ "arial", "Arial Narrow" },
-}
-local FONT_FILES = {
-	alegreya = ns.MEDIA .. "fonts\\AlegreyaSans-MediumItalic.ttf",
-	game = _G.STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF",
-	morpheus = "Fonts\\MORPHEUS.TTF",
-	skurri = "Fonts\\skurri.ttf",
-	arial = "Fonts\\ARIALN.TTF",
-}
-
 local owner -- holds the key out of a fight
 local header -- holds it in a fight (secure)
 local lent = false -- what the key does now, out of a fight: "loot", "pick" or false
@@ -58,7 +44,6 @@ local unlocked, previewUntil = false, nil
 local slots -- free bag slots, counted out of a fight; nil: count again
 local lootOf = false -- what the popup shows: "loot", "pick" or false
 local alpha = 0 -- the popup's fade
-local ruler -- measures text; never touches a nameplate, so its answers are never hidden
 local pinned, waiting = nil, nil -- the nameplate the popup stands on; since when it waits for one
 local shownUnit, paintedAt = nil, 0 -- whose name the popup holds, and since when
 local platesUntil = 0 -- until when the nameplates of the fight that just ended stay on
@@ -248,12 +233,6 @@ end
 
 -- ---------------------------------------------------------------- the popup
 
--- A saved number within its limits, or the default.
-local function Setting(key, low, high)
-	local v = tonumber(ns.db[key]) or ns.DEFAULTS[key]
-	return math.max(low, math.min(high, v))
-end
-
 -- Pins the popup by its middle, on the grid, and saves the spot.
 local function Settle()
 	local x, y = f:GetCenter()
@@ -278,23 +257,13 @@ local function Place()
 	end
 end
 
--- A line of text with a soft dark shadow, readable over any ground.
-local function Text(parent)
-	local fs = parent:CreateFontString(nil, "OVERLAY")
-	fs:SetFont(FONT_FILES.game, 13, "")
-	fs:SetShadowColor(0, 0, 0, 1)
-	fs:SetShadowOffset(1, -1)
-	fs:SetWordWrap(false)
-	return fs
-end
-
--- Builds the popup once: the ribbon's backing, the corpse's name, the key cap and its words.
+-- Builds the popup once.
 local function Build()
 	if f then
 		return f
 	end
-	local C = Kit.COLORS
-	f = CreateFrame("Frame", "BagsNastyLootKey", UIParent)
+	local gold = Kit.COLORS.gold
+	f = Popup.New(UIParent, "BagsNastyLootKey")
 	f:Hide()
 	f:SetFrameStrata("MEDIUM")
 	f:SetClampedToScreen(true)
@@ -310,71 +279,13 @@ local function Build()
 		self:StopMovingOrSizing()
 		Settle()
 	end)
-
-	-- The ribbon: a violet wash and a thin gold line that fade out to the right, a gold left edge.
-	local wash = Kit.Tex(f, { 1, 1, 1, 1 }, "BACKGROUND")
-	wash:SetAllPoints()
-	wash:SetGradient("HORIZONTAL", CreateColor(0.13, 0.08, 0.19, 0.95), CreateColor(0.13, 0.08, 0.19, 0))
-	local top = Kit.Tex(f, { 1, 1, 1, 1 }, "BORDER")
-	top:SetPoint("TOPLEFT")
-	top:SetPoint("TOPRIGHT")
-	top:SetHeight(1)
-	top:SetGradient("HORIZONTAL", CreateColor(C.gold[1], C.gold[2], C.gold[3], 0.9),
-		CreateColor(C.gold[1], C.gold[2], C.gold[3], 0))
-	local edge = Kit.Tex(f, C.gold, "BORDER")
-	edge:SetPoint("TOPLEFT")
-	edge:SetPoint("BOTTOMLEFT")
-	edge:SetWidth(2)
-	f.icon = f:CreateTexture(nil, "ARTWORK")
-	f.icon:SetTexture(ns.MEDIA .. "icon")
-	f.ribbon = { wash, top, edge, f.icon }
-
-	f.name = Text(f)
-	f.row = CreateFrame("Frame", nil, f)
-	f.cap = CreateFrame("Frame", nil, f.row)
-	f.cap:SetPoint("LEFT")
-	local face = Kit.Tex(f.cap, { 1, 1, 1, 1 }, "BACKGROUND")
-	face:SetAllPoints()
-	face:SetGradient("VERTICAL", CreateColor(0.10, 0.07, 0.04, 0.95), CreateColor(0.24, 0.18, 0.10, 0.95))
-	Kit.Outline(f.cap, C.gold)
-	f.key = Text(f.cap)
-	f.key:SetPoint("CENTER")
-	f.key:SetTextColor(C.gold[1], C.gold[2], C.gold[3])
-	f.word = Text(f.row)
-	f.word:SetPoint("LEFT", f.cap, "RIGHT", 7, 0)
-	f.space = Text(f.row)
-	f.space:SetPoint("LEFT", f.word, "RIGHT", 9, 0)
-	f.space:SetTextColor(C.dim[1], C.dim[2], C.dim[3])
-
-	-- The pin: a gold stem from the popup down to a small dot on the corpse.
-	f.stem = Kit.Tex(f, { 1, 1, 1, 1 }, "BORDER")
-	f.stem:SetWidth(2)
-	f.stem:SetPoint("TOP", f, "BOTTOM", 0, -3)
-	f.stem:SetGradient("VERTICAL", CreateColor(C.gold[1], C.gold[2], C.gold[3], 1),
-		CreateColor(C.gold[1], C.gold[2], C.gold[3], 0.15))
-	f.dot = f:CreateTexture(nil, "ARTWORK")
-	f.dot:SetTexture(Kit.MEDIA .. "dot")
-	f.dot:SetSize(9, 9)
-	f.dot:SetVertexColor(C.gold[1], C.gold[2], C.gold[3])
-	f.dot:SetPoint("CENTER", f.stem, "BOTTOM")
-
-	f.label = Text(f)
+	f.label = Popup.Text(f)
 	f.label:SetPoint("BOTTOM", f, "TOP", 0, 5)
-	f.label:SetTextColor(C.gold[1], C.gold[2], C.gold[3])
+	f.label:SetTextColor(gold[1], gold[2], gold[3])
 	f.label:SetText(L["Loot key"])
 	f.label:Hide()
 	Place()
 	return f
-end
-
--- The width of a line of our own text. Never asked of the corpse's name: that may be hidden from
--- addons in a dungeon, and so would be its width.
-local function WidthOf(text, file, size, fallback)
-	ruler = ruler or Text(CreateFrame("Frame", nil, UIParent))
-	ruler:SetFont(file, size, "")
-	ruler:SetText(text)
-	local w = ruler:GetStringWidth()
-	return type(w) == "number" and not Kit.IsSecret(w) and w or fallback
 end
 
 -- The nameplate over the corpse, the only thing that tells an addon where in the world it lies.
@@ -393,9 +304,20 @@ local function PlateOf(unit)
 	return nil
 end
 
--- How far above the corpse the popup stands: the length of the stem.
-local function StemLength()
-	return Setting("lootKeyHeight", 10, 120)
+-- How far the popup stands above the corpse's nameplate.
+local function Above()
+	return Popup.Number("lootKeyHeight", 10, 120)
+end
+
+-- How big things look where the corpse is, against a camera ZOOM_AT yards back: the farther the
+-- camera, the smaller. The game doesn't say how far off a corpse is, so it is taken as AWAY yards.
+local ZOOM_AT, AWAY = 15, 8
+local function Zoom()
+	local ok, back = pcall(_G.GetCameraZoom)
+	if not ok or Kit.IsSecret(back) or type(back) ~= "number" then
+		return 1
+	end
+	return math.max(0.5, math.min(2, (ZOOM_AT + AWAY) / (math.max(0, back) + AWAY)))
 end
 
 -- Stands the popup on a nameplate, or (nil) puts it back at its own spot on the screen.
@@ -406,76 +328,25 @@ local function StandOn(plate)
 	pinned = plate
 	if plate then
 		f:ClearAllPoints()
-		f:SetPoint("BOTTOM", plate, "CENTER", 0, StemLength() + 3)
+		f:SetPoint("BOTTOM", plate, "CENTER", 0, Above())
 	else
 		Place()
 	end
 end
 
--- Lays the popup out for the chosen look, font and size. name may be a hidden (secret) value: it
--- is handed to the game as it is.
+-- Paints the popup. act: what the key does. The marker needs to know where the corpse is, so it
+-- only shows on a nameplate, or with a made-up corpse. The nameplate floats where the creature's
+-- head was; the body lies lootKeyDrop below it.
 local function Paint(name, act)
 	Build()
-	local look = ns.db.lootKeyLook
-	local file = FONT_FILES[ns.db.lootKeyFont] or FONT_FILES.game
-	local size = Setting("lootKeyFontSize", 10, 36)
-	local small = math.max(10, math.floor(size * 0.72 + 0.5))
-	local ribbon = look == "ribbon"
-	f.name:SetFont(file, size, "")
-	f.key:SetFont(FONT_FILES.game, small, "")
-	f.word:SetFont(look == "key" and file or FONT_FILES.game, look == "key" and size or small, "")
-	f.space:SetFont(FONT_FILES.game, small, "")
-
-	local keyText = ns.Waypoint.Label(ns.db.lootKeyBind)
-	local word = act == "pick" and L["Press twice to loot"] or L["Loot"]
-	f.key:SetText(keyText)
-	f.word:SetText(word)
 	local space = ns.db.lootKeySlots and (unlocked and L["%d free slots"]:format(2)
 		or LootKey.SlotText(FreeSlots())) or ""
-	f.space:SetText(space)
-	local capH = small + 9
-	local capW = math.max(capH, WidthOf(keyText, FONT_FILES.game, small, small) + 12)
-	f.cap:SetSize(capW, capH)
-	local rowW = capW + 7 + WidthOf(word, look == "key" and file or FONT_FILES.game, look == "key" and size or small, 30)
-	if space ~= "" then
-		rowW = rowW + 9 + WidthOf(space, FONT_FILES.game, small, 70)
+	local zoom = pinned and Zoom() or 1
+	local reach
+	if pinned or ns.db.lootKeyPin and (unlocked or previewUntil) then
+		reach = Above() + Popup.Number("lootKeyDrop", 0, 250) * zoom
 	end
-	f.row:SetSize(rowW, capH)
-
-	local pin = pinned ~= nil or (ns.db.lootKeyPin and (unlocked or previewUntil ~= nil))
-	f.stem:SetHeight(StemLength())
-	f.stem:SetShown(pin)
-	f.dot:SetShown(pin)
-	for _, part in ipairs(f.ribbon) do
-		part:SetShown(ribbon)
-	end
-	f.name:SetShown(look ~= "key")
-	f.name:ClearAllPoints()
-	f.row:ClearAllPoints()
-	if look == "key" then
-		f:SetSize(rowW, capH)
-		f.row:SetPoint("CENTER")
-	else
-		f.name:SetText(name)
-		local h = size + 6 + capH
-		if ribbon then
-			local icon = h
-			f.icon:SetSize(icon, icon)
-			f.icon:ClearAllPoints()
-			f.icon:SetPoint("LEFT", 12, 0)
-			f:SetSize(icon + 24 + math.max(size * 11, rowW) + 30, h + 16)
-			f.name:SetJustifyH("LEFT")
-			f.name:SetPoint("TOPLEFT", icon + 24, -7)
-			f.name:SetPoint("TOPRIGHT", -10, -7)
-			f.row:SetPoint("BOTTOMLEFT", icon + 24, 8)
-		else
-			f:SetSize(math.max(size * 16, rowW), h)
-			f.name:SetJustifyH("CENTER")
-			f.name:SetPoint("TOPLEFT")
-			f.name:SetPoint("TOPRIGHT")
-			f.row:SetPoint("BOTTOM")
-		end
-	end
+	Popup.Paint(f, name, act == "pick" and L["Press twice to loot"] or L["Loot"], space, reach, zoom)
 end
 
 -- Shows the popup for a corpse, or lets it fade.
@@ -521,7 +392,7 @@ end
 local function ShowSample()
 	Build()
 	StandOn(nil)
-	Paint("Gravelgut the Hungry", "loot")
+	Paint(LootKey.SAMPLE, "loot")
 	f:SetFrameStrata("FULLSCREEN_DIALOG") -- over the settings window it is being set from
 	f:SetAlpha(1)
 	f:Show()
@@ -754,6 +625,9 @@ function LootKey.Tick(dt)
 	end
 	LootKey.Poll()
 	Fade(dt)
+	if f and f:IsShown() then
+		Popup.DrawMark(f.mark, GetTime())
+	end
 end
 
 -- At login: the frames, and any game setting left over from last time goes back.
