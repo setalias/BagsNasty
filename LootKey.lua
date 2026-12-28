@@ -914,6 +914,16 @@ function LootKey.Setup()
 		ns.db.lootKeyCombatMoved, ns.db.lootKeyCombat = true, ns.DEFAULTS.lootKeyCombat
 		ns.db.lootKeyCombatChosen = nil
 	end
+	-- Test builds 249 to 254 started with fireflies at 100%, and with the corpse's name.
+	if not ns.db.lootKeyDimMoved then
+		ns.db.lootKeyDimMoved = true
+		if ns.db.lootKey_fireflies_Opacity == 100 then
+			ns.db.lootKey_fireflies_Opacity = ns.DEFAULTS.lootKey_fireflies_Opacity
+		end
+		if ns.db.lootKeyLook == "name" then
+			ns.db.lootKeyLook = ns.DEFAULTS.lootKeyLook
+		end
+	end
 	-- Test builds up to 253 had press twice off.
 	if not ns.db.lootKeyTwiceMoved then
 		ns.db.lootKeyTwiceMoved, ns.db.lootKeyTwice = true, ns.DEFAULTS.lootKeyTwice

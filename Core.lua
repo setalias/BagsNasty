@@ -140,7 +140,7 @@ local DEFAULTS = {
 	lootKeySlots = true, -- ...the popup says when bags are nearly full
 	lootKeyPin = true, -- ...the popup stands over the corpse on a pin; off: at its own spot
 	lootKeyHeight = 34, -- ...how far above it
-	lootKeyLook = "name", -- ...the popup's look: LootPopup.LOOKS
+	lootKeyLook = "key", -- ...the popup's look: LootPopup.LOOKS
 	lootKeyDrop = 110, -- ...how far below its nameplate the body lies, in pixels
 	lootKeyMark = "fireflies", -- ...the marker on the body: LootPopup.MARKS
 	lootKeyMarkSize = 100, -- ...in percent
@@ -175,7 +175,7 @@ for mark, def in pairs({
 	ring = { 1, 50, GOLD, EMBER, ROSE },
 	beam = { 2, 50, GOLD, WARM, SKY },
 	sparkles = { 1, 100, WARM, GOLD, SKY },
-	fireflies = { 1, 100, WARM, GOLD, SKY },
+	fireflies = { 1, 50, WARM, GOLD, SKY },
 	butterflies = { 3, 90, { 1, 0.55, 0.15 }, SKY, ROSE },
 	ghosts = { 2, 80, { 0.55, 0.95, 0.90 }, { 0.68, 0.72, 1 }, { 0.80, 1, 0.72 } },
 	wisps = { 2, 80, { 0.60, 0.85, 1 }, { 0.80, 0.70, 1 }, { 0.70, 1, 0.85 } },
