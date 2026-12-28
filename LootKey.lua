@@ -46,6 +46,7 @@ local lootOf = false -- what the popup shows: "loot", "pick" or false
 local alpha = 0 -- the popup's fade
 local pinned, waiting = nil, nil -- the nameplate the popup stands on; since when it waits for one
 local shownUnit, paintedAt = nil, 0 -- whose name the popup holds, and since when
+local seen = false -- another addon was caught lending a key beside a corpse
 local platesUntil = 0 -- until when the nameplates of the fight that just ended stay on
 
 -- ---------------------------------------------------------------- pure logic
@@ -136,9 +137,13 @@ local function Look()
 	return around
 end
 
--- True when HarvestMate loots corpses out of fights already: then ours only works in fights, so
+-- True when another addon loots corpses with a key out of fights already (HarvestMate, or one
+-- caught doing it, see Watch): then ours only works in fights, so
 -- the two never hold the same key or the same game setting at once.
 function LootKey.OtherLoots()
+	if seen then
+		return true
+	end
 	local saved = _G.HarvestMateDB
 	local opt = type(saved) == "table" and saved.opt
 	if type(opt) ~= "table" or not Compat.IsAddOnLoaded("HarvestMate") then
@@ -438,6 +443,41 @@ end
 -- True while the loot key is switched on and has a key.
 local function On()
 	return ns.db.lootKey == true and type(ns.db.lootKeyBind) == "string"
+		and (ns.db.lootKeyChosen == true or not LootKey.OtherLoots())
+end
+
+-- True while the loot key works. On by default, but it stays off beside an addon that does the
+-- same, until the player turns it on (Choose).
+function LootKey.IsOn()
+	return ns.db.lootKey == true and (ns.db.lootKeyChosen == true or not LootKey.OtherLoots())
+end
+
+-- The player turned the loot key on or off.
+function LootKey.Choose(on)
+	ns.db.lootKey, ns.db.lootKeyChosen = on and true or false, true
+	LootKey.Apply()
+end
+
+-- Notices any other addon that lends a key to "Interact with target" beside a corpse with loot.
+-- HarvestMate is asked directly instead, and a fishing addon does this for its bobber.
+local function Watch()
+	if type(hooksecurefunc) ~= "function" then
+		return
+	end
+	hooksecurefunc("SetOverrideBinding", function(who, _, _, command)
+		if seen or who == owner or command ~= "INTERACTTARGET" or ns.InCombat() or Compat.IsAddOnLoaded("HarvestMate")
+			or not HasLoot(SOFT) then
+			return
+		end
+		local ok, channel = pcall(_G.UnitChannelInfo, "player")
+		if ok and (Kit.IsSecret(channel) or channel ~= nil) then
+			return
+		end
+		seen = true
+		C_Timer.After(0, function()
+			LootKey.Apply()
+		end)
+	end)
 end
 
 --@do-not-package@
@@ -636,6 +676,13 @@ function LootKey.Setup()
 		ns.db.lootKeyKept = {}
 	end
 	--@do-not-package@
+	-- Test build 233 saved the old default marker.
+	if not ns.db.lootKeyMarkMoved then
+		ns.db.lootKeyMarkMoved = true
+		if ns.db.lootKeyMark == "beam" then
+			ns.db.lootKeyMark = ns.DEFAULTS.lootKeyMark
+		end
+	end
 	-- Test builds before test232 saved the old default font and size: move those to the new ones, once.
 	if not ns.db.lootKeyFontMoved then
 		ns.db.lootKeyFontMoved = true
@@ -668,6 +715,7 @@ function LootKey.Setup()
 		end
 	end
 	Secure()
+	Watch()
 	GiveBack()
 	Borrow(PLATE, false)
 	LootKey.Apply()

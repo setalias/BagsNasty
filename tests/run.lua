@@ -4709,9 +4709,10 @@ local function Fight(state, ns)
 	ns.LootKey.Poll()
 end
 
-test("loot key: off by default, touches no key and no game setting", function()
+test("loot key: turned off, touches no key and no game setting", function()
 	local state = Mock.DefaultState()
 	state.units = { softinteract = Corpse() }
+	state.savedDB = { version = 1, lootKey = false }
 	local ns = Mock.Login(state)
 	ns.LootKey.Poll()
 	Fight(state, ns)
@@ -4890,6 +4891,9 @@ test("loot key: leaves corpses to HarvestMate out of combat, works in combat", f
 		return name == "HarvestMate"
 	end
 	_G.HarvestMateDB = { opt = { enabled = true, nearby = true, gatherKey = true, lootCorpses = true } }
+	eq(ns.LootKey.IsOn(), false, "off beside HarvestMate, until the player turns it on")
+	ns.LootKey.Choose(true)
+	eq(ns.LootKey.IsOn(), true)
 	state.units.softinteract = Corpse()
 	ns.LootKey.Poll()
 	eq(Mock.keys.F, nil, "HarvestMate's")
@@ -4925,6 +4929,36 @@ test("loot key: secret answers and names, every look, unlock and bag space", fun
 	eq(ns.LootKey.SlotText(2), "2 free slots")
 	eq(ns.LootKey.SlotText(1), "1 free slot")
 	eq(ns.LootKey.SlotText(0), "Bags full")
+end)
+
+test("loot key: on by default, off once another addon lends a key beside a corpse", function()
+	local state = Mock.DefaultState()
+	local hooks = {}
+	_G.hooksecurefunc = function(name, fn)
+		if type(name) == "string" then
+			hooks[name] = fn
+		end
+	end
+	local ns = Mock.Login(state)
+	_G.hooksecurefunc = nil
+	local set = _G.SetOverrideBinding
+	_G.SetOverrideBinding = function(...)
+		set(...)
+		hooks.SetOverrideBinding(...)
+	end
+	eq(ns.LootKey.IsOn(), true, "on by default")
+	eq(ns.db.lootKeyMark, "pin")
+	_G.SetOverrideBinding({}, true, "G", "INTERACTTARGET")
+	Mock.RunTimers()
+	eq(ns.LootKey.IsOn(), true, "no corpse there: something else")
+	state.units.softinteract = Corpse()
+	ns.LootKey.Poll()
+	eq(ns.LootKey.IsOn(), true, "our own key is not another addon")
+	_G.SetOverrideBinding({}, true, "G", "INTERACTTARGET")
+	Mock.RunTimers()
+	eq(ns.LootKey.IsOn(), false, "caught")
+	ns.LootKey.Choose(true)
+	eq(ns.LootKey.IsOn(), true, "the player has the last word")
 end)
 
 test("loot popup: every marker draws, stays within its lights, and only shows on a corpse", function()
@@ -4964,22 +4998,22 @@ test("loot popup: its settings page, the tiles and Reset page", function()
 	state.savedDB = { version = 1, lootKeyMarkColor = { "red" } }
 	local ns = LootKeyOn(state)
 	eq(ns.db.lootKeyMarkColor[2], 0.80, "a damaged color goes back")
-	ns.Settings.Open("lootpopup")
-	local page = ns.Settings.pages.lootpopup
+	ns.Settings.Open("lootkey")
+	local page = ns.Settings.pages.lootkey
 	local tiles
 	for _, it in ipairs(page.items) do
 		tiles = tiles or it.tiles
 	end
 	eq(#tiles, #ns.LootPopup.MARKS)
 	tiles[2].scripts.OnClick(tiles[2])
-	eq(ns.db.lootKeyMark, "sparkles")
+	eq(ns.db.lootKeyMark, "beam")
 	ns.db.lootKeyCapColor = { 0, 1, 0 }
 	ns.db.lootKeyPin = false
 	ns.LootKey.Apply()
 	tiles[3].scripts.OnClick(tiles[3])
-	eq(ns.db.lootKeyMark, "sparkles", "greyed out without the pin")
+	eq(ns.db.lootKeyMark, "beam", "greyed out without the pin")
 	page:ResetToDefaults()
-	eq(ns.db.lootKeyMark, "beam")
+	eq(ns.db.lootKeyMark, "pin")
 	eq(ns.db.lootKeyPin, true)
 	eq(ns.db.lootKeyCapColor[1], 1)
 	eq(ns.DEFAULTS.lootKeyCapColor[2], 0.80, "the defaults stay as they were")

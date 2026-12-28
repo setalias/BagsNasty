@@ -513,24 +513,27 @@ local function BuildRolls(page)
 	end, On)
 end
 
--- Loot key: one key loots the corpse beside you, and the small popup that says so.
-local function BuildLootKey(page)
+-- Autoloot Popup, first half: the key that loots the corpse beside you, and what it does in a fight.
+local function LootKeyRows(page)
 	local LK = ns.LootKey
 	local function Apply()
 		LK.Apply()
 	end
 	local function On()
-		return ns.db.lootKey == true
+		return LK.IsOn()
 	end
 	page:Section(L["Loot key"])
-	page:Toggle("lootKey", L["Loot nearby corpses with a keybind"],
-		L["Turns on the game's Interact Key option. Away from corpses your keybind does what it always did."], Apply)
+	page:Check(L["Loot nearby corpses with a keybind"],
+		L["Turns on the game's Interact Key option. Away from corpses your keybind does what it always did."], On, LK.Choose)
 	page:Row(L["Keybind"], L["Click to change, right-click to turn off."], function(parent)
 		return KeyPickerControl(parent, "lootKeyBind", false, Apply)
 	end, On)
 	page:Toggle("lootKeyWalk", L["Walk to the corpse"], nil, Apply, On)
-	if LK.OtherLoots() then
-		page:Text(L["HarvestMate already loots corpses out of combat, so this one only works in combat."])
+	local other = page:Text("")
+	other.refresh = function()
+		other.fs:SetText(not LK.OtherLoots() and "" or On()
+			and L["Another addon already loots corpses out of combat, so this one only works in combat."]
+			or L["Off, because another addon already loots corpses with a keybind. Turn it on to use it in combat."])
 	end
 	page:Section(L["In combat"])
 	page:Toggle("lootKeyCombat", L["Works in combat"],
@@ -543,12 +546,9 @@ local function BuildLootKey(page)
 	end)
 	page:Toggle("lootKeyTwice", L["Living enemy targeted: press twice"],
 		L["The first press targets the corpse, the second loots it. You lose your target."], Apply, On)
-	page:Section(L["Popup"])
-	page:Text(L["Pick the marker on the corpse and the plaque above it under %s."]
-		:format(page:PageLink("lootpopup", L["Loot popup"])))
 end
 
--- The strip pinned to the top of the Loot popup page: a made-up corpse's popup and its marker,
+-- The strip pinned to the top of the Autoloot Popup page: a made-up corpse's popup and its marker,
 -- drawn by the same code as the real ones, so every change shows here at once.
 local stage = {}
 local STAGE_H, STAGE_REACH = 214, 104
@@ -631,8 +631,8 @@ local function MarkTiles(page, enabled, pick)
 	return item
 end
 
--- Loot popup: the marker on the corpse and the plaque above it.
-local function BuildLootPopup(page)
+-- Autoloot Popup: the loot key, then the marker on the corpse and the plaque above it.
+local function BuildLoot(page)
 	local LK, LP = ns.LootKey, ns.LootPopup
 	-- A setting changed: the strip, the tiles and a popup on screen follow.
 	local function Look()
@@ -689,6 +689,7 @@ local function BuildLootPopup(page)
 	page:Add({ refresh = PaintStage, place = function(y)
 		return y
 	end })
+	LootKeyRows(page)
 
 	page:Section(L["Marker"], L["on the corpse"])
 	MarkTiles(page, Pinned, function(key)
@@ -759,10 +760,8 @@ local PAGES = {
 		build = BuildSell },
 	{ key = "rolls", label = L["Loot rolls"], subtitle = L["Who picked Need, Greed or Pass, and what they rolled."],
 		build = BuildRolls },
-	{ key = "lootkey", label = L["Loot key"], subtitle = L["Loot the corpse beside you with one keybind."],
-		build = BuildLootKey },
-	{ key = "lootpopup", label = L["Loot popup"], subtitle = L["The marker on the corpse, and the plaque above it."],
-		build = BuildLootPopup, pinned = { height = STAGE_H, build = BuildStage } },
+	{ key = "lootkey", label = L["Autoloot Popup"], subtitle = L["Loot the corpse beside you with one keybind."],
+		build = BuildLoot, pinned = { height = STAGE_H, build = BuildStage }, aliases = { "lootpopup" } },
 	{ key = "help", label = L["Help"], subtitle = L["Tools, and every command."], build = BuildHelp },
 }
 

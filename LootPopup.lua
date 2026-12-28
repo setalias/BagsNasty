@@ -1,4 +1,4 @@
--- LootPopup: what the loot key's popup looks like. Two pieces, both set on the Loot popup page:
+-- LootPopup: what the loot key's popup looks like. Two pieces, both set on the Autoloot Popup page:
 -- the plaque (the corpse's name, the key cap and the word Loot) and the marker below it (a beam
 -- of light, sparkles and the like) that stands on the corpse. LootKey.lua decides when and where
 -- it shows; the settings page draws the same pieces for its preview.
@@ -12,8 +12,8 @@ ns.LootPopup = Popup
 
 Popup.LOOKS = { { "name", L["Name and key"] }, { "plaque", L["Plaque"] }, { "ribbon", L["Ribbon"] },
 	{ "key", L["Just the key"] } }
-Popup.MARKS = { { "beam", L["Light beam"] }, { "sparkles", L["Sparkles"] }, { "fireflies", L["Fireflies"] },
-	{ "ring", L["Ring"] }, { "pin", L["Pin"] }, { "none", L["None"] } }
+Popup.MARKS = { { "pin", L["Pin"] }, { "beam", L["Light beam"] }, { "sparkles", L["Sparkles"] },
+	{ "fireflies", L["Fireflies"] }, { "ring", L["Ring"] }, { "none", L["None"] } }
 Popup.FONTS = {
 	{ "game", L["The game's font"] },
 	{ "alegreya", "Alegreya Sans" },
