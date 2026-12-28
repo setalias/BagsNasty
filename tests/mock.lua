@@ -213,6 +213,53 @@ local function Holds(state, condition)
 	return true
 end
 
+-- What a secure snippet sees of a frame.
+local function Handle(frame)
+	local handle
+	handle = {
+		GetAttribute = function(_, key)
+			return frame:GetAttribute(key)
+		end,
+		SetAttribute = function(_, key, v)
+			frame:SetAttribute(key, v)
+		end,
+		RunAttribute = function(_, key)
+			assert(loadstring("local self = ... " .. frame:GetAttribute(key)))(handle)
+		end,
+		ClearBindings = function()
+			_G.ClearOverrideBindings(frame)
+		end,
+		SetBinding = function(_, first, key, action)
+			_G.SetOverrideBinding(frame, first, key, action)
+		end,
+		SetBindingClick = function(_, first, key, button)
+			_G.SetOverrideBindingClick(frame, first, key, button)
+		end,
+	}
+	return handle
+end
+
+-- A key press on a hidden secure button: the wrapped snippet, the button's action, then PostClick.
+-- A macro stands for "target the last enemy" (state.lastEnemy).
+local wraps = {}
+function Mock.Click(name)
+	local state, button = Mock.state, _G[name]
+	local wrap = wraps[button]
+	if wrap then
+		Mock.secure = true
+		assert(loadstring("local owner, down = ... " .. wrap.body))(Handle(wrap.header), true)
+		Mock.secure = false
+	end
+	if button:GetAttribute("type") == "target" then
+		state.units.target = state.units[button:GetAttribute("unit")]
+	else
+		state.units.target = state.lastEnemy
+	end
+	if button.scripts.PostClick then
+		button.scripts.PostClick(button, "LeftButton", true)
+	end
+end
+
 -- What the game's secure code does several times a second, in a fight too: work out each state
 -- driver, and run the frame's snippet when the answer changed.
 function Mock.Drive()
@@ -232,26 +279,9 @@ function Mock.Drive()
 		local frame = d.frame
 		if frame:GetAttribute("state-" .. d.name) ~= value then
 			frame:SetAttribute("state-" .. d.name, value)
-			local handle = {
-				GetAttribute = function(_, key)
-					return frame:GetAttribute(key)
-				end,
-				SetAttribute = function(_, key, v)
-					frame:SetAttribute(key, v)
-				end,
-				ClearBindings = function()
-					_G.ClearOverrideBindings(frame)
-				end,
-				SetBinding = function(_, first, key, action)
-					_G.SetOverrideBinding(frame, first, key, action)
-				end,
-				SetBindingClick = function(_, first, key, button)
-					_G.SetOverrideBindingClick(frame, first, key, button)
-				end,
-			}
 			local body = assert(loadstring("local self = ... " .. frame:GetAttribute("_onstate-" .. d.name)))
 			Mock.secure = true
-			body(handle)
+			body(Handle(frame))
 			Mock.secure = false
 		end
 	end
@@ -408,6 +438,10 @@ local function Install(state)
 		end,
 	}
 	-- The player's own keybinds: state.binds[key] = action.
+	wraps = {}
+	_G.SecureHandlerWrapScript = function(button, _, header, body)
+		wraps[button] = { header = header, body = body }
+	end
 	_G.GetBindingAction = function(key, override)
 		return override and Mock.keys[key] or state.binds and state.binds[key] or ""
 	end

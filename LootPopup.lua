@@ -655,6 +655,40 @@ function Popup.New(parent, name)
 	return p
 end
 
+-- A really small popup that offers one more press: the key, a word, and along its bottom edge a very
+-- thin bar that runs out. Paint(word, left): left goes from 1 to 0.
+function Popup.NewHint(parent)
+	local gold = Kit.COLORS.gold
+	local h = CreateFrame("Frame", nil, parent)
+	h:SetFrameStrata("MEDIUM")
+	h:EnableMouse(false)
+	h:Hide()
+	local back = Kit.Tex(h, { 0.06, 0.04, 0.03, 0.7 }, "BACKGROUND")
+	back:SetAllPoints()
+	local key, text = Popup.Text(h), Popup.Text(h)
+	key:SetFont(FONT_FILES.game, 10, "")
+	key:SetTextColor(gold[1], gold[2], gold[3])
+	key:SetPoint("LEFT", 6, 0)
+	text:SetFont(FONT_FILES.game, 10, "")
+	text:SetPoint("LEFT", key, "RIGHT", 5, 0)
+	local bar = Kit.Tex(h, gold, "ARTWORK")
+	bar:SetPoint("BOTTOMLEFT")
+	bar:SetHeight(1)
+	local width = 60
+	function h.Paint(word, left)
+		local label = ns.Waypoint.Label(ns.db.lootKeyBind)
+		if h.shows ~= label .. word then
+			h.shows = label .. word
+			key:SetText(label)
+			text:SetText(word)
+			width = 17 + WidthOf(label, FONT_FILES.game, 10, 8) + WidthOf(word, FONT_FILES.game, 10, 55)
+			h:SetSize(width, 17)
+		end
+		bar:SetWidth(math.max(0.5, width * left))
+	end
+	return h
+end
+
 -- Lays a popup out for the chosen look, font, size and colors.
 -- name may be a hidden (secret) value: it is handed to the game as it is. word: what the key does.
 -- space: the word on bag space, or "". reach: how far below the popup the corpse is, in pixels;

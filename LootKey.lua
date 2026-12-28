@@ -24,6 +24,10 @@ ns.LootKey = LootKey
 
 local SOFT = "softinteract"
 local PICK = "BagsNastyLootPick" -- the hidden button whose click targets the corpse
+local BACK_BUTTON = "BagsNastyLootBack" -- the one whose click brings the last target back
+local BACK = 1.5 -- seconds the key offers that
+-- Which of the first two finds the living enemy is up to the game, so each is tried until one does.
+local BACK_MACRO = "/targetlastenemy\n/targetlasttarget [noexists][dead]\n/targetlasttarget [dead]\n/cleartarget [dead]"
 local REPAINT = 0.1 -- seconds between repaints while nothing changed; the look around is every frame
 local FADE_IN, FADE_OUT = 0.05, 0.15 -- seconds
 local DRIVER_PERIOD, GAME_PERIOD = 0.05, 0.2 -- seconds between the game's looks at macro conditions
@@ -39,6 +43,8 @@ LootKey.DEFAULT_SPOT = { "CENTER", "CENTER", 0, -140 }
 local owner -- holds the key out of a fight
 local header -- holds it in a fight (secure)
 local lent = false -- what the key does now, out of a fight: "loot", "pick" or false
+local step, backUntil = nil, nil -- see After, out of a fight; until when "back" holds
+local hint -- the small "Target last" popup
 local f -- the popup, built on first use
 local unlocked, previewUntil = false, nil
 local slots -- free bag slots, counted out of a fight; nil: count again
@@ -73,13 +79,34 @@ LootKey.DRIVERS = {
 	fight = "[combat] on; off",
 	target = "[@target,harm,nodead] alive; [@target,help,dead] none; [@target,dead] dead; none",
 	corpse = "[@softinteract,help] off; [@softinteract,dead] on; off",
+	look = "1", -- see After
 }
 LootKey.SNIPPET = [[
 	local key = self:GetAttribute("lootkey")
 	local target = self:GetAttribute("state-target")
+	local fight = self:GetAttribute("state-fight") == "on"
+	local step = self:GetAttribute("lootstep")
+	if step == "aim" and target ~= "alive" then
+		step = target == "dead" and "loot" or nil
+	elseif step == "loot" and target ~= "dead" then
+		step = target == "none" and "back" or nil
+		self:SetAttribute("lootleft", self:GetAttribute("lootlooks"))
+	elseif step == "back" and target ~= "none" then
+		step = nil
+	end
+	if step == "back" and tostring(self:GetAttribute("state-look")) == "1" then
+		local left = (self:GetAttribute("lootleft") or 0) - 1
+		self:SetAttribute("lootleft", left)
+		if left <= 0 or not fight then
+			step = nil
+		end
+	end
+	self:SetAttribute("lootstep", step)
 	local act = "none"
-	if key and self:GetAttribute("state-fight") == "on" then
-		if target == "dead" then
+	if key and fight then
+		if step == "back" then
+			act = "back"
+		elseif target == "dead" then
 			act = "loot"
 		elseif self:GetAttribute("state-corpse") == "on" then
 			if target ~= "alive" then
@@ -96,9 +123,30 @@ LootKey.SNIPPET = [[
 			self:SetBinding(true, key, "INTERACTTARGET")
 		elseif act == "pick" then
 			self:SetBindingClick(true, key, "BagsNastyLootPick", "LeftButton")
+		elseif act == "back" then
+			self:SetBindingClick(true, key, "BagsNastyLootBack", "LeftButton")
 		end
 	end
+	if step == "back" and tostring(self:GetAttribute("state-look")) == "1" then
+		self:SetAttribute("state-look", 0)
+	end
 ]]
+
+-- Pressing twice costs the player their target, so for BACK seconds after the loot a third press
+-- brings it back. now: "aim" (the first press was made), "loot" (the corpse is the target), "back"
+-- (looted: the game let go of the corpse) or nil. target: "alive", "dead" or "none". Returns the step
+-- now. The snippet above does the same. It has no clock, so it counts its looks around: the state
+-- "look" is always 1, and setting it to 0 makes the game set it again at its next look.
+function LootKey.After(now, target)
+	if now == "aim" and target ~= "alive" then
+		return target == "dead" and "loot" or nil
+	elseif now == "loot" and target ~= "dead" then
+		return target == "none" and "back" or nil
+	elseif now == "back" and target ~= "none" then
+		return nil
+	end
+	return now
+end
 
 -- ---------------------------------------------------------------- reading the game
 
@@ -522,7 +570,7 @@ end
 
 -- ---------------------------------------------------------------- the key
 
--- Lends the key out of a fight: "loot", "pick" or false (the key is the player's again).
+-- Lends the key out of a fight: "loot", "pick", "back" or false (the key is the player's again).
 local function Lend(act)
 	if act == lent or ns.InCombat() then
 		return
@@ -533,6 +581,8 @@ local function Lend(act)
 		SetOverrideBinding(owner, true, ns.db.lootKeyBind, "INTERACTTARGET")
 	elseif act == "pick" then
 		SetOverrideBindingClick(owner, true, ns.db.lootKeyBind, PICK, "LeftButton")
+	elseif act == "back" then
+		SetOverrideBindingClick(owner, true, ns.db.lootKeyBind, BACK_BUTTON, "LeftButton")
 	end
 end
 
@@ -609,6 +659,8 @@ local function Note(act)
 	parts[#parts + 1] = "secure " .. (header and ("%s/%s/%s/%s"):format(Say(header.GetAttribute, header, "state-fight"),
 		Say(header.GetAttribute, header, "state-target"), Say(header.GetAttribute, header, "state-corpse"),
 		Say(header.GetAttribute, header, "lootact")) or "none")
+	parts[#parts + 1] = "step " .. tostring(step) .. "/"
+		.. (header and Say(header.GetAttribute, header, "lootstep") or "none")
 	parts[#parts + 1] = ("plate soft %s target %s set %s"):format(tostring(PlateOf(SOFT) ~= nil),
 		tostring(PlateOf("target") ~= nil), tostring(Get(PLATE)))
 	parts[#parts + 1] = "key " .. Say(_G.GetBindingAction, ns.db.lootKeyBind or "F", true)
@@ -627,12 +679,57 @@ local function Note(act)
 end
 --@end-do-not-package@
 
+-- Shows how long the key still brings the last target back. left: from 1 down to 0, or nil.
+local function ShowBack(left)
+	if left and not hint then
+		hint = Popup.NewHint(UIParent)
+	end
+	if hint then
+		hint:SetShown(left and true or false)
+	end
+	if left then
+		hint.Paint(L["Target last"], left)
+		hint:ClearAllPoints()
+		if not Kit.RestorePoint(ns.db, hint, "lootKeyPoint") then
+			local p = LootKey.DEFAULT_SPOT
+			hint:SetPoint(p[1], UIParent, p[2], p[3], p[4])
+		end
+	end
+end
+
+-- Moves the third press along (After). Returns how much of its time is left, from 1 to 0, or nil.
+local function BackLeft(fight)
+	if fight then
+		if header and header:GetAttribute("lootact") == "back" then
+			return math.max(0, (header:GetAttribute("lootleft") or 0) / (header:GetAttribute("lootlooks") or 1))
+		end
+		return nil
+	end
+	local target = around.targetAlive and "alive" or Yes(_G.UnitExists, "target") and Yes(_G.UnitIsDead, "target")
+		and "dead" or "none"
+	step = LootKey.After(step, target)
+	if step ~= "back" then
+		backUntil = nil
+		return nil
+	end
+	backUntil = backUntil or GetTime() + BACK
+	if GetTime() >= backUntil then
+		step, backUntil = nil, nil
+		return nil
+	end
+	return (backUntil - GetTime()) / BACK
+end
+
 -- Looks around and sets the key, the popup and the borrowed settings to match.
 function LootKey.Poll()
 	local fight = ns.InCombat()
-	local act, unit = false, nil
+	local act, unit, back = false, nil, nil
 	if On() and (fight and LootKey.InFights() or not fight and not LootKey.OtherLoots()) then
 		act, unit = LootKey.Decide(Look(), ns.db.lootKeyTwice)
+		back = BackLeft(fight)
+		if back then
+			act, unit = false, nil
+		end
 	end
 	if fight then
 		-- The popup never promises a key the secure side has not lent.
@@ -640,9 +737,10 @@ function LootKey.Poll()
 			act = false
 		end
 	else
-		Lend(act)
+		Lend(back and "back" or act)
 	end
 	Show(act, unit)
+	ShowBack(back)
 	OfferTip()
 	Borrow("autoInteract", act == "loot") -- the game's click-to-move: walks to the corpse
 	Borrow("autoLootDefault", act == "loot")
@@ -692,6 +790,11 @@ local function Configure()
 	end
 	header:SetAttribute("lootkey", On() and LootKey.InFights() and ns.db.lootKeyBind or nil)
 	header:SetAttribute("loottwice", ns.db.lootKeyTwice and true or nil)
+	header:SetAttribute("lootstep", step)
+	-- The game looks around between two frames only.
+	local ok, rate = pcall(_G.GetFramerate)
+	local frame = 1 / math.max(10, ok and not Kit.IsSecret(rate) and tonumber(rate) or 60)
+	header:SetAttribute("lootlooks", math.ceil(BACK / (math.ceil(DRIVER_PERIOD / frame) * frame)))
 	Hurry(On() and LootKey.InFights() and true or false)
 end
 
@@ -710,6 +813,9 @@ function LootKey.Apply(preview)
 	if not On() then
 		GiveBack()
 		Borrow(PLATE, false)
+		if hint then
+			hint:Hide()
+		end
 	end
 	paintedAt = 0
 	if pinned then -- a new height: stand on the nameplate again
@@ -808,6 +914,10 @@ function LootKey.Setup()
 		ns.db.lootKeyCombatMoved, ns.db.lootKeyCombat = true, ns.DEFAULTS.lootKeyCombat
 		ns.db.lootKeyCombatChosen = nil
 	end
+	-- Test builds up to 253 had press twice off.
+	if not ns.db.lootKeyTwiceMoved then
+		ns.db.lootKeyTwiceMoved, ns.db.lootKeyTwice = true, ns.DEFAULTS.lootKeyTwice
+	end
 	-- Test builds up to 252 had a stronger sparkle on a kill.
 	if not ns.db.lootKeyKillMoved then
 		ns.db.lootKeyKillMoved, ns.db.lootKey_kill_Opacity = true, ns.DEFAULTS.lootKey_kill_Opacity
@@ -859,6 +969,20 @@ function LootKey.Setup()
 	pick:SetAttribute("unit", SOFT)
 	pick:SetAttribute("useOnKeyDown", true) -- acts on the press, not the release
 	pick:RegisterForClicks("AnyDown", "AnyUp")
+	pick:SetScript("PostClick", function(_, _, down)
+		if down and not ns.InCombat() then
+			step = "aim"
+		end
+	end)
+
+	local last = CreateFrame("Button", BACK_BUTTON, UIParent, "SecureActionButtonTemplate")
+	last:SetAttribute("type", "macro")
+	last:SetAttribute("macrotext", BACK_MACRO)
+	last:SetAttribute("useOnKeyDown", true)
+	last:RegisterForClicks("AnyDown", "AnyUp")
+	last:SetScript("PostClick", function()
+		step, backUntil = nil, nil
+	end)
 
 	-- A /reload in a fight: the secure side is set up when it ends.
 	local function Secure()
@@ -866,6 +990,19 @@ function LootKey.Setup()
 			return
 		end
 		header = CreateFrame("Frame", "BagsNastyLootHeader", UIParent, "SecureHandlerStateTemplate")
+		if type(_G.SecureHandlerWrapScript) == "function" then
+			pcall(_G.SecureHandlerWrapScript, pick, "OnClick", header, [[
+				if down then
+					owner:SetAttribute("lootstep", "aim")
+				end
+			]])
+			-- One press is all it gets, whether a target was found or not.
+			header:SetAttribute("lootdecide", LootKey.SNIPPET)
+			pcall(_G.SecureHandlerWrapScript, last, "OnClick", header, [[
+				owner:SetAttribute("lootstep", nil)
+				owner:RunAttribute("lootdecide")
+			]])
+		end
 		for state, conditions in pairs(LootKey.DRIVERS) do
 			header:SetAttribute("_onstate-" .. state, LootKey.SNIPPET)
 			RegisterStateDriver(header, state, conditions)
@@ -895,6 +1032,7 @@ function LootKey.Setup()
 		end
 	end)
 	ns.On("PLAYER_REGEN_ENABLED", function()
+		step, backUntil = nil, nil
 		GiveBack() -- before HarvestMate reads the same settings
 		if LootKey.OtherLoots() then
 			Borrow(PLATE, false)

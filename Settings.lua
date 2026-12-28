@@ -548,7 +548,7 @@ local function LootCombatRows(page)
 		L["Takes over the keybind near any corpse, even an empty one, so pick one you don't fight with."],
 		LK.InFights, LK.ChooseCombat, On)
 	page:Toggle("lootKeyTwice", L["Living enemy targeted: press twice"],
-		L["The first press targets the corpse, the second loots it. You lose your target."], function()
+		L["The first press targets the corpse, the second loots it, a third brings your last target back."], function()
 			LK.Apply()
 		end, On)
 end
