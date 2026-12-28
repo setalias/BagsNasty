@@ -383,21 +383,24 @@ end
 -- The card: what the key does, and the way to its settings. Once per account.
 function LootKey.ShowTip()
 	ns.db.lootKeyTipSeen = true
+	local key = ns.Waypoint.Label(ns.db.lootKeyBind or "F")
+	local title = L["New: tap %s to autoloot nearby corpses"]:format(key)
 	local lines = {
-		L["%s loots the corpse beside you"]:format(GOLD .. ns.Waypoint.Label(ns.db.lootKeyBind or "F") .. "|r"),
+		L["%s loots the corpse beside you"]:format(GOLD .. key .. "|r"),
 		L["Change its keybind and look, or turn it off, in the %ssettings|r"]:format(GOLD),
 	}
-	tip = ns.Welcome.Card({ name = "BagsNastyLootTip", lines = lines, fade = true, links = {
-		{ L["turn it off"], function()
+	tip = ns.Welcome.Card({ name = "BagsNastyLootTip", title = title, lines = lines, fade = true, links = {
+		{ L["Turn it off"], function()
 			tip:Hide()
 			LootKey.Choose(false)
 			ns.Options.refresh()
 		end },
-		{ L["open settings"], function()
+		{ L["Open settings"], function()
 			tip:Hide()
 			ns.Options.Open("lootkey")
 		end },
 	} })
+	tip.title:SetText(title)
 	for i, text in ipairs(lines) do
 		tip.lines[i]:SetText(text) -- the keybind may have changed since the card was built
 	end

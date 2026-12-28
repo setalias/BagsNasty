@@ -5029,6 +5029,7 @@ test("loot key: after three corpses a card offers the settings, once", function(
 	Loot()
 	ok(Up(), "after the third")
 	has(_G.BagsNastyLootTip.lines[1].text, "F|r loots")
+	eq(_G.BagsNastyLootTip.title.text, "New: tap F to autoloot nearby corpses")
 	_G.BagsNastyLootTip:Hide()
 	Loot()
 	ok(not Up(), "only once")
