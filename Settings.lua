@@ -936,6 +936,8 @@ local function BuildLoot(page)
 			Look()
 		end)
 	page:Toggle("lootKeyNoIcon", L["Hide the game's loot icon"], L["The bag that floats over the corpse."], Look)
+	page:Toggle("lootKeyNoQuestie", L["Hide Questie's nameplate icons"],
+		L["The small bags and swords over quest creatures. Questie's target frame icon stays."], Look, ns.LootFun.HasQuestie)
 	page:Toggle("lootKeyQuest", L["Quest mark"],
 		L["A gold ! over corpses that can drop an item your quests still need. Needs Questie."], Look, function()
 			return ns.QuestData.Provider() ~= nil

@@ -7,6 +7,7 @@
 - Loot key extras, each with its own switch: holiday markers (Hallow's End, Winter Veil, New Year's, Love is in the Air, St. Patrick's, Easter, July 4th, Thanksgiving), a crown over rares and elites, and, off at first, a gold ! over corpses that can drop an item your quests still need, a short sparkle the moment something dies, rarity colors, kill streak flames and sounds.
 
 ### Changed
+- With Questie, its small quest icons no longer show on nameplates, so they aren't mistaken for loot signs. They stay on its target frame, and Questie's own settings don't change. Turn this off with "Hide Questie's nameplate icons" under Autoloot Popup.
 - `/bn` opens the settings. The chat summary it used to print is now `/bn summary`.
 
 ## 2.19.2

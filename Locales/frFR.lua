@@ -567,6 +567,8 @@ ns.AddLocale("frFR", {
 	["Stripes in the marker's colors"] = "Bandes aux couleurs du marqueur",
 	["Hide the game's loot icon"] = "Masquer l'icône de butin du jeu",
 	["The bag that floats over the corpse."] = "Le sac qui flotte au-dessus du cadavre.",
+	["Hide Questie's nameplate icons"] = "Masquer les icônes de Questie sur les barres d'info",
+	["The small bags and swords over quest creatures. Questie's target frame icon stays."] = "Les petits sacs et épées au-dessus des créatures de quête. L'icône de Questie sur le cadre de la cible reste.",
 	["Quest mark"] = "Repère de quête",
 	["A gold ! over corpses that can drop an item your quests still need. Needs Questie."] = "Un ! doré au-dessus des cadavres qui peuvent donner un objet utile à vos quêtes. Nécessite Questie.",
 	["Crown"] = "Couronne",

@@ -321,6 +321,55 @@ local function Killed(_, killer)
 	streak = streak + 1
 end
 
+-- ---------------------------------------------------------------- Questie
+
+-- Questie puts a small bag or sword on the nameplate of creatures a quest needs, dead ones too, and
+-- beside our marker that looks like one more loot sign. While this is on its nameplates get none. Its
+-- target frame icon stays, and none of Questie's own settings change: only its question "which icon?"
+-- is answered with none.
+local questie, onTarget
+local function HookQuestie()
+	local loader = _G.QuestieLoader
+	if questie or type(loader) ~= "table" or type(loader.ImportModule) ~= "function" then
+		return
+	end
+	local ok, module = pcall(loader.ImportModule, loader, "QuestieNameplate")
+	if not ok or type(module) ~= "table" or type(module.GetIcon) ~= "function"
+		or type(module.DrawTargetFrame) ~= "function" then
+		return
+	end
+	questie = module
+	local icon, draw = module.GetIcon, module.DrawTargetFrame
+	module.GetIcon = function(...)
+		if not onTarget and ns.db.lootKeyNoQuestie and ns.LootKey.IsOn() then
+			return nil
+		end
+		return icon(...)
+	end
+	module.DrawTargetFrame = function(...)
+		onTarget = true
+		local fine, err = pcall(draw, ...)
+		onTarget = nil
+		if not fine then
+			error(err, 0) -- Questie's own error, passed on
+		end
+	end
+end
+
+-- The setting changed: the icons that are up go. Turned off, they come back with the next nameplate.
+function Fun.Questie()
+	HookQuestie()
+	if questie and type(questie.UpdateNameplate) == "function" then
+		pcall(questie.UpdateNameplate, questie)
+	end
+end
+
+-- True when Questie runs and can be asked to leave its nameplate icons out.
+function Fun.HasQuestie()
+	HookQuestie()
+	return questie ~= nil
+end
+
 -- At login.
 function Fun.Setup()
 	ns.On("LOOT_READY", Opened)

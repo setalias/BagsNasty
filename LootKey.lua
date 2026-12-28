@@ -930,6 +930,7 @@ function LootKey.Apply(preview)
 		return
 	end
 	ns.LootKill.Apply()
+	ns.LootFun.Questie()
 	if not ns.InCombat() then
 		lent = nil
 		Lend(false)

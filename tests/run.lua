@@ -5249,6 +5249,42 @@ test("loot popup: gone after three corpses, it comes back where there is no name
 	eq(p.row.shown, false, "the player wants nothing")
 end)
 
+test("loot popup: Questie's icons leave the nameplates, not the target frame", function()
+	local state = Mock.DefaultState()
+	local plate, target
+	local module = { GetIcon = function(guid)
+		return "bag " .. guid
+	end }
+	function module.NameplateCreated()
+		plate = module.GetIcon("a")
+	end
+	function module:UpdateNameplate()
+		plate = plate and self.GetIcon("a")
+	end
+	function module:DrawTargetFrame()
+		target = self.GetIcon("b")
+	end
+	state.questieLoader = { ImportModule = function(_, name)
+		return name == "QuestieNameplate" and module or {}
+	end }
+	module.NameplateCreated()
+	eq(plate, "bag a")
+	local ns = LootKeyOn(state)
+	eq(plate, nil, "one that was up goes")
+	module.NameplateCreated()
+	module:DrawTargetFrame()
+	eq(plate, nil)
+	eq(target, "bag b", "the target frame keeps it")
+	ns.db.lootKeyNoQuestie = false
+	module.NameplateCreated()
+	eq(plate, "bag a", "the player wants them")
+	ns.db.lootKeyNoQuestie = true
+	ns.LootKey.Choose(false)
+	module.NameplateCreated()
+	eq(plate, "bag a", "loot key off")
+	ns.Settings.Open("lootkey")
+end)
+
 test("loot popup: every marker draws, stays within its lights, and only shows on a corpse", function()
 	local state = Mock.DefaultState()
 	state.now = 100
