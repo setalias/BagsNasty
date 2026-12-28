@@ -581,45 +581,32 @@ local function WidthOf(text, file, size, fallback)
 	return type(w) == "number" and not Kit.IsSecret(w) and w or fallback
 end
 
--- A key cap: a dark rounded square with a thin rim, drawn once (tools/make-lootpin.py) and scaled down.
--- For a long key name its two halves move apart and the column between them is stretched.
--- Fit(w, h, r, g, b): the cap's size and the rim's color.
+-- A key cap, painted (media/art/key-cap.png, tools/make-lootpin.py). For a long key name its two halves
+-- move apart and the column between them is stretched. Fit(w, h): the cap's size.
 local function NewCap(parent)
 	local cap = CreateFrame("Frame", nil, parent)
-	local layers = {}
-	for i, file in ipairs({ "loot-cap", "loot-caprim" }) do
-		layers[i] = {}
-		for n = 1, 3 do
-			local tex = cap:CreateTexture(nil, i == 1 and "BACKGROUND" or "BORDER")
-			tex:SetTexture(ns.MEDIA .. file, nil, nil, "TRILINEAR")
-			tex:SetSnapToPixelGrid(false)
-			tex:SetTexelSnappingBias(0)
-			layers[i][n] = tex
-		end
+	local t = {}
+	for n = 1, 3 do
+		t[n] = cap:CreateTexture(nil, "BACKGROUND")
+		t[n]:SetTexture(ns.MEDIA .. "loot-cap", nil, nil, "TRILINEAR")
+		t[n]:SetSnapToPixelGrid(false)
+		t[n]:SetTexelSnappingBias(0)
 	end
-	function cap.Fit(w, h, r, g, b)
+	t[1]:SetPoint("TOPLEFT")
+	t[2]:SetTexCoord(0.49, 0.51, 0, 1)
+	t[3]:SetPoint("TOPRIGHT")
+	t[3]:SetTexCoord(0.5, 1, 0, 1)
+	function cap.Fit(w, h)
 		cap:SetSize(w, h)
 		local long = w > h
-		for i, t in ipairs(layers) do
-			t[1]:ClearAllPoints()
-			t[1]:SetPoint("TOPLEFT")
-			t[1]:SetSize(long and h / 2 or w, h)
-			t[1]:SetTexCoord(0, long and 0.5 or 1, 0, 1)
-			t[2]:ClearAllPoints()
-			t[2]:SetPoint("TOPLEFT", h / 2, 0)
-			t[2]:SetSize(math.max(1, w - h), h)
-			t[2]:SetTexCoord(0.49, 0.51, 0, 1)
-			t[3]:ClearAllPoints()
-			t[3]:SetPoint("TOPRIGHT")
-			t[3]:SetSize(h / 2, h)
-			t[3]:SetTexCoord(0.5, 1, 0, 1)
-			for n = 1, 3 do
-				t[n]:SetShown(n == 1 or long)
-				if i == 2 then
-					t[n]:SetVertexColor(r, g, b)
-				end
-			end
-		end
+		t[1]:SetSize(long and h / 2 or w, h)
+		t[1]:SetTexCoord(0, long and 0.5 or 1, 0, 1)
+		t[2]:ClearAllPoints()
+		t[2]:SetPoint("TOPLEFT", h / 2, 0)
+		t[2]:SetSize(math.max(1, w - h), h)
+		t[2]:SetShown(long)
+		t[3]:SetSize(h / 2, h)
+		t[3]:SetShown(long)
 	end
 	return cap
 end
@@ -753,7 +740,7 @@ function Popup.Paint(p, name, word, space, reach, zoom, extras)
 	p.space:SetText(space)
 	local capH = small + 9
 	local capW = math.max(capH, WidthOf(keyText, FONT_FILES.game, small, small) + 12)
-	p.cap.Fit(capW, capH, r, g, b)
+	p.cap.Fit(capW, capH)
 	local rowW = capW + 7 + WidthOf(word, FONT_FILES.game, small, 30)
 	if space ~= "" then
 		rowW = rowW + 9 + WidthOf(space, FONT_FILES.game, small, 70)

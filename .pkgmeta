@@ -20,6 +20,7 @@ ignore:
   - Libs/PackYerBags/SOURCE
   - Libs/FullSend/SOURCE
   - media/banner.png
+  - media/art
   - CONTRIBUTING.md
   - .github
   - .luacheckrc

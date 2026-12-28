@@ -409,29 +409,35 @@ ImageDraw.Draw(paper).rectangle([0.06 * S, 0.06 * S, 0.94 * S, 0.94 * S], fill=2
 grey("loot-paper", Image.new("L", (S, S), 255), paper)
 
 
-# The key cap of the popup, twice the same rounded square: the dark face with its shadow, and the thin
-# rim in white, which the game tints. The popup stretches the middle column for a long key name.
-def outside(size, half, radius, lift=0.0):
-    """How far each pixel of a square picture lies outside a rounded square, in pixels."""
-    c = np.arange(size) + 0.5 - size / 2
-    px, py = np.meshgrid(c, c + lift)
-    qx, qy = np.abs(px) - half + radius, np.abs(py) - half + radius
-    return np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - radius
+# The key cap of the popup, from the painting media/art/key-cap.png. The popup stretches its middle
+# column for a long key name. The rim is thin for a picture shown at 34 pixels, so a band of plain leather
+# is taken out of the middle, both ways, which makes the rim and corners bigger. Its edge carries stray colors, so that is tightened first;
+# then it is scaled down in linear light, weighted by alpha.
+def scaled(channel, size):
+    return np.array(Image.fromarray(channel.astype(np.float32)).resize((size, size), Image.LANCZOS))
 
 
-def cover(d):
-    """1 inside, 0 outside, smooth across the line."""
-    return np.clip(0.5 - d / 1.5, 0, 1)
+art = np.array(Image.open("media/art/key-cap.png").convert("RGBA")).astype(float) / 255
+art[..., 3] = np.clip((art[..., 3] - 0.35) / 0.5, 0, 1)
 
 
-size, half, radius = 128, 56, 17
-d = outside(size, half, radius)
-body = cover(d)
-shadow = 0.55 * np.clip(1 - outside(size, half - 2, radius, -4) / 9, 0, 1) ** 1.6 * (1 - body)
-down = np.repeat(((np.arange(size) + 0.5) / size)[:, None], size, 1)
-top, foot = np.array([66, 50, 30]), np.array([26, 18, 11])
-face = top + (foot - top) * np.clip(down * 1.1 - 0.05, 0, 1)[..., None]
-face += 26 * (cover(np.abs(d + 9) - 2) * np.clip(1 - down * 2.4, 0, 1))[..., None]  # light on the upper edge
-face *= np.where(body > 0, 1, 0)[..., None]
-Image.fromarray((np.dstack([face, 255 * (0.96 * body + shadow)]) + 0.5).clip(0, 255).astype(np.uint8)).save("media/loot-cap.tga")
-save("loot-caprim", cover(np.abs(d + 3) - 2.6) * (1 - 0.35 * down))
+def cut(a, band, blend=120):
+    """a without band columns in its middle; the two sides melt into each other over blend columns."""
+    half = (a.shape[1] - band) // 2 + blend // 2
+    left, right = a[:, :half], a[:, -half:]
+    t = ((np.arange(blend) + 0.5) / blend)[None, :, None]
+    return np.concatenate([left[:, :-blend], left[:, -blend:] * (1 - t) + right[:, :blend] * t, right[:, blend:]], 1)
+
+
+art = cut(cut(art, 360).swapaxes(0, 1), 360).swapaxes(0, 1)
+alpha = art[..., 3]
+ys, xs = np.where(alpha > 0.5)
+side, room = max(np.ptp(xs), np.ptp(ys)) + 1, 122 / 128  # the cap fills this much of the picture
+full = round(side / room)
+left, top = (xs.min() + xs.max() + 1 - full) // 2, (ys.min() + ys.max() + 1 - full) // 2
+art, alpha = art[top:top + full, left:left + full], alpha[top:top + full, left:left + full]
+small = np.clip(scaled(alpha, 128), 0, 1)
+rgb = np.dstack([scaled(art[..., n] ** 2.2 * alpha, 128) for n in range(3)])
+rgb = np.clip(rgb / np.maximum(small, 1e-3)[..., None], 0, 1) ** (1 / 2.2)
+rgb[small < 0.02] = (0.45, 0.32, 0.08)  # the rim's color, so filtering brings no dark line in
+Image.fromarray((np.dstack([rgb, small]) * 255 + 0.5).astype(np.uint8)).save("media/loot-cap.tga")
