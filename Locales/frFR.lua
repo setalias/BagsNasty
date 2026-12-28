@@ -490,6 +490,7 @@ ns.AddLocale("frFR", {
 	["%d free slots"] = "%d emplacements libres",
 	["Loot key"] = "Touche de butin",
 	["Loot nearby"] = "Butin à proximité",
+	["(uses the game's Interact Key option)"] = "(utilise l'option Touche d'interaction du jeu)",
 	["Press twice to loot"] = "Appuyez deux fois pour fouiller",
 	["Loot"] = "Fouiller",
 	["/bn loot - the loot key's settings"] = "/bn loot - les réglages de la touche de butin",

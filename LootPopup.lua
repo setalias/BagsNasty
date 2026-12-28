@@ -735,6 +735,9 @@ end
 -- extras: what LootFun.Extras says about the corpse.
 function Popup.Paint(p, name, word, space, reach, zoom, extras)
 	local look = ns.db.lootKeyLook
+	if look == "none" and not reach and not ns.db.lootKeyLookChosen then
+		look = "key" -- no marker without a nameplate: there would be no sign of the loot at all
+	end
 	local file = FONT_FILES[ns.db.lootKeyFont] or FONT_FILES.game
 	local size = Popup.Number("lootKeyFontSize", 10, 36)
 	local small = math.max(10, math.floor(size * 0.72 + 0.5))
@@ -748,7 +751,7 @@ function Popup.Paint(p, name, word, space, reach, zoom, extras)
 	p.key:SetTextColor(r, g, b)
 	p.dot:SetVertexColor(r, g, b)
 	p.dot:SetShown(look == "dot")
-	local worded = Popup.Worded()
+	local worded = look ~= "dot" and look ~= "none"
 	p.row:SetShown(worded)
 
 	local keyText = ns.Waypoint.Label(ns.db.lootKeyBind)

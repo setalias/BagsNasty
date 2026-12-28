@@ -510,7 +510,7 @@ end
 -- Autoloot Popup, first section: the key that loots the corpse beside you, and how much the popup shows.
 local function LootKeyRows(page, choice)
 	local LK = ns.LootKey
-	page:Section(L["Loot nearby"])
+	page:Section(L["Loot nearby"], L["(uses the game's Interact Key option)"])
 	page:Row(L["Keybind"], L["Click to change, right-click to turn off. Away from corpses it does what it always did."],
 		function(parent)
 			return KeyPickerControl(parent, "lootKeyBind", false, LK.Apply)

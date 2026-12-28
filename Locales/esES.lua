@@ -490,6 +490,7 @@ ns.AddLocale("esES", {
 	["%d free slots"] = "%d huecos libres",
 	["Loot key"] = "Tecla de botín",
 	["Loot nearby"] = "Botín cercano",
+	["(uses the game's Interact Key option)"] = "(usa la opción Tecla de interacción del juego)",
 	["Press twice to loot"] = "Pulsa dos veces para despojar",
 	["Loot"] = "Despojar",
 	["/bn loot - the loot key's settings"] = "/bn loot - los ajustes de la tecla de botín",

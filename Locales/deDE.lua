@@ -490,6 +490,7 @@ ns.AddLocale("deDE", {
 	["%d free slots"] = "%d freie Plätze",
 	["Loot key"] = "Beutetaste",
 	["Loot nearby"] = "Beute in der Nähe",
+	["(uses the game's Interact Key option)"] = "(nutzt die Option Interaktionstaste des Spiels)",
 	["Press twice to loot"] = "Zum Plündern zweimal drücken",
 	["Loot"] = "Plündern",
 	["/bn loot - the loot key's settings"] = "/bn loot - die Einstellungen der Beutetaste",

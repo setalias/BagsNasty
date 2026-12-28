@@ -5207,6 +5207,48 @@ test("loot popup: after three corpses it goes, and the fireflies get brighter, o
 	_G.UnitGUID = realGUID
 end)
 
+test("loot key: a friend targeted keeps the key the player's in a fight, a fallen player out of one too", function()
+	for _, combat in ipairs({ true, false }) do
+		local state = Mock.DefaultState()
+		local ns = LootKeyOn(state)
+		ns.LootKey.ChooseCombat(combat)
+		ns.db.lootKeyWait = true
+		ns.LootKey.Apply()
+		state.units.softinteract = Corpse()
+		state.units.target = { name = "Tank", player = true }
+		Fight(state, ns)
+		eq(Mock.keys.F, nil, "a healer's key still heals")
+		state.units.target = nil
+		Mock.Drive()
+		ok(Mock.keys.F ~= nil, "without the friend it is taken")
+	end
+	local ns = Mock.Login()
+	eq(ns.LootKey.Decide({ targetFallen = true, softLoot = true }, true), false)
+end)
+
+test("loot key: the Interact Key option goes back at logout", function()
+	local state = Mock.DefaultState()
+	state.cvars = state.cvars or {}
+	state.cvars.SoftTargetInteract = "1"
+	LootKeyOn(state)
+	eq(state.cvars.SoftTargetInteract, "3")
+	Mock.Fire("PLAYER_LOGOUT")
+	eq(state.cvars.SoftTargetInteract, "1")
+end)
+
+test("loot popup: gone after three corpses, it comes back where there is no nameplate for the marker", function()
+	local ns = LootKeyOn(Mock.DefaultState())
+	local p = ns.LootPopup.New(_G.UIParent)
+	ns.db.lootKeyLook = "none"
+	ns.LootPopup.Paint(p, "Gnoll", "Loot", "", nil, 1)
+	eq(p.row.shown, true)
+	ns.LootPopup.Paint(p, "Gnoll", "Loot", "", 140, 1)
+	eq(p.row.shown, false)
+	ns.db.lootKeyLookChosen = true
+	ns.LootPopup.Paint(p, "Gnoll", "Loot", "", nil, 1)
+	eq(p.row.shown, false, "the player wants nothing")
+end)
+
 test("loot popup: every marker draws, stays within its lights, and only shows on a corpse", function()
 	local state = Mock.DefaultState()
 	state.now = 100

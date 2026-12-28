@@ -1,5 +1,5 @@
 -- LootKey: walk up to a lootable corpse, press one key (F by default) and it is looted, in a fight
--- too. A small popup says when the key is ready. Off until the player turns it on.
+-- too (off by default). The first times a small popup says when the key is ready, then the marker does.
 --
 -- How it works. The game keeps track of the nearest thing you could interact with (the unit
 -- "softinteract"). While that is a corpse with loot, the player's key is lent to the game's own
@@ -10,7 +10,8 @@
 -- know "a corpse is close", not "it has loot", so in a fight the key is lent near any corpse.
 --
 -- "Interact with target" goes to your target first. With a living enemy targeted it would hit
--- that enemy, so then the key stays yours, or (lootKeyTwice) the first press targets the corpse
+-- that enemy, and with a friend it would keep a healer from healing in a fight, so then the key stays
+-- yours. With an enemy, (lootKeyTwice) the first press targets the corpse
 -- and the second one loots it.
 
 local _, ns = ...
@@ -61,13 +62,16 @@ local platesUntil = 0 -- until when the nameplates of the fight that just ended 
 
 -- ---------------------------------------------------------------- pure logic
 
--- What the key should do. fact: { targetAlive (a living enemy is targeted), targetLoot, softLoot }.
+-- What the key should do. fact: { targetAlive (a living enemy is targeted), targetFallen (a dead player
+-- is: the key may be the one that brings them back), targetLoot, softLoot }.
 -- Returns "loot", "pick" (target the corpse first) or false, and the corpse's unit.
 function LootKey.Decide(fact, twice)
 	if fact.targetAlive then
 		if twice and fact.softLoot then
 			return "pick", SOFT
 		end
+		return false
+	elseif fact.targetFallen then
 		return false
 	end
 	if fact.targetLoot then
@@ -81,7 +85,7 @@ end
 -- The same choice for the secure header, which only knows the macro conditions below.
 LootKey.DRIVERS = {
 	fight = "[combat] on; off",
-	target = "[@target,harm,nodead] alive; [@target,help,dead] none; [@target,dead] dead; none",
+	target = "[@target,help] friend; [@target,harm,nodead] alive; [@target,dead] dead; none",
 	corpse = "[@softinteract,help] off; [@softinteract,dead] on; off",
 	look = "1", -- see After
 }
@@ -97,7 +101,7 @@ LootKey.SNIPPET = [[
 		self:SetAttribute("lootlooked", 0)
 	end
 	local corpse = self:GetAttribute("state-corpse") == "on"
-	if step == "back" and (target == "dead" or target == "alive" and corpse) then
+	if step == "back" and (target == "dead" or target == "friend" or target == "alive" and corpse) then
 		step = nil
 	end
 	if step == "back" and tostring(self:GetAttribute("state-look")) == "1" then
@@ -113,6 +117,8 @@ LootKey.SNIPPET = [[
 	if key and fight then
 		if step == "back" then
 			act = "back"
+		elseif target == "friend" then
+			act = "none"
 		elseif target == "dead" then
 			act = "loot"
 		elseif corpse then
@@ -209,6 +215,7 @@ local around = {}
 local function Look()
 	around.targetAlive = Yes(_G.UnitExists, "target") and not Yes(_G.UnitIsDead, "target")
 		and Yes(_G.UnitCanAttack, "player", "target")
+	around.targetFallen = Yes(_G.UnitIsDead, "target") and Yes(_G.UnitIsPlayer, "target")
 	around.targetLoot = HasLoot("target") and Yes(_G.UnitIsInInteractRange, "target")
 	around.softLoot = HasLoot(SOFT)
 	return around
@@ -1211,5 +1218,6 @@ function LootKey.Setup()
 	ns.On("PLAYER_LOGOUT", function()
 		GiveBack()
 		Borrow(PLATE, false)
+		SoftTargeting(false) -- taken again at login, so nothing stays changed when the addon is removed
 	end)
 end
