@@ -411,7 +411,7 @@ grey("loot-paper", Image.new("L", (S, S), 255), paper)
 
 # The key cap of the popup, twice the same rounded square: the dark face with its shadow, and the thin
 # rim in white, which the game tints. The popup stretches the middle column for a long key name.
-def rounded(size, half, radius, lift=0.0):
+def outside(size, half, radius, lift=0.0):
     """How far each pixel of a square picture lies outside a rounded square, in pixels."""
     c = np.arange(size) + 0.5 - size / 2
     px, py = np.meshgrid(c, c + lift)
@@ -425,9 +425,9 @@ def cover(d):
 
 
 size, half, radius = 128, 56, 17
-d = rounded(size, half, radius)
+d = outside(size, half, radius)
 body = cover(d)
-shadow = 0.55 * np.clip(1 - rounded(size, half - 2, radius, -4) / 9, 0, 1) ** 1.6 * (1 - body)
+shadow = 0.55 * np.clip(1 - outside(size, half - 2, radius, -4) / 9, 0, 1) ** 1.6 * (1 - body)
 down = np.repeat(((np.arange(size) + 0.5) / size)[:, None], size, 1)
 top, foot = np.array([66, 50, 30]), np.array([26, 18, 11])
 face = top + (foot - top) * np.clip(down * 1.1 - 0.05, 0, 1)[..., None]
