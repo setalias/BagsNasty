@@ -806,6 +806,18 @@ function LootKey.Setup()
 		end
 		ns.db["lootKey_" .. mark .. "_Opacity"] = tonumber(see) or ns.db["lootKey_" .. mark .. "_Opacity"]
 	end
+	-- Test builds up to 248 saved the default marker and opacities of then.
+	if not ns.db.lootKeyFireMoved then
+		ns.db.lootKeyFireMoved = true
+		if ns.db.lootKeyMark == "line" then
+			ns.db.lootKeyMark = ns.DEFAULTS.lootKeyMark
+		end
+		for _, key in ipairs({ "lootKey_sparkles_Opacity", "lootKey_fireflies_Opacity" }) do
+			if ns.db[key] == 50 then
+				ns.db[key] = ns.DEFAULTS[key]
+			end
+		end
+	end
 	-- Test builds 245 to 247 saved snow's first colors.
 	if not ns.db.lootKeySnowMoved then
 		ns.db.lootKeySnowMoved = true

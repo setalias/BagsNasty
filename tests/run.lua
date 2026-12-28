@@ -4946,7 +4946,7 @@ test("loot key: on by default, off once another addon lends a key beside a corps
 		hooks.SetOverrideBinding(...)
 	end
 	eq(ns.LootKey.IsOn(), true, "on by default")
-	eq(ns.db.lootKeyMark, "line")
+	eq(ns.db.lootKeyMark, "fireflies")
 	_G.SetOverrideBinding({}, true, "G", "INTERACTTARGET")
 	Mock.RunTimers()
 	eq(ns.LootKey.IsOn(), true, "no corpse there: something else")
@@ -5064,7 +5064,7 @@ test("loot popup: every marker draws, stays within its lights, and only shows on
 		end
 		local mark = _G.BagsNastyLootKey.mark
 		eq(mark.style, def[1])
-		eq(mark.seen, ({ line = 0.5, pin = 0.5, ring = 0.5, beam = 0.5, sparkles = 0.5, fireflies = 0.5, none = 1 })[def[1]]
+		eq(mark.seen, ({ line = 0.5, pin = 0.5, ring = 0.5, beam = 0.5, sparkles = 1, fireflies = 1, none = 1 })[def[1]]
 			or ns.DEFAULTS["lootKey_" .. def[1] .. "_Opacity"] / 100, def[1] .. " opacity")
 		eq(mark.shown, def[1] ~= "none", def[1] .. " shown")
 		eq(mark.count, ({ beam = 6, sparkles = 6, fireflies = 6, butterflies = 6, ghosts = 6, fireworks = 3,
@@ -5117,10 +5117,10 @@ test("loot extras: the seasons, and the player's own pick", function()
 	eq(Fun.SeasonOn(11, 20, 2028), "thanks")
 	eq(Fun.SeasonOn(11, 19, 2028), nil)
 	eq(Fun.SeasonOn(11, 26, 2026), "thanks")
-	eq(Fun.Style(), "line")
+	eq(Fun.Style(), "fireflies")
 	state.today = { year = 2026, month = 12, monthDay = 28 }
 	eq(Fun.Style(), "snow")
-	eq(ns.db.lootKeyMark, "line", "the player's marker is kept")
+	eq(ns.db.lootKeyMark, "fireflies", "the player's marker is kept")
 	Fun.Pick("frogs")
 	eq(Fun.Style(), "frogs", "a pick wins")
 	state.today = { year = 2027, month = 2, monthDay = 14 }
@@ -5420,7 +5420,7 @@ test("loot popup: its settings page, the tiles and Reset page", function()
 		end
 	end
 	page:ResetToDefaults()
-	eq(ns.db.lootKeyMark, "line")
+	eq(ns.db.lootKeyMark, "fireflies")
 	eq(ns.db.lootKey_fireworks_Colors, 3, "Reset page also reaches the markers not picked")
 	eq(ns.db.lootKeyPin, true)
 	eq(ns.db.lootKeyCapColor[1], 1)
