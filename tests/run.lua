@@ -5322,6 +5322,9 @@ test("loot extras: the sparkle over what just died", function()
 		return made[#made]
 	end
 	local plate = _G.CreateFrame("Frame")
+	plate.IsVisible = function()
+		return true
+	end
 	plate.GetCenter = function()
 		return 400, 300
 	end
@@ -5377,6 +5380,70 @@ test("loot extras: the sparkle over what just died", function()
 	Mock.Fire("UNIT_DIED", Mock.SECRET)
 	Mock.Fire("PARTY_KILL", Mock.SECRET, Mock.SECRET)
 	eq(#made, 3)
+end)
+
+test("loot extras: the kill sparkle when the game is slow or hides things, and in a long fight", function()
+	local state = Mock.DefaultState()
+	state.now = 100
+	local frames = {}
+	local ns = LootKeyOn(state)
+	local Create = _G.CreateFrame
+	_G.CreateFrame = function(...)
+		local f = Create(...)
+		frames[#frames + 1] = f
+		return f
+	end
+	local made, NewMark = {}, ns.LootPopup.NewMark
+	ns.LootPopup.NewMark = function(parent)
+		made[#made + 1] = NewMark(parent)
+		return made[#made]
+	end
+	ns.LootKill.Setup() -- again, to get hold of its frames
+	_G.CreateFrame = Create
+	local driver, watch = frames[1], frames[2]
+	local function Go(seconds)
+		for _ = 1, math.ceil(seconds / 0.1) do
+			state.now = state.now + 0.1
+			watch.scripts.OnUpdate(watch, 0.1)
+			driver.scripts.OnUpdate(driver, 0.1)
+		end
+	end
+	ns.db.lootKeyKill = true
+	ns.db.lootKeyCombat, ns.db.lootKeyCombatChosen = false, true
+	Mock.Fire("PLAYER_REGEN_DISABLED")
+	state.combat = true
+	eq(state.cvars.SoftTargetNameplateInteract, "1", "corpses need nameplates in the fight")
+	local plate = Create("Frame")
+	plate.IsVisible = function()
+		return true
+	end
+	plate.GetCenter = function()
+		return Mock.SECRET, Mock.SECRET
+	end
+	state.plates = { nameplate1 = plate }
+	state.units.nameplate1 = { hostile = true }
+	Mock.Fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+	-- The event comes while the unit still counts as alive.
+	Mock.Fire("UNIT_DIED", "Creature-nameplate1")
+	eq(#made, 0)
+	state.units.nameplate1.dead = true
+	Go(0.1)
+	eq(#made, 1, "seen a moment later")
+	eq(made[1].live, true)
+	eq(made[1].spot, false, "the game hides where the nameplate is")
+	-- The nameplate goes: gone soon.
+	state.plates = {}
+	Go(2)
+	eq(made[1].live, false)
+	-- It is the closest corpse with loot while the next enemy is fought: sparkles until looted.
+	state.plates = { softinteract = plate }
+	state.units.softinteract = Corpse()
+	state.units.softinteract.hostile = true
+	Go(10)
+	eq(made[1].live, true, "still there after ten seconds")
+	state.units.softinteract.loot = false
+	Go(4)
+	eq(made[1].live, false, "looted")
 end)
 
 test("loot extras: the burst draws and goes", function()

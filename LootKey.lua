@@ -724,6 +724,7 @@ function LootKey.Apply(preview)
 	if not owner then
 		return
 	end
+	ns.LootKill.Apply()
 	if not ns.InCombat() then
 		lent = nil
 		Lend(false)
@@ -899,7 +900,7 @@ function LootKey.Setup()
 		Configure()
 		GiveBack()
 		-- Nameplate settings may be locked in a fight, so this one stays on for all of it.
-		Borrow(PLATE, On() and LootKey.InFights() and ns.db.lootKeyPin and true or false)
+		Borrow(PLATE, On() and LootKey.InFights() and ns.db.lootKeyPin or ns.LootKill.NeedsPlates())
 		if tip and tip:IsShown() then
 			tip:Hide()
 		end
