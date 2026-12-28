@@ -5064,9 +5064,9 @@ test("loot popup: every marker draws, stays within its lights, and only shows on
 		end
 		local mark = _G.BagsNastyLootKey.mark
 		eq(mark.style, def[1])
-		eq(mark.seen, ({ none = 1, butterflies = 0.9, fireworks = 0.85 })[def[1]] or 0.5, def[1] .. " opacity")
+		eq(mark.seen, ({ none = 1, butterflies = 0.9, ghosts = 0.8, fireworks = 0.85 })[def[1]] or 0.5, def[1] .. " opacity")
 		eq(mark.shown, def[1] ~= "none", def[1] .. " shown")
-		eq(mark.count, ({ beam = 6, sparkles = 6, fireflies = 6, butterflies = 6, fireworks = 3 })[def[1]] or 0, def[1])
+		eq(mark.count, ({ beam = 6, sparkles = 6, fireflies = 6, butterflies = 6, ghosts = 6, fireworks = 3 })[def[1]] or 0, def[1])
 		eq(ns.LootPopup.Counts(def[1]), mark.count > 0)
 	end
 	ns.db.lootKeyMark = "beam"

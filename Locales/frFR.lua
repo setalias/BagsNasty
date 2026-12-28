@@ -516,6 +516,7 @@ ns.AddLocale("frFR", {
 	["Autoloot Popup"] = "Fenêtre de butin auto",
 	["Marker"] = "Repère",
 	["Butterflies"] = "Papillons",
+	["Ghost butterflies"] = "Papillons fantômes",
 	["Fireworks"] = "Feux d'artifice",
 	["Colors"] = "Couleurs",
 	["Without color it is white."] = "Sans couleur, il est blanc.",

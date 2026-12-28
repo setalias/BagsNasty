@@ -166,6 +166,7 @@ for mark, def in pairs({
 	sparkles = { 1, 50, WARM, GOLD, SKY },
 	fireflies = { 1, 50, WARM, GOLD, SKY },
 	butterflies = { 3, 90, { 1, 0.55, 0.15 }, SKY, ROSE },
+	ghosts = { 2, 80, { 0.55, 0.95, 0.90 }, { 0.68, 0.72, 1 }, { 0.80, 1, 0.72 } },
 	fireworks = { 3, 85, GOLD, { 1, 0.28, 0.28 }, SKY },
 }) do
 	local key = "lootKey_" .. mark

@@ -516,6 +516,7 @@ ns.AddLocale("esES", {
 	["Autoloot Popup"] = "Aviso de botín automático",
 	["Marker"] = "Marca",
 	["Butterflies"] = "Mariposas",
+	["Ghost butterflies"] = "Mariposas fantasma",
 	["Fireworks"] = "Fuegos artificiales",
 	["Colors"] = "Colores",
 	["Without color it is white."] = "Sin color, es blanco.",

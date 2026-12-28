@@ -14,7 +14,8 @@ Popup.LOOKS = { { "name", L["Name and key"] }, { "plaque", L["Plaque"] }, { "rib
 	{ "key", L["Just the key"] } }
 Popup.MARKS = { { "line", L["Line"] }, { "pin", L["Line and ball"] }, { "beam", L["Light beam"] },
 	{ "sparkles", L["Sparkles"] }, { "fireflies", L["Fireflies"] }, { "ring", L["Ring"] },
-	{ "butterflies", L["Butterflies"] }, { "fireworks", L["Fireworks"] }, { "none", L["None"] } }
+	{ "butterflies", L["Butterflies"] }, { "ghosts", L["Ghost butterflies"] }, { "fireworks", L["Fireworks"] },
+	{ "none", L["None"] } }
 Popup.FONTS = {
 	{ "game", L["The game's font"] },
 	{ "alegreya", "Alegreya Sans" },
@@ -132,8 +133,15 @@ STYLES.ring = { lights = "star", few = 0, parts = { "glow", "ring", "ring2" }, D
 	end
 end }
 
--- A butterfly is two wings, one the mirror of the other, and a body. A wing gets narrower as it
--- folds up. blend: painted, not light, so they show their colors on bright ground too.
+-- Puts a pair of wings, lights n and n + 1, one the mirror of the other. open: 1 flat, near 0 folded
+-- up. lean: which wing is nearer and looks wider.
+local function Wings(mark, n, x, y, size, open, lean, alpha)
+	local left, right = size * 0.85 * open * (1 - lean), size * 0.85 * open * (1 + lean)
+	Put(mark, mark.light[n], x - left / 2, y, left, size, alpha)
+	Put(mark, mark.light[n + 1], x + right / 2, y, right, size, alpha)
+end
+
+-- Butterflies: wings and a body. blend: painted, not light, so they show their colors on bright ground too.
 STYLES.butterflies = { lights = "wing", per = 3, blend = "BLEND", parts = {}, Draw = function(mark, t)
 	for i = 1, mark.count do
 		local a, b, c = Chance(i, 1), Chance(i, 2), Chance(i, 3)
@@ -144,11 +152,33 @@ STYLES.butterflies = { lights = "wing", per = 3, blend = "BLEND", parts = {}, Dr
 		local open = glide + (1 - glide) * (0.22 + 0.78 * math.abs(math.sin(t * (6 + 2 * b) + i)))
 		local size = 17 + 6 * c
 		local lean = 0.16 * math.sin(t * (0.3 + 0.25 * a) + i * 2.4 + 1.6) -- the far wing looks narrower
-		local left, right = size * 0.85 * open * (1 - lean), size * 0.85 * open * (1 + lean)
-		local first = (i - 1) * 3
-		Put(mark, mark.light[first + 1], x - left / 2, y, left, size, 1)
-		Put(mark, mark.light[first + 2], x + right / 2, y, right, size, 1)
-		Put(mark, mark.light[first + 3], x, y, size * 0.13, size * 0.62, 1)
+		local n = i * 3 - 2
+		Wings(mark, n, x, y, size, open, lean, 1)
+		Put(mark, mark.light[n + 2], x, y, size * 0.13, size * 0.62, 1)
+	end
+end }
+
+-- Ghost butterflies: made of light, they rise out of the body with slow wings and fade away. Each has
+-- a soft glow around it and a faint echo of its wings a moment behind.
+STYLES.ghosts = { lights = "wing", per = 5, parts = {}, Draw = function(mark, t, high)
+	for i = 1, mark.count do
+		local a, c = Chance(i, 1), Chance(i, 3)
+		local n, size, pace = i * 5 - 4, 21 + 8 * c, 5 + 2.5 * a
+		local clock = t / pace + i / mark.count
+		local start = (Chance(i, math.floor(clock) + 4) - 0.5) * 90
+		-- The butterfly as it was `ago` seconds before now.
+		local function Pose(first, ago, alpha)
+			local way = math.max(0, clock % 1 - ago / pace)
+			local x = start + 20 * math.sin(way * 7 + i * 1.9)
+			local y = 6 + way * high * 0.95 + 3 * math.sin((t - ago) * 2.4 + i)
+			local open = 0.3 + 0.7 * math.abs(math.sin((t - ago) * (2.4 + a) + i))
+			local shine = math.sin(way * math.pi) * alpha
+			Wings(mark, first, x, y, size, open, 0.16 * math.cos(way * 7 + i * 1.9), shine)
+			return x, y, shine
+		end
+		Pose(n + 3, 0.35, 0.3)
+		local x, y, shine = Pose(n, 0, 0.85)
+		Put(mark, mark.light[n + 2], x, y, size * 2.7, size * 2.7, shine * 0.55)
 	end
 end }
 
@@ -261,10 +291,11 @@ local function DressLight(mark, def, n)
 	local per = def.per or 1
 	local i, piece = math.floor((n - 1) / per) + 1, (n - 1) % per + 1
 	local wing = def.lights == "wing"
-	local body = wing and piece == 3
-	local flash = mark.style == "fireworks" and piece == 1
-	light:SetTexture(FILES[body and "ball" or flash and "glow" or def.lights], nil, nil, "TRILINEAR")
-	light:SetTexCoord(wing and piece == 1 and 1 or 0, wing and piece == 1 and 0 or 1, 0, 1)
+	local body = mark.style == "butterflies" and piece == 3
+	local soft = mark.style == "fireworks" and piece == 1 or mark.style == "ghosts" and piece == 3
+	local left = wing and (piece == 1 or piece == 4)
+	light:SetTexture(FILES[body and "ball" or soft and "glow" or def.lights], nil, nil, "TRILINEAR")
+	light:SetTexCoord(left and 1 or 0, left and 0 or 1, 0, 1)
 	light:SetBlendMode(def.blend or "ADD")
 	light:SetDrawLayer("ARTWORK", body and 1 or 0)
 	local c = body and BODY or Pick(mark.colors, i)
