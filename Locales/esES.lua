@@ -483,6 +483,8 @@ ns.AddLocale("esES", {
 	["Name and key"] = "Nombre y tecla",
 	["Ribbon"] = "Cinta",
 	["Just the key"] = "Solo la tecla",
+	["Just a dot"] = "Solo un punto",
+	["Nothing"] = "Nada",
 	["The game's font"] = "Fuente del juego",
 	["Bags full"] = "Bolsas llenas",
 	["%d free slot"] = "%d hueco libre",

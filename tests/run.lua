@@ -5566,6 +5566,19 @@ test("loot extras: the burst draws and goes", function()
 	eq(b.shown, false)
 end)
 
+test("loot popup: looks without words show a dot or nothing, and the marker stays", function()
+	local ns = LootKeyOn(Mock.DefaultState())
+	local p = ns.LootPopup.New(_G.UIParent)
+	for _, look in ipairs({ "dot", "none", "key" }) do
+		ns.db.lootKeyLook = look
+		ns.LootPopup.Paint(p, "Gnoll", "Loot", "", 140, 1)
+		eq(p.dot.shown, look == "dot", look)
+		eq(p.row.shown, look == "key", look)
+		eq(p.name.shown, false, look)
+		eq(p.mark.style, "fireflies", look)
+	end
+end)
+
 test("loot popup: Just the key has the same key and word as Name and key", function()
 	local ns = LootKeyOn(Mock.DefaultState())
 	local p = ns.LootPopup.New(_G.UIParent)

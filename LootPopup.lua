@@ -11,7 +11,11 @@ local Popup = {}
 ns.LootPopup = Popup
 
 Popup.LOOKS = { { "name", L["Name and key"] }, { "plaque", L["Plaque"] }, { "ribbon", L["Ribbon"] },
-	{ "key", L["Just the key"] } }
+	{ "key", L["Just the key"] }, { "dot", L["Just a dot"] }, { "none", L["Nothing"] } }
+-- True for a look with words. Without any, only the marker says that there is loot.
+function Popup.Worded()
+	return ns.db.lootKeyLook ~= "dot" and ns.db.lootKeyLook ~= "none"
+end
 -- Every marker and its name, as the settings page shows them: the playful ones first, none last.
 Popup.MARKS = {
 	{ "butterflies", L["Butterflies"] }, { "ghosts", L["Ghost butterflies"] }, { "frogs", L["Frogs"] },
@@ -347,6 +351,7 @@ STYLES.pin = { lights = "star", few = 0, parts = { "stem", "glow", "dot" }, Draw
 	Put(mark, mark.glow, 0, 0, 34, 34, 0.45 + 0.2 * math.sin(t * 2.2))
 end }
 
+local DOT = 11 -- the size of the look "Just a dot"
 local FILES = {}
 for _, name in ipairs({ "star", "glow", "wing", "ball", "frog", "snow", "heart", "bat", "flame", "quest", "crown",
 	"pixelcoin", "bang", "scan", "d20", "runes", "snail", "bubble", "paper", "search", "shamrock", "egg", "feather" }) do
@@ -666,6 +671,14 @@ function Popup.New(parent, name)
 	p.space:SetPoint("LEFT", p.word, "RIGHT", 9, 0)
 	p.space:SetTextColor(Kit.COLORS.dim[1], Kit.COLORS.dim[2], Kit.COLORS.dim[3])
 
+	p.dot = p.front:CreateTexture(nil, "ARTWORK")
+	p.dot:SetTexture(FILES.ball, nil, nil, "TRILINEAR")
+	p.dot:SetSnapToPixelGrid(false)
+	p.dot:SetTexelSnappingBias(0)
+	p.dot:SetSize(DOT, DOT)
+	p.dot:SetPoint("CENTER")
+	p.dot:Hide()
+
 	-- What a corpse is, above the name: the quest mark and the crown.
 	p.badges = {}
 	for _, kind in ipairs({ "quest", "crown" }) do
@@ -733,6 +746,10 @@ function Popup.Paint(p, name, word, space, reach, zoom, extras)
 	p.space:SetFont(FONT_FILES.game, small, "")
 	local r, g, b = Color("lootKeyCapColor")
 	p.key:SetTextColor(r, g, b)
+	p.dot:SetVertexColor(r, g, b)
+	p.dot:SetShown(look == "dot")
+	local worded = Popup.Worded()
+	p.row:SetShown(worded)
 
 	local keyText = ns.Waypoint.Label(ns.db.lootKeyBind)
 	p.key:SetText(keyText)
@@ -755,10 +772,12 @@ function Popup.Paint(p, name, word, space, reach, zoom, extras)
 	for _, part in ipairs(p.ribbon) do
 		part:SetShown(ribbon)
 	end
-	p.name:SetShown(not justKey)
+	p.name:SetShown(worded and not justKey)
 	p.name:ClearAllPoints()
 	p.row:ClearAllPoints()
-	if justKey then
+	if not worded then
+		p:SetSize(DOT, DOT)
+	elseif justKey then
 		p:SetSize(rowW, capH)
 		p.row:SetPoint("CENTER")
 	else

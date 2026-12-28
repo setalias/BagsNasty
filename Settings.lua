@@ -886,7 +886,7 @@ local function BuildLoot(page)
 	end
 	-- A < > choice from list, saved under key.
 	local function Choice(key, label, list)
-		page:Cycler(label, nil, function()
+		return page:Cycler(label, nil, function()
 			return list
 		end, function()
 			return ns.db[key]
@@ -989,15 +989,19 @@ local function BuildLoot(page)
 
 	page:Section(L["Plaque"], L["above the corpse"])
 	Choice("lootKeyLook", L["Look"], LP.LOOKS)
-	Choice("lootKeyFont", L["Font"], LP.FONTS)
-	Slider("lootKeyFontSize", L["Font size"], nil, 12, 36, 1, Whole)
+	OnlyWhen(Choice("lootKeyFont", L["Font"], LP.FONTS), LP.Worded)
+	OnlyWhen(Slider("lootKeyFontSize", L["Font size"], nil, 12, 36, 1, Whole), LP.Worded)
 	local function Backed()
 		return ns.db.lootKeyLook == "plaque" or ns.db.lootKeyLook == "ribbon"
 	end
-	page:Row(L["Colors"], nil, function(parent)
+	OnlyWhen(page:Row(L["Colors"], nil, function(parent)
 		return PlaqueColors(parent, { { "lootKeyNameColor", L["Name"], function()
-			return ns.db.lootKeyLook ~= "key"
-		end }, { "lootKeyCapColor", L["Keybind"] }, { "lootKeyBackColor", L["Background"], Backed } }, Look)
+			return ns.db.lootKeyLook ~= "key" and LP.Worded()
+		end }, { "lootKeyCapColor", L["Keybind"], function()
+			return ns.db.lootKeyLook ~= "none"
+		end }, { "lootKeyBackColor", L["Background"], Backed } }, Look)
+	end), function()
+		return ns.db.lootKeyLook ~= "none"
 	end)
 	for _, key in ipairs({ "lootKeyNameColor", "lootKeyCapColor", "lootKeyBackColor" }) do
 		page.probes[#page.probes + 1] = function() -- for "Reset page"
@@ -1006,7 +1010,8 @@ local function BuildLoot(page)
 	end
 	OnlyWhen(Slider("lootKeyBack", L["Background opacity"], nil, 0, 100, 5, Percent), Backed)
 	OnlyWhen(page:Toggle("lootKeyStripes", L["Stripes in the marker's colors"], nil, Look), Backed)
-	page:Toggle("lootKeySlots", L["Say when bags are nearly full"], L["Out of combat, at 4 free slots or less."], Look)
+	OnlyWhen(page:Toggle("lootKeySlots", L["Say when bags are nearly full"],
+		L["Out of combat, at 4 free slots or less."], Look), LP.Worded)
 
 	page:Section(L["Position"])
 	page:Toggle("lootKeyPin", L["Pin it to the corpse"],

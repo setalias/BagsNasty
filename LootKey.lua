@@ -802,7 +802,7 @@ function LootKey.Poll()
 	--@do-not-package@
 	left = left or testBack > GetTime() and (testBack - GetTime()) / 5 or nil
 	--@end-do-not-package@
-	ShowBack(left)
+	ShowBack(Popup.Worded() and left or nil)
 	OfferTip()
 	Borrow("autoInteract", act == "loot") -- the game's click-to-move: walks to the corpse
 	Borrow("autoLootDefault", act == "loot")
