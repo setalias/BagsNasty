@@ -46,6 +46,7 @@ local owner -- holds the key out of a fight
 local header -- holds it in a fight (secure)
 local lent = false -- what the key does now, out of a fight: "loot", "pick" or false
 local step, backUntil = nil, nil -- see After, out of a fight; until when "back" is offered
+local first -- the ID of the enemy that was the target before the first press; nil when hidden
 local looting = false -- the loot window is up
 local hint -- the small "Target last" popup
 local f -- the popup, built on first use
@@ -146,7 +147,7 @@ LootKey.SNIPPET = [[
 -- In a fight the game targets whatever attacks the player within half a second, before a third press.
 -- That may be another enemy, so the key is held then too: it would be the player's own F otherwise, the
 -- game's Assist Target, which targets whoever the enemy fights. With only a corpse to go back to, the
--- macro returns to the attacker. The popup stays up for its whole time, or it would only blink.
+-- macro returns to the attacker. The popup goes when the first enemy is the target again.
 --
 -- The snippet above does the same. It has no clock, so it counts its looks around: the state "look" is
 -- always 1, and setting it to 0 makes the game set it again at its next look. It can't see the loot
@@ -174,13 +175,21 @@ local function Yes(fn, ...)
 	return ok and not Kit.IsSecret(value) and value == true
 end
 
--- True when the game says a corpse holds loot for you. Asked by its ID, which a dungeon may hide.
-local function CanLoot(unit)
+-- A unit's ID, or nil when there is none or the game hides it, as a dungeon may.
+local function IdOf(unit)
 	local ok, guid = pcall(_G.UnitGUID, unit)
-	if not ok or Kit.IsSecret(guid) or type(guid) ~= "string" then
-		return false
-	end
-	return Yes(_G.CanLootUnit, guid)
+	return ok and not Kit.IsSecret(guid) and type(guid) == "string" and guid or nil
+end
+
+-- True when the enemy that was the target before the first press is the target again.
+local function IsFirst()
+	return first ~= nil and IdOf("target") == first
+end
+
+-- True when the game says a corpse holds loot for you.
+local function CanLoot(unit)
+	local guid = IdOf(unit)
+	return guid ~= nil and Yes(_G.CanLootUnit, guid)
 end
 
 -- True for a dead creature with loot on it for you. Two ways to ask, either will do: the first may
@@ -665,7 +674,7 @@ local function Say(fn, ...)
 	return not ok and "error" or Kit.IsSecret(v) and "secret" or tostring(v)
 end
 local testBack = 0 -- until when /bn loot last shows its popup
-local probed = { presses = 0 } -- the target before the first press; how often the third was made
+local presses = 0 -- how often the third press was made
 local function Note(act)
 	local parts = { "fight " .. tostring(ns.InCombat()), "act " .. tostring(act) }
 	for _, unit in ipairs({ SOFT, "target" }) do
@@ -677,9 +686,10 @@ local function Note(act)
 		Say(header.GetAttribute, header, "state-target"), Say(header.GetAttribute, header, "state-corpse"),
 		Say(header.GetAttribute, header, "lootact")) or "none")
 	parts[#parts + 1] = "window " .. tostring(looting) .. " offer " .. tostring(backUntil ~= nil)
-	local ok, guid = pcall(_G.UnitGUID, "target")
-	parts[#parts + 1] = ("first target %s third presses %d"):format(not ok and "error" or Kit.IsSecret(guid) and "secret"
-		or tostring(guid ~= nil and guid == probed.first), probed.presses)
+	local ok, name = pcall(_G.UnitGUID, "target")
+	parts[#parts + 1] = ("first target %s id %s was %s third presses %d"):format(tostring(IsFirst()),
+		not ok and "error" or Kit.IsSecret(name) and "secret" or tostring(name):sub(-10), tostring(first):sub(-10),
+		presses)
 	parts[#parts + 1] = "step " .. tostring(step) .. "/"
 		.. (header and Say(header.GetAttribute, header, "lootstep") or "none")
 	parts[#parts + 1] = ("plate soft %s target %s set %s"):format(tostring(PlateOf(SOFT) ~= nil),
@@ -754,7 +764,7 @@ local function Back(fight)
 		end
 		return true, nil
 	end
-	return true, left
+	return true, not IsFirst() and left or nil
 end
 
 -- Looks around and sets the key, the popup and the borrowed settings to match.
@@ -1032,15 +1042,14 @@ function LootKey.Setup()
 	last:SetAttribute("macrotext", BACK_MACRO)
 	last:SetAttribute("useOnKeyDown", true)
 	last:RegisterForClicks("AnyDown", "AnyUp")
-	--@do-not-package@
 	pick:SetScript("PreClick", function(_, _, down)
 		if down then
-			local ok, guid = pcall(_G.UnitGUID, "target")
-			probed.first = ok and not Kit.IsSecret(guid) and guid or nil
+			first = IdOf("target")
 		end
 	end)
+	--@do-not-package@
 	last:SetScript("PostClick", function(_, _, down)
-		probed.presses = probed.presses + (down and 1 or 0)
+		presses = presses + (down and 1 or 0)
 	end)
 	--@end-do-not-package@
 

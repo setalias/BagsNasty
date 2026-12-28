@@ -244,6 +244,9 @@ end
 local wraps = {}
 function Mock.Click(name)
 	local state, button = Mock.state, _G[name]
+	if button.scripts.PreClick then
+		button.scripts.PreClick(button, "LeftButton", true)
+	end
 	local wrap = wraps[button]
 	if wrap then
 		Mock.secure = true
@@ -387,7 +390,7 @@ local function Install(state)
 	}
 	_G.UnitIsTapDenied = Unit("tapped")
 	_G.UnitGUID = function(unit)
-		return state.units[unit] and "Creature-" .. unit or nil
+		return state.units[unit] and (state.units[unit].id or "Creature-" .. unit) or nil
 	end
 	_G.CanLootUnit = function(guid)
 		local u = state.units[guid:match("^Creature%-(.+)$")]
