@@ -5404,10 +5404,12 @@ end)
 test("loot popup: the game's loot bag icon hides under the popup and comes back", function()
 	local state = Mock.DefaultState()
 	local ns = LootKeyOn(state)
-	local icon = { alpha = 1 }
-	function icon:SetAlpha(a)
+	local function See(self, a)
 		self.alpha = a
 	end
+	local icon = { alpha = 1, SetAlpha = See, Icon = { alpha = 1, SetAlpha = See, GetAtlas = function(self)
+		return self.atlas
+	end } }
 	local plate = _G.CreateFrame("Frame")
 	plate.UnitFrame = { SoftTargetFrame = icon }
 	plate.IsVisible = function()
@@ -5451,6 +5453,15 @@ test("loot popup: the game's loot bag icon hides under the popup and comes back"
 	state.units.softinteract.loot = false
 	Ticks()
 	eq(icon.alpha, 0, "the game leaves its bag on a looted corpse")
+	eq(icon.Icon.alpha, 0)
+	icon:SetAlpha(1) -- a nameplate addon takes the frame over
+	eq(icon.Icon.alpha, 0, "the picture itself stays hidden")
+	ns.LootKey.Tick(0)
+	eq(icon.alpha, 0)
+	icon.Icon.atlas = "cursor_skin_32"
+	Ticks()
+	eq(icon.Icon.alpha, 1, "the skinning knife stays")
+	icon.Icon.atlas = nil
 	state.units.softinteract = { name = "Mailbox" }
 	Ticks()
 	eq(icon.alpha, 1)

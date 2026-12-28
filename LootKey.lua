@@ -405,17 +405,37 @@ end
 -- Hides the game's own icon (a loot bag) over a corpse's nameplate, and shows the last one hidden
 -- again: the game uses the nameplate for something else next. Only its see-through setting changes,
 -- so the game stays in charge of the icon itself.
+-- The picture is hidden as well as the frame around it: nameplate addons take that frame over and show
+-- it again.
 local bagHidden -- the icon hidden now
+local function SeeBag(icon, see)
+	pcall(icon.SetAlpha, icon, see)
+	local picture = icon.Icon
+	if type(picture) == "table" and type(picture.SetAlpha) == "function" then
+		pcall(picture.SetAlpha, picture, see)
+	end
+end
+
+-- True while the game's icon is the skinning knife, which stays. When the game does not say: false.
+local function IsKnife(icon)
+	local picture = icon and icon.Icon
+	if type(picture) ~= "table" or type(picture.GetAtlas) ~= "function" then
+		return false
+	end
+	local ok, name = pcall(picture.GetAtlas, picture)
+	return ok and not Kit.IsSecret(name) and type(name) == "string" and name:lower():find("skin", 1, true) ~= nil
+end
+
 local function HideBag(plate)
 	local unitFrame = plate and plate.UnitFrame
 	local icon = type(unitFrame) == "table" and unitFrame.SoftTargetFrame
 	icon = type(icon) == "table" and type(icon.SetAlpha) == "function" and icon or nil
 	if bagHidden and bagHidden ~= icon then
-		pcall(bagHidden.SetAlpha, bagHidden, 1)
+		SeeBag(bagHidden, 1)
 	end
 	bagHidden = icon
 	if icon then
-		pcall(icon.SetAlpha, icon, 0)
+		SeeBag(icon, 0)
 	end
 end
 
@@ -642,12 +662,12 @@ local function On()
 end
 
 -- Hides the game's loot bag over the corpse beside you, also while our popup is not there: in a fight
--- with the key off, or before the popup comes. The game draws the bag on until you look elsewhere, so
--- it stays hidden on that corpse after the loot is gone.
+-- with the key off, before the popup comes, or after the loot is gone, when the game draws it on until
+-- you look elsewhere.
 local function KeepBagAway()
 	local plate = On() and ns.db.lootKeyNoIcon and PlateOf(SOFT) or nil
 	local icon = plate and type(plate.UnitFrame) == "table" and plate.UnitFrame.SoftTargetFrame
-	if plate and not HasLoot(SOFT) and not (icon == bagHidden and Yes(_G.UnitIsDead, SOFT)) then
+	if plate and not HasLoot(SOFT) and (not Yes(_G.UnitIsDead, SOFT) or Yes(_G.UnitIsPlayer, SOFT) or IsKnife(icon)) then
 		plate = nil
 	end
 	HideBag(plate)
