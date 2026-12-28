@@ -453,28 +453,49 @@ end
 -- ---------------------------------------------------------------- the one-time card
 
 local GOLD = "|cfff2c259"
-local TIP_AFTER = 3 -- corpses the popup stood on before the card comes
+local QUIET_AFTER = 3 -- corpses looted before the popup goes and only the marker stays
+local QUIET_FIREFLIES = 75 -- the fireflies' opacity from then on
+local TIP_AFTER = 6 -- corpses looted before the card comes
 local TIP_X, TIP_Y = 400, -25 -- where the card stands, from the middle of the screen
 local TIP_DELAY = 1.5 -- seconds after the popup went, so the looting is over
+local STOOD = 2 -- seconds after the popup went in which the loot window still belongs to its corpse
 local tip, tipWaiting, countedFor
+local stoodFor, stoodAt -- the corpse the popup stood on last (nil when the game hides it), and when
 
--- Counts the corpses the popup stood on, up to the card. fresh: the popup was not up before.
-local function Count(unit, fresh)
-	local db = ns.db
-	if db.lootKeyTipSeen then
-		return
-	end
-	-- One corpse counts once, however often you walk past it. A dungeon may hide its ID.
+-- Notes the corpse the popup stands on.
+local function Stood(unit)
 	local ok, guid = pcall(_G.UnitGUID, unit)
-	if ok and not Kit.IsSecret(guid) and type(guid) == "string" then
-		if guid == countedFor then
-			return
-		end
-		countedFor = guid
-	elseif not fresh then
+	stoodFor = ok and not Kit.IsSecret(guid) and type(guid) == "string" and guid or nil
+	stoodAt = GetTime()
+end
+
+-- The loot window opened: counts the popup's corpse, once, however often it is opened.
+local function Count()
+	local db = ns.db
+	if db.lootKeyTipSeen and db.lootKeyQuiet or not stoodAt or GetTime() - stoodAt > STOOD
+		or stoodFor and stoodFor == countedFor then
 		return
 	end
+	countedFor, stoodAt = stoodFor, nil
 	db.lootKeyCount = (tonumber(db.lootKeyCount) or 0) + 1
+end
+
+-- After the first few corpses the player knows the key: the popup goes and the marker stays, a little
+-- brighter. Once, and never over a popup the player selected or where there is no marker.
+local function Quieten()
+	local db, normal = ns.db, ns.DEFAULTS
+	if db.lootKeyQuiet or (tonumber(db.lootKeyCount) or 0) < QUIET_AFTER then
+		return
+	end
+	db.lootKeyQuiet = true
+	if db.lootKeyLookChosen or db.lootKeyLook ~= normal.lootKeyLook or db.lootKeyMark == "none" or not db.lootKeyPin then
+		return
+	end
+	db.lootKeyLook = "none"
+	if db.lootKey_fireflies_Opacity == normal.lootKey_fireflies_Opacity then
+		db.lootKey_fireflies_Opacity = QUIET_FIREFLIES
+	end
+	ns.Settings.Refresh()
 end
 
 -- The card: what the key does, and the way to its settings. Once per account.
@@ -549,7 +570,7 @@ local function Show(act, unit)
 	local now = GetTime()
 	local same = act == lootOf and unit == shownUnit and pinned == stoodOn and now - paintedAt < REPAINT
 	if act then
-		Count(unit, not lootOf)
+		Stood(unit)
 		ns.LootFun.Stand(unit, pinned)
 	end
 	lootOf, shownUnit = act, unit
@@ -990,6 +1011,14 @@ function LootKey.Setup()
 			ns.db.lootKeyLook = ns.DEFAULTS.lootKeyLook
 		end
 	end
+	-- Test builds up to 263 counted corpses the popup stood on, and always kept the popup.
+	if not ns.db.lootKeyQuietMoved then
+		ns.db.lootKeyQuietMoved = true
+		if ns.db.lootKeyLook == "key" or ns.db.lootKeyLook == "none" then
+			ns.db.lootKeyLook, ns.db.lootKeyCount, ns.db.lootKeyTipSeen = "key", 0, nil
+			ns.db.lootKey_fireflies_Opacity = ns.DEFAULTS.lootKey_fireflies_Opacity
+		end
+	end
 	-- Test builds up to 260 looted in fights.
 	if not ns.db.lootKeyWaitMoved then
 		ns.db.lootKeyWaitMoved = true
@@ -1129,9 +1158,11 @@ function LootKey.Setup()
 		LootKey.Poll() -- the kill that ended the fight: no gap between the two ways of lending
 	end)
 	ns.On("LOOT_OPENED", function()
+		Count()
 		looting = true
 	end)
 	ns.On("LOOT_CLOSED", function()
+		Quieten()
 		looting = false
 	end)
 	ns.On("BAG_UPDATE_DELAYED", function()

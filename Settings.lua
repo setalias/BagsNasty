@@ -877,6 +877,9 @@ local function BuildLoot(page)
 			return ns.db[key]
 		end, function(v)
 			ns.db[key] = v
+			if key == "lootKeyLook" then
+				ns.db.lootKeyLookChosen = true -- the player's own popup stays, see LootKey.lua
+			end
 			Look()
 		end)
 	end

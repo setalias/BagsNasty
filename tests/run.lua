@@ -5096,7 +5096,7 @@ test("loot key: it works in fights when that is on, whatever is on the key", fun
 	eq(Mock.keys.F, nil, "off: F stays the player's in combat")
 end)
 
-test("loot key: after three corpses a card offers the settings, once", function()
+test("loot key: after six corpses a card offers the settings, once", function()
 	_G.BagsNastyLootTip = nil
 	local state = Mock.DefaultState()
 	state.savedDB = { version = 1, welcomed = true, notesSeen = 99 }
@@ -5115,6 +5115,8 @@ test("loot key: after three corpses a card offers the settings, once", function(
 		n = same and n or n + 1
 		state.units.softinteract = Corpse()
 		ns.LootKey.Poll()
+		Mock.Fire("LOOT_OPENED")
+		Mock.Fire("LOOT_CLOSED")
 		state.units.softinteract = nil
 		ns.LootKey.Poll()
 		Mock.RunTimers()
@@ -5122,19 +5124,24 @@ test("loot key: after three corpses a card offers the settings, once", function(
 	Loot()
 	Loot(true)
 	Loot(true)
-	Loot()
-	ok(not Up(), "two corpses, one of them passed three times")
+	state.units.softinteract = Corpse()
+	n = n + 1
+	ns.LootKey.Poll()
+	state.units.softinteract = nil
+	ns.LootKey.Poll()
+	eq(ns.db.lootKeyCount, 1, "one corpse opened three times, and one passed without looting")
+	ok(not Up())
 	Mock.Fire("PLAYER_REGEN_DISABLED")
 	state.combat = true
-	ns.db.lootKeyCount = 3
+	ns.db.lootKeyCount = 6
 	ns.LootKey.Poll()
 	Mock.RunTimers()
 	ok(not Up(), "never in combat")
 	state.combat = false
-	ns.db.lootKeyCount = 2
+	ns.db.lootKeyCount = 5
 	Mock.Fire("PLAYER_REGEN_ENABLED")
 	Loot()
-	ok(Up(), "after the third")
+	ok(Up(), "after the sixth")
 	eq(_G.BagsNastyLootTip.lines[1].text, "New: tap |cfff2c259F|r to autoloot nearby corpses")
 	eq(_G.BagsNastyLootTip.lines[2].text, "Change keybind/look, or turn it off, in settings")
 	eq(#_G.BagsNastyLootTip.links, 1)
@@ -5146,6 +5153,56 @@ test("loot key: after three corpses a card offers the settings, once", function(
 	_G.BagsNastyLootTip.links[1].scripts.OnClick(_G.BagsNastyLootTip.links[1])
 	eq(ns.Settings.pages.lootkey.scroll.shown, true, "the one button opens the menu")
 	ok(not Up(), "and the card closes")
+	_G.UnitGUID = realGUID
+end)
+
+test("loot popup: after three corpses it goes, and the fireflies get brighter, once", function()
+	local realGUID, n = _G.UnitGUID, 0
+	local function Three(chosen)
+		local state = Mock.DefaultState()
+		state.now = 100
+		local ns = LootKeyOn(state)
+		_G.UnitGUID = function(unit)
+			return state.units[unit] and "Corpse-" .. n or nil
+		end
+		if chosen then
+			chosen(ns.db)
+		end
+		for i = 1, 3 do
+			eq(ns.db.lootKeyLook, "key", "corpse " .. i)
+			n = n + 1
+			state.units.softinteract = Corpse()
+			ns.LootKey.Tick(1)
+			state.now = state.now + 1
+			ns.LootKey.Tick(1)
+			Mock.Fire("LOOT_OPENED")
+			Mock.Fire("LOOT_CLOSED")
+			state.units.softinteract = nil
+			ns.LootKey.Tick(1)
+		end
+		return ns
+	end
+	local ns = Three()
+	eq(ns.db.lootKeyCount, 3)
+	eq(ns.db.lootKeyLook, "none")
+	eq(ns.db.lootKey_fireflies_Opacity, 75)
+	ns.db.lootKeyLook = "key"
+	Mock.Fire("LOOT_CLOSED")
+	eq(ns.db.lootKeyLook, "key", "only once")
+	ns = Three(function(db)
+		db.lootKeyLookChosen = true
+	end)
+	eq(ns.db.lootKeyLook, "key", "the player's own popup stays")
+	eq(ns.db.lootKey_fireflies_Opacity, 50)
+	ns = Three(function(db)
+		db.lootKeyMark = "none"
+	end)
+	eq(ns.db.lootKeyLook, "key", "without a marker there would be no sign at all")
+	ns = Three(function(db)
+		db.lootKey_fireflies_Opacity = 30
+	end)
+	eq(ns.db.lootKeyLook, "none")
+	eq(ns.db.lootKey_fireflies_Opacity, 30, "the player's own opacity stays")
 	_G.UnitGUID = realGUID
 end)
 
