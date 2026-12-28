@@ -5064,9 +5064,10 @@ test("loot popup: every marker draws, stays within its lights, and only shows on
 		end
 		local mark = _G.BagsNastyLootKey.mark
 		eq(mark.style, def[1])
-		eq(mark.seen, 0.5, "half see-through by default")
+		eq(mark.seen, ({ none = 1, butterflies = 0.9, fireworks = 0.85 })[def[1]] or 0.5, def[1] .. " opacity")
 		eq(mark.shown, def[1] ~= "none", def[1] .. " shown")
-		eq(mark.count > 0, def[1] == "beam" or def[1] == "sparkles" or def[1] == "fireflies", def[1] .. " lights")
+		eq(mark.count, ({ beam = 6, sparkles = 6, fireflies = 6, butterflies = 6, fireworks = 3 })[def[1]] or 0, def[1])
+		eq(ns.LootPopup.Counts(def[1]), mark.count > 0)
 	end
 	ns.db.lootKeyMark = "beam"
 	state.plates = nil
@@ -5097,9 +5098,9 @@ end)
 
 test("loot popup: its settings page, the tiles and Reset page", function()
 	local state = Mock.DefaultState()
-	state.savedDB = { version = 1, lootKeyMarkColor = { "red" } }
+	state.savedDB = { version = 1, lootKey_beam_Color1 = { "red" } }
 	local ns = LootKeyOn(state)
-	eq(ns.db.lootKeyMarkColor[2], 0.80, "a damaged color goes back")
+	eq(ns.db.lootKey_beam_Color1[2], 0.80, "a damaged color goes back")
 	ns.Settings.Open("lootkey")
 	local page = ns.Settings.pages.lootkey
 	local tiles
@@ -5114,8 +5115,31 @@ test("loot popup: its settings page, the tiles and Reset page", function()
 	ns.LootKey.Apply()
 	tiles[3].scripts.OnClick(tiles[3])
 	eq(ns.db.lootKeyMark, "pin", "greyed out without the pin")
+	ns.db.lootKeyPin = true
+	-- Each marker keeps its own colors, and a row shows only while the picked marker uses it.
+	local rows = {}
+	for _, it in ipairs(page.items) do
+		if it.control and rawget(it.control, "counts") then
+			rows.colors = it
+		end
+	end
+	for i, def in ipairs(ns.LootPopup.MARKS) do
+		if def[1] == "fireworks" or def[1] == "none" then
+			tiles[i].scripts.OnClick(tiles[i])
+			eq(rows.colors.frame.shown, def[1] == "fireworks", def[1])
+		end
+		if def[1] == "fireworks" then
+			eq(#ns.LootPopup.Colors("fireworks"), 3)
+			local counts = rows.colors.control.counts
+			counts[0].scripts.OnClick(counts[0])
+			eq(ns.LootPopup.Colors("fireworks")[1][1], 1)
+			eq(ns.LootPopup.Colors("fireworks")[1][3], 1, "without color it is white")
+			eq(#ns.LootPopup.Colors("line"), 1, "the others keep theirs")
+		end
+	end
 	page:ResetToDefaults()
 	eq(ns.db.lootKeyMark, "line")
+	eq(ns.db.lootKey_fireworks_Colors, 3, "Reset page also reaches the markers not picked")
 	eq(ns.db.lootKeyPin, true)
 	eq(ns.db.lootKeyCapColor[1], 1)
 	eq(ns.DEFAULTS.lootKeyCapColor[2], 0.80, "the defaults stay as they were")

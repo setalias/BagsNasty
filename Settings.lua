@@ -589,23 +589,159 @@ local function BuildStage(frame)
 	end)
 end
 
--- A row of tiles, one for each marker, each showing itself. pick(key) is called on a click.
-local TILE_H, TILE_GAP = 84, 5
+-- A color swatch: get() -> { r, g, b }. A click opens the game's color window, and each pick there
+-- calls set({ r, g, b }).
+local function Swatch(parent, get, set)
+	local b = CreateFrame("Button", nil, parent)
+	b:SetSize(30, 22)
+	local fill = Kit.Tex(b, { 1, 1, 1, 1 }, "ARTWORK")
+	fill:SetPoint("TOPLEFT", 3, -3)
+	fill:SetPoint("BOTTOMRIGHT", -3, 3)
+	local rim = Kit.Outline(b, C.border)
+	b.Refresh = function()
+		local c = get()
+		fill:SetColorTexture(c[1], c[2], c[3], 1)
+	end
+	b:SetScript("OnEnter", function()
+		rim(C.gold)
+	end)
+	b:SetScript("OnLeave", function()
+		rim(C.border)
+	end)
+	b:SetScript("OnClick", function()
+		local picker = _G.ColorPickerFrame
+		if not (picker and picker.SetupColorPickerAndShow) then
+			return
+		end
+		local c = get()
+		picker:SetupColorPickerAndShow({ r = c[1], g = c[2], b = c[3], hasOpacity = false,
+			swatchFunc = function()
+				local red, green, blue = picker:GetColorRGB()
+				set({ red, green, blue })
+			end,
+			cancelFunc = function(before)
+				if type(before) == "table" and before.r then
+					set({ before.r, before.g, before.b })
+				end
+			end })
+	end)
+	return b
+end
+
+-- The control of the marker's Colors row: the swatches in use, then None, 1, 2, 3.
+-- key(what) -> the saved name of the picked marker's Colors or Color1 to Color3.
+local function MarkColors(parent, key, changed)
+	local box = CreateFrame("Frame", nil, parent)
+	box:SetSize(262, 24)
+	box.swatches, box.counts = {}, {}
+	local previous
+	for n = 3, 0, -1 do
+		local b = CreateFrame("Button", nil, box)
+		b:SetSize(n == 0 and 56 or 26, 22)
+		Kit.Tex(b, C.row):SetAllPoints()
+		b.rim = Kit.Outline(b, C.border)
+		b.label = Kit.Text(b, 11, C.text)
+		b.label:SetPoint("CENTER")
+		b.label:SetText(n == 0 and L["None"] or n)
+		if previous then
+			b:SetPoint("RIGHT", previous, "LEFT", -4, 0)
+		else
+			b:SetPoint("RIGHT")
+		end
+		b:SetScript("OnClick", function()
+			ns.db[key("Colors")] = n
+			changed()
+		end)
+		box.counts[n], previous = b, b
+	end
+	for i = 1, 3 do
+		box.swatches[i] = Swatch(box, function()
+			return ns.db[key("Color" .. i)] or { 1, 1, 1 }
+		end, function(c)
+			ns.db[key("Color" .. i)] = c
+			changed()
+		end)
+	end
+	box.Refresh = function()
+		local used = ns.db[key("Colors")] or 0 -- no marker, no colors
+		for n, b in pairs(box.counts) do
+			b.rim(n == used and C.gold or C.border)
+			b.label:SetTextColor(unpack(n == used and C.gold or C.text))
+		end
+		for i, b in ipairs(box.swatches) do
+			b:SetShown(i <= used)
+			b:ClearAllPoints()
+			b:SetPoint("RIGHT", box.counts[0], "LEFT", -10 - (used - i) * 34, 0)
+			b.Refresh()
+		end
+	end
+	return box
+end
+
+-- The control of the plaque's Colors row: a word and its swatch, side by side.
+-- defs = { { saved name, word, shown() } }.
+local function PlaqueColors(parent, defs, changed)
+	local box = CreateFrame("Frame", nil, parent)
+	box.swatches = {}
+	local words = {}
+	for i, def in ipairs(defs) do
+		words[i] = Kit.Text(box, 11, C.dim)
+		words[i]:SetText(def[2])
+		box.swatches[i] = Swatch(box, function()
+			return ns.db[def[1]]
+		end, function(c)
+			ns.db[def[1]] = c
+			changed()
+		end)
+		words[i]:SetPoint("RIGHT", box.swatches[i], "LEFT", -6, 0)
+	end
+	box.Refresh = function()
+		local x = 0
+		for i = #defs, 1, -1 do
+			local on = not defs[i][3] or defs[i][3]()
+			box.swatches[i]:SetShown(on)
+			words[i]:SetShown(on)
+			box.swatches[i].Refresh()
+			if on then
+				box.swatches[i]:ClearAllPoints()
+				box.swatches[i]:SetPoint("RIGHT", -x, 0)
+				x = x + 30 + 6 + math.ceil(tonumber((words[i]:GetStringWidth())) or 60) + 16
+			end
+		end
+		box:SetSize(math.max(1, x - 16), 24)
+	end
+	return box
+end
+
+-- Leaves an item out of the page while shown() is false.
+local function OnlyWhen(item, shown)
+	local place = item.place
+	item.place = function(y, width)
+		local on = shown() and true or false
+		item.frame:SetShown(on)
+		return on and place(y, width) or y
+	end
+	return item
+end
+
+-- Tiles, one for each marker, each showing itself. pick(key) is called on a click.
+local TILE_H, TILE_GAP, TILES_WIDE = 66, 5, 5
 local function MarkTiles(page, enabled, pick)
 	local row = CreateFrame("Frame", nil, page.content)
-	row:SetHeight(TILE_H)
+	local lines = math.ceil(#ns.LootPopup.MARKS / TILES_WIDE)
+	row:SetHeight(lines * (TILE_H + TILE_GAP) - TILE_GAP)
 	local tiles = {}
 	for i, def in ipairs(ns.LootPopup.MARKS) do
 		local tile = CreateFrame("Button", nil, row)
 		Kit.Tex(tile, C.row):SetAllPoints()
 		tile.rim = Kit.Outline(tile, C.border)
 		tile.label = Kit.Text(tile, 11, C.text)
-		tile.label:SetPoint("BOTTOMLEFT", 2, 7)
-		tile.label:SetPoint("BOTTOMRIGHT", -2, 7)
+		tile.label:SetPoint("BOTTOMLEFT", 2, 5)
+		tile.label:SetPoint("BOTTOMRIGHT", -2, 5)
 		tile.label:SetJustifyH("CENTER")
 		tile.label:SetText(def[2])
 		tile.mark = ns.LootPopup.NewMark(tile)
-		tile.mark:SetPoint("BOTTOM", 0, 32)
+		tile.mark:SetPoint("BOTTOM", 0, 25)
 		tile:SetScript("OnClick", function()
 			if enabled() then
 				pick(def[1])
@@ -619,28 +755,37 @@ local function MarkTiles(page, enabled, pick)
 		end
 	end)
 	local item = page:Add({ frame = row, tiles = tiles, place = function(y, width)
-		local w = math.floor((width - 20 - TILE_GAP * (#tiles - 1)) / #tiles)
+		local w = math.floor((width - 20 - TILE_GAP * (TILES_WIDE - 1)) / TILES_WIDE)
 		row:ClearAllPoints()
 		row:SetPoint("TOPLEFT", 10, -(y + 4))
 		row:SetPoint("TOPRIGHT", -10, -(y + 4))
 		for i, tile in ipairs(tiles) do
 			tile:ClearAllPoints()
-			tile:SetPoint("TOPLEFT", (i - 1) * (w + TILE_GAP), 0)
+			tile:SetPoint("TOPLEFT", (i - 1) % TILES_WIDE * (w + TILE_GAP),
+				-math.floor((i - 1) / TILES_WIDE) * (TILE_H + TILE_GAP))
 			tile:SetSize(w, TILE_H)
 		end
-		return y + TILE_H + 12
+		return y + lines * (TILE_H + TILE_GAP) + 7
 	end, refresh = function()
 		row:SetAlpha(enabled() and 1 or 0.35)
 		for i, def in ipairs(ns.LootPopup.MARKS) do
 			local on = ns.db.lootKeyMark == def[1]
 			tiles[i].rim(on and C.gold or C.border)
 			tiles[i].label:SetTextColor(unpack(on and C.gold or C.text))
-			ns.LootPopup.SetMark(tiles[i].mark, def[1], 0.42, 5, 46)
+			ns.LootPopup.SetMark(tiles[i].mark, def[1], 0.36, 5, 36)
 		end
 	end })
 	-- What the row is set to, for "Reset page".
 	page.probes[#page.probes + 1] = function()
 		return ns.db.lootKeyMark
+	end
+	-- ...and what each marker is set to, also those whose settings are not on the page now.
+	for _, def in ipairs(ns.LootPopup.MARKS) do
+		for _, what in ipairs({ "Colors", "Color1", "Color2", "Color3", "Opacity" }) do
+			page.probes[#page.probes + 1] = function()
+				return ns.db["lootKey_" .. def[1] .. "_" .. what]
+			end
+		end
 	end
 	page:Index(L["Marker"], nil, item)
 	return item
@@ -662,22 +807,13 @@ local function BuildLoot(page)
 	end
 	-- A slider for a whole number saved under key.
 	local function Slider(key, label, note, low, high, step, format, enabled)
-		page:Slider(label, note, low, high, step, function()
+		return page:Slider(label, note, low, high, step, function()
 			return tonumber(ns.db[key]) or ns.DEFAULTS[key]
 		end, function(v)
 			ns.db[key] = math.floor(v + 0.5)
 			LK.Apply()
 			PaintStage()
 		end, format, enabled)
-	end
-	-- A color saved under key. The color window calls this while the player drags.
-	local function Color(key, label, enabled)
-		page:Color(label, nil, function()
-			return ns.db[key]
-		end, function(c)
-			ns.db[key] = c
-			Look()
-		end, enabled)
 	end
 	-- A < > choice from list, saved under key.
 	local function Choice(key, label, list)
@@ -694,12 +830,11 @@ local function BuildLoot(page)
 		return ns.db.lootKeyPin == true
 	end
 	local function Marked()
-		return Pinned() and ns.db.lootKeyMark ~= "none"
+		return ns.db.lootKeyMark ~= "none"
 	end
-	-- These markers have small lights to count and color.
-	local function Lights()
-		local m = ns.db.lootKeyMark
-		return Pinned() and (m == "beam" or m == "sparkles" or m == "fireflies")
+	-- The saved name of one of the picked marker's own settings.
+	local function Mine(what)
+		return "lootKey_" .. ns.db.lootKeyMark .. "_" .. what
 	end
 	page:Add({ refresh = PaintStage, place = function(y)
 		return y
@@ -711,33 +846,47 @@ local function BuildLoot(page)
 		ns.db.lootKeyMark = key
 		Look()
 	end)
-	Color("lootKeyMarkColor", L["Marker color"], Marked)
-	Color("lootKeySparkColor", L["Color of the small lights"], Lights)
-	Slider("lootKeyMarkOpacity", L["Marker opacity"], nil, 10, 100, 5, Percent, Marked)
-	Slider("lootKeyMarkSize", L["Marker size"], nil, 50, 200, 5, Percent, Marked)
-	Slider("lootKeyMarkCount", L["Small lights"], nil, 1, LP.MAX_LIGHTS, 1, Whole, Lights)
-	Slider("lootKeyDrop", L["Reach down to the body"], L["Raise it if the marker floats over the corpse."],
-		0, 250, 5, Whole, Marked)
+	OnlyWhen(page:Row(L["Colors"], L["Without color it is white."], function(parent)
+		return MarkColors(parent, Mine, Look)
+	end, Pinned), Marked)
+	OnlyWhen(page:Slider(L["Opacity"], nil, 10, 100, 5, function()
+		return ns.db[Mine("Opacity")] or 100
+	end, function(v)
+		ns.db[Mine("Opacity")] = math.floor(v + 0.5)
+		LK.Apply()
+		PaintStage()
+	end, Percent, Pinned), Marked)
+	OnlyWhen(Slider("lootKeyMarkSize", L["Size"], nil, 50, 200, 5, Percent, Pinned), Marked)
+	OnlyWhen(Slider("lootKeyMarkCount", L["How many"], nil, 1, LP.MAX_LIGHTS, 1, Whole, Pinned), function()
+		return LP.Counts(ns.db.lootKeyMark)
+	end)
 
 	page:Section(L["Plaque"], L["above the corpse"])
 	Choice("lootKeyLook", L["Look"], LP.LOOKS)
 	Choice("lootKeyFont", L["Font"], LP.FONTS)
 	Slider("lootKeyFontSize", L["Font size"], nil, 12, 36, 1, Whole)
-	Color("lootKeyNameColor", L["Name color"], function()
-		return ns.db.lootKeyLook ~= "key"
-	end)
-	Color("lootKeyCapColor", L["Keybind color"])
 	local function Backed()
 		return ns.db.lootKeyLook == "plaque" or ns.db.lootKeyLook == "ribbon"
 	end
-	Color("lootKeyBackColor", L["Background color"], Backed)
-	Slider("lootKeyBack", L["Background opacity"], nil, 0, 100, 5, Percent, Backed)
+	page:Row(L["Colors"], nil, function(parent)
+		return PlaqueColors(parent, { { "lootKeyNameColor", L["Name"], function()
+			return ns.db.lootKeyLook ~= "key"
+		end }, { "lootKeyCapColor", L["Keybind"] }, { "lootKeyBackColor", L["Background"], Backed } }, Look)
+	end)
+	for _, key in ipairs({ "lootKeyNameColor", "lootKeyCapColor", "lootKeyBackColor" }) do
+		page.probes[#page.probes + 1] = function() -- for "Reset page"
+			return ns.db[key]
+		end
+	end
+	OnlyWhen(Slider("lootKeyBack", L["Background opacity"], nil, 0, 100, 5, Percent), Backed)
 	page:Toggle("lootKeySlots", L["Say when bags are nearly full"], L["Out of combat, at 4 free slots or less."], Look)
 
 	page:Section(L["Position"])
 	page:Toggle("lootKeyPin", L["Pin it to the corpse"],
 		L["Off, or when the game shows no nameplate there: it uses the spot you drag it to with Unlock."], Look)
 	Slider("lootKeyHeight", L["Height above the corpse"], nil, 10, 120, 2, Whole, Pinned)
+	OnlyWhen(Slider("lootKeyDrop", L["Reach down to the body"], L["Raise it if the marker floats over the corpse."],
+		0, 250, 5, Whole, Pinned), Marked)
 	local row
 	row = page:Buttons({
 		{ L["Unlock"], 100, function()

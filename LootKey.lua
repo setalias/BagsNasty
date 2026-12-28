@@ -794,6 +794,15 @@ function LootKey.Setup()
 			ns.db.lootKeyMark = ns.DEFAULTS.lootKeyMark
 		end
 	end
+	-- Until test build 244 all markers shared their colors and opacity.
+	local color, see = ns.db.lootKeyMarkColor, ns.db.lootKeyMarkOpacity
+	ns.db.lootKeyMarkColor, ns.db.lootKeyMarkOpacity, ns.db.lootKeySparkColor = nil, nil, nil
+	for _, mark in ipairs({ "line", "pin", "beam", "ring", "sparkles", "fireflies" }) do
+		if type(color) == "table" and tonumber(color[3]) and mark ~= "sparkles" and mark ~= "fireflies" then
+			ns.db["lootKey_" .. mark .. "_Color1"] = { color[1], color[2], color[3] }
+		end
+		ns.db["lootKey_" .. mark .. "_Opacity"] = tonumber(see) or ns.db["lootKey_" .. mark .. "_Opacity"]
+	end
 	-- Test builds 232 to 234 saved the default size of then.
 	if not ns.db.lootKeySizeMoved then
 		ns.db.lootKeySizeMoved = true

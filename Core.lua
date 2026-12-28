@@ -145,10 +145,7 @@ local DEFAULTS = {
 	lootKeyDrop = 110, -- ...how far below its nameplate the body lies, in pixels
 	lootKeyMark = "line", -- ...the marker on the body: LootPopup.MARKS
 	lootKeyMarkSize = 100, -- ...in percent
-	lootKeyMarkOpacity = 50, -- ...in percent
-	lootKeyMarkCount = 6, -- ...its small lights
-	lootKeyMarkColor = { 1, 0.80, 0.30 },
-	lootKeySparkColor = { 1, 0.96, 0.85 },
+	lootKeyMarkCount = 6, -- ...how many small lights or butterflies it has
 	lootKeyNameColor = { 1, 1, 1 },
 	lootKeyCapColor = { 1, 0.80, 0.30 },
 	lootKeyBackColor = { 0.10, 0.07, 0.14 }, -- ...behind the Plaque and Ribbon looks
@@ -156,6 +153,27 @@ local DEFAULTS = {
 	lootKeyFont = "game", -- ...its font: LootPopup.FONTS
 	lootKeyFontSize = 12, -- ...the size of the name; the rest follows
 }
+
+-- Every marker keeps its own colors and opacity, so each looks right the first time it is picked:
+-- { how many colors it uses (0: none, plain white), opacity in percent, its three colors }.
+local GOLD, WARM, SKY = { 1, 0.80, 0.30 }, { 1, 0.96, 0.85 }, { 0.40, 0.68, 1 }
+local EMBER, ROSE = { 1, 0.42, 0.20 }, { 0.95, 0.48, 0.78 }
+for mark, def in pairs({
+	line = { 1, 50, GOLD, EMBER, ROSE },
+	pin = { 1, 50, GOLD, EMBER, ROSE },
+	ring = { 1, 50, GOLD, EMBER, ROSE },
+	beam = { 2, 50, GOLD, WARM, SKY },
+	sparkles = { 1, 50, WARM, GOLD, SKY },
+	fireflies = { 1, 50, WARM, GOLD, SKY },
+	butterflies = { 3, 90, { 1, 0.55, 0.15 }, SKY, ROSE },
+	fireworks = { 3, 85, GOLD, { 1, 0.28, 0.28 }, SKY },
+}) do
+	local key = "lootKey_" .. mark
+	DEFAULTS[key .. "_Colors"], DEFAULTS[key .. "_Opacity"] = def[1], def[2]
+	for i = 1, 3 do
+		DEFAULTS[key .. "_Color" .. i] = def[2 + i]
+	end
+end
 
 ns.DEFAULTS = DEFAULTS
 
@@ -207,7 +225,7 @@ function ns.CleanDB(db)
 		end
 	end
 	for key, value in pairs(DEFAULTS) do
-		if key:find("^lootKey.*Color$") then
+		if key:find("^lootKey.*Color%d?$") then
 			local c = db[key]
 			if not (type(c) == "table" and type(c[1]) == "number" and type(c[2]) == "number" and type(c[3]) == "number") then
 				db[key] = value
