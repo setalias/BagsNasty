@@ -500,6 +500,7 @@ ns.AddLocale("deDE", {
 	["Another addon already loots corpses out of combat, so this one only works in combat."] = "Ein anderes Addon plündert Leichen außerhalb des Kampfes bereits, daher wirkt diese Taste nur im Kampf.",
 	["Off, because another addon already loots corpses with a keybind. Turn it on to use it in combat."] = "Aus, weil ein anderes Addon Leichen bereits mit einer Taste plündert. Schalte es ein, um es im Kampf zu nutzen.",
 	["In combat"] = "Im Kampf",
+	["(off may slow down responsiveness as keybind needs to take over once combat ends)"] = "(aus kann die Reaktion verlangsamen, da die Taste erst nach dem Kampf übernimmt)",
 	["Works in combat"] = "Funktioniert im Kampf",
 	["Takes over the keybind near any corpse, even an empty one, so pick one you don't fight with."] = "Übernimmt die Taste neben jeder Leiche, auch einer leeren. Nimm also eine, die du im Kampf nicht brauchst.",
 	["Living enemy targeted: press twice"] = "Lebender Gegner im Ziel: zweimal drücken",

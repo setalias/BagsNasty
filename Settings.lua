@@ -542,7 +542,8 @@ local function LootCombatRows(page)
 	local function On()
 		return LK.IsOn()
 	end
-	page:Section(L["In combat"])
+	page:Section(L["In combat"],
+		L["(off may slow down responsiveness as keybind needs to take over once combat ends)"])
 	page:Check(L["Works in combat"],
 		L["Takes over the keybind near any corpse, even an empty one, so pick one you don't fight with."],
 		LK.InFights, LK.ChooseCombat, On)
