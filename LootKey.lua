@@ -800,6 +800,26 @@ local function ShowBack(left)
 end
 
 --@do-not-package@
+-- Test builds only (/bn loot fresh, and once with test build 271): every setting of the page, the corpse
+-- counter and the one-time card are as for a player who just got the update.
+function LootKey.Fresh()
+	local db = ns.db
+	for key in pairs(db) do
+		if type(key) == "string" and key:find("^lootKey") and key ~= "lootKeyKept" and not key:find("Moved$") then
+			db[key] = nil
+		end
+	end
+	for key, value in pairs(ns.DEFAULTS) do
+		if key:find("^lootKey") then
+			db[key] = value
+		end
+	end
+	countedFor, stoodAt = nil, nil
+	LootKey.Apply()
+	LootKey.ResetSpot()
+	ns.Settings.Refresh()
+end
+
 -- Test builds only (/bn loot last): shows the third press's popup for a few seconds, to look at.
 function LootKey.TestBack()
 	testBack = GetTime() + 5
@@ -1020,6 +1040,7 @@ function LootKey.Setup()
 		ns.db.lootKeyKept = {}
 	end
 	--@do-not-package@
+	local tested = ns.db.lootKeyQuietMoved -- an earlier test build ran here
 	-- Test builds 233 to 235 saved the default marker of then.
 	if ns.db.lootKeyMarkMoved ~= 236 then
 		local old = ns.db.lootKeyMarkMoved and "pin" or "beam"
@@ -1179,6 +1200,14 @@ function LootKey.Setup()
 	ns.LootKill.Setup()
 	GiveBack()
 	Borrow(PLATE, false)
+	--@do-not-package@
+	if not ns.db.lootKeyFreshMoved then
+		ns.db.lootKeyFreshMoved = true
+		if tested then
+			LootKey.Fresh()
+		end
+	end
+	--@end-do-not-package@
 	LootKey.Apply()
 
 	ns.On("PLAYER_REGEN_DISABLED", function()

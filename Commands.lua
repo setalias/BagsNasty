@@ -298,6 +298,10 @@ local ROUTES = {
 			ns.LootKey.TestBack()
 			return
 		end
+		if rest == "fresh" then
+			ns.LootKey.Fresh()
+			return
+		end
 		--@end-do-not-package@
 		ns.Options.Open("lootkey")
 	end,

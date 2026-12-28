@@ -5288,6 +5288,24 @@ test("loot popup: Questie's icons leave the nameplates, not the target frame", f
 	ns.Settings.Open("lootkey")
 end)
 
+test("loot key: a test build can start over as a new player", function()
+	local ns = LootKeyOn(Mock.DefaultState())
+	ns.db.lootKeyLook, ns.db.lootKeyLookChosen, ns.db.lootKeyCount, ns.db.lootKeyTipSeen = "none", true, 6, true
+	ns.db.lootKey_fireflies_Opacity, ns.db.lootKeyQuiet, ns.db.lootKeySeasonPick = 90, true, "winter2026"
+	local kept = ns.db.lootKeyKept
+	SlashCmdList.BAGSNASTY("loot fresh")
+	for key, value in pairs(ns.DEFAULTS) do
+		if key:find("^lootKey") then
+			eq(ns.db[key], value, key)
+		end
+	end
+	eq(ns.db.lootKeyCount, nil)
+	eq(ns.db.lootKeyTipSeen, nil)
+	eq(ns.db.lootKeyQuiet, nil)
+	eq(ns.db.lootKeyLookChosen, nil)
+	eq(ns.db.lootKeyKept, kept, "what the game had is not forgotten")
+end)
+
 test("loot popup: every marker draws, stays within its lights, and only shows on a corpse", function()
 	local state = Mock.DefaultState()
 	state.now = 100
