@@ -861,7 +861,7 @@ local function Configure()
 	local look = math.ceil(DRIVER_PERIOD / frame) * frame
 	header:SetAttribute("lootlooks", math.ceil(BACK * SPARE / look))
 	header:SetAttribute("loothold", math.ceil(HOLD / look))
-	Hurry(held and true or false)
+	Hurry(On() and LootKey.InFights() and true or false)
 end
 
 -- A setting changed. preview: show what the popup looks like now.
@@ -989,6 +989,11 @@ function LootKey.Setup()
 		if ns.db.lootKeyLook == "name" then
 			ns.db.lootKeyLook = ns.DEFAULTS.lootKeyLook
 		end
+	end
+	-- Test builds up to 260 looted in fights.
+	if not ns.db.lootKeyWaitMoved then
+		ns.db.lootKeyWaitMoved = true
+		ns.db.lootKeyCombat, ns.db.lootKeyWait = ns.DEFAULTS.lootKeyCombat, ns.DEFAULTS.lootKeyWait
 	end
 	-- Test builds up to 253 had press twice off.
 	if not ns.db.lootKeyTwiceMoved then

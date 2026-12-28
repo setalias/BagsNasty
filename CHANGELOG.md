@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Added
-- Loot key: walk up to a corpse and press F to loot it, in combat too. The popup stands over the corpse. On from the start, unless HarvestMate or another addon already does this. With a living enemy targeted, press F twice: the first press targets the corpse, the second loots it, and for a moment a third brings your last target back. Pick the keybind or turn it off under Autoloot Popup in the settings, which also sets the marker on the corpse (31 of them, from butterflies, fel fire, a D20 and a snail to a plain line, each in up to three colors, team colors or none) and the plaque above it: colors, opacity, sizes, font and look.
+- Loot key: walk up to a corpse and press F to loot it. In combat the key waits, ready for the moment the fight ends, or turn on looting in combat. The popup stands over the corpse. On from the start, unless HarvestMate or another addon already does this. With a living enemy targeted, press F twice: the first press targets the corpse, the second loots it, and for a moment a third brings your last target back. Pick the keybind or turn it off under Autoloot Popup in the settings, which also sets the marker on the corpse (31 of them, from butterflies, fel fire, a D20 and a snail to a plain line, each in up to three colors, team colors or none) and the plaque above it: colors, opacity, sizes, font and look.
 - Loot key extras, each with its own switch: holiday markers (Hallow's End, Winter Veil, New Year's, Love is in the Air, St. Patrick's, Easter, July 4th, Thanksgiving), a crown over rares and elites, and, off at first, a gold ! over corpses that can drop an item your quests still need, a short sparkle the moment something dies, rarity colors, kill streak flames and sounds.
 
 ### Changed

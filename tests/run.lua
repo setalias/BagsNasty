@@ -4697,6 +4697,7 @@ end
 local function LootKeyOn(state)
 	local ns = Mock.Login(state)
 	ns.db.lootKey = true
+	ns.db.lootKeyCombat, ns.db.lootKeyWait = true, false -- the other way round by default
 	ns.LootKey.Apply()
 	return ns
 end
@@ -4966,9 +4967,10 @@ end)
 
 test("loot key: not in fights, but kept ready near a corpse", function()
 	local state = Mock.DefaultState()
-	local ns = LootKeyOn(state)
-	ns.db.lootKeyWait = true
-	ns.LootKey.ChooseCombat(false)
+	local ns = Mock.Login(state)
+	eq(ns.LootKey.IsOn(), true)
+	eq(ns.LootKey.InFights(), false, "off by default")
+	eq(ns.LootKey.Waits(), true, "ready by default")
 	Fight(state, ns)
 	eq(Mock.keys.F, nil, "no corpse: the player's")
 	state.units.target = { hostile = true, name = "Ogre" }
@@ -5078,7 +5080,7 @@ test("loot key: on by default, off once another addon lends a key beside a corps
 	eq(ns.LootKey.IsOn(), true, "the player has the last word")
 end)
 
-test("loot key: it works in fights from the start, whatever is on the key, until the player turns that off", function()
+test("loot key: it works in fights when that is on, whatever is on the key", function()
 	local state = Mock.DefaultState()
 	state.binds = { F = "ACTIONBUTTON5" }
 	local ns = LootKeyOn(state)

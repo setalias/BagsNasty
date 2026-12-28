@@ -132,11 +132,11 @@ local DEFAULTS = {
 	rollsScale = 100, -- ...its size in percent
 	rollsWidth = 230, -- ...its width
 	rollsRows = 8, -- ...most players listed per item; the rest read "+N more"
-	lootKey = true, -- one key loots the corpse beside you, in fights too (LootKey.lua, 2026-12-28)
+	lootKey = true, -- one key loots the corpse beside you (LootKey.lua, 2026-12-28)
 	lootKeyChosen = false, -- the player set lootKey: then it holds even beside an addon that does the same
 	lootKeyBind = "F", -- ...the key; false = none
-	lootKeyCombat = true, -- ...works in fights
-	lootKeyWait = false, -- ...not in fights, but the key is kept near a corpse there and does nothing
+	lootKeyCombat = false, -- ...works in fights
+	lootKeyWait = true, -- ...not in fights, but the key is kept near a corpse there and does nothing
 	lootKeyTwice = true, -- ...living enemy targeted: first press targets the corpse, second loots
 	lootKeySlots = true, -- ...the popup says when bags are nearly full
 	lootKeyPin = true, -- ...the popup stands over the corpse on a pin; off: at its own spot
