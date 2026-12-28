@@ -570,6 +570,18 @@ local function BuildLootKey(page)
 	page:Toggle("lootKeyTwice", L["Living enemy targeted: press twice"],
 		L["The first press targets the corpse, the second loots it. You lose your target."], Apply, On)
 	page:Section(L["Popup"])
+	page:Toggle("lootKeyPin", L["Pin it to the corpse"],
+		L["Off, or when the game shows no nameplate there: it uses the spot you drag it to with Unlock."], Look)
+	page:Slider(L["Height above the corpse"], nil, 10, 120, 2, function()
+		return tonumber(ns.db.lootKeyHeight) or ns.DEFAULTS.lootKeyHeight
+	end, function(v)
+		ns.db.lootKeyHeight = math.floor(v + 0.5)
+		Look()
+	end, function(v)
+		return ("%d"):format(v)
+	end, function()
+		return ns.db.lootKeyPin == true
+	end)
 	page:Cycler(L["Look"], nil, function()
 		return LK.LOOKS
 	end, function()

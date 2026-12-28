@@ -322,7 +322,8 @@ local function Install(state)
 		return held.shift == true
 	end
 	-- Game settings: state.cvars[name] = text.
-	state.cvars = state.cvars or { autoInteract = "0", autoLootDefault = "0", SoftTargetInteract = "1" }
+	state.cvars = state.cvars or { autoInteract = "0", autoLootDefault = "0", SoftTargetInteract = "1",
+		SoftTargetNameplateInteract = "0" }
 	_G.C_CVar = {
 		GetCVar = function(name)
 			return state.cvars[name]
@@ -348,6 +349,12 @@ local function Install(state)
 	end
 	_G.UnitIsDead, _G.UnitIsPlayer = Unit("dead"), Unit("player")
 	_G.UnitHasLootInteraction, _G.UnitIsInInteractRange = Unit("loot"), Unit("near")
+	-- Nameplates: state.plates[unit] = a frame, there only while the game setting is on.
+	_G.C_NamePlate = {
+		GetNamePlateForUnit = function(unit)
+			return state.cvars.SoftTargetNameplateInteract == "1" and state.plates and state.plates[unit] or nil
+		end,
+	}
 	_G.UnitGUID = function(unit)
 		return state.units[unit] and "Creature-" .. unit or nil
 	end
@@ -378,6 +385,27 @@ local function Install(state)
 		Guard()
 		Mock.keys = {}
 	end
+	-- The game's own watcher of macro conditions, shared by every addon.
+	Mock.driverEvents = {}
+	_G.SecureStateDriverManager = {
+		attributes = {},
+		GetAttribute = function(self, name)
+			return self.attributes[name]
+		end,
+		SetAttribute = function(self, name, value)
+			Guard()
+			self.attributes[name] = value
+		end,
+		RegisterEvent = function(_, event)
+			Mock.driverEvents[event] = true
+		end,
+		RegisterUnitEvent = function(_, event, unit)
+			Mock.driverEvents[event] = unit
+		end,
+		UnregisterEvent = function(_, event)
+			Mock.driverEvents[event] = nil
+		end,
+	}
 	_G.RegisterStateDriver = function(frame, name, conditions)
 		Mock.drivers[#Mock.drivers + 1] = { frame = frame, name = name, conditions = conditions }
 	end

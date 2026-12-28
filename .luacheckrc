@@ -23,6 +23,7 @@ globals = {
 -- Game API the addon reads.
 read_globals = {
 	"C_CVar",
+	"C_NamePlate",
 	"CreateColor",
 	"ClearOverrideBindings",
 	"SetOverrideBinding",

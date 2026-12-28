@@ -4724,7 +4724,10 @@ test("loot key: lent beside a corpse with loot, given back after", function()
 	local state = Mock.DefaultState()
 	local ns = LootKeyOn(state)
 	eq(state.cvars.SoftTargetInteract, "3", "Interact Key option on")
+	state.now = 100
 	state.units.softinteract = Corpse()
+	ns.LootKey.Poll()
+	state.now = 101
 	ns.LootKey.Poll()
 	eq(Mock.keys.F, "INTERACTTARGET")
 	eq(state.cvars.autoInteract, "1", "walks")
@@ -4738,6 +4741,43 @@ test("loot key: lent beside a corpse with loot, given back after", function()
 	ns.db.lootKey = false
 	ns.LootKey.Apply()
 	eq(state.cvars.SoftTargetInteract, "1", "Interact Key option back")
+end)
+
+test("loot key: the popup stands on the corpse's nameplate, or at its own spot without one", function()
+	local state = Mock.DefaultState()
+	state.now = 100
+	local ns = LootKeyOn(state)
+	local plate = CreateFrame("Frame")
+	plate:Show()
+	plate.IsVisible = function()
+		return true
+	end
+	state.units.softinteract = Corpse()
+	ns.LootKey.Poll()
+	eq(state.cvars.SoftTargetNameplateInteract, "1", "nameplate asked for")
+	eq(_G.BagsNastyLootKey.shown, false, "waits for it")
+	eq(Mock.keys.F, "INTERACTTARGET", "the key does not wait")
+	state.plates = { softinteract = plate }
+	ns.LootKey.Poll()
+	eq(_G.BagsNastyLootKey.shown, true)
+	eq(_G.BagsNastyLootKey.anchors[1][2], plate, "on the corpse")
+	Fight(state, ns)
+	eq(state.cvars.SoftTargetNameplateInteract, "1", "stays on for the fight")
+	ns.LootKey.Poll()
+	eq(_G.BagsNastyLootKey.anchors[1][2], plate, "in the fight too")
+	state.plates = nil
+	ns.LootKey.Poll()
+	state.now = 101
+	ns.LootKey.Poll()
+	eq(_G.BagsNastyLootKey.anchors[1][2], _G.UIParent, "no nameplate: its own spot")
+	state.combat = false
+	Mock.Drive()
+	state.units.softinteract = nil
+	Mock.Fire("PLAYER_REGEN_ENABLED")
+	eq(state.cvars.SoftTargetNameplateInteract, "1", "stays a moment for the last kill")
+	state.now = 105
+	ns.LootKey.Poll()
+	eq(state.cvars.SoftTargetNameplateInteract, "0", "put back")
 end)
 
 test("loot key: a corpse the first question says nothing about still counts", function()
@@ -4773,6 +4813,38 @@ test("loot key: works in a fight through the secure side", function()
 	Mock.Fire("PLAYER_REGEN_ENABLED")
 	ns.LootKey.Poll()
 	eq(Mock.keys.F, "INTERACTTARGET", "carries on after the fight")
+end)
+
+test("loot key: no wait between the kill and the key", function()
+	local state = Mock.DefaultState()
+	local ns = LootKeyOn(state)
+	local manager = _G.SecureStateDriverManager
+	eq(manager:GetAttribute("updatetime"), 0.05, "the game looks more often")
+	eq(Mock.driverEvents.UNIT_HEALTH, "target", "and at once when the target dies")
+	eq(Mock.driverEvents.PLAYER_SOFT_INTERACT_CHANGED, true, "or a corpse is closest")
+	-- Out of a fight: the very next frame. The nameplate comes a frame after it is asked for.
+	local plate = CreateFrame("Frame")
+	plate.IsVisible = function()
+		return true
+	end
+	state.plates = { softinteract = plate }
+	state.units.softinteract = Corpse()
+	ns.LootKey.Tick(0.01)
+	eq(Mock.keys.F, "INTERACTTARGET", "next frame")
+	ns.LootKey.Tick(0.01)
+	eq(_G.BagsNastyLootKey.shown, true, "popup with its nameplate")
+	state.units.softinteract = nil
+	ns.LootKey.Tick(0.01)
+	-- The kill that ends the fight: the key is there with the event, before any frame.
+	Fight(state, ns)
+	state.units.softinteract = Corpse()
+	state.combat = false
+	Mock.Fire("PLAYER_REGEN_ENABLED")
+	eq(Mock.keys.F, "INTERACTTARGET", "with the event")
+	ns.db.lootKeyCombat = false
+	ns.LootKey.Apply()
+	eq(manager:GetAttribute("updatetime"), 0.2, "back to the game's own pace")
+	eq(next(Mock.driverEvents), nil, "nothing left behind")
 end)
 
 test("loot key: walking in combat, and combat itself, can be turned off", function()

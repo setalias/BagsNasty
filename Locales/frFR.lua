@@ -510,4 +510,7 @@ ns.AddLocale("frFR", {
 	["Say when bags are nearly full"] = "Signaler quand les sacs sont presque pleins",
 	["Out of combat, at 4 free slots or less."] = "Hors combat, à partir de 4 emplacements libres ou moins.",
 	["Loot the corpse beside you with one keybind."] = "Fouillez le cadavre à côté de vous avec un raccourci.",
+	["Pin it to the corpse"] = "L'épingler au cadavre",
+	["Off, or when the game shows no nameplate there: it uses the spot you drag it to with Unlock."] = "Désactivé, ou si le jeu n'y affiche pas de barre de nom : elle apparaît là où vous la déplacez avec Déverrouiller.",
+	["Height above the corpse"] = "Hauteur au-dessus du cadavre",
 })

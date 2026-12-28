@@ -23,11 +23,15 @@ ns.LootKey = LootKey
 
 local SOFT = "softinteract"
 local PICK = "BagsNastyLootPick" -- the hidden button whose click targets the corpse
-local POLL = 0.1
-local FADE = 0.15 -- seconds
+local REPAINT = 0.1 -- seconds between repaints while nothing changed; the look around is every frame
+local FADE_IN, FADE_OUT = 0.05, 0.15 -- seconds
+local DRIVER_PERIOD, GAME_PERIOD = 0.05, 0.2 -- seconds between the game's looks at macro conditions
+local AFTER_FIGHT = 3 -- seconds the corpse nameplates stay on after a fight, for the last kill
 local PREVIEW = 4 -- seconds a preview stays
 local LOW_SLOTS = 4 -- free bag slots at which the popup starts to say so
 local GRID = 8
+local PLATE = "SoftTargetNameplateInteract" -- the game setting that puts a nameplate on the corpse
+local PLATE_WAIT = 0.25 -- seconds the popup waits for that nameplate before it uses its own spot
 
 LootKey.DEFAULT_SPOT = { "CENTER", "CENTER", 0, -140 }
 LootKey.LOOKS = { { "name", L["Name and key"] }, { "ribbon", L["Ribbon"] }, { "key", L["Just the key"] } }
@@ -54,6 +58,10 @@ local unlocked, previewUntil = false, nil
 local slots -- free bag slots, counted out of a fight; nil: count again
 local lootOf = false -- what the popup shows: "loot", "pick" or false
 local alpha = 0 -- the popup's fade
+local ruler -- measures text; never touches a nameplate, so its answers are never hidden
+local pinned, waiting = nil, nil -- the nameplate the popup stands on; since when it waits for one
+local shownUnit, paintedAt = nil, 0 -- whose name the popup holds, and since when
+local platesUntil = 0 -- until when the nameplates of the fight that just ended stay on
 
 -- ---------------------------------------------------------------- pure logic
 
@@ -133,14 +141,14 @@ local function HasLoot(unit)
 		and (Yes(_G.UnitHasLootInteraction, unit) or CanLoot(unit))
 end
 
--- What is around: see Decide.
+-- What is around: see Decide. One table, filled again every frame.
+local around = {}
 local function Look()
-	return {
-		targetAlive = Yes(_G.UnitExists, "target") and not Yes(_G.UnitIsDead, "target")
-			and Yes(_G.UnitCanAttack, "player", "target"),
-		targetLoot = HasLoot("target") and Yes(_G.UnitIsInInteractRange, "target"),
-		softLoot = HasLoot(SOFT),
-	}
+	around.targetAlive = Yes(_G.UnitExists, "target") and not Yes(_G.UnitIsDead, "target")
+		and Yes(_G.UnitCanAttack, "player", "target")
+	around.targetLoot = HasLoot("target") and Yes(_G.UnitIsInInteractRange, "target")
+	around.softLoot = HasLoot(SOFT)
+	return around
 end
 
 -- True when HarvestMate loots corpses out of fights already: then ours only works in fights, so
@@ -338,6 +346,18 @@ local function Build()
 	f.space:SetPoint("LEFT", f.word, "RIGHT", 9, 0)
 	f.space:SetTextColor(C.dim[1], C.dim[2], C.dim[3])
 
+	-- The pin: a gold stem from the popup down to a small dot on the corpse.
+	f.stem = Kit.Tex(f, { 1, 1, 1, 1 }, "BORDER")
+	f.stem:SetWidth(2)
+	f.stem:SetPoint("TOP", f, "BOTTOM", 0, -3)
+	f.stem:SetGradient("VERTICAL", CreateColor(C.gold[1], C.gold[2], C.gold[3], 1),
+		CreateColor(C.gold[1], C.gold[2], C.gold[3], 0.15))
+	f.dot = f:CreateTexture(nil, "ARTWORK")
+	f.dot:SetTexture(Kit.MEDIA .. "dot")
+	f.dot:SetSize(9, 9)
+	f.dot:SetVertexColor(C.gold[1], C.gold[2], C.gold[3])
+	f.dot:SetPoint("CENTER", f.stem, "BOTTOM")
+
 	f.label = Text(f)
 	f.label:SetPoint("BOTTOM", f, "TOP", 0, 5)
 	f.label:SetTextColor(C.gold[1], C.gold[2], C.gold[3])
@@ -349,9 +369,47 @@ end
 
 -- The width of a line of our own text. Never asked of the corpse's name: that may be hidden from
 -- addons in a dungeon, and so would be its width.
-local function WidthOf(fs, fallback)
-	local w = fs:GetStringWidth()
+local function WidthOf(text, file, size, fallback)
+	ruler = ruler or Text(CreateFrame("Frame", nil, UIParent))
+	ruler:SetFont(file, size, "")
+	ruler:SetText(text)
+	local w = ruler:GetStringWidth()
 	return type(w) == "number" and not Kit.IsSecret(w) and w or fallback
+end
+
+-- The nameplate over the corpse, the only thing that tells an addon where in the world it lies.
+-- nil when the game shows none.
+local function PlateOf(unit)
+	local get = C_NamePlate and C_NamePlate.GetNamePlateForUnit
+	if type(get) ~= "function" then
+		return nil
+	end
+	local ok, plate = pcall(get, unit)
+	if ok and type(plate) == "table" and Yes(plate.IsVisible, plate) then
+		return plate
+	elseif unit == "target" and Yes(_G.UnitIsUnit, unit, SOFT) then
+		return PlateOf(SOFT)
+	end
+	return nil
+end
+
+-- How far above the corpse the popup stands: the length of the stem.
+local function StemLength()
+	return Setting("lootKeyHeight", 10, 120)
+end
+
+-- Stands the popup on a nameplate, or (nil) puts it back at its own spot on the screen.
+local function StandOn(plate)
+	if plate == pinned then
+		return
+	end
+	pinned = plate
+	if plate then
+		f:ClearAllPoints()
+		f:SetPoint("BOTTOM", plate, "CENTER", 0, StemLength() + 3)
+	else
+		Place()
+	end
 end
 
 -- Lays the popup out for the chosen look, font and size. name may be a hidden (secret) value: it
@@ -368,20 +426,26 @@ local function Paint(name, act)
 	f.word:SetFont(look == "key" and file or FONT_FILES.game, look == "key" and size or small, "")
 	f.space:SetFont(FONT_FILES.game, small, "")
 
-	f.key:SetText(ns.Waypoint.Label(ns.db.lootKeyBind))
-	f.word:SetText(act == "pick" and L["Press twice to loot"] or L["Loot"])
+	local keyText = ns.Waypoint.Label(ns.db.lootKeyBind)
+	local word = act == "pick" and L["Press twice to loot"] or L["Loot"]
+	f.key:SetText(keyText)
+	f.word:SetText(word)
 	local space = ns.db.lootKeySlots and (unlocked and L["%d free slots"]:format(2)
 		or LootKey.SlotText(FreeSlots())) or ""
 	f.space:SetText(space)
 	local capH = small + 9
-	local capW = math.max(capH, WidthOf(f.key, small) + 12)
+	local capW = math.max(capH, WidthOf(keyText, FONT_FILES.game, small, small) + 12)
 	f.cap:SetSize(capW, capH)
-	local rowW = capW + 7 + WidthOf(f.word, 30)
+	local rowW = capW + 7 + WidthOf(word, look == "key" and file or FONT_FILES.game, look == "key" and size or small, 30)
 	if space ~= "" then
-		rowW = rowW + 9 + WidthOf(f.space, 70)
+		rowW = rowW + 9 + WidthOf(space, FONT_FILES.game, small, 70)
 	end
 	f.row:SetSize(rowW, capH)
 
+	local pin = pinned ~= nil or (ns.db.lootKeyPin and (unlocked or previewUntil ~= nil))
+	f.stem:SetHeight(StemLength())
+	f.stem:SetShown(pin)
+	f.dot:SetShown(pin)
 	for _, part in ipairs(f.ribbon) do
 		part:SetShown(ribbon)
 	end
@@ -419,8 +483,31 @@ local function Show(act, unit)
 	if unlocked or previewUntil then
 		return
 	end
-	lootOf = act
-	if act then
+	local stoodOn = pinned
+	if act and ns.db.lootKeyPin then
+		Build()
+		local plate = PlateOf(unit)
+		if plate then
+			waiting = nil
+		else
+			-- The nameplate comes up a moment after it is asked for.
+			waiting = waiting or GetTime()
+			if GetTime() - waiting < PLATE_WAIT then
+				return
+			end
+		end
+		StandOn(plate)
+	else
+		waiting = nil
+		if act and f then
+			StandOn(nil)
+		end
+	end
+	local now = GetTime()
+	local same = act == lootOf and unit == shownUnit and pinned == stoodOn and now - paintedAt < REPAINT
+	lootOf, shownUnit = act, unit
+	if act and not same then
+		paintedAt = now
 		local ok, name = pcall(_G.UnitName, unit)
 		if not ok or (not Kit.IsSecret(name) and name == nil) then
 			name = ""
@@ -433,6 +520,7 @@ end
 -- Shows a made-up corpse.
 local function ShowSample()
 	Build()
+	StandOn(nil)
 	Paint("Gravelgut the Hungry", "loot")
 	f:SetFrameStrata("FULLSCREEN_DIALOG") -- over the settings window it is being set from
 	f:SetAlpha(1)
@@ -453,7 +541,7 @@ local function Fade(dt)
 	if not f or not f:IsShown() or unlocked or previewUntil then
 		return
 	end
-	alpha = math.max(0, math.min(1, alpha + (lootOf and dt or -dt) / FADE))
+	alpha = math.max(0, math.min(1, alpha + (lootOf and dt / FADE_IN or -dt / FADE_OUT)))
 	f:SetAlpha(alpha)
 	if alpha == 0 and not lootOf then
 		f:Hide()
@@ -502,6 +590,8 @@ local function Note(act)
 	parts[#parts + 1] = "secure " .. (header and ("%s/%s/%s/%s"):format(Say(header.GetAttribute, header, "state-fight"),
 		Say(header.GetAttribute, header, "state-target"), Say(header.GetAttribute, header, "state-corpse"),
 		Say(header.GetAttribute, header, "lootact")) or "none")
+	parts[#parts + 1] = ("plate soft %s target %s set %s"):format(tostring(PlateOf(SOFT) ~= nil),
+		tostring(PlateOf("target") ~= nil), tostring(Get(PLATE)))
 	parts[#parts + 1] = "key " .. Say(_G.GetBindingAction, ns.db.lootKeyBind or "F", true)
 	parts[#parts + 1] = ("soft %s walk %s auto %s other %s"):format(tostring(Get("SoftTargetInteract")),
 		tostring(Get("autoInteract")), tostring(Get("autoLootDefault")), tostring(LootKey.OtherLoots()))
@@ -537,9 +627,43 @@ function LootKey.Poll()
 	local walk = ns.db.lootKeyWalk and (not fight or ns.db.lootKeyWalkCombat)
 	Borrow("autoInteract", act == "loot" and walk and true or false)
 	Borrow("autoLootDefault", act == "loot")
+	if not fight then
+		local want = act or On() and GetTime() < platesUntil
+		Borrow(PLATE, want and ns.db.lootKeyPin and true or false)
+	end
 	--@do-not-package@
 	Note(act)
 	--@end-do-not-package@
+end
+
+-- How soon the secure side notices a kill. The game looks at macro conditions five times a second,
+-- and an enemy's death is not among the events that make it look at once, so the key could come a
+-- fifth of a second late. With the loot key on in fights the game is told to look at once when the
+-- target's health or state changes or another corpse is closest, and twenty times a second anyway.
+-- This is shared by every addon, so it goes back when the loot key is turned off.
+local hurried = false
+local function Hurry(on)
+	local manager = _G.SecureStateDriverManager
+	if on == hurried or not manager or ns.InCombat() then
+		return
+	end
+	hurried = on
+	local period = tonumber(manager:GetAttribute("updatetime")) or GAME_PERIOD
+	if on then
+		if period > DRIVER_PERIOD then
+			manager:SetAttribute("updatetime", DRIVER_PERIOD)
+		end
+		pcall(manager.RegisterEvent, manager, "PLAYER_SOFT_INTERACT_CHANGED")
+		pcall(manager.RegisterUnitEvent, manager, "UNIT_HEALTH", "target")
+		pcall(manager.RegisterUnitEvent, manager, "UNIT_FLAGS", "target")
+	else
+		if period == DRIVER_PERIOD then
+			manager:SetAttribute("updatetime", GAME_PERIOD)
+		end
+		for _, event in ipairs({ "PLAYER_SOFT_INTERACT_CHANGED", "UNIT_HEALTH", "UNIT_FLAGS" }) do
+			pcall(manager.UnregisterEvent, manager, event)
+		end
+	end
 end
 
 -- Tells the secure side about the settings. Only out of a fight; after one it is called again.
@@ -549,6 +673,7 @@ local function Configure()
 	end
 	header:SetAttribute("lootkey", On() and ns.db.lootKeyCombat and ns.db.lootKeyBind or nil)
 	header:SetAttribute("loottwice", ns.db.lootKeyTwice and true or nil)
+	Hurry(On() and ns.db.lootKeyCombat and true or false)
 end
 
 -- A setting changed. preview: show what the popup looks like now.
@@ -564,6 +689,13 @@ function LootKey.Apply(preview)
 	end
 	if not On() then
 		GiveBack()
+		Borrow(PLATE, false)
+	end
+	paintedAt = 0
+	if pinned then -- a new height: stand on the nameplate again
+		local plate = pinned
+		pinned = nil
+		StandOn(plate)
 	end
 	owner:SetShown(On() or unlocked or previewUntil ~= nil)
 	if unlocked then
@@ -614,20 +746,14 @@ function LootKey.ResetSpot()
 	end
 end
 
--- Runs while the loot key is on: the fade every frame, a look around ten times a second.
-local since = 0
+-- Runs every frame while the loot key is on, so the key is there the moment a corpse has loot.
 function LootKey.Tick(dt)
-	since = since + dt
-	Fade(dt)
-	if since < POLL then
-		return
-	end
-	since = 0
 	if previewUntil and GetTime() >= previewUntil then
 		DropSample()
 		owner:SetShown(On())
 	end
 	LootKey.Poll()
+	Fade(dt)
 end
 
 -- At login: the frames, and any game setting left over from last time goes back.
@@ -660,12 +786,15 @@ function LootKey.Setup()
 	end
 	Secure()
 	GiveBack()
+	Borrow(PLATE, false)
 	LootKey.Apply()
 
 	ns.On("PLAYER_REGEN_DISABLED", function()
 		-- The last moment plain code may touch the key: hand it over to the secure side.
 		Lend(false)
 		GiveBack()
+		-- Nameplate settings may be locked in a fight, so this one stays on for all of it.
+		Borrow(PLATE, On() and ns.db.lootKeyCombat and ns.db.lootKeyPin and true or false)
 		if unlocked then
 			LootKey.SetUnlocked(false)
 			ns.Options.refresh()
@@ -673,11 +802,20 @@ function LootKey.Setup()
 	end)
 	ns.On("PLAYER_REGEN_ENABLED", function()
 		GiveBack() -- before HarvestMate reads the same settings
+		if LootKey.OtherLoots() then
+			Borrow(PLATE, false)
+		else
+			platesUntil = GetTime() + AFTER_FIGHT
+		end
 		Secure()
 		LootKey.Apply()
+		LootKey.Poll() -- the kill that ended the fight: no gap between the two ways of lending
 	end)
 	ns.On("BAG_UPDATE_DELAYED", function()
 		slots = nil
 	end)
-	ns.On("PLAYER_LOGOUT", GiveBack)
+	ns.On("PLAYER_LOGOUT", function()
+		GiveBack()
+		Borrow(PLATE, false)
+	end)
 end

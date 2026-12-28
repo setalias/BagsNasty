@@ -510,4 +510,7 @@ ns.AddLocale("deDE", {
 	["Say when bags are nearly full"] = "Sagen, wenn die Taschen fast voll sind",
 	["Out of combat, at 4 free slots or less."] = "Außerhalb des Kampfes, ab 4 freien Plätzen.",
 	["Loot the corpse beside you with one keybind."] = "Plündere die Leiche neben dir mit einer Taste.",
+	["Pin it to the corpse"] = "An die Leiche heften",
+	["Off, or when the game shows no nameplate there: it uses the spot you drag it to with Unlock."] = "Aus, oder wenn das Spiel dort kein Namensschild zeigt: Es erscheint an der Stelle, an die du es mit Entsperren ziehst.",
+	["Height above the corpse"] = "Höhe über der Leiche",
 })
