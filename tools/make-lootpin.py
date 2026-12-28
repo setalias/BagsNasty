@@ -407,3 +407,31 @@ save("loot-search", (0.75 * np.exp(-(x / wide) ** 4) + 0.35 * np.exp(-(x / (wide
 paper = layer()
 ImageDraw.Draw(paper).rectangle([0.06 * S, 0.06 * S, 0.94 * S, 0.94 * S], fill=255)
 grey("loot-paper", Image.new("L", (S, S), 255), paper)
+
+
+# The key cap of the popup, twice the same rounded square: the dark face with its shadow, and the thin
+# rim in white, which the game tints. The popup stretches the middle column for a long key name.
+def rounded(size, half, radius, lift=0.0):
+    """How far each pixel of a square picture lies outside a rounded square, in pixels."""
+    c = np.arange(size) + 0.5 - size / 2
+    px, py = np.meshgrid(c, c + lift)
+    qx, qy = np.abs(px) - half + radius, np.abs(py) - half + radius
+    return np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - radius
+
+
+def cover(d):
+    """1 inside, 0 outside, smooth across the line."""
+    return np.clip(0.5 - d / 1.5, 0, 1)
+
+
+size, half, radius = 128, 56, 17
+d = rounded(size, half, radius)
+body = cover(d)
+shadow = 0.55 * np.clip(1 - rounded(size, half - 2, radius, -4) / 9, 0, 1) ** 1.6 * (1 - body)
+down = np.repeat(((np.arange(size) + 0.5) / size)[:, None], size, 1)
+top, foot = np.array([66, 50, 30]), np.array([26, 18, 11])
+face = top + (foot - top) * np.clip(down * 1.1 - 0.05, 0, 1)[..., None]
+face += 26 * (cover(np.abs(d + 9) - 2) * np.clip(1 - down * 2.4, 0, 1))[..., None]  # light on the upper edge
+face *= np.where(body > 0, 1, 0)[..., None]
+Image.fromarray((np.dstack([face, 255 * (0.96 * body + shadow)]) + 0.5).clip(0, 255).astype(np.uint8)).save("media/loot-cap.tga")
+save("loot-caprim", cover(np.abs(d + 3) - 2.6) * (1 - 0.35 * down))

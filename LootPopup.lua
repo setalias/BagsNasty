@@ -581,6 +581,49 @@ local function WidthOf(text, file, size, fallback)
 	return type(w) == "number" and not Kit.IsSecret(w) and w or fallback
 end
 
+-- A key cap: a dark rounded square with a thin rim, drawn once (tools/make-lootpin.py) and scaled down.
+-- For a long key name its two halves move apart and the column between them is stretched.
+-- Fit(w, h, r, g, b): the cap's size and the rim's color.
+local function NewCap(parent)
+	local cap = CreateFrame("Frame", nil, parent)
+	local layers = {}
+	for i, file in ipairs({ "loot-cap", "loot-caprim" }) do
+		layers[i] = {}
+		for n = 1, 3 do
+			local tex = cap:CreateTexture(nil, i == 1 and "BACKGROUND" or "BORDER")
+			tex:SetTexture(ns.MEDIA .. file, nil, nil, "TRILINEAR")
+			tex:SetSnapToPixelGrid(false)
+			tex:SetTexelSnappingBias(0)
+			layers[i][n] = tex
+		end
+	end
+	function cap.Fit(w, h, r, g, b)
+		cap:SetSize(w, h)
+		local long = w > h
+		for i, t in ipairs(layers) do
+			t[1]:ClearAllPoints()
+			t[1]:SetPoint("TOPLEFT")
+			t[1]:SetSize(long and h / 2 or w, h)
+			t[1]:SetTexCoord(0, long and 0.5 or 1, 0, 1)
+			t[2]:ClearAllPoints()
+			t[2]:SetPoint("TOPLEFT", h / 2, 0)
+			t[2]:SetSize(math.max(1, w - h), h)
+			t[2]:SetTexCoord(0.49, 0.51, 0, 1)
+			t[3]:ClearAllPoints()
+			t[3]:SetPoint("TOPRIGHT")
+			t[3]:SetSize(h / 2, h)
+			t[3]:SetTexCoord(0.5, 1, 0, 1)
+			for n = 1, 3 do
+				t[n]:SetShown(n == 1 or long)
+				if i == 2 then
+					t[n]:SetVertexColor(r, g, b)
+				end
+			end
+		end
+	end
+	return cap
+end
+
 -- A new popup: the backing, the corpse's name, the key cap and its words, and the marker below.
 function Popup.New(parent, name)
 	local p = CreateFrame("Frame", name, parent)
@@ -626,12 +669,8 @@ function Popup.New(parent, name)
 	p.front:SetAllPoints()
 	p.name = Popup.Text(p.front)
 	p.row = CreateFrame("Frame", nil, p.front)
-	p.cap = CreateFrame("Frame", nil, p.row)
+	p.cap = NewCap(p.row)
 	p.cap:SetPoint("LEFT")
-	local face = Kit.Tex(p.cap, { 1, 1, 1, 1 }, "BACKGROUND")
-	face:SetAllPoints()
-	face:SetGradient("VERTICAL", CreateColor(0.10, 0.07, 0.04, 0.95), CreateColor(0.24, 0.18, 0.10, 0.95))
-	p.rim = Kit.Outline(p.cap, gold)
 	p.key = Popup.Text(p.cap)
 	p.key:SetPoint("CENTER")
 	p.word = Popup.Text(p.row)
@@ -707,7 +746,6 @@ function Popup.Paint(p, name, word, space, reach, zoom, extras)
 	p.space:SetFont(FONT_FILES.game, small, "")
 	local r, g, b = Color("lootKeyCapColor")
 	p.key:SetTextColor(r, g, b)
-	p.rim({ r, g, b, 1 })
 
 	local keyText = ns.Waypoint.Label(ns.db.lootKeyBind)
 	p.key:SetText(keyText)
@@ -715,7 +753,7 @@ function Popup.Paint(p, name, word, space, reach, zoom, extras)
 	p.space:SetText(space)
 	local capH = small + 9
 	local capW = math.max(capH, WidthOf(keyText, FONT_FILES.game, small, small) + 12)
-	p.cap:SetSize(capW, capH)
+	p.cap.Fit(capW, capH, r, g, b)
 	local rowW = capW + 7 + WidthOf(word, FONT_FILES.game, small, 30)
 	if space ~= "" then
 		rowW = rowW + 9 + WidthOf(space, FONT_FILES.game, small, 70)
