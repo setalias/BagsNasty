@@ -4697,7 +4697,7 @@ end
 local function LootKeyOn(state)
 	local ns = Mock.Login(state)
 	ns.db.lootKey = true
-	ns.db.lootKeyCombat, ns.db.lootKeyWait = true, false -- the other way round by default
+	ns.db.lootKeyCombat, ns.db.lootKeyWait = true, "off" -- the other way round by default
 	ns.LootKey.Apply()
 	return ns
 end
@@ -4867,12 +4867,12 @@ end)
 test("loot key: press twice with a living enemy targeted, unless turned off", function()
 	local state = Mock.DefaultState()
 	local ns = LootKeyOn(state)
-	eq(ns.db.lootKeyTwice, true, "on by default")
-	ns.db.lootKeyTwice = false
+	eq(ns.LootKey.Wants("lootKeyTwice"), true, "on by default")
+	ns.db.lootKeyTwice = "off"
 	state.units = { softinteract = Corpse(), target = { hostile = true, name = "Ogre" } }
 	ns.LootKey.Poll()
 	eq(Mock.keys.F, nil)
-	ns.db.lootKeyTwice = true
+	ns.db.lootKeyTwice = "on"
 	ns.LootKey.Apply()
 	ns.LootKey.Poll()
 	eq(Mock.keys.F, "CLICK BagsNastyLootPick", "out of combat")
@@ -5212,7 +5212,7 @@ test("loot key: a friend targeted keeps the key the player's in a fight, a falle
 		local state = Mock.DefaultState()
 		local ns = LootKeyOn(state)
 		ns.LootKey.ChooseCombat(combat)
-		ns.db.lootKeyWait = true
+		ns.db.lootKeyWait = "on"
 		ns.LootKey.Apply()
 		state.units.softinteract = Corpse()
 		state.units.target = { name = "Tank", player = true }
@@ -5294,6 +5294,32 @@ test("loot popup: Questie's icons leave the nameplates, not the target frame", f
 	ns.db.lootKeyQuestie = "show"
 	module.NameplateCreated()
 	eq(plate, "bag a", "the player's choice wins")
+end)
+
+test("loot key: a key with a spell on it stays the player's in fights and at a living enemy", function()
+	for action, mine in pairs({ ACTIONBUTTON4 = true, ["CLICK BarButton7:LeftButton"] = true, ["SPELL Frost Shock"] = true,
+		ASSISTTARGET = false }) do
+		local state = Mock.DefaultState()
+		state.binds = { F = action }
+		local ns = Mock.Login(state)
+		state.units = { softinteract = Corpse() }
+		ns.LootKey.Poll()
+		eq(Mock.keys.F, "INTERACTTARGET", action .. ": out of combat it loots")
+		state.units.target = { hostile = true, name = "Ogre" }
+		ns.LootKey.Poll()
+		eq(Mock.keys.F, not mine and "CLICK BagsNastyLootPick" or nil, action .. ": living enemy")
+		state.units.target = nil
+		ns.LootKey.Poll()
+		Fight(state, ns)
+		eq(Mock.keys.F == nil, mine, action .. ": in combat")
+		eq(ns.LootKey.Waits(), not mine, action)
+		state.combat = false
+		Mock.Drive()
+		Mock.Fire("PLAYER_REGEN_ENABLED")
+		ns.LootKey.ChooseWants("lootKeyWait", true)
+		Fight(state, ns)
+		ok(Mock.keys.F ~= nil, action .. ": the player's choice wins")
+	end
 end)
 
 test("loot popup: the holiday marker waits until ten corpses, and for no changes", function()
@@ -5602,7 +5628,7 @@ test("loot popup: the game's loot bag icon hides under the popup and comes back"
 	eq(icon.alpha, 1, "loot key off")
 	ns.LootKey.Choose(true)
 	ns.LootKey.ChooseCombat(false)
-	ns.db.lootKeyWait = true -- kept ready there, so the corpse has its nameplate
+	ns.db.lootKeyWait = "on" -- kept ready there, so the corpse has its nameplate
 	state.units.softinteract = nil
 	Ticks()
 	Fight(state, ns)

@@ -45,6 +45,7 @@ LootKey.SAMPLE = "Gravelgut the Hungry" -- the made-up corpse
 LootKey.DEFAULT_SPOT = { "CENTER", "CENTER", 0, -140 }
 local owner -- holds the key out of a fight
 local header -- holds it in a fight (secure)
+local taken = false -- the player has a spell, item or macro on the key; see Taken
 local lent = false -- what the key does now, out of a fight: "loot", "pick" or false
 local step, backUntil = nil, nil -- see After, out of a fight; until when "back" is offered
 local first -- the ID of the enemy that was the target before the first press; nil when hidden
@@ -744,11 +745,45 @@ function LootKey.InFights()
 	return ns.db.lootKeyCombat == true
 end
 
+-- True when the player's key already casts or uses something: an action button (an empty one counts too),
+-- another addon's button, or a spell, macro or item. Read only while the key is not lent; else the last answer.
+local function Taken()
+	local key = ns.db.lootKeyBind
+	if not lent and not ns.InCombat() and type(key) == "string" then
+		taken = false
+		for _, override in ipairs({ false, true }) do
+			local ok, action = pcall(_G.GetBindingAction, key, override)
+			action = ok and type(action) == "string" and action or ""
+			for _, kind in ipairs({ "ACTIONBUTTON", "MULTIACTIONBAR", "SHAPESHIFTBUTTON", "BONUSACTIONBUTTON", "CLICK ",
+				"SPELL ", "MACRO ", "ITEM " }) do
+				taken = taken or action:sub(1, #kind) == kind
+			end
+		end
+	end
+	return taken
+end
+
+-- What lootKeyWait or lootKeyTwice comes to. Until the player chooses, both are on, except for a key that
+-- already casts something: that one stays the player's.
+function LootKey.Wants(setting)
+	local how = ns.db[setting]
+	if how == "auto" then
+		return not Taken()
+	end
+	return how == "on"
+end
+
+-- The player turned one of those on or off.
+function LootKey.ChooseWants(setting, on)
+	ns.db[setting] = on and "on" or "off"
+	LootKey.Apply()
+end
+
 -- True while the loot key does not work in fights but is kept ready there: near a corpse the key does
 -- nothing until the fight ends, and corpses have their nameplates already. Without that the popup waits
 -- up to PLATE_WAIT for one after the fight.
 function LootKey.Waits()
-	return ns.db.lootKeyWait == true and not LootKey.InFights()
+	return not LootKey.InFights() and LootKey.Wants("lootKeyWait")
 end
 
 -- The player turned the loot key on or off for fights.
@@ -909,7 +944,7 @@ function LootKey.Poll()
 	local fight = ns.InCombat()
 	local act, unit, held, left = false, nil, false, nil
 	if On() and (fight and LootKey.InFights() or not fight and not LootKey.OtherLoots()) then
-		act, unit = LootKey.Decide(Look(), ns.db.lootKeyTwice)
+		act, unit = LootKey.Decide(Look(), LootKey.Wants("lootKeyTwice"))
 		held, left = Back(fight)
 		if held then
 			act, unit = false, nil
@@ -979,7 +1014,7 @@ local function Configure()
 	local held = On() and (LootKey.InFights() or LootKey.Waits())
 	header:SetAttribute("lootkey", held and ns.db.lootKeyBind or nil)
 	header:SetAttribute("lootwait", LootKey.Waits() or nil)
-	header:SetAttribute("loottwice", ns.db.lootKeyTwice and true or nil)
+	header:SetAttribute("loottwice", LootKey.Wants("lootKeyTwice") or nil)
 	header:SetAttribute("lootstep", step)
 	-- The game looks around between two frames only.
 	local ok, rate = pcall(_G.GetFramerate)

@@ -136,8 +136,9 @@ local DEFAULTS = {
 	lootKeyChosen = false, -- the player set lootKey: then it holds even beside an addon that does the same
 	lootKeyBind = "F", -- ...the key; false = none
 	lootKeyCombat = false, -- ...works in fights
-	lootKeyWait = true, -- ...not in fights, but the key is kept near a corpse there and does nothing
-	lootKeyTwice = true, -- ...living enemy targeted: first press targets the corpse, second loots
+	lootKeyWait = "auto", -- ...not in fights, but the key is kept near a corpse there and does nothing: on, off, or
+	-- auto = on unless the key already casts something (LootKey.Wants)
+	lootKeyTwice = "auto", -- ...living enemy targeted: first press targets the corpse, second loots (same choices)
 	lootKeySlots = true, -- ...the popup says when bags are nearly full
 	lootKeyPin = true, -- ...the popup stands over the corpse on a pin; off: at its own spot
 	lootKeyHeight = 34, -- ...how far above it

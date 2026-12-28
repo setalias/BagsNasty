@@ -532,15 +532,19 @@ local function LootCombatRows(page)
 	page:Check(L["Works in combat"],
 		L["Takes over the keybind near any corpse, even an empty one, so pick one you don't fight with."],
 		LK.InFights, LK.ChooseCombat)
-	page:Toggle("lootKeyWait", L["Keep the keybind ready in combat"],
+	page:Check(L["Keep the keybind ready in combat"],
 		L["Near a corpse the keybind is already taken over, but does nothing until combat ends."], function()
-			LK.Apply()
+			return LK.Wants("lootKeyWait")
+		end, function(on)
+			LK.ChooseWants("lootKeyWait", on)
 		end, function()
 			return not LK.InFights()
 		end)
-	page:Toggle("lootKeyTwice", L["Living enemy targeted: press twice"],
+	page:Check(L["Living enemy targeted: press twice"],
 		L["The first press targets the corpse, the second loots it, a third brings your last target back."], function()
-			LK.Apply()
+			return LK.Wants("lootKeyTwice")
+		end, function(on)
+			LK.ChooseWants("lootKeyTwice", on)
 		end)
 end
 
