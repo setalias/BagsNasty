@@ -117,9 +117,20 @@ local function Yes(fn, ...)
 	return ok and not Kit.IsSecret(value) and value == true
 end
 
--- True for a dead creature with loot on it for you.
+-- True when the game says a corpse holds loot for you. Asked by its ID, which a dungeon may hide.
+local function CanLoot(unit)
+	local ok, guid = pcall(_G.UnitGUID, unit)
+	if not ok or Kit.IsSecret(guid) or type(guid) ~= "string" then
+		return false
+	end
+	return Yes(_G.CanLootUnit, guid)
+end
+
+-- True for a dead creature with loot on it for you. Two ways to ask, either will do: the first may
+-- only answer up close, the second needs the corpse's ID.
 local function HasLoot(unit)
-	return Yes(_G.UnitIsDead, unit) and not Yes(_G.UnitIsPlayer, unit) and Yes(_G.UnitHasLootInteraction, unit)
+	return Yes(_G.UnitIsDead, unit) and not Yes(_G.UnitIsPlayer, unit)
+		and (Yes(_G.UnitHasLootInteraction, unit) or CanLoot(unit))
 end
 
 -- What is around: see Decide.
@@ -470,6 +481,43 @@ local function On()
 	return ns.db.lootKey == true and type(ns.db.lootKeyBind) == "string"
 end
 
+--@do-not-package@
+-- Test builds only: notes what the game answers near a corpse, once per change, in the saved
+-- settings (lootProbe, the last 60), so a test can be read afterwards.
+local lastNote
+local function Say(fn, ...)
+	if type(fn) ~= "function" then
+		return "missing"
+	end
+	local ok, v = pcall(fn, ...)
+	return not ok and "error" or Kit.IsSecret(v) and "secret" or tostring(v)
+end
+local function Note(act)
+	local parts = { "fight " .. tostring(ns.InCombat()), "act " .. tostring(act) }
+	for _, unit in ipairs({ SOFT, "target" }) do
+		parts[#parts + 1] = ("%s: exists %s dead %s enemy %s loot %s canloot %s near %s"):format(unit,
+			Say(_G.UnitExists, unit), Say(_G.UnitIsDead, unit), Say(_G.UnitCanAttack, "player", unit),
+			Say(_G.UnitHasLootInteraction, unit), tostring(CanLoot(unit)), Say(_G.UnitIsInInteractRange, unit))
+	end
+	parts[#parts + 1] = "secure " .. (header and ("%s/%s/%s/%s"):format(Say(header.GetAttribute, header, "state-fight"),
+		Say(header.GetAttribute, header, "state-target"), Say(header.GetAttribute, header, "state-corpse"),
+		Say(header.GetAttribute, header, "lootact")) or "none")
+	parts[#parts + 1] = "key " .. Say(_G.GetBindingAction, ns.db.lootKeyBind or "F", true)
+	parts[#parts + 1] = ("soft %s walk %s auto %s other %s"):format(tostring(Get("SoftTargetInteract")),
+		tostring(Get("autoInteract")), tostring(Get("autoLootDefault")), tostring(LootKey.OtherLoots()))
+	local note = table.concat(parts, " | ")
+	if note ~= lastNote then
+		lastNote = note
+		local list = type(ns.db.lootProbe) == "table" and ns.db.lootProbe or {}
+		ns.db.lootProbe = list
+		list[#list + 1] = ("%.1f %s"):format(GetTime(), note)
+		if #list > 60 then
+			table.remove(list, 1)
+		end
+	end
+end
+--@end-do-not-package@
+
 -- Looks around and sets the key, the popup and the borrowed settings to match.
 function LootKey.Poll()
 	local fight = ns.InCombat()
@@ -489,6 +537,9 @@ function LootKey.Poll()
 	local walk = ns.db.lootKeyWalk and (not fight or ns.db.lootKeyWalkCombat)
 	Borrow("autoInteract", act == "loot" and walk and true or false)
 	Borrow("autoLootDefault", act == "loot")
+	--@do-not-package@
+	Note(act)
+	--@end-do-not-package@
 end
 
 -- Tells the secure side about the settings. Only out of a fight; after one it is called again.

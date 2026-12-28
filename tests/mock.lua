@@ -348,6 +348,13 @@ local function Install(state)
 	end
 	_G.UnitIsDead, _G.UnitIsPlayer = Unit("dead"), Unit("player")
 	_G.UnitHasLootInteraction, _G.UnitIsInInteractRange = Unit("loot"), Unit("near")
+	_G.UnitGUID = function(unit)
+		return state.units[unit] and "Creature-" .. unit or nil
+	end
+	_G.CanLootUnit = function(guid)
+		local u = state.units[guid:match("^Creature%-(.+)$")]
+		return u ~= nil and u.canLoot == true
+	end
 	_G.UnitCanAttack = function(_, unit)
 		return Unit("hostile")(unit)
 	end
