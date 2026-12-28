@@ -561,6 +561,8 @@ ns.AddLocale("esES", {
 	["Kill sparkle colors"] = "Colores de estos destellos",
 	["Retro bling"] = "Bling retro",
 	["Stripes in the marker's colors"] = "Franjas con los colores del marcador",
+	["Hide the game's loot icon"] = "Ocultar el icono de botín del juego",
+	["The bag that floats over the corpse."] = "La bolsa que flota sobre el cadáver.",
 	["Quest mark"] = "Marca de misión",
 	["A gold ! over corpses that can drop an item your quests still need. Needs Questie."] = "Un ! dorado sobre los cadáveres que pueden dar un objeto que piden tus misiones. Necesita Questie.",
 	["Crown"] = "Corona",

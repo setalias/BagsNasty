@@ -5235,6 +5235,45 @@ test("loot extras: rarity colors and sounds", function()
 	_G.UnitGUID = realGUID
 end)
 
+test("loot popup: the game's loot bag icon hides under the popup and comes back", function()
+	local state = Mock.DefaultState()
+	local ns = LootKeyOn(state)
+	local icon = { alpha = 1 }
+	function icon:SetAlpha(a)
+		self.alpha = a
+	end
+	local plate = _G.CreateFrame("Frame")
+	plate.UnitFrame = { SoftTargetFrame = icon }
+	plate.IsVisible = function()
+		return true
+	end
+	local function Ticks()
+		for _ = 1, 4 do
+			state.now = state.now + 0.3
+			ns.LootKey.Tick(0.3)
+		end
+	end
+	state.now = 10
+	state.plates = { softinteract = plate }
+	state.units.softinteract = Corpse()
+	Ticks()
+	eq(icon.alpha, 0)
+	state.units.softinteract = nil
+	Ticks()
+	eq(icon.alpha, 1, "the nameplate may be a mailbox next")
+	state.units.softinteract = Corpse()
+	Ticks()
+	eq(icon.alpha, 0)
+	ns.db.lootKeyNoIcon = false
+	ns.LootKey.Apply()
+	eq(icon.alpha, 1, "the player wants to keep it")
+	ns.db.lootKeyNoIcon = true
+	ns.LootKey.Apply()
+	eq(icon.alpha, 0)
+	ns.LootKey.Choose(false)
+	eq(icon.alpha, 1, "loot key off")
+end)
+
 test("loot marker: team colors", function()
 	local state = Mock.DefaultState()
 	local ns = LootKeyOn(state)

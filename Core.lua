@@ -151,6 +151,7 @@ local DEFAULTS = {
 	lootKeyQuest = false, -- ...a gold "!" over what can drop an item a quest in the log needs
 	lootKeyCrown = true, -- ...a crown over rares and elites
 	lootKeyStreak = false, -- ...flames for a kill streak
+	lootKeyNoIcon = true, -- ...the game's own loot bag icon over the corpse is hidden while the popup is there
 	lootKeyKill = false, -- ...a sparkle over what just died, before the loot is ready (LootKill.lua)
 	lootKeyStripes = false, -- ...the marker's colors as stripes on the plaque
 	lootKeySound = "off", -- ...its sound: off, chime, coin or bling

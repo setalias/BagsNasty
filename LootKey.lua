@@ -325,12 +325,30 @@ function LootKey.Zoom()
 	return math.max(0.5, math.min(2, (ZOOM_AT + AWAY) / (math.max(0, back) + AWAY)))
 end
 
+-- Hides the game's own icon (a loot bag) over a corpse's nameplate, and shows the last one hidden
+-- again: the game uses the nameplate for something else next. Only its see-through setting changes,
+-- so the game stays in charge of the icon itself.
+local bagHidden -- the icon hidden now
+local function HideBag(plate)
+	local unitFrame = plate and plate.UnitFrame
+	local icon = type(unitFrame) == "table" and unitFrame.SoftTargetFrame
+	icon = type(icon) == "table" and type(icon.SetAlpha) == "function" and icon or nil
+	if bagHidden and bagHidden ~= icon then
+		pcall(bagHidden.SetAlpha, bagHidden, 1)
+	end
+	bagHidden = icon
+	if icon then
+		pcall(icon.SetAlpha, icon, 0)
+	end
+end
+
 -- Stands the popup on a nameplate, or (nil) puts it back at its own spot on the screen.
 local function StandOn(plate)
 	if plate == pinned then
 		return
 	end
 	pinned = plate
+	HideBag(ns.db.lootKeyNoIcon and plate or nil)
 	if plate then
 		f:ClearAllPoints()
 		f:SetPoint("BOTTOM", plate, "CENTER", 0, Above())
@@ -484,6 +502,7 @@ local function DropSample()
 	previewUntil, lootOf = nil, false
 	if f then
 		f:SetFrameStrata("MEDIUM")
+		StandOn(nil)
 		f:Hide()
 	end
 end
@@ -496,6 +515,7 @@ local function Fade(dt)
 	alpha = math.max(0, math.min(1, alpha + (lootOf and dt / FADE_IN or -dt / FADE_OUT)))
 	f:SetAlpha(alpha)
 	if alpha == 0 and not lootOf then
+		StandOn(nil)
 		f:Hide()
 	end
 end

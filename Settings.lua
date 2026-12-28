@@ -945,6 +945,7 @@ local function BuildLoot(page)
 			ns.LootFun.ChooseSeason(on)
 			Look()
 		end)
+	page:Toggle("lootKeyNoIcon", L["Hide the game's loot icon"], L["The bag that floats over the corpse."], Look)
 	page:Toggle("lootKeyQuest", L["Quest mark"],
 		L["A gold ! over corpses that can drop an item your quests still need. Needs Questie."], Look, function()
 			return ns.QuestData.Provider() ~= nil
