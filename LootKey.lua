@@ -26,8 +26,9 @@ local SOFT = "softinteract"
 local PICK = "BagsNastyLootPick" -- the hidden button whose click targets the corpse
 local BACK_BUTTON = "BagsNastyLootBack" -- the one whose click brings the last target back
 local BACK, HOLD = 1.5, 5 -- seconds the key offers that; see After
+local SPARE = 1.7 -- times as many looks as BACK needs: in a fight events make the game look more often
 -- Which of the first two finds the living enemy is up to the game, so each is tried until one does.
-local BACK_MACRO = "/targetlastenemy [noexists][dead]\n/targetlasttarget [noexists][dead]\n"
+local BACK_MACRO = "/targetlastenemy\n/targetlasttarget [noexists][dead]\n"
 	.. "/targetlasttarget [dead]\n/cleartarget [dead]"
 local REPAINT = 0.1 -- seconds between repaints while nothing changed; the look around is every frame
 local FADE_IN, FADE_OUT = 0.05, 0.15 -- seconds
@@ -142,8 +143,10 @@ LootKey.SNIPPET = [[
 -- (looted: the game let go of the corpse) or nil. target: "alive", "dead" or "none". corpse: true when
 -- another one is near. Returns the step now.
 --
--- In a fight the game often targets the attacker by itself. The key is held then too, and does nothing,
--- or a third press would be the player's own F: the game's Assist Target, which targets the player.
+-- In a fight the game targets whatever attacks the player within half a second, before a third press.
+-- That may be another enemy, so the key is held then too: it would be the player's own F otherwise, the
+-- game's Assist Target, which targets whoever the enemy fights. With only a corpse to go back to, the
+-- macro returns to the attacker. The popup stays up for its whole time, or it would only blink.
 --
 -- The snippet above does the same. It has no clock, so it counts its looks around: the state "look" is
 -- always 1, and setting it to 0 makes the game set it again at its next look. It can't see the loot
@@ -661,6 +664,8 @@ local function Say(fn, ...)
 	local ok, v = pcall(fn, ...)
 	return not ok and "error" or Kit.IsSecret(v) and "secret" or tostring(v)
 end
+local testBack = 0 -- until when /bn loot last shows its popup
+local probed = { presses = 0 } -- the target before the first press; how often the third was made
 local function Note(act)
 	local parts = { "fight " .. tostring(ns.InCombat()), "act " .. tostring(act) }
 	for _, unit in ipairs({ SOFT, "target" }) do
@@ -672,6 +677,9 @@ local function Note(act)
 		Say(header.GetAttribute, header, "state-target"), Say(header.GetAttribute, header, "state-corpse"),
 		Say(header.GetAttribute, header, "lootact")) or "none")
 	parts[#parts + 1] = "window " .. tostring(looting) .. " offer " .. tostring(backUntil ~= nil)
+	local ok, guid = pcall(_G.UnitGUID, "target")
+	parts[#parts + 1] = ("first target %s third presses %d"):format(not ok and "error" or Kit.IsSecret(guid) and "secret"
+		or tostring(guid ~= nil and guid == probed.first), probed.presses)
 	parts[#parts + 1] = "step " .. tostring(step) .. "/"
 		.. (header and Say(header.GetAttribute, header, "lootstep") or "none")
 	parts[#parts + 1] = ("plate soft %s target %s set %s"):format(tostring(PlateOf(SOFT) ~= nil),
@@ -710,6 +718,13 @@ local function ShowBack(left)
 	end
 end
 
+--@do-not-package@
+-- Test builds only (/bn loot last): shows the third press's popup for a few seconds, to look at.
+function LootKey.TestBack()
+	testBack = GetTime() + 5
+end
+--@end-do-not-package@
+
 -- Moves the third press along (After). Returns true while the key is held for it, and how much of the
 -- offer's time is left, from 1 to 0; nil when there is nothing to offer (now). The time starts when the
 -- loot window is gone.
@@ -739,8 +754,7 @@ local function Back(fight)
 		end
 		return true, nil
 	end
-	-- A living friend as the target counts as none for the key, but is the player's choice.
-	return true, target == "none" and not Yes(_G.UnitExists, "target") and left or nil
+	return true, left
 end
 
 -- Looks around and sets the key, the popup and the borrowed settings to match.
@@ -763,6 +777,9 @@ function LootKey.Poll()
 		Lend(held and "back" or act)
 	end
 	Show(act, unit)
+	--@do-not-package@
+	left = left or testBack > GetTime() and (testBack - GetTime()) / 5 or nil
+	--@end-do-not-package@
 	ShowBack(left)
 	OfferTip()
 	Borrow("autoInteract", act == "loot") -- the game's click-to-move: walks to the corpse
@@ -818,7 +835,7 @@ local function Configure()
 	local ok, rate = pcall(_G.GetFramerate)
 	local frame = 1 / math.max(10, ok and not Kit.IsSecret(rate) and tonumber(rate) or 60)
 	local look = math.ceil(DRIVER_PERIOD / frame) * frame
-	header:SetAttribute("lootlooks", math.ceil(BACK / look))
+	header:SetAttribute("lootlooks", math.ceil(BACK * SPARE / look))
 	header:SetAttribute("loothold", math.ceil(HOLD / look))
 	Hurry(On() and LootKey.InFights() and true or false)
 end
@@ -1015,6 +1032,17 @@ function LootKey.Setup()
 	last:SetAttribute("macrotext", BACK_MACRO)
 	last:SetAttribute("useOnKeyDown", true)
 	last:RegisterForClicks("AnyDown", "AnyUp")
+	--@do-not-package@
+	pick:SetScript("PreClick", function(_, _, down)
+		if down then
+			local ok, guid = pcall(_G.UnitGUID, "target")
+			probed.first = ok and not Kit.IsSecret(guid) and guid or nil
+		end
+	end)
+	last:SetScript("PostClick", function(_, _, down)
+		probed.presses = probed.presses + (down and 1 or 0)
+	end)
+	--@end-do-not-package@
 
 	-- A /reload in a fight: the secure side is set up when it ends.
 	local function Secure()

@@ -293,6 +293,12 @@ local ROUTES = {
 			ns.LootKey.ShowTip()
 			return
 		end
+		--@do-not-package@
+		if rest == "last" then
+			ns.LootKey.TestBack()
+			return
+		end
+		--@end-do-not-package@
 		ns.Options.Open("lootkey")
 	end,
 	notes = function()

@@ -4935,8 +4935,6 @@ test("loot key: a third press brings the last target back, for a moment, in a fi
 		eq(hint.shown, true, "a second later" .. where)
 		Mock.Click("BagsNastyLootBack")
 		eq(state.units.target, ogre)
-		Step()
-		eq(hint.shown, false)
 		eq(Mock.keys.F ~= "CLICK BagsNastyLootPick", true)
 		state.units.softinteract = Corpse()
 		Step()
@@ -4946,7 +4944,7 @@ test("loot key: a third press brings the last target back, for a moment, in a fi
 		Mock.Fire("LOOT_CLOSED")
 		Step(20)
 		eq(Mock.keys.F, "CLICK BagsNastyLootBack", "a second" .. where)
-		Step(12)
+		Step(34)
 		eq(Mock.keys.F, "INTERACTTARGET", "the next corpse" .. where)
 		eq(hint.shown, false)
 		-- The game targets the attacker by itself: a third press must not be Assist Target.
@@ -4955,11 +4953,12 @@ test("loot key: a third press brings the last target back, for a moment, in a fi
 		state.units.target = { hostile = true, name = "Other ogre" }
 		Step(4)
 		eq(Mock.keys.F, "CLICK BagsNastyLootBack", "held" .. where)
-		eq(hint.shown, false, "nothing to offer" .. where)
+		eq(hint.shown, true, "the popup does not blink" .. where)
 		Mock.Click("BagsNastyLootBack")
 		eq(state.units.target.name, "Other ogre", "and it does nothing" .. where)
-		Step(32)
+		Step(54)
 		eq(Mock.keys.F, nil, "the player's again" .. where)
+		eq(hint.shown, false)
 	end
 end)
 
