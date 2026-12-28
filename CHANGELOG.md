@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.19.2
 
 ### Fixed
 - Student Fodder no longer says "Turn in" or shows a ? while Wet Job is in your log. No quest takes it.
