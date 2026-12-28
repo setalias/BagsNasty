@@ -358,6 +358,7 @@ end
 
 local GOLD = "|cfff2c259"
 local TIP_AFTER = 3 -- corpses the popup stood on before the card comes
+local TIP_X, TIP_Y = 400, -25 -- where the card stands, from the middle of the screen
 local TIP_DELAY = 1.5 -- seconds after the popup went, so the looting is over
 local tip, tipWaiting, countedFor
 
@@ -397,6 +398,9 @@ function LootKey.ShowTip()
 	for i, text in ipairs(lines) do
 		tip.lines[i]:SetText(text) -- the keybind may have changed since the card was built
 	end
+	-- Beside the player's character, a little under the middle, where the corpses are being looted.
+	tip:ClearAllPoints()
+	tip:SetPoint("CENTER", UIParent, "CENTER", TIP_X, TIP_Y)
 end
 
 -- True when the card may come now: enough corpses, never shown, and nothing else going on.
