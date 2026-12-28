@@ -337,7 +337,7 @@ local questie, onTarget
 function Fun.NoQuestie()
 	local how = ns.db.lootKeyQuestie
 	if how == "auto" then
-		return Compat.IsAddOnLoaded("EllesmereUINameplates")
+		return ns.Compat.IsAddOnLoaded("EllesmereUINameplates")
 	end
 	return how == "hide"
 end
