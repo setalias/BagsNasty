@@ -376,31 +376,21 @@ local function CardShell(name, onClose)
 	return card, headH, wash
 end
 
--- The shell of a card with a title: the game's own window look, as our settings have it. A metal
--- frame around a brown panel, the title in gold on top, the red X. No name of ours on it. Returns
--- the frame, the panel its texts and buttons go on, and the title.
-local TITLE_H = 34
-local function TitledShell(name, onClose)
+-- The shell of a plain card: a small brown panel with a thin edge and an X, in the look of our
+-- settings. No name, no title.
+local function PlainShell(name, onClose)
 	local C = Kit.COLORS
 	local card = CardFrame(name)
-	Kit.DressWindow(card, C)
-	local body = CreateFrame("Frame", nil, card)
-	body:SetPoint("TOPLEFT", 4, -4)
-	body:SetPoint("BOTTOMRIGHT", -4, 4)
-	Kit.DressInset(body, C, 0)
-	local title = Kit.Text(body, 14, C.gold)
-	title:SetWordWrap(false)
-	title:SetPoint("TOP", 0, -11)
-	local rule = Kit.Tex(body, { C.border[1], C.border[2], C.border[3], 0.8 }, "ARTWORK")
-	rule:SetHeight(1)
-	rule:SetPoint("TOPLEFT", 10, -TITLE_H)
-	rule:SetPoint("TOPRIGHT", -10, -TITLE_H)
-	local close = CreateFrame("Button", nil, body)
-	close:SetSize(24, 24)
+	local ground = Kit.Tex(card, C.panel)
+	ground:SetPoint("TOPLEFT", 3, -3)
+	ground:SetPoint("BOTTOMRIGHT", -3, 3)
+	Kit.DressInset(card, C, 0)
+	local close = CreateFrame("Button", nil, card)
+	close:SetSize(18, 18)
 	close:SetPoint("TOPRIGHT", -5, -5)
-	Kit.DressClose(close, C, 10)
+	Kit.DressClose(close, C, 8)
 	close:SetScript("OnClick", onClose)
-	return card, body, title
+	return card
 end
 
 -- The what's-new card, top to bottom: the painted name on a soft green wash with a gold left
@@ -471,67 +461,61 @@ local fades = {} -- their fades, by name: { into, out }, for cards that fade
 -- A small card in the what's-new look, for a one-time word from a part of BagsNasty (the built-in
 -- FullSend's first Send Mail tab). opts: { name = global frame name, lines = { text, ... } (one
 -- line each, never wrapped), links = { { label, onClick }, ... } (quiet words at the bottom right,
--- left to right, none louder than the other), title = a title line: then the card has the game's own
--- window look and red buttons, without our name (TitledShell), fade = true to fade in and out }. Builds it once per
+-- left to right, none louder than the other), plain = true for a small panel without our name, its links
+-- the game's red buttons (PlainShell), fade = true to fade in and out }. Builds it once per
 -- name, shows it, and returns the frame (frame.lines, frame.links, frame.Close).
 function Welcome.Card(opts)
 	local C = Kit.COLORS
 	local card = made[opts.name]
 	if not card then
-		local headH, wash, title
+		local headH, wash
+		local plain = opts.plain == true
 		local function OnClose()
 			made[opts.name].Close()
 		end
-		local on -- what the texts and links go on
-		if opts.title then
-			card, on, title = TitledShell(opts.name, OnClose)
-			headH = TITLE_H
-			title:SetText(opts.title)
-			card.title = title
-			Kit.footers[on] = true -- its links are the game's red buttons
+		if plain then
+			card, headH = PlainShell(opts.name, OnClose), 0
+			Kit.footers[card] = true -- its links are red buttons
 		else
 			card, headH, wash = CardShell(opts.name, OnClose)
-			on = card
 		end
 		made[opts.name] = card
 		card:SetFrameStrata("DIALOG") -- over the window it speaks about (the mail window)
 		card.lines = {}
-		local y, widest = headH + 10, NOTE_PAD + MARK_W + 90
-		if title then
-			widest = math.ceil(tonumber((title:GetStringWidth())) or 300) + 2 * 36 -- clear of the X
-		end
+		local y, widest = headH + (plain and 12 or 10), plain and 0 or NOTE_PAD + MARK_W + 90
 		for i, text in ipairs(opts.lines or {}) do
-			local dot = on:CreateTexture(nil, "ARTWORK")
-			local tint = title and C.gold or C.accent
+			local dot = card:CreateTexture(nil, "ARTWORK")
+			local tint = plain and C.gold or C.accent
 			dot:SetTexture(Kit.MEDIA .. "dot")
 			dot:SetVertexColor(tint[1], tint[2], tint[3])
 			dot:SetSize(5, 5)
-			dot:SetPoint("CENTER", on, "TOPLEFT", NOTE_PAD + 3, -(y + 6))
-			local line = Kit.Text(on, title and 12 or 11, C.text)
+			dot:SetPoint("CENTER", card, "TOPLEFT", NOTE_PAD + 3, -(y + 6))
+			local line = Kit.Text(card, 11, C.text)
 			line:SetWordWrap(false)
 			line:SetPoint("TOPLEFT", NOTE_PAD + 13, -y)
 			line:SetText(text)
 			card.lines[i] = line
-			widest = math.max(widest, NOTE_PAD + 13 + math.ceil(tonumber((line:GetStringWidth())) or 300) + NOTE_PAD + 4)
+			widest = math.max(widest, NOTE_PAD + 13 + math.ceil(tonumber((line:GetStringWidth())) or 300) + NOTE_PAD + 4
+				+ (plain and i == 1 and 14 or 0)) -- the X is beside the first line
 			y = y + NOTE_LINE + 1
 		end
 		-- The foot: quiet words, right to left, with a thin bar between neighbours.
-		local foot = title and 38 or 2 + 14 + 7
+		local foot = plain and 34 or 2 + 14 + 7
 		card.links = {}
 		local previous
 		for i = #(opts.links or {}), 1, -1 do
-			local link = Kit.TextLink(on, opts.links[i][1], opts.links[i][2])
+			local link = Kit.TextLink(card, opts.links[i][1], opts.links[i][2])
 			if previous then
-				local bar = Kit.Bar(on)
+				local bar = Kit.Bar(card)
 				bar:SetPoint("RIGHT", previous, "LEFT", -6, 0)
 				link:SetPoint("RIGHT", bar, "LEFT", -6, 0)
 			else
-				link:SetPoint("BOTTOMRIGHT", -NOTE_PAD + 2, title and 9 or 6)
+				link:SetPoint("BOTTOMRIGHT", -NOTE_PAD + 2, plain and 8 or 6)
 			end
 			card.links[i] = link
 			previous = link
 		end
-		card:SetSize(widest + (title and 8 or 0), y + foot + (title and 8 or 0))
+		card:SetSize(widest, y + foot)
 		if wash then
 			wash:SetWidth(math.floor(widest * 0.8))
 		end

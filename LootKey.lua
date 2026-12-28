@@ -384,18 +384,16 @@ end
 function LootKey.ShowTip()
 	ns.db.lootKeyTipSeen = true
 	local key = ns.Waypoint.Label(ns.db.lootKeyBind or "F")
-	local title = L["New: tap %s to autoloot nearby corpses"]:format(key)
 	local lines = {
-		L["%s loots the corpse beside you"]:format(GOLD .. key .. "|r"),
-		L["Change its keybind and look, or turn it off, in the %ssettings|r"]:format(GOLD),
+		L["New: tap %s to autoloot nearby corpses"]:format(GOLD .. key .. "|r"),
+		L["Change its keybind and look, or turn it off, in the settings"],
 	}
-	tip = ns.Welcome.Card({ name = "BagsNastyLootTip", title = title, lines = lines, fade = true, links = {
+	tip = ns.Welcome.Card({ name = "BagsNastyLootTip", plain = true, lines = lines, fade = true, links = {
 		{ L["Open settings"], function()
 			tip:Hide()
 			ns.Options.Open("lootkey")
 		end },
 	} })
-	tip.title:SetText(title)
 	for i, text in ipairs(lines) do
 		tip.lines[i]:SetText(text) -- the keybind may have changed since the card was built
 	end

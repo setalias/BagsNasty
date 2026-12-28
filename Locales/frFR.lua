@@ -538,7 +538,6 @@ ns.AddLocale("frFR", {
 	["Background color"] = "Couleur du fond",
 	["Background opacity"] = "Opacité du fond",
 	["Position"] = "Position",
-	["%s loots the corpse beside you"] = "%s fouille le cadavre à côté de vous",
-	["Change its keybind and look, or turn it off, in the %ssettings|r"] = "Changez la touche et l'apparence, ou désactivez-la, dans les %soptions|r",
+	["Change its keybind and look, or turn it off, in the settings"] = "Changez la touche et l'apparence, ou désactivez-la, dans les options",
 	["New: tap %s to autoloot nearby corpses"] = "Nouveau : appuyez sur %s pour fouiller les cadavres proches",
 })
