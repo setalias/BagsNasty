@@ -484,10 +484,11 @@ local QUIET_AFTER = 3 -- corpses looted before the popup goes and only the marke
 local QUIET_FIREFLIES = 90 -- the fireflies' opacity from then on
 local TIP_AFTER = 6 -- corpses looted before the card comes
 local SETTLE_AFTER = 4 -- corpses looted after the card before the holiday markers may come
+local THEME_AFTER = 40 -- corpses looted under a holiday marker before the card about it (50 for a new player)
 local TIP_X, TIP_Y = 390, 25 -- where the card stands, from the middle of the screen
 local TIP_DELAY = 1.5 -- seconds after the popup went, so the looting is over
 local STOOD = 2 -- seconds after the popup went in which the loot window still belongs to its corpse
-local tip, tipWaiting, countedFor
+local tip, themeCard, tipWaiting, countedFor
 local stoodFor, stoodAt -- the corpse the popup stood on last (nil when the game hides it), and when
 
 -- Notes the corpse the popup stands on.
@@ -500,12 +501,15 @@ end
 -- The loot window opened: counts the popup's corpse, once, however often it is opened.
 local function Count()
 	local db = ns.db
-	if db.lootKeySettled or not stoodAt or GetTime() - stoodAt > STOOD
+	if db.lootKeySettled and db.lootKeyThemeSeen or not stoodAt or GetTime() - stoodAt > STOOD
 		or stoodFor and stoodFor == countedFor then
 		return
 	end
 	countedFor, stoodAt = stoodFor, nil
 	db.lootKeyCount = (tonumber(db.lootKeyCount) or 0) + 1
+	if ns.LootFun.Theme() then
+		db.lootKeyThemed = (tonumber(db.lootKeyThemed) or 0) + 1
+	end
 end
 
 -- After the first few corpses the player knows the key: the popup goes and the marker stays, a little
@@ -588,17 +592,59 @@ function LootKey.ShowTip()
 	for i, text in ipairs(lines) do
 		tip.lines[i]:SetText(text) -- the keybind may have changed since the card was built
 	end
-	-- Beside the player's character, a little under the middle, where the corpses are being looted.
+	-- Beside the player's character, near the middle, where the corpses are being looted.
 	tip:ClearAllPoints()
 	tip:SetPoint("CENTER", UIParent, "CENTER", TIP_X, TIP_Y)
 end
 
--- True when the card may come now: enough corpses, never shown, and nothing else going on.
+-- The card that says where the holiday markers are turned off, like the first one. Once per account.
+function LootKey.ShowThemeCard()
+	ns.db.lootKeyThemeSeen = true
+	local lines = {
+		ns.LootFun.Theme() == "snow" and L["Turn off the snow?"] or L["Turn off the holiday marker?"],
+		L["Select another marker, or turn off Seasonal markers, in settings"],
+	}
+	themeCard = ns.Welcome.Card({ name = "BagsNastyThemeCard", plain = true, lines = lines, fade = true, links = {
+		{ L["Open settings"], function()
+			themeCard:Hide()
+			ns.Options.Open("lootkey")
+		end },
+	} })
+	themeCard.lines[1]:SetText(lines[1]) -- another holiday since the card was built
+	themeCard:ClearAllPoints()
+	themeCard:SetPoint("CENTER", UIParent, "CENTER", TIP_X, TIP_Y)
+end
+
+-- True when the player set up the holiday marker that shows: its colors, opacity, size or number.
+local function ThemeChanged(mark)
+	for _, key in ipairs({ mark .. "_Colors", mark .. "_Color1", mark .. "_Color2", mark .. "_Color3", mark .. "_Opacity",
+		"MarkSize", "MarkCount" }) do
+		key = (key:find("^Mark") and "lootKey" or "lootKey_") .. key
+		if not Same(ns.db[key], ns.DEFAULTS[key]) then
+			return true
+		end
+	end
+	return false
+end
+
+-- True when the card about the holiday marker is wanted: it has shown for a while, and the player has not
+-- touched it.
+local function ThemeDue()
+	if ns.db.lootKeyThemeSeen or (tonumber(ns.db.lootKeyThemed) or 0) < THEME_AFTER then
+		return false
+	end
+	local mark = ns.LootFun.Theme()
+	return mark ~= nil and not ThemeChanged(mark)
+end
+
+-- The card that may come now, as the function that shows it, or nil: enough corpses, never shown, and
+-- nothing else going on.
 local function TipDue()
 	local loot = _G.LootFrame
-	return not ns.db.lootKeyTipSeen and (tonumber(ns.db.lootKeyCount) or 0) >= TIP_AFTER and not lootOf
-		and not unlocked and not previewUntil and not ns.InCombat() and not ns.Welcome.Showing()
-		and not (type(loot) == "table" and Yes(loot.IsShown, loot))
+	local show = not ns.db.lootKeyTipSeen and (tonumber(ns.db.lootKeyCount) or 0) >= TIP_AFTER and LootKey.ShowTip
+		or ns.db.lootKeyTipSeen and ThemeDue() and LootKey.ShowThemeCard or nil
+	return show and not lootOf and not unlocked and not previewUntil and not ns.InCombat() and not ns.Welcome.Showing()
+		and not (type(loot) == "table" and Yes(loot.IsShown, loot)) and show or nil
 end
 
 -- Shows the card a moment after the popup went, if it is still due then.
@@ -609,8 +655,9 @@ local function OfferTip()
 	tipWaiting = true
 	C_Timer.After(TIP_DELAY, function()
 		tipWaiting = nil
-		if TipDue() then
-			LootKey.ShowTip()
+		local show = TipDue()
+		if show then
+			show()
 		end
 	end)
 end
@@ -1295,8 +1342,10 @@ function LootKey.Setup()
 		-- Nameplate settings may be locked in a fight, so this one stays on for all of it.
 		Borrow(PLATE, On() and (LootKey.InFights() or LootKey.Waits()) and ns.db.lootKeyPin
 			or ns.LootKill.NeedsPlates())
-		if tip and tip:IsShown() then
-			tip:Hide()
+		for _, card in pairs({ tip or false, themeCard or false }) do
+			if card and card:IsShown() then
+				card:Hide()
+			end
 		end
 		if unlocked then
 			LootKey.SetUnlocked(false)

@@ -605,5 +605,8 @@ ns.AddLocale("frFR", {
 	["Background opacity"] = "Opacité du fond",
 	["Position"] = "Position",
 	["Change keybind/look, or turn it off, in settings"] = "Changez la touche/l'apparence, ou désactivez, dans les options",
+	["Turn off the snow?"] = "Désactiver la neige ?",
+	["Turn off the holiday marker?"] = "Désactiver le repère de fête ?",
+	["Select another marker, or turn off Seasonal markers, in settings"] = "Choisissez un autre repère, ou désactivez « Repères de saison », dans les options",
 	["New: tap %s to autoloot nearby corpses"] = "Nouveau : appuyez sur %s pour fouiller les cadavres proches",
 })

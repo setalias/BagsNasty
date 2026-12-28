@@ -605,5 +605,8 @@ ns.AddLocale("deDE", {
 	["Background opacity"] = "Deckkraft des Hintergrunds",
 	["Position"] = "Position",
 	["Change keybind/look, or turn it off, in settings"] = "Taste/Aussehen ändern oder ausschalten: in den Einstellungen",
+	["Turn off the snow?"] = "Schnee ausschalten?",
+	["Turn off the holiday marker?"] = "Feiertagsmarkierung ausschalten?",
+	["Select another marker, or turn off Seasonal markers, in settings"] = "Andere Markierung wählen oder „Markierungen zu Festen“ ausschalten: in den Einstellungen",
 	["New: tap %s to autoloot nearby corpses"] = "Neu: Drücke %s, um Leichen in der Nähe zu plündern",
 })

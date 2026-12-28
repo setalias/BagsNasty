@@ -5324,9 +5324,9 @@ end)
 
 test("loot popup: the holiday marker waits until ten corpses, and for no changes", function()
 	local realGUID = _G.UnitGUID
-	local function Loots(times, change)
+	local function Loots(times, change, later)
 		local state = Mock.DefaultState()
-		_G.BagsNastyLootTip = nil
+		_G.BagsNastyLootTip, _G.BagsNastyThemeCard = nil, nil
 		state.now, state.today = 100, { year = 2026, month = 12, monthDay = 28 }
 		state.savedDB = { version = 1, welcomed = true, notesSeen = 99 }
 		local ns = Mock.Login(state)
@@ -5335,7 +5335,8 @@ test("loot popup: the holiday marker waits until ten corpses, and for no changes
 			return state.units[unit] and "Corpse-" .. n or nil
 		end
 		for i = 1, times do
-			eq(ns.LootFun.Style(), "fireflies", "before corpse " .. i)
+			eq(ns.LootFun.Style(), (i <= 10 or change) and "fireflies" or i > 30 and later and ns.LootFun.Style() or "snow",
+				"before corpse " .. i)
 			n = i
 			state.units.softinteract = Corpse()
 			ns.LootKey.Tick(1)
@@ -5348,6 +5349,8 @@ test("loot popup: the holiday marker waits until ten corpses, and for no changes
 			Mock.RunTimers()
 			if i == 7 and change then
 				change(ns)
+			elseif i == 30 and later then
+				later(ns)
 			end
 		end
 		return ns
@@ -5370,6 +5373,31 @@ test("loot popup: the holiday marker waits until ten corpses, and for no changes
 		it.LootFun.ChooseSeason(true)
 	end)
 	eq(ns.LootFun.Style(), "snow", "asked for early")
+	-- The card about the holiday marker.
+	local function Card()
+		return _G.BagsNastyThemeCard ~= nil and _G.BagsNastyThemeCard.shown == true
+	end
+	Loots(49)
+	ok(not Card(), "not yet")
+	ns = Loots(50)
+	ok(Card(), "after fifty")
+	eq(_G.BagsNastyThemeCard.lines[1].text, "Turn off the snow?")
+	_G.BagsNastyThemeCard.links[1].scripts.OnClick(_G.BagsNastyThemeCard.links[1])
+	ok(not Card())
+	eq(ns.Settings.pages.lootkey.scroll.shown, true, "its one button opens the menu")
+	eq(#_G.BagsNastyThemeCard.links, 1)
+	eq(ns.LootFun.Style(), "snow", "nothing changes by itself")
+	_G.BagsNastyThemeCard = nil
+	ns = Loots(50, nil, function(it)
+		it.db.lootKey_snow_Opacity = 40
+	end)
+	ok(not Card(), "the player set up the snow")
+	eq(ns.LootFun.Style(), "snow")
+	ns = Loots(50, nil, function(it)
+		it.LootFun.Pick("frogs")
+	end)
+	ok(not Card(), "another marker")
+	eq(ns.LootFun.Style(), "frogs")
 	_G.UnitGUID = realGUID
 end)
 

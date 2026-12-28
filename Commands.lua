@@ -298,6 +298,10 @@ local ROUTES = {
 			ns.LootKey.TestBack()
 			return
 		end
+		if rest == "snow" then
+			ns.LootKey.ShowThemeCard()
+			return
+		end
 		if rest == "fresh" then
 			ns.LootKey.Fresh()
 			return

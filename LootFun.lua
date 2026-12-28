@@ -95,6 +95,11 @@ end
 -- The marker to show: the season's, unless that is turned off, the player is new to the key (SettleIn in
 -- LootKey.lua), wants no marker, or picked another one since the season began.
 function Fun.Style()
+	return Fun.Theme() or ns.db.lootKeyMark
+end
+
+-- The season's marker while it is the one that shows, or nil.
+function Fun.Theme()
 	local db = ns.db
 	if db.lootKeySeason and db.lootKeySettled and db.lootKeyMark ~= "none" then
 		local season, round = Season()
@@ -102,7 +107,7 @@ function Fun.Style()
 			return SEASON_MARK[season]
 		end
 	end
-	return db.lootKeyMark
+	return nil
 end
 
 -- The player picked a marker: it holds for the rest of the season too.
@@ -114,6 +119,7 @@ end
 -- The player turned the seasonal markers on or off. On again: this season's comes back.
 function Fun.ChooseSeason(on)
 	ns.db.lootKeySeason, ns.db.lootKeySeasonPick = on and true or false, ""
+	ns.db.lootKeyThemeSeen = true -- the player knows the switch: no card about it
 	if on then
 		ns.db.lootKeySettled = true -- asked for: no need to wait
 	end
