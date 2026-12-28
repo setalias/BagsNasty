@@ -538,6 +538,6 @@ ns.AddLocale("deDE", {
 	["Background color"] = "Hintergrundfarbe",
 	["Background opacity"] = "Deckkraft des Hintergrunds",
 	["Position"] = "Position",
-	["Change its keybind and look, or turn it off, in the settings"] = "Taste und Aussehen änderst du in den Einstellungen, dort schaltest du sie auch aus",
+	["Change keybind/look, or turn it off, in settings"] = "Taste/Aussehen ändern oder ausschalten: in den Einstellungen",
 	["New: tap %s to autoloot nearby corpses"] = "Neu: Drücke %s, um Leichen in der Nähe zu plündern",
 })

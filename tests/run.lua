@@ -5029,7 +5029,7 @@ test("loot key: after three corpses a card offers the settings, once", function(
 	Loot()
 	ok(Up(), "after the third")
 	eq(_G.BagsNastyLootTip.lines[1].text, "New: tap |cfff2c259F|r to autoloot nearby corpses")
-	eq(_G.BagsNastyLootTip.lines[2].text, "Change its keybind and look, or turn it off, in the settings")
+	eq(_G.BagsNastyLootTip.lines[2].text, "Change keybind/look, or turn it off, in settings")
 	eq(#_G.BagsNastyLootTip.links, 1)
 	_G.BagsNastyLootTip:Hide()
 	Loot()

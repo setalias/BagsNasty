@@ -386,7 +386,7 @@ function LootKey.ShowTip()
 	local key = ns.Waypoint.Label(ns.db.lootKeyBind or "F")
 	local lines = {
 		L["New: tap %s to autoloot nearby corpses"]:format(GOLD .. key .. "|r"),
-		L["Change its keybind and look, or turn it off, in the settings"],
+		L["Change keybind/look, or turn it off, in settings"],
 	}
 	tip = ns.Welcome.Card({ name = "BagsNastyLootTip", plain = true, lines = lines, fade = true, links = {
 		{ L["Open settings"], function()
