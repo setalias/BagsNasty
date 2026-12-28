@@ -5382,6 +5382,41 @@ test("loot popup: the game's loot bag icon hides under the popup and comes back"
 	eq(icon.alpha, 1, "loot key off")
 end)
 
+test("settings: Autoloot Popup and Loot rolls turn off with a power button in the menu", function()
+	local ns = LootKeyOn(Mock.DefaultState())
+	ns.Settings.Open("lootkey")
+	local win = ns.Settings.pages.lootkey.window
+	local function Item(key)
+		for _, it in ipairs(win.navItems) do
+			if it.def and it.def.key == key then
+				return it
+			end
+		end
+	end
+	local loot, rolls = Item("lootkey"), Item("rolls")
+	loot.power.scripts.OnClick(loot.power)
+	eq(ns.LootKey.IsOn(), false)
+	eq(win:IsOff(loot.def), true, "its page is greyed out")
+	loot.power.scripts.OnClick(loot.power)
+	eq(ns.LootKey.IsOn(), true)
+	rolls.power.scripts.OnClick(rolls.power)
+	eq(ns.db.rolls, false)
+	rolls.power.scripts.OnClick(rolls.power)
+	eq(ns.db.rolls, true)
+	eq(Item("display").power, nil)
+	-- The popup's look sits right under the keybind, and Nothing leaves no empty Plaque section.
+	local plaque
+	for _, section in ipairs(ns.Settings.pages.lootkey.sections) do
+		plaque = section.label == "Plaque" and section or plaque
+	end
+	eq(plaque.shown(), true)
+	eq(plaque.item.place(100, 400), 134)
+	ns.db.lootKeyLook = "none"
+	eq(plaque.shown(), false)
+	eq(plaque.item.place(100, 400), 100)
+	ns.Settings.Refresh()
+end)
+
 test("loot marker: team colors", function()
 	local state = Mock.DefaultState()
 	local ns = LootKeyOn(state)

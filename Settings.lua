@@ -449,9 +449,6 @@ local function BuildRolls(page)
 	local function Apply()
 		ns.Rolls.Apply()
 	end
-	local function On()
-		return ns.db.rolls ~= false
-	end
 	local row
 	row = page:Buttons({
 		{ L["Unlock"], 100, function()
@@ -474,18 +471,15 @@ local function BuildRolls(page)
 			return y
 		end })
 	end
-	page:Section(L["Loot rolls"])
-	page:Toggle("rolls", L["Show who picks what on group loot"],
-		L["Need, Greed, Pass, who hasn't picked yet, and the rolls at the end. Click an item to reopen its roll window."],
-		Apply)
-	page:Toggle("rollsPass", L["List players who passed"], nil, Apply, On)
+	page:Section(L["Loot rolls"], L["(click an item to reopen its roll window)"])
+	page:Toggle("rollsPass", L["List players who passed"], nil, Apply)
 	page:Slider(L["Stays after the roll"], L["Then it fades out. The X closes it right away."], 3, 30, 1, function()
 		return tonumber(ns.db.rollsHold) or ns.DEFAULTS.rollsHold
 	end, function(v)
 		ns.db.rollsHold = math.floor(v + 0.5)
 	end, function(v)
 		return L["%d s"]:format(v)
-	end, On)
+	end)
 	page:Slider(L["Players listed per item"], L["In a raid the rest read \"+12 more\"."], 5, 40, 1, function()
 		return tonumber(ns.db.rollsRows) or ns.DEFAULTS.rollsRows
 	end, function(v)
@@ -493,7 +487,7 @@ local function BuildRolls(page)
 		Apply()
 	end, function(v)
 		return ("%d"):format(v)
-	end, On)
+	end)
 	page:Section(L["Size"], L["or unlock and pull its corner"])
 	page:Slider(L["Size"], nil, 60, 160, 5, function()
 		return tonumber(ns.db.rollsScale) or ns.DEFAULTS.rollsScale
@@ -502,7 +496,7 @@ local function BuildRolls(page)
 		Apply()
 	end, function(v)
 		return ("%d%%"):format(v)
-	end, On)
+	end)
 	page:Slider(L["Width"], nil, ns.Rolls.MIN_W, ns.Rolls.MAX_W, 10, function()
 		return tonumber(ns.db.rollsWidth) or ns.DEFAULTS.rollsWidth
 	end, function(v)
@@ -510,27 +504,21 @@ local function BuildRolls(page)
 		Apply()
 	end, function(v)
 		return ("%d"):format(v)
-	end, On)
+	end)
 end
 
--- Autoloot Popup, first section: the key that loots the corpse beside you.
-local function LootKeyRows(page)
+-- Autoloot Popup, first section: the key that loots the corpse beside you, and how much the popup shows.
+local function LootKeyRows(page, choice)
 	local LK = ns.LootKey
-	local function Apply()
-		LK.Apply()
-	end
-	local function On()
-		return LK.IsOn()
-	end
 	page:Section(L["Loot nearby"])
-	page:Check(L["Loot nearby corpses with a keybind"],
-		L["Turns on the game's Interact Key option. Away from corpses your keybind does what it always did."], On, LK.Choose)
-	page:Row(L["Keybind"], L["Click to change, right-click to turn off."], function(parent)
-		return KeyPickerControl(parent, "lootKeyBind", false, Apply)
-	end, On)
+	page:Row(L["Keybind"], L["Click to change, right-click to turn off. Away from corpses it does what it always did."],
+		function(parent)
+			return KeyPickerControl(parent, "lootKeyBind", false, LK.Apply)
+		end)
+	choice("lootKeyLook", L["Popup"], ns.LootPopup.LOOKS)
 	local other = page:Text("")
 	other.refresh = function()
-		other.fs:SetText(not LK.OtherLoots() and "" or On()
+		other.fs:SetText(not LK.OtherLoots() and "" or LK.IsOn()
 			and L["Another addon already loots corpses out of combat, so this one only works in combat."]
 			or L["Off, because another addon already loots corpses with a keybind. Turn it on to use it in combat."])
 	end
@@ -539,24 +527,21 @@ end
 -- Autoloot Popup, last section: what the key does in a fight.
 local function LootCombatRows(page)
 	local LK = ns.LootKey
-	local function On()
-		return LK.IsOn()
-	end
 	page:Section(L["In combat"],
 		L["(off may slow down responsiveness as keybind needs to take over once combat ends)"])
 	page:Check(L["Works in combat"],
 		L["Takes over the keybind near any corpse, even an empty one, so pick one you don't fight with."],
-		LK.InFights, LK.ChooseCombat, On)
+		LK.InFights, LK.ChooseCombat)
 	page:Toggle("lootKeyWait", L["Keep the keybind ready in combat"],
 		L["Near a corpse the keybind is already taken over, but does nothing until combat ends."], function()
 			LK.Apply()
 		end, function()
-			return On() and not LK.InFights()
+			return not LK.InFights()
 		end)
 	page:Toggle("lootKeyTwice", L["Living enemy targeted: press twice"],
 		L["The first press targets the corpse, the second loots it, a third brings your last target back."], function()
 			LK.Apply()
-		end, On)
+		end)
 end
 
 -- The strip pinned to the top of the Autoloot Popup page: a made-up corpse's popup and its marker,
@@ -908,7 +893,7 @@ local function BuildLoot(page)
 	page:Add({ refresh = PaintStage, place = function(y)
 		return y
 	end })
-	LootKeyRows(page)
+	LootKeyRows(page, Choice)
 
 	page:Section(L["Marker"], L["on the corpse"])
 	MarkTiles(page, Pinned, function(key)
@@ -987,8 +972,9 @@ local function BuildLoot(page)
 	OnlyWhen(page:Toggle("lootKeySoundCorpse", L["When a corpse is ready"]), Sounding)
 	OnlyWhen(page:Toggle("lootKeySoundRare", L["Louder for rare drops, rares and elites"]), Sounding)
 
-	page:Section(L["Plaque"], L["above the corpse"])
-	Choice("lootKeyLook", L["Look"], LP.LOOKS)
+	page:Section(L["Plaque"], L["above the corpse"], function()
+		return ns.db.lootKeyLook ~= "none"
+	end)
 	OnlyWhen(Choice("lootKeyFont", L["Font"], LP.FONTS), LP.Worded)
 	OnlyWhen(Slider("lootKeyFontSize", L["Font size"], nil, 12, 36, 1, Whole), LP.Worded)
 	local function Backed()
@@ -1057,9 +1043,19 @@ local PAGES = {
 	{ key = "sell", label = L["Always sell"], subtitle = L["Items BagsNasty always tells you to sell."],
 		build = BuildSell },
 	{ key = "rolls", label = L["Loot rolls"], subtitle = L["Who picked Need, Greed or Pass, and what they rolled."],
-		build = BuildRolls },
+		build = BuildRolls, power = { plain = true, get = function()
+			return ns.db.rolls ~= false
+		end, set = function(on)
+			ns.db.rolls = on
+			ns.Rolls.Apply()
+		end } },
 	{ key = "lootkey", label = L["Autoloot Popup"], subtitle = L["Loot the corpse beside you with one keybind."],
-		build = BuildLoot, pinned = { height = STAGE_H, build = BuildStage }, aliases = { "lootpopup" } },
+		build = BuildLoot, pinned = { height = STAGE_H, build = BuildStage }, aliases = { "lootpopup" },
+		power = { plain = true, get = function()
+			return ns.LootKey.IsOn()
+		end, set = function(on)
+			ns.LootKey.Choose(on)
+		end } },
 	{ key = "help", label = L["Help"], subtitle = L["Tools, and every command."], build = BuildHelp },
 }
 
