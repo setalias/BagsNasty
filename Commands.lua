@@ -11,7 +11,7 @@
 --   /bn notes      the latest patch notes
 --   /bn tip        the waypoint tip again
 --   /bn rolls      the loot roll popup's settings
---   /bn loot       the loot key's settings
+--   /bn loot       the loot key's settings (/bn loot tip: its one-time card again)
 --   /bn debug on|off
 --   /bn help
 
@@ -288,7 +288,11 @@ local ROUTES = {
 	rolls = function()
 		ns.Options.Open("rolls")
 	end,
-	loot = function()
+	loot = function(rest)
+		if rest == "tip" then
+			ns.LootKey.ShowTip()
+			return
+		end
 		ns.Options.Open("lootkey")
 	end,
 	notes = function()

@@ -538,4 +538,7 @@ ns.AddLocale("deDE", {
 	["Background color"] = "Hintergrundfarbe",
 	["Background opacity"] = "Deckkraft des Hintergrunds",
 	["Position"] = "Position",
+	["%s loots the corpse beside you"] = "%s plündert die Leiche neben dir",
+	["Change its keybind and look, or turn it off, in the %ssettings|r"] = "Taste und Aussehen änderst du in den %sEinstellungen|r, dort schaltest du sie auch aus",
+	["turn it off"] = "ausschalten",
 })

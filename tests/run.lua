@@ -4989,6 +4989,57 @@ test("loot key: an ability on the key keeps it out of fights until the player tu
 	eq(ns.LootKey.InFights(), true, "not an ability")
 end)
 
+test("loot key: after three corpses a card offers the settings, once", function()
+	_G.BagsNastyLootTip = nil
+	local state = Mock.DefaultState()
+	state.savedDB = { version = 1, welcomed = true, notesSeen = 99 }
+	local ns = Mock.Login(state)
+	ns.db.lootKeyPin = false
+	local realGUID, n = _G.UnitGUID, 0
+	_G.UnitGUID = function(unit)
+		return state.units[unit] and "Corpse-" .. n or nil
+	end
+	_G.CanLootUnit = nil
+	local function Up()
+		return _G.BagsNastyLootTip ~= nil and _G.BagsNastyLootTip.shown == true
+	end
+	-- Walks up to a corpse (a new one each time, unless same) and loots it.
+	local function Loot(same)
+		n = same and n or n + 1
+		state.units.softinteract = Corpse()
+		ns.LootKey.Poll()
+		state.units.softinteract = nil
+		ns.LootKey.Poll()
+		Mock.RunTimers()
+	end
+	Loot()
+	Loot(true)
+	Loot(true)
+	Loot()
+	ok(not Up(), "two corpses, one of them passed three times")
+	Mock.Fire("PLAYER_REGEN_DISABLED")
+	state.combat = true
+	ns.db.lootKeyCount = 3
+	ns.LootKey.Poll()
+	Mock.RunTimers()
+	ok(not Up(), "never in combat")
+	state.combat = false
+	ns.db.lootKeyCount = 2
+	Mock.Fire("PLAYER_REGEN_ENABLED")
+	Loot()
+	ok(Up(), "after the third")
+	has(_G.BagsNastyLootTip.lines[1].text, "F|r loots")
+	_G.BagsNastyLootTip:Hide()
+	Loot()
+	ok(not Up(), "only once")
+	SlashCmdList.BAGSNASTY("loot tip")
+	ok(Up(), "/bn loot tip shows it again")
+	_G.BagsNastyLootTip.links[1].scripts.OnClick(_G.BagsNastyLootTip.links[1])
+	eq(ns.LootKey.IsOn(), false, "turn it off")
+	ok(not Up(), "and closes")
+	_G.UnitGUID = realGUID
+end)
+
 test("loot popup: every marker draws, stays within its lights, and only shows on a corpse", function()
 	local state = Mock.DefaultState()
 	state.now = 100

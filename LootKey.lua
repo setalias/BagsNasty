@@ -354,6 +354,77 @@ local function Paint(name, act)
 	Popup.Paint(f, name, act == "pick" and L["Press twice to loot"] or L["Loot"], space, reach, zoom)
 end
 
+-- ---------------------------------------------------------------- the one-time card
+
+local GOLD = "|cfff2c259"
+local TIP_AFTER = 3 -- corpses the popup stood on before the card comes
+local TIP_DELAY = 1.5 -- seconds after the popup went, so the looting is over
+local tip, tipWaiting, countedFor
+
+-- Counts the corpses the popup stood on, up to the card. fresh: the popup was not up before.
+local function Count(unit, fresh)
+	local db = ns.db
+	if db.lootKeyTipSeen then
+		return
+	end
+	-- One corpse counts once, however often you walk past it. A dungeon may hide its ID.
+	local ok, guid = pcall(_G.UnitGUID, unit)
+	if ok and not Kit.IsSecret(guid) and type(guid) == "string" then
+		if guid == countedFor then
+			return
+		end
+		countedFor = guid
+	elseif not fresh then
+		return
+	end
+	db.lootKeyCount = (tonumber(db.lootKeyCount) or 0) + 1
+end
+
+-- The card: what the key does, and the way to its settings. Once per account.
+function LootKey.ShowTip()
+	ns.db.lootKeyTipSeen = true
+	local lines = {
+		L["%s loots the corpse beside you"]:format(GOLD .. ns.Waypoint.Label(ns.db.lootKeyBind or "F") .. "|r"),
+		L["Change its keybind and look, or turn it off, in the %ssettings|r"]:format(GOLD),
+	}
+	tip = ns.Welcome.Card({ name = "BagsNastyLootTip", lines = lines, fade = true, links = {
+		{ L["turn it off"], function()
+			tip:Hide()
+			LootKey.Choose(false)
+			ns.Options.refresh()
+		end },
+		{ L["open settings"], function()
+			tip:Hide()
+			ns.Options.Open("lootkey")
+		end },
+	} })
+	for i, text in ipairs(lines) do
+		tip.lines[i]:SetText(text) -- the keybind may have changed since the card was built
+	end
+end
+
+-- True when the card may come now: enough corpses, never shown, and nothing else going on.
+local function TipDue()
+	local loot = _G.LootFrame
+	return not ns.db.lootKeyTipSeen and (tonumber(ns.db.lootKeyCount) or 0) >= TIP_AFTER and not lootOf
+		and not unlocked and not previewUntil and not ns.InCombat() and not ns.Welcome.Showing()
+		and not (type(loot) == "table" and Yes(loot.IsShown, loot))
+end
+
+-- Shows the card a moment after the popup went, if it is still due then.
+local function OfferTip()
+	if tipWaiting or not TipDue() then
+		return
+	end
+	tipWaiting = true
+	C_Timer.After(TIP_DELAY, function()
+		tipWaiting = nil
+		if TipDue() then
+			LootKey.ShowTip()
+		end
+	end)
+end
+
 -- Shows the popup for a corpse, or lets it fade.
 local function Show(act, unit)
 	if unlocked or previewUntil then
@@ -381,6 +452,9 @@ local function Show(act, unit)
 	end
 	local now = GetTime()
 	local same = act == lootOf and unit == shownUnit and pinned == stoodOn and now - paintedAt < REPAINT
+	if act then
+		Count(unit, not lootOf)
+	end
 	lootOf, shownUnit = act, unit
 	if act and not same then
 		paintedAt = now
@@ -571,6 +645,7 @@ function LootKey.Poll()
 		Lend(act)
 	end
 	Show(act, unit)
+	OfferTip()
 	local walk = ns.db.lootKeyWalk and (not fight or ns.db.lootKeyWalkCombat)
 	Borrow("autoInteract", act == "loot" and walk and true or false)
 	Borrow("autoLootDefault", act == "loot")
@@ -771,6 +846,9 @@ function LootKey.Setup()
 		GiveBack()
 		-- Nameplate settings may be locked in a fight, so this one stays on for all of it.
 		Borrow(PLATE, On() and LootKey.InFights() and ns.db.lootKeyPin and true or false)
+		if tip and tip:IsShown() then
+			tip:Hide()
+		end
 		if unlocked then
 			LootKey.SetUnlocked(false)
 			ns.Options.refresh()
