@@ -513,7 +513,7 @@ local function BuildRolls(page)
 	end, On)
 end
 
--- Autoloot Popup, first half: the key that loots the corpse beside you, and what it does in a fight.
+-- Autoloot Popup, first section: the key that loots the corpse beside you.
 local function LootKeyRows(page)
 	local LK = ns.LootKey
 	local function Apply()
@@ -522,18 +522,25 @@ local function LootKeyRows(page)
 	local function On()
 		return LK.IsOn()
 	end
-	page:Section(L["Loot key"])
+	page:Section(L["Loot nearby"])
 	page:Check(L["Loot nearby corpses with a keybind"],
 		L["Turns on the game's Interact Key option. Away from corpses your keybind does what it always did."], On, LK.Choose)
 	page:Row(L["Keybind"], L["Click to change, right-click to turn off."], function(parent)
 		return KeyPickerControl(parent, "lootKeyBind", false, Apply)
 	end, On)
-	page:Toggle("lootKeyWalk", L["Walk to the corpse"], nil, Apply, On)
 	local other = page:Text("")
 	other.refresh = function()
 		other.fs:SetText(not LK.OtherLoots() and "" or On()
 			and L["Another addon already loots corpses out of combat, so this one only works in combat."]
 			or L["Off, because another addon already loots corpses with a keybind. Turn it on to use it in combat."])
+	end
+end
+
+-- Autoloot Popup, last section: what the key does in a fight.
+local function LootCombatRows(page)
+	local LK = ns.LootKey
+	local function On()
+		return LK.IsOn()
 	end
 	page:Section(L["In combat"])
 	page:Check(L["Works in combat"],
@@ -544,14 +551,10 @@ local function LootKeyRows(page)
 		ability.fs:SetText(On() and LK.KeptForAbility()
 			and L["Off, because this keybind has an ability on it. Turn it on to use it in combat too."] or "")
 	end
-	local function Fight()
-		return On() and LK.InFights()
-	end
-	page:Toggle("lootKeyWalkCombat", L["Walk to the corpse in combat"], nil, Apply, function()
-		return Fight() and ns.db.lootKeyWalk == true
-	end)
 	page:Toggle("lootKeyTwice", L["Living enemy targeted: press twice"],
-		L["The first press targets the corpse, the second loots it. You lose your target."], Apply, On)
+		L["The first press targets the corpse, the second loots it. You lose your target."], function()
+			LK.Apply()
+		end, On)
 end
 
 -- The strip pinned to the top of the Autoloot Popup page: a made-up corpse's popup and its marker,
@@ -643,7 +646,7 @@ local function MarkTiles(page, enabled, pick)
 	return item
 end
 
--- Autoloot Popup: the loot key, then the marker on the corpse and the plaque above it.
+-- Autoloot Popup: the loot key, the marker on the corpse, the plaque above it, its place, and combat.
 local function BuildLoot(page)
 	local LK, LP = ns.LootKey, ns.LootPopup
 	-- A setting changed: the strip, the tiles and a popup on screen follow.
@@ -757,6 +760,7 @@ local function BuildLoot(page)
 			return y
 		end })
 	end
+	LootCombatRows(page)
 end
 
 -- The BagsNasty pages, top to bottom.

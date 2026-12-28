@@ -4848,14 +4848,13 @@ test("loot key: no wait between the kill and the key", function()
 	eq(next(Mock.driverEvents), nil, "nothing left behind")
 end)
 
-test("loot key: walking in combat, and combat itself, can be turned off", function()
+test("loot key: walks to the corpse in combat too, and combat can be turned off", function()
 	local state = Mock.DefaultState()
 	local ns = LootKeyOn(state)
-	ns.db.lootKeyWalkCombat = false
 	state.units.softinteract = Corpse()
 	Fight(state, ns)
 	eq(Mock.keys.F, "INTERACTTARGET")
-	eq(state.cvars.autoInteract, "0", "stands still")
+	eq(state.cvars.autoInteract, "1", "walks there")
 	state.combat = false
 	Mock.Drive()
 	ns.db.lootKeyCombat = false

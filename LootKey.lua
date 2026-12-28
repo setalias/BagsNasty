@@ -646,8 +646,7 @@ function LootKey.Poll()
 	end
 	Show(act, unit)
 	OfferTip()
-	local walk = ns.db.lootKeyWalk and (not fight or ns.db.lootKeyWalkCombat)
-	Borrow("autoInteract", act == "loot" and walk and true or false)
+	Borrow("autoInteract", act == "loot") -- the game's click-to-move: walks to the corpse
 	Borrow("autoLootDefault", act == "loot")
 	if not fight then
 		local want = act or On() and GetTime() < platesUntil

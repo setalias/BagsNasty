@@ -137,8 +137,6 @@ local DEFAULTS = {
 	lootKeyBind = "F", -- ...the key; false = none
 	lootKeyCombat = true, -- ...works in fights
 	lootKeyCombatChosen = false, -- ...the player set that: then it holds even with an ability on the key
-	lootKeyWalk = true, -- ...walks to the corpse (the game's click-to-move)
-	lootKeyWalkCombat = true, -- ...in fights too
 	lootKeyTwice = false, -- ...living enemy targeted: first press targets the corpse, second loots
 	lootKeySlots = true, -- ...the popup says when bags are nearly full
 	lootKeyPin = true, -- ...the popup stands over the corpse on a pin; off: at its own spot
