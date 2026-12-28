@@ -1067,6 +1067,10 @@ function LootKey.Setup()
 			ns.db.lootKey_fireflies_Opacity = QUIET_FIREFLIES
 		end
 	end
+	-- Test build 269 left Questie's nameplate icons out for everyone.
+	if not ns.db.lootKeyQuestieMoved then
+		ns.db.lootKeyQuestieMoved, ns.db.lootKeyNoQuestie = true, ns.DEFAULTS.lootKeyNoQuestie
+	end
 	-- Test builds up to 260 looted in fights.
 	if not ns.db.lootKeyWaitMoved then
 		ns.db.lootKeyWaitMoved = true

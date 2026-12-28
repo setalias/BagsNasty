@@ -5270,6 +5270,9 @@ test("loot popup: Questie's icons leave the nameplates, not the target frame", f
 	module.NameplateCreated()
 	eq(plate, "bag a")
 	local ns = LootKeyOn(state)
+	eq(plate, "bag a", "they stay at first")
+	ns.db.lootKeyNoQuestie = true
+	ns.LootKey.Apply()
 	eq(plate, nil, "one that was up goes")
 	module.NameplateCreated()
 	module:DrawTargetFrame()

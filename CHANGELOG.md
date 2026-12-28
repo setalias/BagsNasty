@@ -5,9 +5,9 @@
 ### Added
 - Loot key: walk up to a corpse and press F to loot it. In combat the key waits, ready for the moment the fight ends, or turn on looting in combat. The popup stands over the corpse for the first three, then only the marker stays. On from the start, unless HarvestMate or another addon already does this. With a living enemy targeted, press F twice: the first press targets the corpse, the second loots it, and for a moment a third brings your last target back. Pick the keybind or turn it off under Autoloot Popup in the settings, which also sets the marker on the corpse (31 of them, from butterflies, fel fire, a D20 and a snail to a plain line, each in up to three colors, team colors or none) and the plaque above it: colors, opacity, sizes, font and look.
 - Loot key extras, each with its own switch: holiday markers (Hallow's End, Winter Veil, New Year's, Love is in the Air, St. Patrick's, Easter, July 4th, Thanksgiving), a crown over rares and elites, and, off at first, a gold ! over corpses that can drop an item your quests still need, a short sparkle the moment something dies, rarity colors, kill streak flames and sounds.
+- Hide Questie's nameplate icons (off at first, under Autoloot Popup): leaves out its small bags and swords over quest creatures. They stay on the target frame, and Questie's own settings don't change.
 
 ### Changed
-- With Questie, its small quest icons no longer show on nameplates, so they aren't mistaken for loot signs. They stay on its target frame, and Questie's own settings don't change. Turn this off with "Hide Questie's nameplate icons" under Autoloot Popup.
 - `/bn` opens the settings. The chat summary it used to print is now `/bn summary`.
 
 ## 2.19.2
