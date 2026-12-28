@@ -62,6 +62,14 @@ local function NewFrame(kind, name)
 			self.keyboard = true
 		end
 	end
+	function f:SetAttribute(key, value)
+		local attributes = rawget(self, "attributes") or {}
+		attributes[key] = value
+		rawset(self, "attributes", attributes)
+	end
+	function f:GetAttribute(key)
+		return (rawget(self, "attributes") or {})[key]
+	end
 	function f:EnableKeyboard(on)
 		self.keyboard = on and true or false
 	end
@@ -177,6 +185,78 @@ function Mock.Fire(event, ...)
 	end
 end
 
+-- One macro condition ("@target,harm,nodead") against the state.
+local function Holds(state, condition)
+	local unit = "target"
+	for word in condition:gmatch("[^,]+") do
+		local u = state.units[unit]
+		local yes
+		if word:sub(1, 1) == "@" then
+			unit, yes = word:sub(2), true
+		elseif word == "combat" then
+			yes = state.combat
+		elseif word == "dead" then
+			yes = u and u.dead
+		elseif word == "nodead" then
+			yes = u and not u.dead
+		elseif word == "harm" then
+			yes = u and u.hostile
+		elseif word == "help" then
+			yes = u and not u.hostile
+		else
+			error("condition the mock does not know: " .. word)
+		end
+		if not yes then
+			return false
+		end
+	end
+	return true
+end
+
+-- What the game's secure code does several times a second, in a fight too: work out each state
+-- driver, and run the frame's snippet when the answer changed.
+function Mock.Drive()
+	local state = Mock.state
+	for _, d in ipairs(Mock.drivers) do
+		local value
+		for part in d.conditions:gmatch("[^;]+") do
+			local condition, word = part:match("^%s*%[(.-)%]%s*(%S+)")
+			if not condition then
+				condition, word = "", part:match("%S+")
+			end
+			if Holds(state, condition) then
+				value = word
+				break
+			end
+		end
+		local frame = d.frame
+		if frame:GetAttribute("state-" .. d.name) ~= value then
+			frame:SetAttribute("state-" .. d.name, value)
+			local handle = {
+				GetAttribute = function(_, key)
+					return frame:GetAttribute(key)
+				end,
+				SetAttribute = function(_, key, v)
+					frame:SetAttribute(key, v)
+				end,
+				ClearBindings = function()
+					_G.ClearOverrideBindings(frame)
+				end,
+				SetBinding = function(_, first, key, action)
+					_G.SetOverrideBinding(frame, first, key, action)
+				end,
+				SetBindingClick = function(_, first, key, button)
+					_G.SetOverrideBindingClick(frame, first, key, button)
+				end,
+			}
+			local body = assert(loadstring("local self = ... " .. frame:GetAttribute("_onstate-" .. d.name)))
+			Mock.secure = true
+			body(handle)
+			Mock.secure = false
+		end
+	end
+end
+
 -- -------------------------------------------------------------------- timers
 
 local timers = {}
@@ -241,6 +321,59 @@ local function Install(state)
 	_G.IsShiftKeyDown = function()
 		return held.shift == true
 	end
+	-- Game settings: state.cvars[name] = text.
+	state.cvars = state.cvars or { autoInteract = "0", autoLootDefault = "0", SoftTargetInteract = "1" }
+	_G.C_CVar = {
+		GetCVar = function(name)
+			return state.cvars[name]
+		end,
+		SetCVar = function(name, value)
+			state.cvars[name] = value
+			return true
+		end,
+	}
+	-- Units: state.units[unit] = { dead, loot, near, hostile, name, player }.
+	state.units = state.units or {}
+	local function Unit(field)
+		return function(unit)
+			local u = state.units[unit]
+			if u and u[field] == Mock.SECRET then
+				return Mock.SECRET
+			end
+			return u ~= nil and u[field] == true
+		end
+	end
+	_G.UnitExists = function(unit)
+		return state.units[unit] ~= nil
+	end
+	_G.UnitIsDead, _G.UnitIsPlayer = Unit("dead"), Unit("player")
+	_G.UnitHasLootInteraction, _G.UnitIsInInteractRange = Unit("loot"), Unit("near")
+	_G.UnitCanAttack = function(_, unit)
+		return Unit("hostile")(unit)
+	end
+	_G.CreateColor = function(r, g, b, a)
+		return { r = r, g = g, b = b, a = a }
+	end
+	-- Override bindings: Mock.keys[key] = what it does. Plain code may not touch them in a fight.
+	Mock.keys, Mock.secure, Mock.drivers = {}, false, {}
+	local function Guard()
+		assert(Mock.secure or not state.combat, "binding changed by plain code in combat")
+	end
+	_G.SetOverrideBinding = function(_, _, key, action)
+		Guard()
+		Mock.keys[key] = action
+	end
+	_G.SetOverrideBindingClick = function(_, _, key, button)
+		Guard()
+		Mock.keys[key] = "CLICK " .. button
+	end
+	_G.ClearOverrideBindings = function()
+		Guard()
+		Mock.keys = {}
+	end
+	_G.RegisterStateDriver = function(frame, name, conditions)
+		Mock.drivers[#Mock.drivers + 1] = { frame = frame, name = name, conditions = conditions }
+	end
 	_G.time = os.time
 	_G.GetTime = function()
 		return state.now or 100
@@ -273,7 +406,10 @@ local function Install(state)
 	_G.GetInventoryItemLink = function(_, slot)
 		return state.equipped and state.equipped[slot] or nil
 	end
-	_G.UnitName = function()
+	_G.UnitName = function(unit)
+		if state.units[unit] then
+			return state.units[unit].name
+		end
 		return state.name or "Thrallson"
 	end
 	_G.UnitFullName = function()

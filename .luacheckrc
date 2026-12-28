@@ -22,6 +22,12 @@ globals = {
 
 -- Game API the addon reads.
 read_globals = {
+	"C_CVar",
+	"CreateColor",
+	"ClearOverrideBindings",
+	"SetOverrideBinding",
+	"SetOverrideBindingClick",
+	"RegisterStateDriver",
 	"LibStub",
 	"PackYerBags",
 	"issecretvalue",

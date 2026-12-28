@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Loot key: walk up to a corpse and press F to loot it, in combat too. Off until you turn it on under Loot key in the settings, where you also pick the keybind and the popup's look, font and size.
+
 ## 2.19.2
 
 ### Fixed

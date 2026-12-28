@@ -20,9 +20,10 @@ local BANNER_W, BANNER_H = 803, 256
 
 -- ----------------------------------------------------------------- controls
 
--- The waypoint key picker. Left-click, then press a key (or a combo like Alt + W, or a modifier
--- on its own, or a modifier + mouse click). Escape cancels, a right-click clears it.
-local function KeyPickerControl(parent)
+-- A key picker for the setting ns.db[key]. Left-click, then press a key (or a combo like Alt + W,
+-- or a modifier + mouse click, or with alone a modifier on its own). Escape cancels, a right-click
+-- clears it. changed() runs after a change.
+local function KeyPickerControl(parent, key, alone, changed)
 	local WP = ns.Waypoint
 	local b = Kit.FlatButton(parent, "", 170, nil)
 	b:RegisterForClicks("LeftButtonUp", "RightButtonUp", "MiddleButtonUp")
@@ -31,11 +32,11 @@ local function KeyPickerControl(parent)
 		if capturing then
 			b.label:SetText(modifier and (WP.Label(modifier) .. " + ...") or L["Press a key..."])
 		else
-			b.label:SetText(ns.db.wayKey and WP.Label(ns.db.wayKey) or L["Off"])
+			b.label:SetText(ns.db[key] and WP.Label(ns.db[key]) or L["Off"])
 		end
 	end
 	b.Value = function() -- for the window's "Reset page"
-		return ns.db.wayKey
+		return ns.db[key]
 	end
 	local function Stop()
 		capturing, modifier = false, nil
@@ -43,8 +44,11 @@ local function KeyPickerControl(parent)
 		b.Refresh()
 	end
 	local function Save(combo)
-		ns.db.wayKey = combo
+		ns.db[key] = combo
 		Stop()
+		if changed then
+			changed()
+		end
 	end
 	b:SetScript("OnClick", function(_, button)
 		-- While capturing, a click with a modifier held is the key ("Alt + Left click").
@@ -54,8 +58,7 @@ local function KeyPickerControl(parent)
 			return
 		end
 		if button == "RightButton" then
-			ns.db.wayKey = false
-			Stop()
+			Save(false)
 			return
 		end
 		if capturing or button ~= "LeftButton" then
@@ -72,23 +75,28 @@ local function KeyPickerControl(parent)
 		b:SetPropagateKeyboardInput(false)
 		b.Refresh()
 	end)
-	b:SetScript("OnKeyDown", function(_, key)
+	b:SetScript("OnKeyDown", function(_, pressed)
 		if not capturing then
 			return
 		end
-		if key == "ESCAPE" then
+		if pressed == "ESCAPE" then
 			Stop()
-		elseif WP.MODIFIERS[key] then
-			modifier = WP.MODIFIERS[key]
+		elseif WP.MODIFIERS[pressed] then
+			modifier = WP.MODIFIERS[pressed]
 			b.Refresh()
-		elseif not WP.REFUSED[key] then
-			Save(WP.Combo(key))
+		elseif not WP.REFUSED[pressed] then
+			Save(WP.Combo(pressed))
 		end
 	end)
 	-- A modifier pressed and let go on its own is the key itself ("Alt").
-	b:SetScript("OnKeyUp", function(_, key)
-		if capturing and modifier and WP.MODIFIERS[key] == modifier then
-			Save(modifier)
+	b:SetScript("OnKeyUp", function(_, pressed)
+		if capturing and modifier and WP.MODIFIERS[pressed] == modifier then
+			if alone then
+				Save(modifier)
+			else
+				modifier = nil
+				b.Refresh()
+			end
 		end
 	end)
 	b:SetScript("OnHide", Stop)
@@ -376,7 +384,9 @@ local function BuildTurnins(page)
 	page:Section(L["Waypoint"])
 	page:Row(L["Waypoint key"],
 		L["Hover a quest item and press it to mark who takes it. Click to change, right-click to turn off."],
-		KeyPickerControl)
+		function(parent)
+			return KeyPickerControl(parent, "wayKey", true)
+		end)
 	page:Text(
 		L["Works only while an item tooltip shows, so even W is safe. Uses TomTom if you have it. Alt is the safest modifier for clicks."]) -- luacheck: no max line length
 end
@@ -428,6 +438,7 @@ local function BuildHelp(page)
 		{ "/bn welcome", L["The welcome tour again"] },
 		{ "/bn notes", L["The latest patch notes"] },
 		{ "/bn rolls", L["The loot roll popup's settings"] },
+		{ "/bn loot", L["The loot key's settings"] },
 		{ "/bn help", L["All commands in chat"] },
 	})
 end
@@ -502,6 +513,90 @@ local function BuildRolls(page)
 	end, On)
 end
 
+-- Loot key: one key loots the corpse beside you, and the small popup that says so.
+local function BuildLootKey(page)
+	local LK = ns.LootKey
+	-- The setting itself, or how the popup looks, changed.
+	local function Apply()
+		LK.Apply()
+	end
+	local function Look()
+		LK.Apply(true)
+	end
+	local function On()
+		return ns.db.lootKey == true
+	end
+	local row
+	row = page:Buttons({
+		{ L["Unlock"], 100, function()
+			LK.SetUnlocked(not LK.IsUnlocked())
+			Settings.Refresh()
+		end },
+		{ L["Reset spot"], 100, function()
+			LK.ResetSpot()
+		end },
+		{ L["Preview"], 90, function()
+			LK.Preview()
+		end },
+	})
+	-- The first button reads Lock while the popup is unlocked.
+	local lock = row and row.buttons and row.buttons[1]
+	if lock and lock.label then
+		page:Add({ refresh = function()
+			lock.label:SetText(LK.IsUnlocked() and L["Lock"] or L["Unlock"])
+		end, place = function(y)
+			return y
+		end })
+	end
+	page:Section(L["Loot key"])
+	page:Toggle("lootKey", L["Loot nearby corpses with a keybind"],
+		L["Turns on the game's Interact Key option. Away from corpses your keybind does what it always did."], Apply)
+	page:Row(L["Keybind"], L["Click to change, right-click to turn off."], function(parent)
+		return KeyPickerControl(parent, "lootKeyBind", false, Apply)
+	end, On)
+	page:Toggle("lootKeyWalk", L["Walk to the corpse"], nil, Apply, On)
+	if LK.OtherLoots() then
+		page:Text(L["HarvestMate already loots corpses out of combat, so this one only works in combat."])
+	end
+	page:Section(L["In combat"])
+	page:Toggle("lootKeyCombat", L["Works in combat"],
+		L["Takes over the keybind near any corpse, even an empty one, so pick one you don't fight with."], Apply, On)
+	local function Fight()
+		return On() and ns.db.lootKeyCombat == true
+	end
+	page:Toggle("lootKeyWalkCombat", L["Walk to the corpse in combat"], nil, Apply, function()
+		return Fight() and ns.db.lootKeyWalk == true
+	end)
+	page:Toggle("lootKeyTwice", L["Living enemy targeted: press twice"],
+		L["The first press targets the corpse, the second loots it. You lose your target."], Apply, On)
+	page:Section(L["Popup"])
+	page:Cycler(L["Look"], nil, function()
+		return LK.LOOKS
+	end, function()
+		return ns.db.lootKeyLook
+	end, function(v)
+		ns.db.lootKeyLook = v
+		Look()
+	end)
+	page:Cycler(L["Font"], nil, function()
+		return LK.FONTS
+	end, function()
+		return ns.db.lootKeyFont
+	end, function(v)
+		ns.db.lootKeyFont = v
+		Look()
+	end)
+	page:Slider(L["Font size"], nil, 12, 36, 1, function()
+		return tonumber(ns.db.lootKeyFontSize) or ns.DEFAULTS.lootKeyFontSize
+	end, function(v)
+		ns.db.lootKeyFontSize = math.floor(v + 0.5)
+		Look()
+	end, function(v)
+		return ("%d"):format(v)
+	end)
+	page:Toggle("lootKeySlots", L["Say when bags are nearly full"], L["Out of combat, at 4 free slots or less."], Look)
+end
+
 -- The BagsNasty pages, top to bottom.
 local PAGES = {
 	{ group = "BagsNasty" },
@@ -516,6 +611,8 @@ local PAGES = {
 		build = BuildSell },
 	{ key = "rolls", label = L["Loot rolls"], subtitle = L["Who picked Need, Greed or Pass, and what they rolled."],
 		build = BuildRolls },
+	{ key = "lootkey", label = L["Loot key"], subtitle = L["Loot the corpse beside you with one keybind."],
+		build = BuildLootKey },
 	{ key = "help", label = L["Help"], subtitle = L["Tools, and every command."], build = BuildHelp },
 }
 
@@ -531,6 +628,7 @@ function Settings.Apply()
 	ns.Overlay.SortEllesmere()
 	ns.MapPins.Refresh()
 	ns.Rolls.Apply()
+	ns.LootKey.Apply()
 	ns.RequestScan("options")
 end
 

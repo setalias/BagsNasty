@@ -10,6 +10,7 @@
 --   /bn notes      the latest patch notes
 --   /bn tip        the waypoint tip again
 --   /bn rolls      the loot roll popup's settings
+--   /bn loot       the loot key's settings
 --   /bn debug on|off
 --   /bn help
 
@@ -227,6 +228,7 @@ function Commands.Help()
 	ns.Print(L["/bn notes - the latest patch notes"])
 	ns.Print(L["/bn tip - the waypoint tip again"])
 	ns.Print(L["/bn rolls - the loot roll popup's settings"])
+	ns.Print(L["/bn loot - the loot key's settings"])
 	ns.Print(L["/bn tooltip on|off - verdict lines on item tooltips"])
 	ns.Print(L["/bn spec 1 resto - name a spec slot (/bn spec 2 clear forgets it)"])
 	ns.Print(L["/bn minimap - show or hide the minimap button"])
@@ -281,6 +283,9 @@ local ROUTES = {
 	end,
 	rolls = function()
 		ns.Options.Open("rolls")
+	end,
+	loot = function()
+		ns.Options.Open("lootkey")
 	end,
 	notes = function()
 		if not ns.Welcome.ShowNotes(true) then

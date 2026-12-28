@@ -132,6 +132,16 @@ local DEFAULTS = {
 	rollsScale = 100, -- ...its size in percent
 	rollsWidth = 230, -- ...its width
 	rollsRows = 8, -- ...most players listed per item; the rest read "+N more"
+	lootKey = false, -- one key loots the corpse beside you, in fights too (LootKey.lua, 2026-12-28)
+	lootKeyBind = "F", -- ...the key; false = none
+	lootKeyCombat = true, -- ...works in fights
+	lootKeyWalk = true, -- ...walks to the corpse (the game's click-to-move)
+	lootKeyWalkCombat = true, -- ...in fights too
+	lootKeyTwice = false, -- ...living enemy targeted: first press targets the corpse, second loots
+	lootKeySlots = true, -- ...the popup says when bags are nearly full
+	lootKeyLook = "name", -- ...the popup's look: LootKey.LOOKS
+	lootKeyFont = "alegreya", -- ...its font: LootKey.FONTS
+	lootKeyFontSize = 20, -- ...the size of the name; the rest follows
 }
 
 ns.DEFAULTS = DEFAULTS
@@ -148,8 +158,9 @@ function ns.InitDB()
 	end
 	db.version = ns.DB_VERSION
 	for key, value in pairs(DEFAULTS) do
-		-- A value of the wrong type (a damaged file) goes back to the default. wayKey may be false.
-		if db[key] == nil or (type(db[key]) ~= type(value) and not (key == "wayKey" and db[key] == false)) then
+		-- A value of the wrong type (a damaged file) goes back to the default. A key may be false.
+		local off = (key == "wayKey" or key == "lootKeyBind") and db[key] == false
+		if db[key] == nil or (type(db[key]) ~= type(value) and not off) then
 			db[key] = value
 		end
 	end
@@ -176,9 +187,11 @@ function ns.CleanDB(db)
 	if db.recipes ~= nil and type(db.recipes) ~= "table" then
 		db.recipes = nil
 	end
-	local spot = db.rollsPoint
-	if spot ~= nil and not (type(spot) == "table" and type(spot[1]) == "string" and tonumber(spot[3])) then
-		db.rollsPoint = nil
+	for _, key in ipairs({ "rollsPoint", "lootKeyPoint" }) do
+		local spot = db[key]
+		if spot ~= nil and not (type(spot) == "table" and type(spot[1]) == "string" and tonumber(spot[3])) then
+			db[key] = nil
+		end
 	end
 	for _, key in ipairs({ "verdictsSize", "settingsSize" }) do
 		local size = db[key]
@@ -424,7 +437,8 @@ ns.On("PLAYER_LOGIN", function()
 	if not started then
 		ns.Fault("FullSend: " .. tostring(why))
 	end
-	for _, module in ipairs({ ns.Overlay, ns.Verdicts, ns.Welcome, ns.MapPins, ns.QuestClick, ns.Rolls }) do
+	for _, module in ipairs({ ns.Overlay, ns.Verdicts, ns.Welcome, ns.MapPins, ns.QuestClick, ns.Rolls,
+		ns.LootKey }) do
 		local ok, err = pcall(module.Setup)
 		if not ok then
 			ns.Fault("setup: " .. tostring(err))

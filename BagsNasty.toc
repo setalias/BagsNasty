@@ -62,6 +62,7 @@ Waypoint.lua
 MapPins.lua
 QuestClick.lua
 Rolls.lua
+LootKey.lua
 Libs\PackYerBags\Core.lua
 Libs\PackYerBags\Locales\deDE.lua
 Libs\PackYerBags\Locales\frFR.lua

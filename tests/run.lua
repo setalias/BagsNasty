@@ -4682,6 +4682,183 @@ test("loot rolls: settings page and command", function()
 	eq(ns.db.rollsPoint, nil, "a damaged spot is dropped")
 end)
 
+-- ---------------------------------------------------------------- loot key
+
+-- A corpse with loot beside you.
+local function Corpse(extra)
+	local u = { dead = true, loot = true, near = true, hostile = true, name = "Gnoll" }
+	for k, v in pairs(extra or {}) do
+		u[k] = v
+	end
+	return u
+end
+
+-- Logged in with the loot key on. state is the mock's state.
+local function LootKeyOn(state)
+	local ns = Mock.Login(state)
+	ns.db.lootKey = true
+	ns.LootKey.Apply()
+	return ns
+end
+
+-- Into a fight: the event first, then the lockdown, then the secure side wakes up.
+local function Fight(state, ns)
+	Mock.Fire("PLAYER_REGEN_DISABLED")
+	state.combat = true
+	Mock.Drive()
+	ns.LootKey.Poll()
+end
+
+test("loot key: off by default, touches no key and no game setting", function()
+	local state = Mock.DefaultState()
+	state.units = { softinteract = Corpse() }
+	local ns = Mock.Login(state)
+	ns.LootKey.Poll()
+	Fight(state, ns)
+	eq(next(Mock.keys), nil, "no key")
+	eq(state.cvars.SoftTargetInteract, "1", "Interact Key option untouched")
+	eq(state.cvars.autoInteract, "0", "click-to-move untouched")
+end)
+
+test("loot key: lent beside a corpse with loot, given back after", function()
+	local state = Mock.DefaultState()
+	local ns = LootKeyOn(state)
+	eq(state.cvars.SoftTargetInteract, "3", "Interact Key option on")
+	state.units.softinteract = Corpse()
+	ns.LootKey.Poll()
+	eq(Mock.keys.F, "INTERACTTARGET")
+	eq(state.cvars.autoInteract, "1", "walks")
+	eq(state.cvars.autoLootDefault, "1", "auto loot")
+	eq(_G.BagsNastyLootKey.shown, true, "popup")
+	state.units.softinteract.loot = false
+	ns.LootKey.Poll()
+	eq(Mock.keys.F, nil, "looted: the key is the player's")
+	eq(state.cvars.autoInteract, "0", "click-to-move back")
+	eq(state.cvars.autoLootDefault, "0", "auto loot back")
+	ns.db.lootKey = false
+	ns.LootKey.Apply()
+	eq(state.cvars.SoftTargetInteract, "1", "Interact Key option back")
+end)
+
+test("loot key: works in a fight through the secure side", function()
+	local state = Mock.DefaultState()
+	local ns = LootKeyOn(state)
+	Fight(state, ns)
+	eq(Mock.keys.F, nil, "nothing near")
+	state.units.softinteract = Corpse()
+	Mock.Drive()
+	ns.LootKey.Poll()
+	eq(Mock.keys.F, "INTERACTTARGET")
+	eq(state.cvars.autoInteract, "1", "walks in combat")
+	state.units.target = { hostile = true, name = "Ogre" }
+	Mock.Drive()
+	ns.LootKey.Poll()
+	eq(Mock.keys.F, nil, "a living enemy targeted: the key stays the player's")
+	eq(state.cvars.autoInteract, "0", "click-to-move back")
+	state.units.target = Corpse()
+	state.units.softinteract = nil
+	Mock.Drive()
+	ns.LootKey.Poll()
+	eq(Mock.keys.F, "INTERACTTARGET", "the target just killed")
+	state.combat = false
+	Mock.Drive()
+	Mock.Fire("PLAYER_REGEN_ENABLED")
+	ns.LootKey.Poll()
+	eq(Mock.keys.F, "INTERACTTARGET", "carries on after the fight")
+end)
+
+test("loot key: walking in combat, and combat itself, can be turned off", function()
+	local state = Mock.DefaultState()
+	local ns = LootKeyOn(state)
+	ns.db.lootKeyWalkCombat = false
+	state.units.softinteract = Corpse()
+	Fight(state, ns)
+	eq(Mock.keys.F, "INTERACTTARGET")
+	eq(state.cvars.autoInteract, "0", "stands still")
+	state.combat = false
+	Mock.Drive()
+	ns.db.lootKeyCombat = false
+	Mock.Fire("PLAYER_REGEN_ENABLED")
+	Fight(state, ns)
+	eq(Mock.keys.F, nil, "not in combat")
+end)
+
+test("loot key: press twice with a living enemy targeted, only when turned on", function()
+	local state = Mock.DefaultState()
+	local ns = LootKeyOn(state)
+	eq(ns.db.lootKeyTwice, false, "off by default")
+	state.units = { softinteract = Corpse(), target = { hostile = true, name = "Ogre" } }
+	ns.LootKey.Poll()
+	eq(Mock.keys.F, nil)
+	ns.db.lootKeyTwice = true
+	ns.LootKey.Apply()
+	ns.LootKey.Poll()
+	eq(Mock.keys.F, "CLICK BagsNastyLootPick", "out of combat")
+	Fight(state, ns)
+	eq(Mock.keys.F, "CLICK BagsNastyLootPick", "in combat")
+	eq(_G.BagsNastyLootPick:GetAttribute("unit"), "softinteract")
+	state.units.target = Corpse() -- the first press
+	Mock.Drive()
+	eq(Mock.keys.F, "INTERACTTARGET", "the second press loots")
+end)
+
+test("loot key: leaves corpses to HarvestMate out of combat, works in combat", function()
+	local state = Mock.DefaultState()
+	state.addons = { HarvestMate = true }
+	local ns = LootKeyOn(state)
+	ns.Compat.IsAddOnLoaded = function(name)
+		return name == "HarvestMate"
+	end
+	_G.HarvestMateDB = { opt = { enabled = true, nearby = true, gatherKey = true, lootCorpses = true } }
+	state.units.softinteract = Corpse()
+	ns.LootKey.Poll()
+	eq(Mock.keys.F, nil, "HarvestMate's")
+	eq(state.cvars.autoInteract, "0")
+	Fight(state, ns)
+	eq(Mock.keys.F, "INTERACTTARGET", "ours")
+	state.combat = false
+	Mock.Drive()
+	_G.HarvestMateDB.opt.lootCorpses = false
+	Mock.Fire("PLAYER_REGEN_ENABLED")
+	ns.LootKey.Poll()
+	eq(Mock.keys.F, "INTERACTTARGET", "HarvestMate does not loot corpses: ours again")
+	_G.HarvestMateDB = nil
+end)
+
+test("loot key: secret answers and names, every look, unlock and bag space", function()
+	local state = Mock.DefaultState()
+	local ns = LootKeyOn(state)
+	state.units.softinteract = Corpse({ loot = Mock.SECRET })
+	ns.LootKey.Poll()
+	eq(Mock.keys.F, nil, "unknown counts as no loot")
+	state.units.softinteract = Corpse({ name = Mock.SECRET })
+	for _, look in ipairs(ns.LootKey.LOOKS) do
+		ns.db.lootKeyLook = look[1]
+		ns.LootKey.Poll()
+	end
+	eq(Mock.keys.F, "INTERACTTARGET")
+	ns.LootKey.SetUnlocked(true)
+	eq(_G.BagsNastyLootKey.shown, true, "sample")
+	Fight(state, ns)
+	eq(ns.LootKey.IsUnlocked(), false, "a fight locks it")
+	eq(ns.LootKey.SlotText(5), "")
+	eq(ns.LootKey.SlotText(2), "2 free slots")
+	eq(ns.LootKey.SlotText(1), "1 free slot")
+	eq(ns.LootKey.SlotText(0), "Bags full")
+end)
+
+test("loot key: settings left on by a crash go back at login", function()
+	local state = Mock.DefaultState()
+	state.cvars = { autoInteract = "1", autoLootDefault = "0", SoftTargetInteract = "3" }
+	state.savedDB = { version = 1, lootKeyKept = { autoInteract = "0" }, lootKeyBind = false }
+	local ns = Mock.Login(state)
+	eq(state.cvars.autoInteract, "0")
+	eq(ns.db.lootKeyBind, false, "a key turned off stays off")
+	SlashCmdList.BAGSNASTY("loot")
+	ok(ns.Settings.pages.lootkey, "page")
+	eq(#Mock.KeyboardTraps(), 0, "no frame swallows keys")
+end)
+
 print(("%d passed, %d failed"):format(passed, failed))
 if failed > 0 then
 	os.exit(1)
