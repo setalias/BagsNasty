@@ -15,8 +15,14 @@ Popup.LOOKS = { { "name", L["Name and key"] }, { "plaque", L["Plaque"] }, { "rib
 -- Every marker and its name, as the settings page shows them: the playful ones first, none last.
 Popup.MARKS = {
 	{ "butterflies", L["Butterflies"] }, { "ghosts", L["Ghost butterflies"] }, { "frogs", L["Frogs"] },
-	{ "moths", L["Moths"] }, { "wisps", L["Wisps"] }, { "fireworks", L["Fireworks"] }, { "hearts", L["Hearts"] },
-	{ "bats", L["Bats"] },
+	{ "moths", L["Moths"] }, { "bats", L["Bats"] }, { "snail", L["Snail trail"] }, { "bubbles", L["Bubbles"] },
+	{ "hearts", L["Hearts"] },
+	{ "felfire", L["Fel fire"] }, { "runes", L["Arcane runes"] }, { "spirit", L["Spirit wisp"] },
+	{ "wisps", L["Wisps"] }, { "shadow", L["Shadow tendrils"] }, { "coin", L["Pixel coin"] },
+	{ "bang", L["Treasure !"] }, { "d20", L["D20"] },
+	{ "glitch", L["Glitch"] }, { "confetti", L["Confetti cannon"] }, { "spotlight", L["Stadium lights"] },
+	{ "fireworks", L["Fireworks"] }, { "sparklers", L["Sparklers"] }, { "shamrocks", L["Shamrocks"] },
+	{ "eggs", L["Easter eggs"] }, { "feathers", L["Turkey feathers"] },
 	{ "snow", L["Snowflakes"] }, { "fireflies", L["Fireflies"] }, { "sparkles", L["Sparkles"] },
 	{ "beam", L["Light beam"] }, { "ring", L["Ring"] }, { "pin", L["Line and ball"] }, { "line", L["Line"] },
 	{ "none", L["None"] },
@@ -91,10 +97,13 @@ end
 
 -- Each style: lights = the texture its small lights use, few = how many there are (else the
 -- player's number), parts = what else it shows, own = the first color is for those parts, per =
--- textures for each light, pieces = the picture of each ({ picture, mirrored, own color }), and
+-- textures for each light, pieces = the picture of each ({ picture, mirrored, own color, and the left
+-- and right edge of its part of the picture }), and
 -- Draw(mark, t, high), called every frame. t is in seconds, high is the marker's height in its
 -- own scale.
 local STYLES = {}
+-- For the markers in LootMarks.lua.
+Popup.STYLES, Popup.Put, Popup.Chance, Popup.FONT = STYLES, Put, Chance, FONT_FILES.game
 
 STYLES.beam = { lights = "star", own = true, parts = { "beam", "core", "glow" }, Draw = function(mark, t, high)
 	local breath = math.sin(t * 1.7)
@@ -339,7 +348,8 @@ STYLES.pin = { lights = "star", few = 0, parts = { "stem", "glow", "dot" }, Draw
 end }
 
 local FILES = {}
-for _, name in ipairs({ "star", "glow", "wing", "ball", "frog", "snow", "heart", "bat", "flame", "quest", "crown" }) do
+for _, name in ipairs({ "star", "glow", "wing", "ball", "frog", "snow", "heart", "bat", "flame", "quest", "crown",
+	"pixelcoin", "bang", "scan", "d20", "runes", "snail", "bubble", "paper", "search", "shamrock", "egg", "feather" }) do
 	FILES[name] = ns.MEDIA .. "loot-" .. name
 end
 local HEAT = { { 1, 0.74, 0.22 }, { 1, 0.40, 0.08 }, { 0.30, 0.58, 1 } } -- the flames of a kill streak
@@ -383,6 +393,9 @@ function Popup.NewMark(parent)
 		part:SetTexelSnappingBias(0)
 	end
 	mark.dot:Hide()
+	mark.number = mark:CreateFontString(nil, "OVERLAY") -- the die's
+	mark.number:SetFont(FONT_FILES.game, 13, "OUTLINE")
+	mark.number:Hide()
 	mark.light, mark.flame = {}, {}
 	return mark
 end
@@ -393,8 +406,10 @@ local function DressLight(mark, def, n)
 	local per = def.per or 1
 	local i = math.floor((n - 1) / per) + 1
 	local piece = def.pieces and def.pieces[(n - 1) % per + 1] or { def.lights }
-	light:SetTexture(FILES[piece[1]], nil, nil, "TRILINEAR")
-	light:SetTexCoord(piece[2] and 1 or 0, piece[2] and 0 or 1, 0, 1)
+	light:SetTexture(FILES[piece[1]], nil, nil, piece[1] == "pixelcoin" and "NEAREST" or "TRILINEAR")
+	light:SetRotation(0) -- the light may have been another marker's
+	local from, to = piece[4] or 0, piece[5] or 1
+	light:SetTexCoord(piece[2] and to or from, piece[2] and from or to, 0, 1)
 	light:SetBlendMode(def.blend or "ADD")
 	light:SetDrawLayer("ARTWORK", piece[3] and 1 or 0)
 	local c = piece[3] or Pick(mark.colors, i)
@@ -427,7 +442,8 @@ local function DrawHeat(mark, t)
 end
 
 -- Sets a marker up for a style, scale, number of lights and height (all in pixels on screen).
--- extras (LootFun.Extras, optional): color, in place of its own, and heat, the kill streak.
+-- extras (LootFun.Extras, optional): color, in place of its own, heat, the kill streak, and epic, for
+-- the die.
 function Popup.SetMark(mark, style, scale, count, high, extras)
 	local def = STYLES[style]
 	mark.style, mark.scale, mark.high = def and style or "none", scale, high
@@ -437,6 +453,8 @@ function Popup.SetMark(mark, style, scale, count, high, extras)
 	if extras and extras.color then
 		mark.colors = { extras.color }
 	end
+	mark.epic, mark.rollAt = extras and extras.epic or false, false
+	mark.number:Hide()
 	SetHeat(mark, extras and extras.heat or 0)
 	mark:SetHeight(math.max(1, high))
 	local shown = {}
@@ -596,6 +614,13 @@ function Popup.New(parent, name)
 	p.icon:SetTexture(ns.MEDIA .. "icon")
 	p.ribbon = { top, edge, p.icon }
 
+	-- Up to three thin stripes along the bottom, in the marker's colors.
+	p.stripes = {}
+	for i = 1, 3 do
+		p.stripes[i] = Kit.Tex(p.back, { 1, 1, 1, 1 }, "ARTWORK")
+		p.stripes[i]:SetHeight(2)
+	end
+
 	p.front = CreateFrame("Frame", nil, p)
 	p.front:SetFrameLevel(level + 3)
 	p.front:SetAllPoints()
@@ -712,6 +737,17 @@ function Popup.Paint(p, name, word, space, reach, zoom, extras)
 	end
 	local style = ns.LootFun.Style()
 	style = reach and STYLES[style] and style or "none"
+	local stripes = ns.db.lootKeyStripes and (ribbon or plaque) and style ~= "none" and Popup.Colors(style) or {}
+	for i, stripe in ipairs(p.stripes) do
+		local c = stripes[i]
+		stripe:SetShown(c ~= nil)
+		stripe:ClearAllPoints()
+		stripe:SetPoint("BOTTOMLEFT", 1, 1 + 2 * (#stripes - i))
+		stripe:SetPoint("BOTTOMRIGHT", -1, 1 + 2 * (#stripes - i))
+		if c then
+			stripe:SetVertexColor(c[1], c[2], c[3])
+		end
+	end
 	p.mark:SetAlpha(style == "none" and 1 or Popup.Number("lootKey_" .. style .. "_Opacity", 10, 100) / 100)
 	Popup.SetMark(p.mark, style, Popup.Number("lootKeyMarkSize", 50, 200) / 100 * (zoom or 1),
 		Popup.Number("lootKeyMarkCount", 1, Popup.MAX_LIGHTS), math.max(1, (reach or 1) - GAP), reach and extras or nil)

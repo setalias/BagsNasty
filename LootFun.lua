@@ -1,5 +1,5 @@
 -- LootFun: the extras of the loot key's popup. Seasonal markers, a burst in the color of a rare drop,
--- a gold "!" over corpses that can drop a quest item, a crown for rares and elites, flames for a kill
+-- holidays, a gold "!" over corpses that can drop a quest item, a crown for rares and elites, flames for a kill
 -- streak, and sounds. Each has its own switch on the Autoloot Popup page.
 --
 -- The game never tells an addon what lies on a corpse before it is opened. So the colors come with
@@ -15,25 +15,47 @@ ns.LootFun = Fun
 
 Fun.HEAT = { 5, 10, 20 } -- kills in a row for gold, orange and blue flames
 Fun.QUALITY = { [3] = { 0.20, 0.55, 1 }, [4] = { 0.72, 0.35, 1 }, [5] = { 1, 0.50, 0.08 } }
-local RARE = 3
+local RARE, EPIC = 3, 4
+local ROLL = 2 -- seconds the die for epic loot stays
 local FRESH = 1.5 -- seconds after the popup last stood on a corpse that a loot window still counts as its
 local QUIET = 0.8 -- seconds between two sounds
 
-local SEASON_MARK = { hallow = "bats", winter = "snow", newyear = "fireworks", love = "hearts" }
+local SEASON_MARK = { hallow = "bats", winter = "snow", newyear = "fireworks", love = "hearts",
+	patrick = "shamrocks", easter = "eggs", july = "sparklers", thanks = "feathers" }
 
 local streak = 0
 local here = { at = -100 } -- the corpse the popup stood on last: { guid, plate, at }
 local left = {} -- [corpse ID] = the best quality still on a corpse that was opened
 local window -- the open loot window: { guid, slots = { [slot] = quality } }
 local burst -- the burst's frame, built on first use
+local roll -- the die that rolls for epic loot, also
 local drops = {} -- [creature ID] = true or false: can it drop something a quest still needs
 local dropsOf -- the snapshot those answers are for
 local rang, rangFor = -100, nil
 
 -- ---------------------------------------------------------------- seasons
 
--- The event of a day, or nil. The game's dates move a little from year to year; these are the usual ones.
-function Fun.SeasonOn(month, day)
+-- Days from one fixed day to another, so dates can be compared across months.
+local function DayNumber(year, month, day)
+	local a = math.floor((14 - month) / 12)
+	local y, m = year + 4800 - a, month + 12 * a - 3
+	return day + math.floor((153 * m + 2) / 5) + 365 * y
+		+ math.floor(y / 4) - math.floor(y / 100) + math.floor(y / 400) - 32045
+end
+
+-- Easter Sunday of a year: its month and day (the usual rule for the western calendar).
+function Fun.Easter(year)
+	local a, b, c = year % 19, math.floor(year / 100), year % 100
+	local d = (19 * a + b - math.floor(b / 4) - math.floor((b - math.floor((b + 8) / 25) + 1) / 3) + 15) % 30
+	local e = (32 + 2 * (b % 4) + 2 * math.floor(c / 4) - d - c % 4) % 7
+	local f = d + e - 7 * math.floor((a + 11 * d + 22 * e) / 451) + 114
+	return math.floor(f / 31), f % 31 + 1
+end
+
+-- The event of a day, or nil. The game's dates move a little from year to year; these are the usual
+-- ones. Easter runs from the Monday before it to the day after, Thanksgiving all of its week.
+function Fun.SeasonOn(month, day, year)
+	year = year or 2026
 	local d = month * 100 + day
 	if d == 1231 or d == 101 then
 		return "newyear"
@@ -43,8 +65,20 @@ function Fun.SeasonOn(month, day)
 		return "love"
 	elseif d >= 1018 and d <= 1101 then
 		return "hallow"
+	elseif d >= 311 and d <= 317 then
+		return "patrick"
+	elseif d >= 701 and d <= 705 then
+		return "july"
 	end
-	return nil
+	local today = DayNumber(year, month, day)
+	local easter = DayNumber(year, Fun.Easter(year))
+	if today >= easter - 6 and today <= easter + 1 then
+		return "easter"
+	end
+	-- The fourth Thursday of November. Day numbers that divide by 7 are Mondays.
+	local first = DayNumber(year, 11, 1)
+	local thanks = first + (3 - first) % 7 + 21
+	return today >= thanks - 3 and today <= thanks + 3 and "thanks" or nil
 end
 
 -- Today's event and a name for this year's round of it, or nil.
@@ -53,8 +87,9 @@ local function Season()
 	if not ok or type(today) ~= "table" or not (tonumber(today.month) and tonumber(today.monthDay)) then
 		return nil
 	end
-	local season = Fun.SeasonOn(today.month, today.monthDay)
-	return season, season and season .. (tonumber(today.year) or 0)
+	local year = tonumber(today.year) or 2026
+	local season = Fun.SeasonOn(today.month, today.monthDay, year)
+	return season, season and season .. year
 end
 
 -- The marker to show: the season's, unless that is turned off, the player wants no marker, or picked
@@ -134,7 +169,7 @@ function Fun.Heat()
 end
 
 -- What the popup shows beside the name and key for a corpse (nil: a made-up one, everything that is
--- turned on): { quest, crown, heat, color }.
+-- turned on): { quest, crown, heat, color, epic }.
 function Fun.Extras(unit)
 	local db = ns.db
 	if not unit then
@@ -147,6 +182,7 @@ function Fun.Extras(unit)
 		crown = db.lootKeyCrown and Crowned(unit),
 		heat = Fun.Heat(),
 		color = db.lootKeyRarity and guid and Fun.QUALITY[left[guid]] or nil,
+		epic = guid and (left[guid] or 0) >= EPIC or false,
 	}
 end
 
@@ -155,7 +191,7 @@ end
 -- Plays the picked sound. big: the louder one.
 function Fun.Ring(big)
 	local sound = ns.db.lootKeySound
-	if (sound == "chime" or sound == "coin") and type(_G.PlaySoundFile) == "function" then
+	if (sound == "chime" or sound == "coin" or sound == "bling") and type(_G.PlaySoundFile) == "function" then
 		pcall(_G.PlaySoundFile, ns.MEDIA .. "loot-" .. sound .. (big and "-big" or "") .. ".ogg", "SFX")
 	end
 end
@@ -166,6 +202,7 @@ function Fun.Stand(unit, plate)
 	local guid = IdOf(unit)
 	local new = now - here.at > QUIET or guid ~= here.guid
 	here.guid, here.plate, here.at = guid, plate, now
+	ns.LootKill.End(guid) -- the marker takes over
 	if new and now - rang > QUIET and (not guid or guid ~= rangFor) then
 		local crowned = Crowned(unit)
 		if crowned and ns.db.lootKeySoundRare or ns.db.lootKeySoundCorpse then
@@ -187,8 +224,31 @@ local function Burst(quality, frame, dy)
 	Popup.StartBurst(burst, Fun.QUALITY[quality], quality, ok and inside and true or false)
 end
 
+-- With the D20 marker, a die rolls a 20 for epic loot, whatever the rarity colors are set to.
+local function RollTwenty(frame, dy)
+	if not roll then
+		roll = Popup.NewMark(UIParent)
+		roll:SetFrameStrata("MEDIUM")
+		roll:SetScript("OnUpdate", function()
+			local age = GetTime() - roll.rollAt
+			roll:SetAlpha(math.max(0, math.min(1, (ROLL - age) * 2)))
+			Popup.DrawMark(roll, GetTime())
+			if age >= ROLL then
+				roll:Hide()
+			end
+		end)
+	end
+	roll:ClearAllPoints()
+	roll:SetPoint("BOTTOM", frame, "CENTER", 0, dy)
+	Popup.StartRoll(roll, Popup.Number("lootKeyMarkSize", 50, 200) / 100)
+end
+
 -- A rare drop to look at, for the settings page.
 function Fun.Sample(frame)
+	if Fun.Style() == "d20" then
+		RollTwenty(frame, -110)
+	end
+	ns.LootKill.Sample(frame)
 	if ns.db.lootKeyRarity then
 		Burst(RARE + 1, frame, -40)
 	end
@@ -229,6 +289,9 @@ local function Opened()
 		elseif _G.BagsNastyLootKey then
 			Burst(best, _G.BagsNastyLootKey, 0)
 		end
+	end
+	if best >= EPIC and Fun.Style() == "d20" and here.plate then
+		RollTwenty(here.plate, -Popup.Number("lootKeyDrop", 0, 250))
 	end
 	if best >= RARE and ns.db.lootKeySoundRare then
 		rang = GetTime()

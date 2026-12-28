@@ -317,7 +317,7 @@ end
 -- How big things look where the corpse is, against a camera ZOOM_AT yards back: the farther the
 -- camera, the smaller. The game doesn't say how far off a corpse is, so it is taken as AWAY yards.
 local ZOOM_AT, AWAY = 15, 8
-local function Zoom()
+function LootKey.Zoom()
 	local ok, back = pcall(_G.GetCameraZoom)
 	if not ok or Kit.IsSecret(back) or type(back) ~= "number" then
 		return 1
@@ -346,7 +346,7 @@ local function Paint(name, act, unit)
 	Build()
 	local space = ns.db.lootKeySlots and (unlocked and L["%d free slots"]:format(2)
 		or LootKey.SlotText(FreeSlots())) or ""
-	local zoom = pinned and Zoom() or 1
+	local zoom = pinned and LootKey.Zoom() or 1
 	local reach
 	if pinned or ns.db.lootKeyPin and (unlocked or previewUntil) then
 		reach = Above() + Popup.Number("lootKeyDrop", 0, 250) * zoom
@@ -806,6 +806,11 @@ function LootKey.Setup()
 		end
 		ns.db["lootKey_" .. mark .. "_Opacity"] = tonumber(see) or ns.db["lootKey_" .. mark .. "_Opacity"]
 	end
+	-- Test builds 245 to 247 saved snow's first colors.
+	if not ns.db.lootKeySnowMoved then
+		ns.db.lootKeySnowMoved = true
+		ns.db.lootKey_snow_Colors, ns.db.lootKey_snow_Color3 = 3, ns.DEFAULTS.lootKey_snow_Color3
+	end
 	-- Test builds 232 to 234 saved the default size of then.
 	if not ns.db.lootKeySizeMoved then
 		ns.db.lootKeySizeMoved = true
@@ -847,6 +852,7 @@ function LootKey.Setup()
 	Secure()
 	Watch()
 	ns.LootFun.Setup()
+	ns.LootKill.Setup()
 	GiveBack()
 	Borrow(PLATE, false)
 	LootKey.Apply()

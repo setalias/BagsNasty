@@ -10,7 +10,8 @@ end
 return {
 	code = {
 		"Core.lua", "Assess.lua", "Wording.lua", "Export.lua", "Verdicts.lua", "Tooltip.lua", "Recipes.lua", "Overlay.lua",
-		"Welcome.lua", "Waypoint.lua", "MapPins.lua", "Rolls.lua", "LootPopup.lua", "LootKey.lua",
+		"Welcome.lua", "Waypoint.lua", "MapPins.lua", "Rolls.lua", "LootPopup.lua", "LootMarks.lua",
+		"LootKey.lua",
 		"Commands.lua", "Settings.lua", "Options.lua",
 	},
 	data = function()

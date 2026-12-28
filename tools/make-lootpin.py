@@ -233,3 +233,177 @@ ruby = layer()
 oval(ruby, 0.5, 0.70, 0.06, 0.07)
 ImageDraw.Draw(band).line([0.13 * S, 0.61 * S, 0.87 * S, 0.61 * S], fill=255, width=S // 50)
 gold("loot-crown", join(crown, tips), extras=((band, (140, 82, 14)), (stones, (70, 150, 255)), (ruby, (225, 40, 50))))
+
+
+# ---- the second lot: pictures for LootMarks.lua
+
+
+def tint(im, mask, tone):
+    im.paste(tone, (0, 0), mask)
+
+
+def lines(strokes, width):
+    im = layer()
+    pen = ImageDraw.Draw(im)
+    for stroke in strokes:
+        pts = [(px * S, py * S) for px, py in stroke]
+        pen.line(pts, fill=255, width=int(width * S), joint="curve")
+        for px, py in pts:
+            pen.ellipse([px - width * S / 2, py - width * S / 2, px + width * S / 2, py + width * S / 2], fill=255)
+    return im
+
+
+# An 8-bit coin, 16 by 16 dots.
+COIN = """
+.....######.....
+...##======##...
+..#==++++++==#..
+.#=++++++++++o#.
+.#=+++oooo+++o#.
+#=+++o==##o+++o#
+#=+++o==##o+++o#
+#=+++o==##o+++o#
+#=+++o==##o+++o#
+#=+++o==##o+++o#
+#=+++o==##o+++o#
+.#=+++####+++o#.
+.#=++++++++++o#.
+..#o++++++++o#..
+...##oooooo##...
+.....######.....
+""".split()
+shades = {"#": 60, "=": 255, "+": 205, "o": 135}
+coin = Image.new("LA", (16, 16), (255, 0))
+for row, line_ in enumerate(COIN):
+    for col, ch in enumerate(line_):
+        if ch in shades:
+            coin.putpixel((col, row), (shades[ch], 255))
+coin = coin.resize((64, 64), Image.Resampling.NEAREST)
+t, m = coin.split()
+Image.merge("RGBA", [t, t, t, m]).save("media/loot-pixelcoin.tga")
+
+# The "!" once more, without color.
+bang = join(shape([(0.36, 0.10), (0.50, 0.06), (0.64, 0.10), (0.635, 0.30), (0.57, 0.64), (0.50, 0.67), (0.43, 0.64), (0.365, 0.30)]), dot)
+fat = Image.fromarray((np.clip(np.asarray(bang.filter(ImageFilter.GaussianBlur(S * 0.022)), float) / 255 * 4, 0, 1) * 255).astype(np.uint8))
+tone = Image.new("L", (S, S), 30)
+tone.paste(rounded(bang, 0.5, 1.0, 0.03), (0, 0), bang)
+grey("loot-bang", tone, fat)
+
+# A scanner's square: corner brackets, thin lines, a faint fill.
+scan = Image.new("L", (S, S), 0)
+pen = ImageDraw.Draw(scan)
+pen.rectangle([0.08 * S, 0.08 * S, 0.92 * S, 0.92 * S], fill=38)
+for k in range(8, 92, 6):
+    pen.line([0.08 * S, k / 100 * S, 0.92 * S, k / 100 * S], fill=85, width=S // 90)
+for cx in (0.07, 0.93):
+    for cy in (0.07, 0.93):
+        dx, dy = (0.2 if cx < 0.5 else -0.2), (0.2 if cy < 0.5 else -0.2)
+        pen.line([cx * S, cy * S, (cx + dx) * S, cy * S], fill=255, width=S // 22)
+        pen.line([cx * S, cy * S, cx * S, (cy + dy) * S], fill=255, width=S // 22)
+pen.ellipse([0.36 * S, 0.36 * S, 0.64 * S, 0.64 * S], outline=200, width=S // 40)
+grey("loot-scan", Image.new("L", (S, S), 255), scan)
+
+# A twenty-sided die, seen on a face; the number is written on it in the game.
+out = [(0.5 + 0.46 * np.sin(k * np.pi / 3), 0.5 - 0.46 * np.cos(k * np.pi / 3)) for k in range(6)]
+tri = [(0.5 + 0.29 * np.sin(k * 2 * np.pi / 3), 0.52 - 0.29 * np.cos(k * 2 * np.pi / 3)) for k in range(3)]
+die = shape(out, smooth=False)
+tone = Image.new("L", (S, S), 0)
+pen = ImageDraw.Draw(tone)
+for pts, shade_ in (((out[0], out[1], tri[0]), 200), ((out[1], tri[0], tri[1]), 165), ((out[1], out[2], tri[1]), 125),
+                    ((out[2], out[3], tri[1]), 85), ((out[3], tri[1], tri[2]), 105), ((out[3], out[4], tri[2]), 90),
+                    ((out[4], out[5], tri[2]), 140), ((out[5], tri[0], tri[2]), 185), ((out[5], out[0], tri[0]), 230), (tuple(tri), 215)):
+    pen.polygon([(px * S, py * S) for px, py in pts], fill=shade_)
+edges = [(out[k], out[(k + 1) % 6]) for k in range(6)] + [(tri[k], tri[(k + 1) % 3]) for k in range(3)]
+edges += [(out[0], tri[0]), (out[1], tri[0]), (out[1], tri[1]), (out[2], tri[1]), (out[3], tri[1]), (out[3], tri[2]), (out[4], tri[2]), (out[5], tri[2]), (out[5], tri[0])]
+tone.paste(255, (0, 0), lines(edges, 0.012))
+grey("loot-d20", tone, join(die, lines([out + [out[0]]], 0.02)))
+
+# Four runes side by side.
+RUNES = (
+    [[(0.35, 0.12), (0.35, 0.88)], [(0.35, 0.16), (0.70, 0.36), (0.35, 0.55)], [(0.48, 0.50), (0.72, 0.86)]],
+    [[(0.50, 0.10), (0.50, 0.90)], [(0.22, 0.34), (0.50, 0.12), (0.78, 0.34)], [(0.28, 0.72), (0.72, 0.50)]],
+    [[(0.28, 0.12), (0.28, 0.88)], [(0.72, 0.12), (0.72, 0.88)], [(0.28, 0.30), (0.72, 0.62)], [(0.28, 0.62), (0.72, 0.30)]],
+    [[(0.50, 0.10), (0.78, 0.36), (0.50, 0.62), (0.22, 0.36), (0.50, 0.10)], [(0.42, 0.56), (0.24, 0.88)], [(0.58, 0.56), (0.76, 0.88)]],
+)
+strip = Image.new("L", (256, 64), 0)
+for k, strokes in enumerate(RUNES):
+    ink = lines(strokes, 0.075)
+    halo = np.asarray(ink.filter(ImageFilter.GaussianBlur(S * 0.045)), float)
+    strip.paste(Image.fromarray(np.maximum(np.asarray(ink, float), halo * 0.8).astype(np.uint8)).resize((64, 64), Image.Resampling.BOX), (k * 64, 0))
+white = Image.new("L", (256, 64), 255)
+Image.merge("RGBA", [white, white, white, strip]).save("media/loot-runes.tga")
+
+# A snail, crawling to the right.
+slug = join(shape([(0.04, 0.88), (0.20, 0.76), (0.55, 0.74), (0.70, 0.60), (0.76, 0.46), (0.88, 0.44), (0.95, 0.54), (0.90, 0.72), (0.78, 0.89), (0.45, 0.91)]),
+            lines([[(0.82, 0.48), (0.78, 0.24)], [(0.89, 0.48), (0.93, 0.26)]], 0.03))
+horns = layer()
+oval(horns, 0.78, 0.22, 0.038, 0.038)
+oval(horns, 0.93, 0.24, 0.038, 0.038)
+shell = layer()
+oval(shell, 0.40, 0.50, 0.30, 0.30)
+tone = Image.new("L", (S, S), 60)
+tone.paste(rounded(slug, 0.62, 1.0, 0.03), (0, 0), slug)
+tone.paste(rounded(shell, 0.28, 0.72, 0.05), (0, 0), shell)
+turns = np.linspace(0, 5.2 * np.pi, 160)
+tone.paste(45, (0, 0), lines([[(0.40 + 0.047 * a / np.pi * np.cos(a) , 0.50 + 0.047 * a / np.pi * np.sin(a)) for a in turns]], 0.028))
+tone.paste(40, (0, 0), horns)
+oval(tone, 0.90, 0.58, 0.018, 0.018, 20)
+grey("loot-snail", tone, join(slug, shell, horns))
+
+# A soap bubble: a thin bright skin and two shines.
+x, y = grid(64, 64)
+r = np.hypot(x, y)
+skin = np.exp(-((r - 0.86) / 0.06) ** 2) * (0.75 + 0.25 * np.sin(np.arctan2(y, x) * 2 + 1)) + 0.16 * (r < 0.86) + 0.25 * np.exp(-((r - 0.74) / 0.12) ** 2)
+shine_ = 0.95 * np.exp(-(((x + 0.36) / 0.16) ** 2 + ((y - 0.42) / 0.11) ** 2)) + 0.5 * np.exp(-(((x - 0.42) / 0.09) ** 2 + ((y + 0.45) / 0.07) ** 2))
+save("loot-bubble", (skin + shine_) * np.clip((1 - r) / 0.06, 0, 1))
+
+# A shamrock: three hearts on a bent stem.
+leaf = [(px * 13 / 36, -1.0 * (py + 17) / 36 * 0.88) for px, py in zip(hx / 13, hy)]
+clover = []
+for turn in (0, 2 * np.pi / 3, -2 * np.pi / 3):
+    cs, sn = np.cos(turn), np.sin(turn)
+    clover.append(shape([(0.5 + 0.60 * (px * cs - py * sn), 0.45 + 0.60 * (px * sn + py * cs)) for px, py in leaf], smooth=False))
+stem = lines([[(0.50, 0.45), (0.51, 0.68), (0.56, 0.82), (0.64, 0.93)]], 0.045)
+tone = Image.new("L", (S, S), 120)
+for part in clover:
+    tone.paste(rounded(part, 0.45, 0.95, 0.04), (0, 0), part)
+for turn in (0, 2 * np.pi / 3, -2 * np.pi / 3):
+    tone.paste(130, (0, 0), lines([[(0.5, 0.45), (0.5 + 0.24 * np.sin(turn), 0.45 - 0.24 * np.cos(turn))]], 0.012))
+grey("loot-shamrock", tone, join(stem, *clover))
+
+# A painted egg.
+a = np.linspace(0, 2 * np.pi, 200, endpoint=False)
+egg = shape([(0.5 + 0.33 * np.sin(t) * (1 - 0.14 * np.cos(t)), 0.53 - 0.43 * np.cos(t)) for t in a], smooth=False)
+tone = rounded(egg, 0.55, 0.92, 0.06)
+bands = join(lines([[(px, 0.40 + 0.045 * (-1) ** k) for k, px in enumerate(np.linspace(0.1, 0.9, 12))]], 0.035), lines([[(0.1, 0.62), (0.9, 0.62)]], 0.03),
+             lines([[(0.1, 0.74), (0.9, 0.74)]], 0.03))
+for k in range(6):
+    oval(bands, 0.2 + 0.12 * k, 0.68, 0.022, 0.022)
+tone.paste(255, (0, 0), Image.fromarray(np.minimum(np.asarray(bands), np.asarray(egg))))
+grey("loot-egg", tone, egg)
+
+# A feather, tip up, with a dark band.
+quill = lines([[(0.47, 0.97), (0.50, 0.60), (0.53, 0.08)]], 0.02)
+vane = shape([(0.53, 0.03), (0.68, 0.14), (0.71, 0.36), (0.62, 0.64), (0.51, 0.80), (0.38, 0.64), (0.32, 0.38), (0.39, 0.14)])
+tone = rounded(vane, 0.55, 0.92, 0.04)
+marks = layer()
+pen = ImageDraw.Draw(marks)
+pen.polygon([(0.2 * S, 0.24 * S), (0.53 * S, 0.17 * S), (0.8 * S, 0.24 * S), (0.8 * S, 0.33 * S), (0.53 * S, 0.26 * S), (0.2 * S, 0.33 * S)], fill=255)
+tone.paste(70, (0, 0), Image.fromarray(np.minimum(np.asarray(marks), np.asarray(vane))))
+barbs = [[(0.51, py), (0.51 + side * 0.22, py - 0.13)] for py in np.linspace(0.25, 0.78, 11) for side in (-1, 1)]
+fine = np.asarray(lines(barbs, 0.006), float) / 255 * 0.35
+tone = Image.fromarray((np.asarray(tone, float) * (1 - fine)).astype(np.uint8))
+tone.paste(250, (0, 0), quill)
+grey("loot-feather", tone, join(vane, quill))
+
+# A searchlight: narrow at the foot, wide and gone at the top.
+x, y = grid(64, 256)
+up = (y + 1) / 2
+wide = 0.16 + 0.72 * up
+save("loot-search", (0.75 * np.exp(-(x / wide) ** 4) + 0.35 * np.exp(-(x / (wide * 0.45)) ** 2)) * np.clip((1 - up) / 0.9, 0, 1) ** 1.1
+     * np.clip(up / 0.02, 0, 1) * np.clip((1 - np.abs(x)) / 0.12, 0, 1))
+
+# A slip of paper.
+paper = layer()
+ImageDraw.Draw(paper).rectangle([0.06 * S, 0.06 * S, 0.94 * S, 0.94 * S], fill=255)
+grey("loot-paper", Image.new("L", (S, S), 255), paper)

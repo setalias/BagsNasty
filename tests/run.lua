@@ -5068,8 +5068,11 @@ test("loot popup: every marker draws, stays within its lights, and only shows on
 			or ns.DEFAULTS["lootKey_" .. def[1] .. "_Opacity"] / 100, def[1] .. " opacity")
 		eq(mark.shown, def[1] ~= "none", def[1] .. " shown")
 		eq(mark.count, ({ beam = 6, sparkles = 6, fireflies = 6, butterflies = 6, ghosts = 6, fireworks = 3,
-			wisps = 6, moths = 6, frogs = 5, snow = 12, hearts = 6, bats = 6 })[def[1]] or 0, def[1])
-		eq(ns.LootPopup.Counts(def[1]), mark.count > 0)
+			wisps = 6, moths = 6, frogs = 5, snow = 12, hearts = 6, bats = 6,
+			snail = 1, bubbles = 6, felfire = 4, runes = 3, spirit = 1, shadow = 6, coin = 1, bang = 1, d20 = 1, glitch = 1,
+			confetti = 48, spotlight = 1, sparklers = 2, shamrocks = 6, eggs = 5, feathers = 6 })[def[1]] or 0, def[1])
+		local fixed = ({ runes = true, coin = true, bang = true, d20 = true, glitch = true, spotlight = true })[def[1]]
+		eq(ns.LootPopup.Counts(def[1]), mark.count > 0 and not fixed)
 	end
 	ns.db.lootKeyMark = "beam"
 	state.plates = nil
@@ -5094,6 +5097,26 @@ test("loot extras: the seasons, and the player's own pick", function()
 	eq(Fun.SeasonOn(1, 1), "newyear")
 	eq(Fun.SeasonOn(2, 14), "love")
 	eq(Fun.SeasonOn(10, 31), "hallow")
+	eq(Fun.SeasonOn(3, 17, 2027), "patrick")
+	eq(Fun.SeasonOn(7, 4, 2027), "july")
+	-- Easter Sundays: 28 March 2027, 16 April 2028, 1 April 2029.
+	for year, date in pairs({ [2027] = { 3, 28 }, [2028] = { 4, 16 }, [2029] = { 4, 1 } }) do
+		local month, day = Fun.Easter(year)
+		eq(month, date[1])
+		eq(day, date[2])
+		eq(Fun.SeasonOn(month, day, year), "easter")
+	end
+	eq(Fun.SeasonOn(3, 29, 2027), "easter")
+	eq(Fun.SeasonOn(3, 30, 2027), nil)
+	-- Thanksgivings: 25 November 2027, 23 November 2028, 26 November 2026.
+	eq(Fun.SeasonOn(11, 25, 2027), "thanks")
+	eq(Fun.SeasonOn(11, 22, 2027), "thanks")
+	eq(Fun.SeasonOn(11, 21, 2027), nil)
+	eq(Fun.SeasonOn(11, 28, 2027), "thanks")
+	eq(Fun.SeasonOn(11, 29, 2027), nil)
+	eq(Fun.SeasonOn(11, 20, 2028), "thanks")
+	eq(Fun.SeasonOn(11, 19, 2028), nil)
+	eq(Fun.SeasonOn(11, 26, 2026), "thanks")
 	eq(Fun.Style(), "line")
 	state.today = { year = 2026, month = 12, monthDay = 28 }
 	eq(Fun.Style(), "snow")
@@ -5210,6 +5233,111 @@ test("loot extras: rarity colors and sounds", function()
 	_G.UnitGUID = realGUID
 end)
 
+test("loot marker: team colors", function()
+	local state = Mock.DefaultState()
+	local ns = LootKeyOn(state)
+	ns.LootFun.Pick("beam")
+	ns.Settings.Open("lootkey")
+	local page, row = ns.Settings.pages.lootkey, nil
+	for _, it in ipairs(page.items) do
+		if it.frame and rawget(it.frame, "label") and it.frame.label.text == "Team colors" then
+			row = it
+		end
+	end
+	eq(row ~= nil, true)
+	row.set("greengold")
+	eq(#ns.LootPopup.Colors("beam"), 2)
+	eq(ns.LootPopup.Colors("beam")[1][2], 0.55)
+	eq(row.list()[2][1], "greengold", "no custom entry")
+	ns.db.lootKey_beam_Color1 = { 0.5, 0.5, 0.5 }
+	eq(row.list()[2][1], "custom")
+	row.set("own")
+	eq(ns.db.lootKey_beam_Color1[2], ns.DEFAULTS.lootKey_beam_Color1[2])
+end)
+
+test("loot marker: the die shows 20 only for epic loot", function()
+	local ns = LootKeyOn(Mock.DefaultState())
+	local mark = ns.LootPopup.NewMark(_G.UIParent)
+	ns.LootPopup.SetMark(mark, "d20", 1, 6, 100)
+	for t = 0, 300, 0.5 do
+		ns.LootPopup.DrawMark(mark, t)
+		local number = tonumber(mark.number.text)
+		eq(number >= 1 and number <= 19, true, "rolled " .. number)
+	end
+	ns.LootPopup.SetMark(mark, "d20", 1, 6, 100, { epic = true })
+	ns.LootPopup.DrawMark(mark, 3)
+	eq(tonumber(mark.number.text), 20)
+	ns.LootPopup.SetMark(mark, "beam", 1, 6, 100)
+	eq(mark.number.shown, false)
+end)
+
+test("loot extras: the sparkle over what just died", function()
+	local state = Mock.DefaultState()
+	state.now = 100
+	local ns = LootKeyOn(state)
+	local made, NewMark = {}, ns.LootPopup.NewMark
+	ns.LootPopup.NewMark = function(parent)
+		made[#made + 1] = NewMark(parent)
+		return made[#made]
+	end
+	local plate = _G.CreateFrame("Frame")
+	plate.GetCenter = function()
+		return 400, 300
+	end
+	plate.GetEffectiveScale = function()
+		return 1
+	end
+	_G.UIParent.GetEffectiveScale = plate.GetEffectiveScale
+	state.cvars.SoftTargetNameplateInteract = "1"
+	local function Enemy(unit, fields)
+		state.units[unit] = { hostile = true }
+		for k, v in pairs(fields or {}) do
+			state.units[unit][k] = v
+		end
+		state.plates = state.plates or {}
+		state.plates[unit] = plate
+		Mock.Fire("NAME_PLATE_UNIT_ADDED", unit)
+	end
+	local function Kill(unit)
+		state.units[unit].dead = true
+		Mock.Fire("UNIT_DIED", "Creature-" .. unit)
+	end
+	Enemy("nameplate1")
+	Kill("nameplate1")
+	eq(#made, 0, "off by default")
+	ns.db.lootKeyKill = true
+	Enemy("nameplate2")
+	Kill("nameplate2")
+	eq(#made, 1)
+	eq(made[1].live, true)
+	eq(made[1].style, "kill")
+	Mock.Fire("PARTY_KILL", "Player-1", "Creature-nameplate2")
+	eq(#made, 1, "once for each corpse")
+	-- Somebody else's kill, and a corpse that was dead when its nameplate came.
+	Enemy("nameplate3", { tapped = true })
+	Kill("nameplate3")
+	Enemy("nameplate4", { dead = true })
+	Mock.Fire("NAME_PLATE_UNIT_REMOVED", "nameplate4")
+	eq(#made, 1)
+	-- The nameplate goes before the game says that it died.
+	Enemy("nameplate5")
+	state.units.nameplate5.dead = true
+	Mock.Fire("NAME_PLATE_UNIT_REMOVED", "nameplate5")
+	eq(#made, 2)
+	-- The loot marker takes over at once.
+	ns.LootKill.End("Creature-nameplate2")
+	state.now = 100.3
+	Mock.Fire("NAME_PLATE_UNIT_REMOVED", "nameplate2")
+	Enemy("nameplate6")
+	Kill("nameplate6")
+	eq(made[1].guid, "Creature-nameplate2")
+	eq(#made, 3, "a third while two are out")
+	-- Hidden IDs: nothing, and no error.
+	Mock.Fire("UNIT_DIED", Mock.SECRET)
+	Mock.Fire("PARTY_KILL", Mock.SECRET, Mock.SECRET)
+	eq(#made, 3)
+end)
+
 test("loot extras: the burst draws and goes", function()
 	local state = Mock.DefaultState()
 	state.now = 50
@@ -5274,7 +5402,7 @@ test("loot popup: its settings page, the tiles and Reset page", function()
 	local rows = {}
 	for _, it in ipairs(page.items) do
 		if it.control and rawget(it.control, "counts") then
-			rows.colors = it
+			rows.colors = rows.colors or it
 		end
 	end
 	for i, def in ipairs(ns.LootPopup.MARKS) do

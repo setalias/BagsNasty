@@ -725,7 +725,7 @@ local function OnlyWhen(item, shown)
 end
 
 -- Tiles, one for each marker, each showing itself. pick(key) is called on a click.
-local TILE_H, TILE_GAP, TILES_WIDE = 74, 4, 8
+local TILE_H, TILE_GAP, TILES_WIDE = 66, 4, 8
 local function MarkTiles(page, enabled, pick)
 	local row = CreateFrame("Frame", nil, page.content)
 	local lines = math.ceil(#ns.LootPopup.MARKS / TILES_WIDE)
@@ -745,7 +745,7 @@ local function MarkTiles(page, enabled, pick)
 		tile.label:SetJustifyH("CENTER")
 		tile.label:SetText(def[2])
 		tile.mark = ns.LootPopup.NewMark(tile)
-		tile.mark:SetPoint("BOTTOM", 0, 31)
+		tile.mark:SetPoint("BOTTOM", 0, 30)
 		tile:SetScript("OnClick", function()
 			if enabled() then
 				pick(def[1])
@@ -777,7 +777,7 @@ local function MarkTiles(page, enabled, pick)
 			local on = style == def[1]
 			tiles[i].rim(on and C.gold or C.border)
 			tiles[i].label:SetTextColor(unpack(on and C.gold or C.text))
-			ns.LootPopup.SetMark(tiles[i].mark, def[1], 0.33, 5, 36)
+			ns.LootPopup.SetMark(tiles[i].mark, def[1], 0.29, 5, 30)
 		end
 	end })
 	-- What the row is set to, for "Reset page".
@@ -785,7 +785,11 @@ local function MarkTiles(page, enabled, pick)
 		return ns.db.lootKeyMark .. ns.db.lootKeySeasonPick
 	end
 	-- ...and what each marker is set to, also those whose settings are not on the page now.
+	local all = { { "kill" } }
 	for _, def in ipairs(ns.LootPopup.MARKS) do
+		all[#all + 1] = def
+	end
+	for _, def in ipairs(all) do
 		for _, what in ipairs({ "Colors", "Color1", "Color2", "Color3", "Opacity" }) do
 			page.probes[#page.probes + 1] = function()
 				return ns.db["lootKey_" .. def[1] .. "_" .. what]
@@ -794,6 +798,64 @@ local function MarkTiles(page, enabled, pick)
 	end
 	page:Index(L["Marker"], nil, item)
 	return item
+end
+
+-- The team colors a marker wears now: a key of LootPopup.TEAMS, "own" for its first colors, or "custom".
+-- key(what) -> the saved name of its Colors or Color1 to Color3.
+local function TeamOf(key)
+	local count = ns.db[key("Colors")]
+	local function Wears(colors)
+		for i, c in ipairs(colors) do
+			local mine = ns.db[key("Color" .. i)]
+			for k = 1, 3 do
+				if type(mine) ~= "table" or math.abs(mine[k] - c[k]) > 0.004 then
+					return false
+				end
+			end
+		end
+		return count == #colors
+	end
+	for _, team in ipairs(ns.LootPopup.TEAMS) do
+		if Wears(team[3]) then
+			return team[1]
+		end
+	end
+	local first = {}
+	for i = 1, ns.DEFAULTS[key("Colors")] or 0 do
+		first[i] = ns.DEFAULTS[key("Color" .. i)]
+	end
+	return Wears(first) and "own" or "custom"
+end
+
+-- What the Team colors row offers. "Custom" only while the player's own mix is on.
+local function TeamList(key)
+	local list = { { "own", L["Off"] } }
+	if TeamOf(key) == "custom" then
+		list[2] = { "custom", L["Your own colors"] }
+	end
+	for _, team in ipairs(ns.LootPopup.TEAMS) do
+		list[#list + 1] = { team[1], team[2] }
+	end
+	return list
+end
+
+-- Puts a team's colors on a marker, or with "own" the colors it came with.
+local function SetTeam(key, pick)
+	local db, first = ns.db, ns.DEFAULTS
+	for _, team in ipairs(ns.LootPopup.TEAMS) do
+		if team[1] == pick then
+			db[key("Colors")] = #team[3]
+			for i, c in ipairs(team[3]) do
+				db[key("Color" .. i)] = { c[1], c[2], c[3] }
+			end
+		end
+	end
+	if pick == "own" then
+		db[key("Colors")] = first[key("Colors")]
+		for i = 1, 3 do
+			db[key("Color" .. i)] = first[key("Color" .. i)]
+		end
+	end
 end
 
 -- Autoloot Popup: the loot key, the marker on the corpse, the plaque above it, its place, and combat.
@@ -854,6 +916,14 @@ local function BuildLoot(page)
 	OnlyWhen(page:Row(L["Colors"], L["Without color it is white."], function(parent)
 		return MarkColors(parent, Mine, Look)
 	end, Pinned), Marked)
+	OnlyWhen(page:Cycler(L["Team colors"], nil, function()
+		return TeamList(Mine)
+	end, function()
+		return TeamOf(Mine)
+	end, function(team)
+		SetTeam(Mine, team)
+		Look()
+	end), Marked)
 	OnlyWhen(page:Slider(L["Opacity"], nil, 10, 100, 5, function()
 		return ns.db[Mine("Opacity")] or 100
 	end, function(v)
@@ -868,7 +938,7 @@ local function BuildLoot(page)
 
 	page:Section(L["Extras"])
 	page:Check(L["Seasonal markers"],
-		L["Hallow's End, Winter Veil, New Year's and Love is in the Air. A marker you select yourself wins."],
+		L["Hallow's End, Winter Veil, Easter, July 4th and more. A marker you select yourself wins."],
 		function()
 			return ns.db.lootKeySeason
 		end, function(on)
@@ -885,9 +955,20 @@ local function BuildLoot(page)
 	page:Toggle("lootKeyStreak", L["Kill streak"],
 		L["Gold flames after 5 kills, orange after 10, blue after 20. Dying puts them out."], Look)
 
+	page:Toggle("lootKeyKill", L["Sparkle on a kill"],
+		L["Starts the moment something dies, before its loot is ready. Needs enemy nameplates."], Look)
+	OnlyWhen(page:Row(L["Kill sparkle colors"], nil, function(parent)
+		return MarkColors(parent, function(what)
+			return "lootKey_kill_" .. what
+		end, Look)
+	end), function()
+		return ns.db.lootKeyKill
+	end)
+
 	page:Section(L["Sounds"])
 	page:Cycler(L["Sound"], nil, function()
-		return { { "off", L["Off"] }, { "chime", L["Chime"] }, { "coin", L["Coin clink"] } }
+		return { { "off", L["Off"] }, { "chime", L["Chime"] }, { "coin", L["Coin clink"] },
+			{ "bling", L["Retro bling"] } }
 	end, function()
 		return ns.db.lootKeySound
 	end, function(v)
@@ -919,6 +1000,7 @@ local function BuildLoot(page)
 		end
 	end
 	OnlyWhen(Slider("lootKeyBack", L["Background opacity"], nil, 0, 100, 5, Percent), Backed)
+	OnlyWhen(page:Toggle("lootKeyStripes", L["Stripes in the marker's colors"], nil, Look), Backed)
 	page:Toggle("lootKeySlots", L["Say when bags are nearly full"], L["Out of combat, at 4 free slots or less."], Look)
 
 	page:Section(L["Position"])

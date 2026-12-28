@@ -355,6 +355,7 @@ local function Install(state)
 			return state.cvars.SoftTargetNameplateInteract == "1" and state.plates and state.plates[unit] or nil
 		end,
 	}
+	_G.UnitIsTapDenied = Unit("tapped")
 	_G.UnitGUID = function(unit)
 		return state.units[unit] and "Creature-" .. unit or nil
 	end

@@ -43,3 +43,15 @@ save("loot-coin", mix([(0, tone(3100, 0.25, 22, COIN)), (0.055, 0.7 * tone(3650,
 rng = np.random.default_rng(7)
 save("loot-coin-big", mix([(at, rng.uniform(0.5, 1) * tone(rng.uniform(2600, 4100), 0.4, 14, COIN))
                            for at in np.sort(rng.uniform(0, 0.55, 13))], 1.0), 0.65)
+
+
+def square(freq, seconds, fade):
+    """An 8-bit note."""
+    t = np.arange(int(RATE * seconds)) / RATE
+    wave = sum(np.sin(2 * np.pi * freq * k * t) / k for k in (1, 3, 5, 7, 9))
+    return wave * np.exp(-t * fade) * np.clip(t / 0.002, 0, 1) * np.clip((seconds - t) / 0.03, 0, 1)
+
+
+save("loot-bling", mix([(0, square(988, 0.07, 0)), (0.07, square(1319, 0.4, 7))], 0.5), 0.20)
+save("loot-bling-big", mix([(i * 0.075, square(f, 0.075 if i < 5 else 0.8, 0 if i < 5 else 4))
+                            for i, f in enumerate((659, 784, 988, 1319, 1568, 1976))], 1.2), 0.45)
