@@ -798,7 +798,13 @@ test("Student Fodder is kept after the quests that hand it out are done", functi
 	local ns = Mock.Login(state)
 	local v = Verdict(ns, 216619)
 	eq(v.action, "KEEP")
-	eq(ns.Assess.Explain(v).why, "Heals you mid-fight. Save it for an elite or an ambush.")
+	eq(ns.Assess.Explain(v).why, "Heals about 1,550 over 12 sec, plus 900 mana.\nSave it for an elite or an ambush.")
+	-- A class without mana reads its own resource.
+	for class, gives in pairs({ WARRIOR = "plus rage", ROGUE = "plus energy" }) do
+		state.class = { class, class }
+		ns = Mock.Login(state)
+		has(ns.Assess.Explain(Verdict(ns, 216619)).why, gives)
+	end
 end)
 
 test("one-of-a-kind items are kept even after the quest they came with is done", function()
@@ -818,7 +824,9 @@ test("one-of-a-kind items are kept even after the quest they came with is done",
 	-- Every entry is protected and has a line of its own.
 	for itemID, why in pairs(ns.Engine.KEPT_FOR) do
 		ok(ns.Engine.PROTECTED[itemID], "protected " .. itemID)
-		ok(type(why) == "string" and #why < 60, "short line " .. itemID)
+		for line in why:gmatch("[^\n]+") do
+			ok(#line < 60, "short line " .. itemID)
+		end
 	end
 end)
 

@@ -198,8 +198,11 @@ local SENTENCES = {
 	USER_REVIEW = function()
 		return L["You marked this item to look at yourself."]
 	end,
-	PROTECTED_ITEM = function(result)
-		local why = result and ns.Engine.KEPT_FOR[result.itemID]
+	PROTECTED_ITEM = function(result, w)
+		local character = w and w.snapshot and w.snapshot.character
+		local byClass = result and ns.HandData.KEPT_FOR_CLASS[result.itemID]
+		local why = byClass and character and byClass[character.classFile]
+			or result and ns.Engine.KEPT_FOR[result.itemID]
 		if why then
 			return L[why] -- a one-of-a-kind item with its own line
 		end

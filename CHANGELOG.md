@@ -5,6 +5,9 @@
 ### Fixed
 - The wand, dagger and shield for Weapons of Choice all read Sell once the quest is done. The wand and shield used to say "Wear it or sell it" until you were well past their level.
 
+### Changed
+- Student Fodder says how much it heals and restores, for your class.
+
 ## 2.19.0
 
 ### Changed

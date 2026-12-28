@@ -23,6 +23,11 @@ return {
 		for _, why in pairs(D.KEPT_FOR) do
 			out[#out + 1] = why
 		end
+		for _, classes in pairs(D.KEPT_FOR_CLASS) do
+			for _, why in pairs(classes) do
+				out[#out + 1] = why
+			end
+		end
 		for _, note in pairs(D.REWARD_NOTES) do
 			out[#out + 1] = note
 		end
