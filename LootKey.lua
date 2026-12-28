@@ -458,6 +458,42 @@ function LootKey.Choose(on)
 	LootKey.Apply()
 end
 
+-- True when the player's keybind is an action button, or a button of an action bar addon. Our own
+-- loan hides that, so it is only looked up while the key is the player's.
+local taken = false
+local function Taken()
+	local key = ns.db.lootKeyBind
+	if not lent and not ns.InCombat() and type(key) == "string" then
+		taken = false
+		for _, override in ipairs({ false, true }) do
+			local ok, action = pcall(_G.GetBindingAction, key, override)
+			action = ok and type(action) == "string" and action or ""
+			for _, kind in ipairs({ "ACTIONBUTTON", "MULTIACTIONBAR", "SHAPESHIFTBUTTON", "BONUSACTIONBUTTON", "CLICK ",
+				"SPELL ", "MACRO ", "ITEM " }) do
+				taken = taken or action:sub(1, #kind) == kind
+			end
+		end
+	end
+	return taken
+end
+
+-- True while the loot key works in fights. It takes the key near any corpse there, so with an
+-- ability on the key it stays out of fights until the player turns that on (ChooseCombat).
+function LootKey.InFights()
+	return ns.db.lootKeyCombat == true and (ns.db.lootKeyCombatChosen == true or not Taken())
+end
+
+-- True when only an ability on the keybind keeps the loot key out of fights.
+function LootKey.KeptForAbility()
+	return ns.db.lootKeyCombat == true and not LootKey.InFights()
+end
+
+-- The player turned the loot key on or off for fights.
+function LootKey.ChooseCombat(on)
+	ns.db.lootKeyCombat, ns.db.lootKeyCombatChosen = on and true or false, true
+	LootKey.Apply()
+end
+
 -- Notices any other addon that lends a key to "Interact with target" beside a corpse with loot.
 -- HarvestMate is asked directly instead, and a fishing addon does this for its bobber.
 local function Watch()
@@ -523,7 +559,7 @@ end
 function LootKey.Poll()
 	local fight = ns.InCombat()
 	local act, unit = false, nil
-	if On() and (fight and ns.db.lootKeyCombat or not fight and not LootKey.OtherLoots()) then
+	if On() and (fight and LootKey.InFights() or not fight and not LootKey.OtherLoots()) then
 		act, unit = LootKey.Decide(Look(), ns.db.lootKeyTwice)
 	end
 	if fight then
@@ -582,9 +618,9 @@ local function Configure()
 	if ns.InCombat() or not header then
 		return
 	end
-	header:SetAttribute("lootkey", On() and ns.db.lootKeyCombat and ns.db.lootKeyBind or nil)
+	header:SetAttribute("lootkey", On() and LootKey.InFights() and ns.db.lootKeyBind or nil)
 	header:SetAttribute("loottwice", ns.db.lootKeyTwice and true or nil)
-	Hurry(On() and ns.db.lootKeyCombat and true or false)
+	Hurry(On() and LootKey.InFights() and true or false)
 end
 
 -- A setting changed. preview: show what the popup looks like now.
@@ -730,9 +766,10 @@ function LootKey.Setup()
 	ns.On("PLAYER_REGEN_DISABLED", function()
 		-- The last moment plain code may touch the key: hand it over to the secure side.
 		Lend(false)
+		Configure()
 		GiveBack()
 		-- Nameplate settings may be locked in a fight, so this one stays on for all of it.
-		Borrow(PLATE, On() and ns.db.lootKeyCombat and ns.db.lootKeyPin and true or false)
+		Borrow(PLATE, On() and LootKey.InFights() and ns.db.lootKeyPin and true or false)
 		if unlocked then
 			LootKey.SetUnlocked(false)
 			ns.Options.refresh()

@@ -500,6 +500,7 @@ ns.AddLocale("esES", {
 	["Another addon already loots corpses out of combat, so this one only works in combat."] = "Otro addon ya despoja cadáveres fuera de combate, así que esta tecla solo funciona en combate.",
 	["Off, because another addon already loots corpses with a keybind. Turn it on to use it in combat."] = "Desactivado, porque otro addon ya despoja cadáveres con una tecla. Actívalo para usarlo en combate.",
 	["In combat"] = "En combate",
+	["Off, because this keybind has an ability on it. Turn it on to use it in combat too."] = "Desactivado, porque esta tecla tiene una facultad. Actívalo para usarla también en combate.",
 	["Works in combat"] = "Funciona en combate",
 	["Takes over the keybind near any corpse, even an empty one, so pick one you don't fight with."] = "Toma el atajo junto a cualquier cadáver, incluso vacío, así que elige uno que no uses al luchar.",
 	["Walk to the corpse in combat"] = "Caminar hasta el cadáver en combate",

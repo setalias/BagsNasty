@@ -406,6 +406,10 @@ local function Install(state)
 			Mock.driverEvents[event] = nil
 		end,
 	}
+	-- The player's own keybinds: state.binds[key] = action.
+	_G.GetBindingAction = function(key, override)
+		return override and Mock.keys[key] or state.binds and state.binds[key] or ""
+	end
 	_G.RegisterStateDriver = function(frame, name, conditions)
 		Mock.drivers[#Mock.drivers + 1] = { frame = frame, name = name, conditions = conditions }
 	end

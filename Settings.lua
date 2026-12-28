@@ -536,10 +536,16 @@ local function LootKeyRows(page)
 			or L["Off, because another addon already loots corpses with a keybind. Turn it on to use it in combat."])
 	end
 	page:Section(L["In combat"])
-	page:Toggle("lootKeyCombat", L["Works in combat"],
-		L["Takes over the keybind near any corpse, even an empty one, so pick one you don't fight with."], Apply, On)
+	page:Check(L["Works in combat"],
+		L["Takes over the keybind near any corpse, even an empty one, so pick one you don't fight with."],
+		LK.InFights, LK.ChooseCombat, On)
+	local ability = page:Text("")
+	ability.refresh = function()
+		ability.fs:SetText(On() and LK.KeptForAbility()
+			and L["Off, because this keybind has an ability on it. Turn it on to use it in combat too."] or "")
+	end
 	local function Fight()
-		return On() and ns.db.lootKeyCombat == true
+		return On() and LK.InFights()
 	end
 	page:Toggle("lootKeyWalkCombat", L["Walk to the corpse in combat"], nil, Apply, function()
 		return Fight() and ns.db.lootKeyWalk == true

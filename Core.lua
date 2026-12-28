@@ -136,6 +136,7 @@ local DEFAULTS = {
 	lootKeyChosen = false, -- the player set lootKey: then it holds even beside an addon that does the same
 	lootKeyBind = "F", -- ...the key; false = none
 	lootKeyCombat = true, -- ...works in fights
+	lootKeyCombatChosen = false, -- ...the player set that: then it holds even with an ability on the key
 	lootKeyWalk = true, -- ...walks to the corpse (the game's click-to-move)
 	lootKeyWalkCombat = true, -- ...in fights too
 	lootKeyTwice = false, -- ...living enemy targeted: first press targets the corpse, second loots

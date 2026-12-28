@@ -4961,6 +4961,34 @@ test("loot key: on by default, off once another addon lends a key beside a corps
 	eq(ns.LootKey.IsOn(), true, "the player has the last word")
 end)
 
+test("loot key: an ability on the key keeps it out of fights until the player turns that on", function()
+	local state = Mock.DefaultState()
+	state.binds = { F = "ACTIONBUTTON5" }
+	local ns = LootKeyOn(state)
+	eq(ns.LootKey.InFights(), false, "an ability is on F")
+	eq(ns.LootKey.KeptForAbility(), true)
+	state.units.softinteract = Corpse()
+	ns.LootKey.Poll()
+	eq(Mock.keys.F, "INTERACTTARGET", "out of combat it works")
+	eq(ns.LootKey.InFights(), false, "our loan does not hide the ability")
+	Fight(state, ns)
+	eq(Mock.keys.F, nil, "in combat F stays the ability")
+	state.combat = false
+	Mock.Drive()
+	Mock.Fire("PLAYER_REGEN_ENABLED")
+	ns.LootKey.ChooseCombat(true)
+	Fight(state, ns)
+	eq(Mock.keys.F, "INTERACTTARGET", "the player has the last word")
+	state.combat = false
+	Mock.Drive()
+	Mock.Fire("PLAYER_REGEN_ENABLED")
+	ns.db.lootKeyCombatChosen = false
+	state.binds = { F = "ASSISTTARGET" }
+	state.units.softinteract = nil
+	ns.LootKey.Poll()
+	eq(ns.LootKey.InFights(), true, "not an ability")
+end)
+
 test("loot popup: every marker draws, stays within its lights, and only shows on a corpse", function()
 	local state = Mock.DefaultState()
 	state.now = 100
