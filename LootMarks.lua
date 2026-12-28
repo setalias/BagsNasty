@@ -363,21 +363,25 @@ end }
 
 -- ---------------------------------------------------------------- something died
 
--- The sparkle over something that just died: one ring runs out, then small lights wind up out of the
--- body. Unlike the loot marker, everything moves upwards. t: seconds since the death.
-Popup.KILL_LIGHTS = 12
+-- The sparkle over something that just died, once: a faint ring runs out while a few small lights wind
+-- up out of the body and go. Unlike the loot marker, everything moves upwards. t: seconds since the
+-- death.
+Popup.KILL_LIGHTS = 8
+Popup.KILL_TIME = 1.5 -- seconds until the last light is gone
+local RISE = 0.95 -- seconds one light lives
 STYLES.kill = { lights = "star", parts = { "ring", "glow" }, Draw = function(mark, t, high)
 	local p = min(1, t / 0.6)
-	local w = 40 + 190 * (1 - (1 - p) ^ 2)
-	Put(mark, mark.ring, 0, 0, w, w * 0.36, 1.3 * (1 - p))
-	Put(mark, mark.glow, 0, 6, 150, 60, 0.45 + 0.4 * (1 - p))
+	local w = 40 + 150 * (1 - (1 - p) ^ 2)
+	Put(mark, mark.ring, 0, 0, w, w * 0.36, 0.9 * (1 - p))
+	Put(mark, mark.glow, 0, 6, 120, 48, 0.5 * max(0, 1 - t / 0.9))
 	for i = 1, mark.count do
-		local clock = t / 1.25 - (i - 1) / mark.count
-		local way = clock - floor(clock)
-		local angle = way * 7 + i * 2.4
-		local size = 40 - 18 * way
-		Put(mark, mark.light[i], cos(angle) * 46 * (1 - 0.7 * way), 6 + way * high + 9 * sin(angle), size, size,
-			clock < 0 and 0 or sin(min(1, way * 1.15) * pi) ^ 0.7)
+		local way = (t - (i - 1) / mark.count * (Popup.KILL_TIME - RISE)) / RISE
+		local on = way > 0 and way < 1
+		way = max(0, min(1, way))
+		local angle = way * 6 + i * 2.4
+		local size = 30 - 14 * way
+		Put(mark, mark.light[i], cos(angle) * 42 * (1 - 0.6 * way), 6 + way * high + 7 * sin(angle), size, size,
+			on and sin(way * pi) or 0)
 	end
 end }
 

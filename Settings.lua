@@ -546,11 +546,6 @@ local function LootCombatRows(page)
 	page:Check(L["Works in combat"],
 		L["Takes over the keybind near any corpse, even an empty one, so pick one you don't fight with."],
 		LK.InFights, LK.ChooseCombat, On)
-	local ability = page:Text("")
-	ability.refresh = function()
-		ability.fs:SetText(On() and LK.KeptForAbility()
-			and L["Off, because this keybind has an ability on it. Turn it on to use it in combat too."] or "")
-	end
 	page:Toggle("lootKeyTwice", L["Living enemy targeted: press twice"],
 		L["The first press targets the corpse, the second loots it. You lose your target."], function()
 			LK.Apply()
@@ -956,15 +951,17 @@ local function BuildLoot(page)
 	page:Toggle("lootKeyStreak", L["Kill streak"],
 		L["Gold flames after 5 kills, orange after 10, blue after 20. Dying puts them out."], Look)
 
+	local function KillSparkle()
+		return ns.db.lootKeyKill
+	end
 	page:Toggle("lootKeyKill", L["Sparkle on a kill"],
-		L["Starts the moment something dies, before its loot is ready. Needs enemy nameplates."], Look)
+		L["One short burst the moment something dies. Needs enemy nameplates."], Look)
 	OnlyWhen(page:Row(L["Kill sparkle colors"], nil, function(parent)
 		return MarkColors(parent, function(what)
 			return "lootKey_kill_" .. what
 		end, Look)
-	end), function()
-		return ns.db.lootKeyKill
-	end)
+	end), KillSparkle)
+	OnlyWhen(Slider("lootKey_kill_Opacity", L["Kill sparkle opacity"], nil, 10, 100, 5, Percent), KillSparkle)
 
 	page:Section(L["Sounds"])
 	page:Cycler(L["Sound"], nil, function()

@@ -136,7 +136,6 @@ local DEFAULTS = {
 	lootKeyChosen = false, -- the player set lootKey: then it holds even beside an addon that does the same
 	lootKeyBind = "F", -- ...the key; false = none
 	lootKeyCombat = true, -- ...works in fights
-	lootKeyCombatChosen = false, -- ...the player set that: then it holds even with an ability on the key
 	lootKeyTwice = false, -- ...living enemy targeted: first press targets the corpse, second loots
 	lootKeySlots = true, -- ...the popup says when bags are nearly full
 	lootKeyPin = true, -- ...the popup stands over the corpse on a pin; off: at its own spot
@@ -202,7 +201,7 @@ for mark, def in pairs({
 	shamrocks = { 2, 95, { 0.28, 0.80, 0.32 }, { 0.14, 0.62, 0.28 }, GOLD },
 	eggs = { 3, 95, { 1, 0.66, 0.82 }, { 0.60, 0.82, 1 }, { 1, 0.90, 0.48 } },
 	feathers = { 3, 95, { 0.78, 0.40, 0.18 }, { 0.92, 0.64, 0.24 }, { 0.62, 0.22, 0.14 } },
-	kill = { 1, 80, { 0.62, 0.80, 1 }, { 0.80, 0.66, 1 }, WARM }, -- not a marker: something just died
+	kill = { 1, 50, { 0.62, 0.80, 1 }, { 0.80, 0.66, 1 }, WARM }, -- not a marker: something just died
 }) do
 	local key = "lootKey_" .. mark
 	DEFAULTS[key .. "_Colors"], DEFAULTS[key .. "_Opacity"] = def[1], def[2]

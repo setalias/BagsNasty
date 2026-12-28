@@ -4960,32 +4960,20 @@ test("loot key: on by default, off once another addon lends a key beside a corps
 	eq(ns.LootKey.IsOn(), true, "the player has the last word")
 end)
 
-test("loot key: an ability on the key keeps it out of fights until the player turns that on", function()
+test("loot key: it works in fights from the start, whatever is on the key, until the player turns that off", function()
 	local state = Mock.DefaultState()
 	state.binds = { F = "ACTIONBUTTON5" }
 	local ns = LootKeyOn(state)
-	eq(ns.LootKey.InFights(), false, "an ability is on F")
-	eq(ns.LootKey.KeptForAbility(), true)
+	eq(ns.LootKey.InFights(), true)
 	state.units.softinteract = Corpse()
-	ns.LootKey.Poll()
-	eq(Mock.keys.F, "INTERACTTARGET", "out of combat it works")
-	eq(ns.LootKey.InFights(), false, "our loan does not hide the ability")
 	Fight(state, ns)
-	eq(Mock.keys.F, nil, "in combat F stays the ability")
+	eq(Mock.keys.F, "INTERACTTARGET", "in combat too")
 	state.combat = false
 	Mock.Drive()
 	Mock.Fire("PLAYER_REGEN_ENABLED")
-	ns.LootKey.ChooseCombat(true)
+	ns.LootKey.ChooseCombat(false)
 	Fight(state, ns)
-	eq(Mock.keys.F, "INTERACTTARGET", "the player has the last word")
-	state.combat = false
-	Mock.Drive()
-	Mock.Fire("PLAYER_REGEN_ENABLED")
-	ns.db.lootKeyCombatChosen = false
-	state.binds = { F = "ASSISTTARGET" }
-	state.units.softinteract = nil
-	ns.LootKey.Poll()
-	eq(ns.LootKey.InFights(), true, "not an ability")
+	eq(Mock.keys.F, nil, "off: F stays the player's in combat")
 end)
 
 test("loot key: after three corpses a card offers the settings, once", function()
@@ -5382,7 +5370,7 @@ test("loot extras: the sparkle over what just died", function()
 	eq(#made, 3)
 end)
 
-test("loot extras: the kill sparkle when the game is slow or hides things, and in a long fight", function()
+test("loot extras: the kill sparkle when the game is slow or hides things, and never twice", function()
 	local state = Mock.DefaultState()
 	state.now = 100
 	local frames = {}
@@ -5409,7 +5397,7 @@ test("loot extras: the kill sparkle when the game is slow or hides things, and i
 		end
 	end
 	ns.db.lootKeyKill = true
-	ns.db.lootKeyCombat, ns.db.lootKeyCombatChosen = false, true
+	ns.db.lootKeyCombat = false
 	Mock.Fire("PLAYER_REGEN_DISABLED")
 	state.combat = true
 	eq(state.cvars.SoftTargetNameplateInteract, "1", "corpses need nameplates in the fight")
@@ -5435,15 +5423,12 @@ test("loot extras: the kill sparkle when the game is slow or hides things, and i
 	state.plates = {}
 	Go(2)
 	eq(made[1].live, false)
-	-- It is the closest corpse with loot while the next enemy is fought: sparkles until looted.
+	-- The next enemy is fought beside it, loot and all: it stays dark, the game's own sparkles are there.
 	state.plates = { softinteract = plate }
 	state.units.softinteract = Corpse()
 	state.units.softinteract.hostile = true
-	Go(10)
-	eq(made[1].live, true, "still there after ten seconds")
-	state.units.softinteract.loot = false
-	Go(4)
-	eq(made[1].live, false, "looted")
+	Go(2)
+	eq(made[1].live, false, "once per death")
 end)
 
 test("loot extras: the burst draws and goes", function()

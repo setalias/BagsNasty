@@ -554,39 +554,15 @@ function LootKey.Choose(on)
 	LootKey.Apply()
 end
 
--- True when the player's keybind is an action button, or a button of an action bar addon. Our own
--- loan hides that, so it is only looked up while the key is the player's.
-local taken = false
-local function Taken()
-	local key = ns.db.lootKeyBind
-	if not lent and not ns.InCombat() and type(key) == "string" then
-		taken = false
-		for _, override in ipairs({ false, true }) do
-			local ok, action = pcall(_G.GetBindingAction, key, override)
-			action = ok and type(action) == "string" and action or ""
-			for _, kind in ipairs({ "ACTIONBUTTON", "MULTIACTIONBAR", "SHAPESHIFTBUTTON", "BONUSACTIONBUTTON", "CLICK ",
-				"SPELL ", "MACRO ", "ITEM " }) do
-				taken = taken or action:sub(1, #kind) == kind
-			end
-		end
-	end
-	return taken
-end
-
--- True while the loot key works in fights. It takes the key near any corpse there, so with an
--- ability on the key it stays out of fights until the player turns that on (ChooseCombat).
+-- True while the loot key works in fights. It takes the key near any corpse there, whatever the player
+-- has on it, except while a living enemy is targeted.
 function LootKey.InFights()
-	return ns.db.lootKeyCombat == true and (ns.db.lootKeyCombatChosen == true or not Taken())
-end
-
--- True when only an ability on the keybind keeps the loot key out of fights.
-function LootKey.KeptForAbility()
-	return ns.db.lootKeyCombat == true and not LootKey.InFights()
+	return ns.db.lootKeyCombat == true
 end
 
 -- The player turned the loot key on or off for fights.
 function LootKey.ChooseCombat(on)
-	ns.db.lootKeyCombat, ns.db.lootKeyCombatChosen = on and true or false, true
+	ns.db.lootKeyCombat = on and true or false
 	LootKey.Apply()
 end
 
@@ -826,6 +802,15 @@ function LootKey.Setup()
 			ns.db["lootKey_" .. mark .. "_Color1"] = { color[1], color[2], color[3] }
 		end
 		ns.db["lootKey_" .. mark .. "_Opacity"] = tonumber(see) or ns.db["lootKey_" .. mark .. "_Opacity"]
+	end
+	-- Test builds up to 252 kept the key out of fights for some.
+	if not ns.db.lootKeyCombatMoved then
+		ns.db.lootKeyCombatMoved, ns.db.lootKeyCombat = true, ns.DEFAULTS.lootKeyCombat
+		ns.db.lootKeyCombatChosen = nil
+	end
+	-- Test builds up to 252 had a stronger sparkle on a kill.
+	if not ns.db.lootKeyKillMoved then
+		ns.db.lootKeyKillMoved, ns.db.lootKey_kill_Opacity = true, ns.DEFAULTS.lootKey_kill_Opacity
 	end
 	-- Test builds up to 249 had the quest mark on.
 	if not ns.db.lootKeyQuestMoved then

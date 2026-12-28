@@ -3,7 +3,8 @@
 --
 -- The only way to know where a creature is on the screen is its nameplate. That goes a moment after
 -- the death. Then the game's own pick of the closest corpse ("softinteract") brings one back, for one
--- corpse at a time: in a fight the sparkle stays on that one until it is looted.
+-- corpse at a time, and the sparkle goes on there. It is short: the game's own sparkles stay on a
+-- corpse with loot, so ours only says that something died.
 
 local _, ns = ...
 local Kit = LibStub("ForeverKit-1")
@@ -14,9 +15,7 @@ ns.LootKill = Kill
 
 local SOFT = "softinteract"
 local HIDDEN = "?" -- stands for the ID of a corpse when the game hides it
-local LIFE = 4 -- seconds a sparkle lives while a nameplate is there; with loot on the corpse, until looted
-local ALONE = 1.2 -- ...and once no nameplate is there
-local FADE, HANDOVER = 0.5, 0.25 -- seconds it takes to fade; ...when the loot marker takes over
+local FADE, HANDOVER = 0.3, 0.25 -- seconds it takes to fade; ...when the loot marker takes over
 local MOST = 6 -- sparkles at once
 local HIGH = 95
 local LOOK = 0.05 -- seconds between two looks at who died
@@ -24,7 +23,6 @@ local LOOK = 0.05 -- seconds between two looks at who died
 local pool = {} -- the sparkles, each a marker with { live, guid, unit, plate, spot, since, ends, fade }
 local alive = {} -- [nameplate unit] = the ID of the living creature on it
 local done = {} -- [creature's ID] = true once it sparkled
-local marked, markedAt = nil, -100 -- the corpse the loot marker stood on last, and when
 local driver, watch
 
 -- A unit's ID, or nil when there is none or the game hides it.
@@ -82,7 +80,7 @@ local function PlateNow(s)
 	for _, unit in ipairs({ s.unit or SOFT, SOFT }) do
 		local plate = PlateOf(unit)
 		if plate and (IdOf(unit) or HIDDEN) == s.guid then
-			return plate, unit
+			return plate
 		end
 	end
 	return nil
@@ -93,16 +91,12 @@ local function Draw()
 	local now, any = GetTime(), false
 	for _, s in ipairs(pool) do
 		if s.live and s.guid then
-			local plate, unit = PlateNow(s)
+			local plate = PlateNow(s)
 			if plate then
 				PutOn(s, plate)
-				if s.fade ~= HANDOVER then
-					-- Loot on it: it stays. Else it lives out its time.
-					s.ends = Yes(_G.UnitHasLootInteraction, unit) and now + ALONE or math.min(s.ends, s.since + LIFE)
-				end
 			elseif s.plate then
-				-- The nameplate went: the last spot, for a moment.
-				s.plate, s.unit, s.ends = false, nil, math.min(s.ends, now + ALONE)
+				-- The nameplate went: the last spot.
+				s.plate, s.unit = false, nil
 				s:ClearAllPoints()
 				if s.spot then
 					s:SetPoint("BOTTOM", UIParent, "BOTTOMLEFT", s.spot[1], s.spot[2])
@@ -145,23 +139,13 @@ local function Take()
 	return nil
 end
 
--- Starts a sparkle that Take gave. ago: how many seconds of it are over already.
-local function Start(s, guid, unit, ago)
+-- Starts a sparkle that Take gave.
+local function Start(s, guid, unit)
 	s.live, s.guid, s.unit = true, guid, unit
-	s.since, s.ends, s.fade = GetTime() - (ago or 0), GetTime() + LIFE, FADE
+	s.since, s.ends, s.fade = GetTime(), GetTime() + Popup.KILL_TIME, FADE
 	s:Show()
 	driver:Show()
 	Draw()
-end
-
--- True when a corpse sparkles now.
-local function Sparkling(guid)
-	for _, s in ipairs(pool) do
-		if s.live and s.guid == guid then
-			return true
-		end
-	end
-	return false
 end
 
 -- A unit died: sparkle over it, once.
@@ -180,25 +164,6 @@ local function Died(unit)
 	end
 end
 
--- In a fight, the closest corpse with loot sparkles too when it did before, unless the loot marker is on it.
-local function Closest()
-	local plate = ns.InCombat() and PlateOf(SOFT)
-	if not plate or not Yes(_G.UnitHasLootInteraction, SOFT) or not Ours(SOFT) then
-		return
-	end
-	local guid = IdOf(SOFT) or HIDDEN
-	if Sparkling(guid) or marked == guid and GetTime() - markedAt < HANDOVER then
-		return
-	end
-	local s = Take()
-	if s then
-		s.plate, s.spot = false, false
-		PutOn(s, plate)
-		Start(s, guid, nil, done[guid] and 1 or 0) -- the ring runs out only once
-		done[guid] = guid ~= HIDDEN or nil
-	end
-end
-
 -- Looks for deaths. The events alone won't do: the game may name a death before the unit counts as dead.
 local function Look()
 	for unit in pairs(alive) do
@@ -207,14 +172,12 @@ local function Look()
 			alive[unit] = nil
 		end
 	end
-	Closest()
 end
 
 -- The loot marker stands on a corpse: its sparkle hands over to it. guid: nil when hidden.
 function Kill.End(guid)
-	marked, markedAt = guid or HIDDEN, GetTime()
 	for _, s in ipairs(pool) do
-		if s.live and s.guid == marked and s.fade ~= HANDOVER then
+		if s.live and s.guid == (guid or HIDDEN) and s.fade ~= HANDOVER then
 			s.fade, s.ends = HANDOVER, math.min(s.ends, GetTime() + HANDOVER)
 		end
 	end
