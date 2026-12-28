@@ -823,7 +823,7 @@ function LootKey.Poll()
 	--@do-not-package@
 	left = left or testBack > GetTime() and (testBack - GetTime()) / 5 or nil
 	--@end-do-not-package@
-	ShowBack(Popup.Worded() and left or nil)
+	ShowBack(left) -- whatever the popup's look: this one says what a third press does
 	OfferTip()
 	Borrow("autoInteract", act == "loot") -- the game's click-to-move: walks to the corpse
 	Borrow("autoLootDefault", act == "loot")

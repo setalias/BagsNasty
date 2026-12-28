@@ -4909,6 +4909,7 @@ test("loot key: a third press brings the last target back, for a moment, in a fi
 		state.now = 100
 		local ns = LootKeyOn(state)
 		local where = fight and " (fight)" or " (no fight)"
+		ns.db.lootKeyLook = "none" -- it shows without the F Loot popup too
 		local hint, NewHint = nil, ns.LootPopup.NewHint
 		ns.LootPopup.NewHint = function(parent)
 			hint = NewHint(parent)
