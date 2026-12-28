@@ -295,19 +295,50 @@ end, Draw = function(mark, t)
 	end
 end }
 
--- Snowflakes sink from the plaque to the body.
-STYLES.snow = { lights = "snow", blend = "BLEND", parts = {}, Thin = function(count)
-	return count * 2
-end, Draw = function(mark, t, high)
-	for i = 1, mark.count do
-		local clock = t / (4 + 3 * Chance(i, 1)) + Chance(i, 2)
-		local turn = math.floor(clock)
-		local way = clock - turn
-		local size = 11 + 11 * Chance(i, 3)
-		Put(mark, mark.light[i], (Chance(i, turn + 4) - 0.5) * 140 + 9 * math.sin(t * 1.1 + i * 2), (1 - way) * high * 0.95,
-			size, size, math.min(1, way * 6, (1 - way) * 4))
+-- Shows a light's picture as a flat thing in the room: turned by spin in its own plane, then tipped by
+-- lean (up to about 1) around an axis. All corners are mapped, so it moves smoothly.
+local function Tip(light, axis, lean, spin)
+	local ax, ay = -math.sin(axis), math.cos(axis) -- the way it gets narrower
+	local more = 1 / math.max(0.3, math.cos(lean)) - 1
+	local c, s = math.cos(spin), math.sin(spin)
+	local function Corner(x, y)
+		local k = (x * ax + y * ay) * more
+		x, y = x + k * ax, y + k * ay
+		return 0.5 + x * c + y * s, 0.5 + x * s - y * c
 	end
-end }
+	local ulx, uly = Corner(-0.5, 0.5)
+	local llx, lly = Corner(-0.5, -0.5)
+	local urx, ury = Corner(0.5, 0.5)
+	local lrx, lry = Corner(0.5, -0.5)
+	light:SetTexCoord(ulx, uly, llx, lly, urx, ury, lrx, lry)
+end
+
+-- Snowflakes of cut ice tumble from the plaque to the body. The near ones are large, clear and quick, the
+-- far ones small, faint and slow, and each glints white as it turns through the light.
+STYLES.snow = { pieces = { { "snow" }, { "snowshine", false, WHITE } }, per = 2, blend = "BLEND", parts = {},
+	Thin = function(count)
+		return count * 2
+	end, Draw = function(mark, t, high)
+		for i = 1, mark.count do
+			local near = Chance(i, 3)
+			local clock = t / (7 - 3.2 * near) + Chance(i, 2)
+			local turn = math.floor(clock)
+			local way = clock - turn
+			local size = 15 + 19 * near * near
+			local x = (Chance(i, turn + 4) - 0.5) * (120 + 40 * near) + 9 * math.sin(t * 1.1 + i * 2)
+			local y = (1 - way) * high * 0.95
+			local seen = math.min(1, way * 6, (1 - way) * 4) * (0.6 + 0.4 * near)
+			local axis = 2 * math.pi * Chance(i, 6) + t * 0.25 * (i % 2 == 0 and -1 or 1)
+			local lean = math.sin(t * (0.9 + 0.8 * Chance(i, 7)) + i * 2)
+			local spin = 0.45 * math.sin(t * (0.5 + 0.4 * Chance(i, 8)) + i)
+			local glint = 0.35 + 0.65 * math.max(0, math.cos(lean * 2 - 1)) ^ 6
+			for n, alpha in ipairs({ seen, seen * glint }) do
+				local light = mark.light[(i - 1) * 2 + n]
+				Tip(light, axis, lean, spin)
+				Put(mark, light, x, y, size, size, alpha)
+			end
+		end
+	end }
 
 -- Hearts float up and beat.
 STYLES.hearts = { lights = "heart", blend = "BLEND", parts = {}, Draw = function(mark, t, high)
@@ -353,7 +384,7 @@ end }
 
 local DOT = 11 -- the size of the look "Just a dot"
 local FILES = {}
-for _, name in ipairs({ "star", "glow", "wing", "ball", "frog", "snow", "heart", "bat", "flame", "quest", "crown",
+for _, name in ipairs({ "star", "glow", "wing", "ball", "frog", "snow", "snowshine", "heart", "bat", "flame", "quest", "crown",
 	"pixelcoin", "bang", "scan", "d20", "runes", "snail", "bubble", "paper", "search", "shamrock", "egg", "feather" }) do
 	FILES[name] = ns.MEDIA .. "loot-" .. name
 end

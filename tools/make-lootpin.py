@@ -178,20 +178,56 @@ oval(shine, 0.31, 0.29, 0.07, 0.05)
 tone.paste(255, (0, 0), shine.filter(ImageFilter.GaussianBlur(S * 0.015)))
 grey("loot-heart", tone, heart)
 
-# A snowflake: six feathered arms in a faint glow.
-flake = layer()
-pen = ImageDraw.Draw(flake)
+# A snowflake cut from ice: every arm is a ridge with two slopes, lit from the upper left, with cool shadows
+# and a dark rim, so it stands out on bright ground. loot-snowshine is the white light on it, drawn on top.
+M = 512
+fx, fy = grid(M, M)
+high = np.full((M, M), -1.0)  # how high the ice stands; below 0 there is none
+
+
+def ridge(ax, ay, bx, by, wide, tall, tip=0.35):
+    """Raises a roof-shaped bar from a to b, pointed at b."""
+    global high
+    dx, dy = bx - ax, by - ay
+    long = np.hypot(dx, dy)
+    along = ((fx - ax) * dx + (fy - ay) * dy) / long
+    off = np.abs((fx - ax) * dy - (fy - ay) * dx) / long
+    point = np.clip((long - along) / (wide * 2.2), -1, 1) * (1 - tip * np.clip(along / long, 0, 1))
+    roof = np.minimum(wide * point - off, (along + wide) * 0.8)
+    high = np.maximum(high, np.where(roof > 0, roof / wide * tall, roof))
+
+
 for k in range(6):
-    d = np.array([np.sin(k * np.pi / 3), np.cos(k * np.pi / 3)])
-    pen.line([0.5 * S, 0.5 * S, *((0.5 + d * 0.43) * S)], fill=255, width=S // 24)
-    for at, length in ((0.20, 0.13), (0.31, 0.10)):
+    a = k * np.pi / 3
+    d = np.array([np.sin(a), np.cos(a)])
+    ridge(0, 0, *(d * 0.86), 0.095, 0.085)
+    for at, length, wide in ((0.34, 0.27, 0.066), (0.56, 0.20, 0.058)):
         for turn in (-1, 1):
-            e = np.array([np.sin((k + turn) * np.pi / 3), np.cos((k + turn) * np.pi / 3)])
-            pen.line([*((0.5 + d * at) * S), *((0.5 + d * at + e * length) * S)], fill=255, width=S // 34)
-glow = np.asarray(flake.filter(ImageFilter.GaussianBlur(S * 0.04)), float) / 255
-x, y = grid(S, S)
-alpha = np.clip(np.maximum(np.asarray(flake, float) / 255, glow * 0.7) * np.clip((1 - np.hypot(x, y)) / 0.1, 0, 1), 0, 1)
-grey("loot-snow", Image.new("L", (S, S), 255), Image.fromarray((alpha * 255).astype(np.uint8)))
+            e = np.array([np.sin(a + turn * np.pi / 3.2), np.cos(a + turn * np.pi / 3.2)])
+            ridge(*(d * at), *(d * at + e * length), wide, 0.06)
+# The plate in the middle: a six-sided cut stone.
+plate = 0.25 - np.max([np.abs(fx * np.sin(q) + fy * np.cos(q)) for q in np.arange(3) * np.pi / 3 + np.pi / 6], axis=0)
+high = np.maximum(high, np.where(plate > 0, np.minimum(plate * 1.1, 0.10), plate))
+ice = np.clip(high * M / 2 + 0.5, 0, 1)
+gy, gx = np.gradient(np.maximum(high, 0), 2 / M)
+steep = np.sqrt(1 + gx**2 + gy**2)
+light = np.clip((gx * 0.50 + gy * 0.60 + 0.62) / steep, 0, 1)
+rim = np.clip(high / 0.022, 0, 1)
+tone = (0.52 + 0.62 * light) * (0.72 + 0.28 * rim)
+cool = np.stack([tone * 0.94 - 0.06 * (1 - light), tone * 0.98, tone * 1.0 + 0.16 * (1 - light)], axis=-1)
+halo = np.asarray(Image.fromarray((ice * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(M * 0.018)), float) / 255
+edge = np.clip((0.96 - np.maximum(np.abs(fx), np.abs(fy))) / 0.06, 0, 1)
+cover = np.maximum(ice, 0.45 * halo) * edge  # a thin dark seam around it, not a glow
+cool = cool * ice[..., None] + np.array([0.30, 0.38, 0.58]) * (1 - ice[..., None])
+
+
+def small(channel, size=128):
+    return Image.fromarray((np.clip(channel, 0, 1) * 255 + 0.5).astype(np.uint8)).resize((size, size), Image.Resampling.BOX)
+
+
+Image.merge("RGBA", [small(cool[..., i]) for i in range(3)] + [small(cover)]).save("media/loot-snow.tga")
+shine = np.clip((light - 0.62) / 0.33, 0, 1) ** 1.3 * ice * edge
+save("loot-snowshine", np.asarray(small(shine), float) / 255)
 
 # A tongue of flame, for light: bright low down, gone at the tip.
 x, y = grid(64, 128)
