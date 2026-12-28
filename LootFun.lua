@@ -92,11 +92,11 @@ local function Season()
 	return season, season and season .. year
 end
 
--- The marker to show: the season's, unless that is turned off, the player wants no marker, or picked
--- another one since the season began.
+-- The marker to show: the season's, unless that is turned off, the player is new to the key (SettleIn in
+-- LootKey.lua), wants no marker, or picked another one since the season began.
 function Fun.Style()
 	local db = ns.db
-	if db.lootKeySeason and db.lootKeyMark ~= "none" then
+	if db.lootKeySeason and db.lootKeySettled and db.lootKeyMark ~= "none" then
 		local season, round = Season()
 		if season and db.lootKeySeasonPick ~= round then
 			return SEASON_MARK[season]
@@ -114,6 +114,9 @@ end
 -- The player turned the seasonal markers on or off. On again: this season's comes back.
 function Fun.ChooseSeason(on)
 	ns.db.lootKeySeason, ns.db.lootKeySeasonPick = on and true or false, ""
+	if on then
+		ns.db.lootKeySettled = true -- asked for: no need to wait
+	end
 end
 
 -- ---------------------------------------------------------------- what a corpse is

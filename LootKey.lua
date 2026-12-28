@@ -482,6 +482,7 @@ local GOLD = "|cfff2c259"
 local QUIET_AFTER = 3 -- corpses looted before the popup goes and only the marker stays
 local QUIET_FIREFLIES = 90 -- the fireflies' opacity from then on
 local TIP_AFTER = 6 -- corpses looted before the card comes
+local SETTLE_AFTER = 4 -- corpses looted after the card before the holiday markers may come
 local TIP_X, TIP_Y = 400, -25 -- where the card stands, from the middle of the screen
 local TIP_DELAY = 1.5 -- seconds after the popup went, so the looting is over
 local STOOD = 2 -- seconds after the popup went in which the loot window still belongs to its corpse
@@ -498,7 +499,7 @@ end
 -- The loot window opened: counts the popup's corpse, once, however often it is opened.
 local function Count()
 	local db = ns.db
-	if db.lootKeyTipSeen and db.lootKeyQuiet or not stoodAt or GetTime() - stoodAt > STOOD
+	if db.lootKeySettled or not stoodAt or GetTime() - stoodAt > STOOD
 		or stoodFor and stoodFor == countedFor then
 		return
 	end
@@ -524,9 +525,54 @@ local function Quieten()
 	ns.Settings.Refresh()
 end
 
+-- True when two saved values are the same; colors are compared number by number.
+local function Same(a, b)
+	if type(a) ~= "table" or type(b) ~= "table" then
+		return a == b
+	end
+	for i = 1, 3 do
+		if math.abs((tonumber(a[i]) or 0) - (tonumber(b[i]) or 0)) > 0.001 then
+			return false
+		end
+	end
+	return true
+end
+
+-- True when the player changed anything on the loot key's page. What Quieten did by itself, and
+-- turning the key on beside another addon, are no changes.
+local function Changed()
+	local db = ns.db
+	if db.lootKeyLookChosen then
+		return true
+	end
+	for key, value in pairs(ns.DEFAULTS) do
+		if key:find("^lootKey") and key ~= "lootKeyLook" and key ~= "lootKeyChosen" and not Same(db[key], value)
+			and not (key == "lootKey_fireflies_Opacity" and db[key] == QUIET_FIREFLIES) then
+			return true
+		end
+	end
+	return false
+end
+
+-- A few corpses after the card a new player is settled in: from then on holidays bring their own
+-- marker. Not for one who changed something: the holiday markers are turned off then, and stay a choice.
+local function SettleIn()
+	local db = ns.db
+	if db.lootKeySettled or not db.lootKeyTipSeen
+		or (tonumber(db.lootKeyCount) or 0) < (tonumber(db.lootKeyTipAt) or TIP_AFTER) + SETTLE_AFTER then
+		return
+	end
+	db.lootKeySettled = true
+	if Changed() then
+		db.lootKeySeason = false
+	end
+	ns.Settings.Refresh()
+end
+
 -- The card: what the key does, and the way to its settings. Once per account.
 function LootKey.ShowTip()
 	ns.db.lootKeyTipSeen = true
+	ns.db.lootKeyTipAt = ns.db.lootKeyTipAt or math.max(TIP_AFTER, tonumber(ns.db.lootKeyCount) or 0)
 	local key = ns.Waypoint.Label(ns.db.lootKeyBind or "F")
 	local lines = {
 		L["New: tap %s to autoloot nearby corpses"]:format(GOLD .. key .. "|r"),
@@ -800,7 +846,7 @@ local function ShowBack(left)
 end
 
 --@do-not-package@
--- Test builds only (/bn loot fresh, and once with test build 271): every setting of the page, the corpse
+-- Test builds only (/bn loot fresh, and once with test build 272): every setting of the page, the corpse
 -- counter and the one-time card are as for a player who just got the update.
 function LootKey.Fresh()
 	local db = ns.db
@@ -1201,8 +1247,8 @@ function LootKey.Setup()
 	GiveBack()
 	Borrow(PLATE, false)
 	--@do-not-package@
-	if not ns.db.lootKeyFreshMoved then
-		ns.db.lootKeyFreshMoved = true
+	if ns.db.lootKeyFreshMoved ~= 272 then
+		ns.db.lootKeyFreshMoved = 272
 		if tested then
 			LootKey.Fresh()
 		end
@@ -1244,6 +1290,7 @@ function LootKey.Setup()
 	end)
 	ns.On("LOOT_CLOSED", function()
 		Quieten()
+		SettleIn()
 		looting = false
 	end)
 	ns.On("BAG_UPDATE_DELAYED", function()

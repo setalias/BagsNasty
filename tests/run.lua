@@ -5288,6 +5288,57 @@ test("loot popup: Questie's icons leave the nameplates, not the target frame", f
 	ns.Settings.Open("lootkey")
 end)
 
+test("loot popup: the holiday marker waits until ten corpses, and for no changes", function()
+	local realGUID = _G.UnitGUID
+	local function Loots(times, change)
+		local state = Mock.DefaultState()
+		_G.BagsNastyLootTip = nil
+		state.now, state.today = 100, { year = 2026, month = 12, monthDay = 28 }
+		state.savedDB = { version = 1, welcomed = true, notesSeen = 99 }
+		local ns = Mock.Login(state)
+		local n = 0
+		_G.UnitGUID = function(unit)
+			return state.units[unit] and "Corpse-" .. n or nil
+		end
+		for i = 1, times do
+			eq(ns.LootFun.Style(), "fireflies", "before corpse " .. i)
+			n = i
+			state.units.softinteract = Corpse()
+			ns.LootKey.Tick(1)
+			state.now = state.now + 1
+			ns.LootKey.Tick(1)
+			Mock.Fire("LOOT_OPENED")
+			Mock.Fire("LOOT_CLOSED")
+			state.units.softinteract = nil
+			ns.LootKey.Tick(1)
+			Mock.RunTimers()
+			if i == 7 and change then
+				change(ns)
+			end
+		end
+		return ns
+	end
+	local ns = Loots(9)
+	eq(ns.LootFun.Style(), "fireflies")
+	ns = Loots(10)
+	eq(ns.db.lootKeyCount, 10)
+	eq(ns.LootFun.Style(), "snow")
+	eq(ns.db.lootKey_snow_Opacity, 90)
+	eq(ns.db.lootKeySeason, true)
+	ns = Loots(10, function(it)
+		it.db.lootKeyMarkSize = 120
+	end)
+	eq(ns.LootFun.Style(), "fireflies", "the player changed something")
+	eq(ns.db.lootKeySeason, false, "and the page says so")
+	ns.LootFun.ChooseSeason(true)
+	eq(ns.LootFun.Style(), "snow", "asked for")
+	ns = Loots(7, function(it)
+		it.LootFun.ChooseSeason(true)
+	end)
+	eq(ns.LootFun.Style(), "snow", "asked for early")
+	_G.UnitGUID = realGUID
+end)
+
 test("loot key: a test build can start over as a new player", function()
 	local ns = LootKeyOn(Mock.DefaultState())
 	ns.db.lootKeyLook, ns.db.lootKeyLookChosen, ns.db.lootKeyCount, ns.db.lootKeyTipSeen = "none", true, 6, true
@@ -5384,6 +5435,8 @@ test("loot extras: the seasons, and the player's own pick", function()
 	eq(Fun.SeasonOn(11, 26, 2026), "thanks")
 	eq(Fun.Style(), "fireflies")
 	state.today = { year = 2026, month = 12, monthDay = 28 }
+	eq(Fun.Style(), "fireflies", "new to the key")
+	ns.db.lootKeySettled = true
 	eq(Fun.Style(), "snow")
 	eq(ns.db.lootKeyMark, "fireflies", "the player's marker is kept")
 	Fun.Pick("frogs")
