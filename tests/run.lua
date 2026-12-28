@@ -5026,6 +5026,23 @@ test("loot popup: every marker draws, stays within its lights, and only shows on
 	eq(_G.BagsNastyLootKey.mark.shown, false, "nobody knows where the body is: no marker")
 end)
 
+test("loot popup: Just the key has the same key and word as Name and key", function()
+	local ns = LootKeyOn(Mock.DefaultState())
+	local p = ns.LootPopup.New(_G.UIParent)
+	local function Fonts(look)
+		local seen = {}
+		for _, part in ipairs({ "key", "word" }) do
+			p[part].SetFont = function(_, file, size)
+				seen[#seen + 1] = file .. size
+			end
+		end
+		ns.db.lootKeyLook = look
+		ns.LootPopup.Paint(p, "Ogre", "Loot", "", nil, 1)
+		return table.concat(seen, " ")
+	end
+	eq(Fonts("key"), Fonts("name"))
+end)
+
 test("loot popup: its settings page, the tiles and Reset page", function()
 	local state = Mock.DefaultState()
 	state.savedDB = { version = 1, lootKeyMarkColor = { "red" } }

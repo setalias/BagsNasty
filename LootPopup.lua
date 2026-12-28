@@ -291,11 +291,10 @@ function Popup.Paint(p, name, word, space, reach, zoom)
 	local size = Popup.Number("lootKeyFontSize", 10, 36)
 	local small = math.max(10, math.floor(size * 0.72 + 0.5))
 	local justKey, ribbon, plaque = look == "key", look == "ribbon", look == "plaque"
-	local wordFile, wordSize = justKey and file or FONT_FILES.game, justKey and size or small
 	p.name:SetFont(file, size, "")
 	p.name:SetTextColor(Color("lootKeyNameColor"))
 	p.key:SetFont(FONT_FILES.game, small, "")
-	p.word:SetFont(wordFile, wordSize, "")
+	p.word:SetFont(FONT_FILES.game, small, "")
 	p.space:SetFont(FONT_FILES.game, small, "")
 	local r, g, b = Color("lootKeyCapColor")
 	p.key:SetTextColor(r, g, b)
@@ -308,7 +307,7 @@ function Popup.Paint(p, name, word, space, reach, zoom)
 	local capH = small + 9
 	local capW = math.max(capH, WidthOf(keyText, FONT_FILES.game, small, small) + 12)
 	p.cap:SetSize(capW, capH)
-	local rowW = capW + 7 + WidthOf(word, wordFile, wordSize, 30)
+	local rowW = capW + 7 + WidthOf(word, FONT_FILES.game, small, 30)
 	if space ~= "" then
 		rowW = rowW + 9 + WidthOf(space, FONT_FILES.game, small, 70)
 	end
