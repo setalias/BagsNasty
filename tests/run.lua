@@ -4927,6 +4927,19 @@ test("loot key: secret answers and names, every look, unlock and bag space", fun
 	eq(ns.LootKey.SlotText(0), "Bags full")
 end)
 
+test("loot key: the old default font moves to the new one, a chosen one stays", function()
+	local state = Mock.DefaultState()
+	state.savedDB = { lootKeyFont = "alegreya", lootKeyFontSize = 20 }
+	local ns = Mock.Login(state)
+	eq(ns.db.lootKeyFont, "game")
+	eq(ns.db.lootKeyFontSize, 16)
+	state = Mock.DefaultState()
+	state.savedDB = { lootKeyFont = "skurri", lootKeyFontSize = 20 }
+	ns = Mock.Login(state)
+	eq(ns.db.lootKeyFont, "skurri")
+	eq(ns.db.lootKeyFontSize, 20)
+end)
+
 test("loot key: settings left on by a crash go back at login", function()
 	local state = Mock.DefaultState()
 	state.cvars = { autoInteract = "1", autoLootDefault = "0", SoftTargetInteract = "3" }

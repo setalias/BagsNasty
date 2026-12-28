@@ -142,8 +142,8 @@ local DEFAULTS = {
 	lootKeyPin = true, -- ...the popup stands over the corpse on a pin; off: at its own spot
 	lootKeyHeight = 34, -- ...how far above it
 	lootKeyLook = "name", -- ...the popup's look: LootKey.LOOKS
-	lootKeyFont = "alegreya", -- ...its font: LootKey.FONTS
-	lootKeyFontSize = 20, -- ...the size of the name; the rest follows
+	lootKeyFont = "game", -- ...its font: LootKey.FONTS
+	lootKeyFontSize = 16, -- ...the size of the name; the rest follows
 }
 
 ns.DEFAULTS = DEFAULTS

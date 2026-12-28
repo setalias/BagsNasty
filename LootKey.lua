@@ -36,8 +36,8 @@ local PLATE_WAIT = 0.25 -- seconds the popup waits for that nameplate before it 
 LootKey.DEFAULT_SPOT = { "CENTER", "CENTER", 0, -140 }
 LootKey.LOOKS = { { "name", L["Name and key"] }, { "ribbon", L["Ribbon"] }, { "key", L["Just the key"] } }
 LootKey.FONTS = {
-	{ "alegreya", "Alegreya Sans" },
 	{ "game", L["The game's font"] },
+	{ "alegreya", "Alegreya Sans" },
 	{ "morpheus", "Morpheus" },
 	{ "skurri", "Skurri" },
 	{ "arial", "Arial Narrow" },
@@ -417,7 +417,7 @@ end
 local function Paint(name, act)
 	Build()
 	local look = ns.db.lootKeyLook
-	local file = FONT_FILES[ns.db.lootKeyFont] or FONT_FILES.alegreya
+	local file = FONT_FILES[ns.db.lootKeyFont] or FONT_FILES.game
 	local size = Setting("lootKeyFontSize", 10, 36)
 	local small = math.max(10, math.floor(size * 0.72 + 0.5))
 	local ribbon = look == "ribbon"
@@ -761,6 +761,15 @@ function LootKey.Setup()
 	if type(ns.db.lootKeyKept) ~= "table" then
 		ns.db.lootKeyKept = {}
 	end
+	--@do-not-package@
+	-- Test builds before test232 saved the old default font and size: move those to the new ones, once.
+	if not ns.db.lootKeyFontMoved then
+		ns.db.lootKeyFontMoved = true
+		if ns.db.lootKeyFont == "alegreya" and ns.db.lootKeyFontSize == 20 then
+			ns.db.lootKeyFont, ns.db.lootKeyFontSize = ns.DEFAULTS.lootKeyFont, ns.DEFAULTS.lootKeyFontSize
+		end
+	end
+	--@end-do-not-package@
 	owner = CreateFrame("Frame", nil, UIParent)
 	owner:Hide()
 	owner:SetScript("OnUpdate", function(_, dt)
