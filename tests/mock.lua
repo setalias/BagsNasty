@@ -252,7 +252,7 @@ function Mock.Click(name)
 	end
 	if button:GetAttribute("type") == "target" then
 		state.units.target = state.units[button:GetAttribute("unit")]
-	else
+	elseif not state.units.target or state.units.target.dead then
 		state.units.target = state.lastEnemy
 	end
 	if button.scripts.PostClick then

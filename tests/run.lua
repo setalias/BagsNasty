@@ -4884,7 +4884,8 @@ test("loot key: press twice with a living enemy targeted, unless turned off", fu
 end)
 
 -- A living enemy, a corpse beside it: press, press, and the target is the corpse, then looted.
-local function PressTwice(state, ns, Step)
+-- another: one more corpse is near.
+local function PressTwice(state, Step, another)
 	local ogre = { hostile = true, name = "Ogre" }
 	state.lastEnemy = ogre
 	state.units = { softinteract = Corpse(), target = ogre }
@@ -4893,7 +4894,9 @@ local function PressTwice(state, ns, Step)
 	Mock.Click("BagsNastyLootPick")
 	Step()
 	eq(Mock.keys.F, "INTERACTTARGET", "the second press loots")
-	state.units.target = nil -- looted: the game lets go of the corpse, another one is near
+	Mock.Fire("LOOT_OPENED")
+	Step()
+	state.units = { softinteract = another and Corpse() or nil } -- looted: the game lets go of the corpse
 	Step()
 	eq(Mock.keys.F, "CLICK BagsNastyLootBack", "the third brings the enemy back")
 	return ogre
@@ -4905,42 +4908,69 @@ test("loot key: a third press brings the last target back, for a moment, in a fi
 		state.now = 100
 		local ns = LootKeyOn(state)
 		local where = fight and " (fight)" or " (no fight)"
-		local function Step()
-			state.now = state.now + 0.05
-			if fight then
-				-- What setting the state to 0 is for: the game sets it again at its next look.
-				Mock.Drive()
+		local hint, NewHint = nil, ns.LootPopup.NewHint
+		ns.LootPopup.NewHint = function(parent)
+			hint = NewHint(parent)
+			return hint
+		end
+		local function Step(times)
+			for _ = 1, times or 1 do
+				state.now = state.now + 0.05
+				if fight then
+					Mock.Drive()
+				end
+				ns.LootKey.Poll()
 			end
-			ns.LootKey.Poll()
 		end
 		if fight then
 			Fight(state, ns)
 		end
-		local ogre = PressTwice(state, ns, Step)
+		local ogre = PressTwice(state, Step)
+		Step(20)
+		eq(hint, nil, "not while the loot window is up" .. where)
+		Mock.Fire("LOOT_CLOSED")
+		Step()
+		eq(hint.shown, true, "the time starts now" .. where)
+		Step(20)
+		eq(hint.shown, true, "a second later" .. where)
 		Mock.Click("BagsNastyLootBack")
 		eq(state.units.target, ogre)
 		Step()
+		eq(hint.shown, false)
+		eq(Mock.keys.F ~= "CLICK BagsNastyLootPick", true)
+		state.units.softinteract = Corpse()
+		Step()
 		eq(Mock.keys.F, "CLICK BagsNastyLootPick", "and it starts over" .. where)
-		-- Not pressed: the key is the corpse's again after a second and a half.
-		PressTwice(state, ns, Step)
-		local steps = 0
-		while Mock.keys.F == "CLICK BagsNastyLootBack" and steps < 100 do
-			steps = steps + 1
-			Step()
-		end
-		eq(steps >= 20 and steps <= 31, true, "about 1.5 seconds, took " .. steps .. where)
+		-- Not pressed, and another corpse is near: the key is that one's after a second and a half.
+		PressTwice(state, Step, true)
+		Mock.Fire("LOOT_CLOSED")
+		Step(20)
+		eq(Mock.keys.F, "CLICK BagsNastyLootBack", "a second" .. where)
+		Step(12)
 		eq(Mock.keys.F, "INTERACTTARGET", "the next corpse" .. where)
+		eq(hint.shown, false)
+		-- The game targets the attacker by itself: a third press must not be Assist Target.
+		PressTwice(state, Step)
+		Mock.Fire("LOOT_CLOSED")
+		state.units.target = { hostile = true, name = "Other ogre" }
+		Step(4)
+		eq(Mock.keys.F, "CLICK BagsNastyLootBack", "held" .. where)
+		eq(hint.shown, false, "nothing to offer" .. where)
+		Mock.Click("BagsNastyLootBack")
+		eq(state.units.target.name, "Other ogre", "and it does nothing" .. where)
+		Step(32)
+		eq(Mock.keys.F, nil, "the player's again" .. where)
 	end
 end)
 
-test("loot key: no third press after an enemy dies by itself", function()
-	local ns = LootKeyOn(Mock.DefaultState())
-	local After = ns.LootKey.After
+test("loot key: the steps of pressing twice", function()
+	local After = LootKeyOn(Mock.DefaultState()).LootKey.After
 	eq(After(nil, "none"), nil)
 	eq(After("aim", "none"), nil, "the enemy died before the press took")
-	eq(After("loot", "alive"), nil, "the player picked an enemy")
 	eq(After("loot", "none"), "back")
-	eq(After("back", "alive"), nil)
+	eq(After("loot", "alive"), "back", "the game picked an enemy")
+	eq(After("back", "alive", true), nil, "another corpse goes first")
+	eq(After("back", "dead"), nil)
 end)
 
 test("loot key: leaves corpses to HarvestMate out of combat, works in combat", function()
