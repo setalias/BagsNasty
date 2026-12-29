@@ -1,6 +1,6 @@
 -- Overlay: a small icon on the bag slot of every item BagsNasty says to Sell or Trash, so bags
 -- can be read at a glance. Keep, Use and Maybe get no icon, except a quest mark: a green
--- "?" when the item can be handed in now in this zone, yellow when it can be handed in now
+-- "?" with a soft glow when the item can be handed in now in this zone, pale green when it can be handed in now
 -- elsewhere, grey while its quest is in the log but not done, and a grey "!" when a quest the
 -- player does not have wants it (not started, repeatable, seasonal). The tooltip leads with the
 -- same mark (Tooltip.LinesFor), so slot and tooltip always say the same.
@@ -23,7 +23,8 @@ local MEDIA = ns.MEDIA
 Overlay.TEXTURES = {
 	VENDOR = MEDIA .. "sell", -- gold coin
 	DISCARD = MEDIA .. "trash", -- red X
-	QUEST = MEDIA .. "turnin", -- the yellow ?, tinted green by Overlay.TINTS
+	READY = MEDIA .. "ready", -- bright green ? with its glow (tools/make-ready.py)
+	QUEST = MEDIA .. "away", -- pale green ?
 	PROGRESS = MEDIA .. "unknown", -- grey ?
 	START = MEDIA .. "start", -- grey !
 }
@@ -124,7 +125,7 @@ function Overlay.ReadyHere(result)
 	return result ~= nil and Ready(result) and ns.Assess.TurninHere(result) == true
 end
 
-local STATE_TEXTURES = { HERE = "QUEST", AWAY = "QUEST", ACTIVE = "PROGRESS", WANTED = "START" }
+local STATE_TEXTURES = { HERE = "READY", AWAY = "QUEST", ACTIVE = "PROGRESS", WANTED = "START" }
 
 -- Which icon an item gets: a texture path, or nil for none. The second value is the state of a
 -- quest mark (Overlay.QuestState).
@@ -151,19 +152,22 @@ function Overlay.QuestMarked(itemID)
 	return tint ~= nil
 end
 
--- How a mark is drawn: { r, g, b, a, desaturate }. Only the green "?" is tinted, from the yellow
--- texture without its own color; every other texture is drawn as painted.
-Overlay.TINTS = {
-	HERE = { 0.25, 1, 0.25, 1, true },
-}
-local AS_PAINTED = { 1, 1, 1, 1, false }
+-- The glowing "?" fills two thirds of its picture: drawn this much bigger, it matches the others.
+local GLOW = 1.5
+-- texture -> the button whose top right corner it sits on; none where a bag addon places it.
+local homes = setmetatable({}, { __mode = "kv" })
 
--- Colors a mark texture for a tint from TextureFor (nil: as painted). Our textures are reused
--- between items, so the color is always set or cleared.
-function Overlay.Tint(texture, tint)
-	local c = Overlay.TINTS[tint] or AS_PAINTED
-	texture:SetDesaturated(c[5])
-	texture:SetVertexColor(c[1], c[2], c[3], c[4])
+-- Draws a mark from TextureFor (path, state) at a size. Our textures are reused between items, so
+-- the size is always set. anchor, x, y: the top right corner to sit on; the glow reaches
+-- past it, so the "?" itself stays where the other marks are.
+function Overlay.Draw(texture, path, state, size, anchor, x, y)
+	texture:SetTexture(path)
+	local extra = state == "HERE" and size * (GLOW - 1) or 0
+	texture:SetSize(size + extra, size + extra)
+	if anchor then
+		texture:ClearAllPoints()
+		texture:SetPoint("TOPRIGHT", anchor, "TOPRIGHT", x + extra / 2, y + extra / 2)
+	end
 end
 
 -- Shows or hides a slot's icon for the item in it, and remembers the pair for Refresh.
@@ -177,8 +181,7 @@ local function Paint(texture, itemID, otherCoin)
 		path = nil
 	end
 	if path then
-		texture:SetTexture(path)
-		Overlay.Tint(texture, tint)
+		Overlay.Draw(texture, path, tint, SIZE, homes[texture], -1, -1)
 		texture:Show()
 	else
 		texture:Hide()
@@ -191,8 +194,7 @@ local function TextureOn(button, parent)
 	local texture = textures[button]
 	if not texture then
 		texture = (parent or button):CreateTexture(nil, "OVERLAY", nil, 7)
-		texture:SetSize(SIZE, SIZE)
-		texture:SetPoint("TOPRIGHT", button, "TOPRIGHT", -1, -1)
+		homes[texture] = button -- Draw places it
 		texture:Hide()
 		textures[button] = texture
 	end

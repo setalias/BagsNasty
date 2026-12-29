@@ -73,8 +73,7 @@ local function PaintPreview()
 	-- The mark, as Overlay paints it on a bag slot.
 	local path, tint = ns.Overlay.TextureFor(itemID)
 	if path then
-		preview.mark:SetTexture(path)
-		ns.Overlay.Tint(preview.mark, tint)
+		ns.Overlay.Draw(preview.mark, path, tint, 18, preview.icon, 3, 3)
 	end
 	preview.mark:SetShown(path ~= nil)
 	preview.name:SetText(Kit.EscapeText(Kit.ItemName(itemID)))
@@ -277,7 +276,7 @@ end
 local function BuildTurnins(page)
 	page:Section(L["Bags"])
 	page:Toggle("zoneIcons", L["Mark quest items on bag slots"],
-		L["A green ? when you can hand it in here, yellow when you can hand it in elsewhere, grey when the quest isn't done yet. A grey ! when you don't have the quest."], -- luacheck: no max line length
+		L["A bright green ? when you can hand it in here, pale green when you can hand it in elsewhere, grey when the quest isn't done yet. A grey ! when you don't have the quest."], -- luacheck: no max line length
 		function()
 			ns.Overlay.Refresh()
 			ns.Overlay.SortEllesmere()

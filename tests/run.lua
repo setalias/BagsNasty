@@ -1110,7 +1110,7 @@ test("a repeatable turn-in item gets a grey ! until every item it asks for is ca
 	ns = Mock.Login(state)
 	ok(Verdict(ns, 11736).readyTurnin, "everything carried")
 	eq((ns.Overlay.TextureFor(11736)), ns.Overlay.TEXTURES.QUEST)
-	eq(select(2, ns.Overlay.TextureFor(11736)), "AWAY", "ready, the NPC is elsewhere: yellow")
+	eq(select(2, ns.Overlay.TextureFor(11736)), "AWAY", "ready, the NPC is elsewhere: pale green")
 end)
 
 test("Libram of Resilience: the ? needs the 4 Crystal Spires and 30 gold QuestieDB leaves out", function()
@@ -3934,7 +3934,7 @@ test("world map pins: one per NPC who takes something carried now, never for the
 	ns.MapPins.Refresh()
 end)
 
-test("a ? on the slot when a library book can be handed in, yellow elsewhere, green here, and (you are here)", function()
+test("a ? on the slot when a library book can be handed in, pale green elsewhere, bright green here, and (you are here)", function()
 	local state = QuestWorld()
 	state.zone = "The Barrens"
 	-- As in QuestieDB's Forever data: the librarian gives and takes the book quest.
@@ -3946,24 +3946,40 @@ test("a ? on the slot when a library book can be handed in, yellow elsewhere, gr
 	eq(v.action, "REVIEW")
 	local path, away = ns.Overlay.TextureFor(209847)
 	eq(path, ns.Overlay.TEXTURES.QUEST, "elsewhere: the turn-in icon")
-	eq(away, "AWAY", "yellow: the NPC is in another zone")
+	eq(away, "AWAY", "pale green: the NPC is in another zone")
 	hasnt(table.concat(ns.Assess.Explain(v).lines, "\n"), "you are here")
 	-- The tooltip says what to do, with the turn-in icon, whatever the zone.
 	local tip = ns.Tooltip.LinesFor(209847)
 	has(tip[1][1], "Turn in:")
-	has(tip[1][1], ns.Tooltip.ICONS.AWAY .. "|cffffe533Turn in:", "the same yellow ?")
+	has(tip[1][1], ns.Tooltip.ICONS.AWAY .. "|cff9ecc9eTurn in:", "the same pale ?")
 	-- Not "Needed for unstarted quest": there is nothing to start first.
 	has(ns.Assess.Explain(v).why, "Hand it in now for:")
 	hasnt(ns.Assess.Explain(v).why, "unstarted")
 	state.zone = "Undercity"
 	Mock.Fire("ZONE_CHANGED_NEW_AREA")
 	path, away = ns.Overlay.TextureFor(209847)
-	eq(path, ns.Overlay.TEXTURES.QUEST, "in Undercity: turn-in icon")
+	eq(path, ns.Overlay.TEXTURES.READY, "in Undercity: the glowing icon")
 	eq(away, "HERE", "green")
 	has(ns.Tooltip.LinesFor(209847)[1][1], ns.Tooltip.ICONS.HERE, "green in the tooltip too")
 	has(table.concat(ns.Assess.Explain(v).lines, "\n"), "Undercity 73.2, 33.6 (you are here)")
 	ns.db.zoneIcons = false
 	eq(ns.Overlay.TextureFor(209847), nil, "setting off")
+end)
+
+test("the glowing ? is drawn bigger, so the ? itself keeps its size and place", function()
+	local ns = Mock.Login(QuestWorld())
+	local texture, button = _G.CreateFrame("Frame"), _G.CreateFrame("Frame")
+	local size
+	texture.SetSize = function(_, w)
+		size = w
+	end
+	ns.Overlay.Draw(texture, "ready", "HERE", 12, button, -1, -1)
+	eq(size, 18)
+	eq(texture.anchors[1][4], 2)
+	ns.Overlay.Draw(texture, "turnin", "AWAY", 12, button, -1, -1)
+	eq(size, 12, "back to the plain size")
+	eq(#texture.anchors, 1)
+	eq(texture.anchors[1][4], -1)
 end)
 
 test("the waypoint tip shows once, on the first hover of an item to hand in here", function()
@@ -4063,7 +4079,7 @@ test("no ? when the delivery quest is not certain: other giver, stacks, prerequi
 	end), nil, "the quest also wants a kill")
 end)
 
-test("a green ? when the quest in the log is complete and the NPC is here, yellow elsewhere, grey until then", function()
+test("a green ? when the quest in the log is complete and the NPC is here, pale elsewhere, grey until then", function()
 	local state = QuestWorld()
 	state.zone = "Undercity"
 	state.questieData.quests[1001].finishedBy = { { 211022 } }
@@ -4082,7 +4098,7 @@ test("a green ? when the quest in the log is complete and the NPC is here, yello
 	state.quests[1].objectives[1] = { text = "Dented Token: 1/1", type = "item", finished = true,
 		numFulfilled = 1, numRequired = 1 }
 	ns.ScanNow("test")
-	eq(ns.Overlay.TextureFor(5001), ns.Overlay.TEXTURES.QUEST, "complete and every objective done: mark")
+	eq(ns.Overlay.TextureFor(5001), ns.Overlay.TEXTURES.READY, "complete and every objective done: mark")
 	info = ns.Assess.Explain(Verdict(ns, 5001))
 	eq(info.lines[1], "Owen Thadd")
 	ok(info.ready and info.ready[1] and info.ready[2], "ready: the NPC and place lines are green")
@@ -4098,21 +4114,21 @@ test("a green ? when the quest in the log is complete and the NPC is here, yello
 	has(tip[1][1], "Quest ready:")
 	eq(Verdict(ns, 5001).action, "KEEP", "the verdict itself is still Keep")
 	eq(select(2, ns.Overlay.TextureFor(5001)), "HERE", "ready here: green")
-	-- In another zone the same item turns yellow, on the slot and in the tooltip.
+	-- In another zone the same item turns pale green, on the slot and in the tooltip.
 	state.zone = "The Barrens"
 	Mock.Fire("ZONE_CHANGED_NEW_AREA")
 	local path, away = ns.Overlay.TextureFor(5001)
 	eq(path, ns.Overlay.TEXTURES.QUEST)
-	eq(away, "AWAY", "ready, the NPC is elsewhere: yellow")
+	eq(away, "AWAY", "ready, the NPC is elsewhere: pale green")
 	tip = ns.Tooltip.LinesFor(5001)
-	has(tip[1][1], ns.Tooltip.ICONS.AWAY .. "|cffffe533Turn in:")
-	local yellow = 0
+	has(tip[1][1], ns.Tooltip.ICONS.AWAY .. "|cff9ecc9eTurn in:")
+	local pale = 0
 	for _, line in ipairs(tip) do
-		if line[2] == 1 and line[3] == 0.9 then
-			yellow = yellow + 1
+		if line[2] == 0.62 and line[3] == 0.8 then
+			pale = pale + 1
 		end
 	end
-	eq(yellow, 2, "the NPC and place lines are yellow too")
+	eq(pale, 2, "the NPC and place lines are pale green too")
 end)
 
 

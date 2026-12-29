@@ -19,7 +19,7 @@ local GREY = { 0.7, 0.7, 0.7 }
 
 -- The colors of Keep while a quest wants the item: those of its mark (Overlay.QuestState).
 local READY = { 0.4, 0.85, 0.4 } -- the Keep green
-local QUEST_COLORS = { HERE = READY, AWAY = { 1, 0.9, 0.2 }, ACTIVE = { 0.75, 0.75, 0.75 },
+local QUEST_COLORS = { HERE = READY, AWAY = { 0.62, 0.8, 0.62 }, ACTIVE = { 0.75, 0.75, 0.75 },
 	WANTED = { 0.75, 0.75, 0.75 } }
 
 -- Short enough to keep on one line without widening the tooltip much: a quest name, an NPC
@@ -44,10 +44,10 @@ Tooltip.ICONS = {
 	-- REVIEW has no icon: a "?" always means a quest, as below.
 	VENDOR = Icon(MEDIA .. "sell"), -- gold coin
 	DISCARD = Icon(MEDIA .. "trash"), -- red X
-	-- The bag slot's quest marks. Green is the yellow texture tinted: file size, then the whole
-	-- picture, then the color.
-	HERE = "|T" .. MEDIA .. "turnin:0:0:0:0:64:64:0:64:0:64:64:255:64|t ",
-	AWAY = Icon(MEDIA .. "turnin"), -- yellow ?
+	-- The bag slot's quest marks. The numbers: file size, the part of the picture to show (most of
+	-- the glow is cut off, so the "?" is as big as the others).
+	HERE = "|T" .. MEDIA .. "ready:0:0:0:0:128:128:14:114:14:114|t ", -- bright green ?
+	AWAY = Icon(MEDIA .. "away"), -- pale green ?
 	ACTIVE = Icon(MEDIA .. "unknown"), -- grey ?
 	WANTED = Icon(MEDIA .. "start"), -- grey !
 }
