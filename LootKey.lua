@@ -40,7 +40,7 @@ local SWAP_MACRO = "/target [@softinteract,dead]"
 -- What makes one press of those: with a corpse as the target now, the press and the release of the game's button.
 local PRESS_MACRO = "%s\n/stopmacro [nodead]\n/click %s LeftButton 1\n/click %s LeftButton 0"
 local FETCH_AFTER, FETCH_FOR = 0.5, 30 -- seconds after its death from which, and until when, the key offers that
-local BACK, HOLD = 1.5, 5 -- seconds the key offers that; see After
+local BACK, HOLD = 2.5, 5 -- seconds the key offers that; see After
 local SPARE = 1.7 -- times as many looks as BACK needs: in a fight events make the game look more often
 -- Which of the first two finds the living enemy is up to the game, so each is tried until one does.
 local BACK_MACRO = "/targetlastenemy\n/targetlasttarget [noexists][dead]\n"
@@ -57,6 +57,8 @@ local PLATE_WAIT = 0.25 -- seconds the popup waits for that nameplate before it 
 
 LootKey.SAMPLE = "Gravelgut the Hungry" -- the made-up corpse
 LootKey.DEFAULT_SPOT = { "CENTER", "CENTER", 0, -140 }
+-- "Target last" stands over the player's character: lower down it is lost among action bars and cooldowns.
+local BACK_SPOT = { "CENTER", "CENTER", 0, 130 }
 local owner -- holds the key out of a fight
 local header -- holds it in a fight (secure)
 local taken = false -- the player has a spell, item or macro on the key; see Taken
@@ -1158,6 +1160,9 @@ local function Note(act)
 		not ok and "error" or Kit.IsSecret(name) and "secret" or tostring(name):sub(-10), tostring(first):sub(-10),
 		presses)
 	parts[#parts + 1] = ("opened %s sight %s"):format(tostring(opened), tostring(IsNear()))
+	parts[#parts + 1] = ("hint up %s seen %s alpha %s at %s %s"):format(hint and Say(hint.IsShown, hint) or "none",
+		hint and Say(hint.IsVisible, hint) or "", hint and Say(hint.GetEffectiveAlpha, hint) or "",
+		hint and Say(hint.GetCenter, hint) or "", hint and Say(hint.GetWidth, hint) or "")
 	parts[#parts + 1] = "step " .. tostring(step) .. "/"
 		.. (header and Say(header.GetAttribute, header, "lootstep") or "none")
 	parts[#parts + 1] = ("plate soft %s target %s set %s"):format(tostring(PlateOf(SOFT) ~= nil),
@@ -1215,7 +1220,7 @@ local function ShowBack(left)
 		hint.Paint(L["Target last"], left)
 		hint:ClearAllPoints()
 		if not Kit.RestorePoint(ns.db, hint, "lootKeyPoint") then
-			local p = LootKey.DEFAULT_SPOT
+			local p = BACK_SPOT
 			hint:SetPoint(p[1], UIParent, p[2], p[3], p[4])
 		end
 	end

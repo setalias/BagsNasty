@@ -48,6 +48,7 @@ local FONT_FILES = {
 	skurri = "Fonts\\skurri.ttf",
 	arial = "Fonts\\ARIALN.TTF",
 }
+local HINT_SIZE = 18 -- the font size of "Target last"
 local GAP = 3 -- between the plaque and the top of its marker
 local TALL = 141 -- how far up a marker reaches at the usual camera distance
 local PAD = 12 -- around the text on the plaque's backing
@@ -810,29 +811,29 @@ end
 function Popup.NewHint(parent)
 	local gold = Kit.COLORS.gold
 	local h = CreateFrame("Frame", nil, parent)
-	h:SetFrameStrata("HIGH")
+	h:SetFrameStrata("DIALOG") -- over other addons' bars
 	h:EnableMouse(false)
 	h:Hide()
 	local back = Kit.Tex(h, { 0.06, 0.04, 0.03, 0.85 }, "BACKGROUND")
 	back:SetAllPoints()
 	local key, text = Popup.Text(h), Popup.Text(h)
-	key:SetFont(FONT_FILES.game, 12, "")
+	key:SetFont(FONT_FILES.game, HINT_SIZE, "")
 	key:SetTextColor(gold[1], gold[2], gold[3])
-	key:SetPoint("LEFT", 6, 0)
-	text:SetFont(FONT_FILES.game, 12, "")
-	text:SetPoint("LEFT", key, "RIGHT", 5, 0)
+	key:SetPoint("LEFT", 10, 0)
+	text:SetFont(FONT_FILES.game, HINT_SIZE, "")
+	text:SetPoint("LEFT", key, "RIGHT", 8, 0)
 	local bar = Kit.Tex(h, gold, "ARTWORK")
 	bar:SetPoint("BOTTOMLEFT")
-	bar:SetHeight(1)
-	local width = 60
+	bar:SetHeight(2)
+	local width = 100
 	function h.Paint(word, left)
 		local label = ns.Waypoint.Label(ns.db.lootKeyBind)
 		if h.shows ~= label .. word then
 			h.shows = label .. word
 			key:SetText(label)
 			text:SetText(word)
-			width = 17 + WidthOf(label, FONT_FILES.game, 12, 8) + WidthOf(word, FONT_FILES.game, 12, 55)
-			h:SetSize(width, 20)
+			width = 28 + WidthOf(label, FONT_FILES.game, HINT_SIZE, 12) + WidthOf(word, FONT_FILES.game, HINT_SIZE, 82)
+			h:SetSize(width, HINT_SIZE + 14)
 		end
 		bar:SetWidth(math.max(0.5, width * left))
 	end
