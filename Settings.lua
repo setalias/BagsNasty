@@ -281,6 +281,14 @@ local function BuildTurnins(page)
 			ns.Overlay.Refresh()
 			ns.Overlay.SortEllesmere()
 		end)
+	page:Slider(L["Opacity of the ? marks"], nil, ns.Overlay.MIN_OPACITY, 100, 5, ns.Overlay.Opacity, function(v)
+		ns.db.zoneIconsOpacity = math.floor(v + 0.5)
+		ns.Overlay.Refresh()
+	end, function(v)
+		return ("%d%%"):format(v)
+	end, function()
+		return ns.db.zoneIcons ~= false
+	end)
 	if ns.Overlay.hooks and ns.Overlay.hooks.ellesmereCategories then
 		page:Toggle("questCategory", L["Put them in Quest Items in EllesmereUI Bags"],
 			L["Every item with a ? goes there. Items you filed yourself stay put."],

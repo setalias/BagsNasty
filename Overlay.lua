@@ -152,16 +152,24 @@ function Overlay.QuestMarked(itemID)
 	return tint ~= nil
 end
 
+-- How solid the quest "?" marks are, in percent (a slider on the Turn-ins page).
+Overlay.MIN_OPACITY = 50
+function Overlay.Opacity()
+	local value = tonumber(ns.db and ns.db.zoneIconsOpacity) or 100
+	return math.min(math.max(value, Overlay.MIN_OPACITY), 100)
+end
+
 -- The glowing "?" fills half of its picture: drawn this much bigger, it matches the others.
 local GLOW = 2
 -- texture -> the button whose top right corner it sits on; none where a bag addon places it.
 local homes = setmetatable({}, { __mode = "kv" })
 
 -- Draws a mark from TextureFor (path, state) at a size. Our textures are reused between items, so
--- the size is always set. anchor, x, y: the top right corner to sit on; the glow reaches
+-- size and opacity are always set. anchor, x, y: the top right corner to sit on; the glow reaches
 -- past it, so the "?" itself stays where the other marks are.
 function Overlay.Draw(texture, path, state, size, anchor, x, y)
 	texture:SetTexture(path)
+	texture:SetAlpha(state and Overlay.Opacity() / 100 or 1) -- the coin and the red X stay solid
 	local extra = state == "HERE" and size * (GLOW - 1) or 0
 	texture:SetSize(size + extra, size + extra)
 	if anchor then

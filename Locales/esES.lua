@@ -259,6 +259,7 @@ ns.AddLocale("esES", {
 	["They repeat BagsNasty's lines. NPC tooltips are untouched."] = "Repiten las de BagsNasty. Las descripciones de PNJ no cambian.",
 	["Mark Sell and Trash on bag slots"] = "Marcar Vender y Tirar en las casillas de bolsa",
 	["A coin or a red X on the bag slot."] = "Una moneda o una X roja en la casilla de la bolsa.",
+	["Opacity of the ? marks"] = "Opacidad de las marcas ?",
 	["Mark quest items on bag slots"] = "Marcar objetos de misión en las bolsas",
 	["A bright green ? when you can hand it in here, mint green when you can hand it in elsewhere, yellow when the quest isn't done yet, grey when you don't have the quest."] = "Un ? verde vivo cuando puedes entregarlo aquí, verde menta cuando puedes entregarlo en otra zona, amarillo cuando la misión aún no está completa, gris cuando no tienes la misión.",
 	["Put them in Quest Items in EllesmereUI Bags"] = "Ponerlos en Objetos de misión en EllesmereUI Bags",

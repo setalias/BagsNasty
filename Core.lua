@@ -119,6 +119,7 @@ local DEFAULTS = {
 	hideQuestieItems = true, -- leave out Questie's quest lines on item tooltips (ours cover them)
 	bagIcons = true, -- coin / cross on the bag slot of Sell and Trash items
 	zoneIcons = true, -- quest ? marks on the bag slot (Overlay.QuestState)
+	zoneIconsOpacity = 100, -- how solid those ? marks are, in percent (50 to 100)
 	questCategory = true, -- EllesmereUI Bags: items with the quest "?" go to its Quest Items category (2026-12-25)
 	mapPins = true, -- "?" on the world map where something carried can be turned in now
 	openAtVendor = true, -- open the verdict list beside every vendor

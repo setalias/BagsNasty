@@ -3982,6 +3982,28 @@ test("the glowing ? is drawn bigger, so the ? itself keeps its size and place", 
 	eq(texture.anchors[1][4], -1)
 end)
 
+test("the opacity slider fades the quest ? marks and nothing else", function()
+	local ns = Mock.Login(QuestWorld())
+	local texture = _G.CreateFrame("Frame")
+	eq(ns.db.zoneIconsOpacity, 100, "solid to start")
+	ns.Settings.Open("turnins")
+	local slider
+	for _, item in ipairs(ns.Settings.pages.turnins.items) do
+		slider = slider or rawget(item, "slider")
+	end
+	ok(slider, "on the Turn-ins page")
+	slider.scripts.OnValueChanged(slider, 60)
+	eq(ns.db.zoneIconsOpacity, 60)
+	for _, state in ipairs({ "HERE", "AWAY", "ACTIVE", "WANTED" }) do
+		ns.Overlay.Draw(texture, "mark", state, 12)
+		eq(texture.alpha, 0.6, state)
+	end
+	ns.Overlay.Draw(texture, "coin", nil, 12)
+	eq(texture.alpha, 1, "the coin and the red X stay solid")
+	ns.db.zoneIconsOpacity = 10
+	eq(ns.Overlay.Opacity(), 50, "never below 50")
+end)
+
 test("the waypoint tip shows once, on the first hover of an item to hand in here", function()
 	local state = QuestWorld()
 	state.zone = "The Barrens"
