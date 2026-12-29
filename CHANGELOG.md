@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.20.4
 
 ### Fixed
 - Loot key: it finds bodies anywhere on your screen, up to 30 yards away, and runs to them. Before, only straight ahead or very near.
