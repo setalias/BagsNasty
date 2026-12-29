@@ -868,7 +868,7 @@ function Popup.NewHint(parent)
 
 	local half = 80
 	function h.Paint(word, left)
-		local label = ns.Waypoint.Label(ns.db.lootKeyBind)
+		local label = ns.Keys.Label(ns.db.lootKeyBind)
 		local size = Popup.Number("lootKeyBackSize", Popup.HINT_LOW, Popup.HINT_HIGH)
 		if h.shows ~= label .. word .. size then
 			h.shows = label .. word .. size
@@ -926,7 +926,7 @@ function Popup.Paint(p, name, word, space, reach, zoom, extras, low)
 	local worded = look ~= "dot" and look ~= "none"
 	p.row:SetShown(worded)
 
-	local keyText = ns.Waypoint.Label(ns.db.lootKeyBind)
+	local keyText = ns.Keys.Label(ns.db.lootKeyBind)
 	p.key:SetText(keyText)
 	p.word:SetText(word)
 	p.space:SetText(space)
