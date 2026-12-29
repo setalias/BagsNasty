@@ -4,10 +4,12 @@
 
 ### Added
 - Loot key: a "Range" slider, from 30 down to 10 yards.
+- Loot key: a size slider for "Target last".
 
 ### Changed
 - Unlock at the bottom of the settings window shows every popup you can place, the loot popup, "Target last" and the loot rolls, so you can drag them. Lock, or a right-click on one, puts them away. It replaces the separate Unlock buttons.
 - Loot key: "Target last" has a new look, stands over your character and stays for 2.5 seconds.
+- Loot key: a new painted key in "Target last" and the loot popup.
 
 ### Fixed
 - Loot key: out of combat, one press runs to the body and loots it even when another enemy is targeted. Before, the key did nothing then. Afterwards "Target last" offers your enemy back. Turn it off with "Loot with another enemy targeted" on the Autoloot Popup page.

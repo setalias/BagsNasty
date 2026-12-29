@@ -48,7 +48,7 @@ local FONT_FILES = {
 	skurri = "Fonts\\skurri.ttf",
 	arial = "Fonts\\ARIALN.TTF",
 }
-local HINT_SIZE = 14 -- the font size of "Target last"
+Popup.HINT_LOW, Popup.HINT_HIGH = 8, 30 -- the font size of "Target last", from and to
 local HINT_FADE = 44 -- pixels its backing goes on past the words, fading out
 local GAP = 3 -- between the plaque and the top of its marker
 local TALL = 141 -- how far up a marker reaches at the usual camera distance
@@ -862,22 +862,23 @@ function Popup.NewHint(parent)
 	letter:SetFrameLevel((cap:GetFrameLevel() or 1) + 1)
 	letter:SetAllPoints(cap)
 	local key, text = Popup.Text(letter), Popup.Text(h)
-	key:SetFont(FONT_FILES.game, HINT_SIZE - 1, "")
 	key:SetPoint("CENTER", 0, 1)
-	text:SetFont(FONT_FILES.game, HINT_SIZE, "")
 	text:SetTextColor(1, 0.96, 0.88)
 	text:SetPoint("LEFT", cap, "RIGHT", 8, 0)
 
 	local half = 80
 	function h.Paint(word, left)
 		local label = ns.Waypoint.Label(ns.db.lootKeyBind)
-		if h.shows ~= label .. word then
-			h.shows = label .. word
+		local size = Popup.Number("lootKeyBackSize", Popup.HINT_LOW, Popup.HINT_HIGH)
+		if h.shows ~= label .. word .. size then
+			h.shows = label .. word .. size
+			key:SetFont(FONT_FILES.game, size - 1, "")
+			text:SetFont(FONT_FILES.game, size, "")
 			key:SetText(label)
 			text:SetText(word)
-			local capH = HINT_SIZE + 8
-			local capW = math.max(capH, WidthOf(label, FONT_FILES.game, HINT_SIZE - 1, 10) + 12)
-			local inner = capW + 8 + WidthOf(word, FONT_FILES.game, HINT_SIZE, 64)
+			local capH = size + 8
+			local capW = math.max(capH, WidthOf(label, FONT_FILES.game, size - 1, 10) + 12)
+			local inner = capW + 8 + WidthOf(word, FONT_FILES.game, size, 64)
 			cap.Fit(capW, capH)
 			cap:ClearAllPoints()
 			cap:SetPoint("LEFT", h, "CENTER", -inner / 2, 0)

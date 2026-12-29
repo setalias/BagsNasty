@@ -509,6 +509,8 @@ ns.AddLocale("frFR", {
 	["%d yards"] = "%d mètres",
 	["Loot with another enemy targeted"] = "Fouiller même si un autre ennemi est ciblé",
 	["Out of combat only. After the loot, press again to get your last target back."] = "Hors combat seulement. Après la fouille, appuyez à nouveau pour reprendre votre dernière cible.",
+	["Size of \"Target last\""] = "Taille de \"Cible précédente\"",
+	["The font size of the popup that offers your last target back."] = "La taille de police de l'affichage qui propose de reprendre votre dernière cible.",
 	["Living enemy targeted: press twice"] = "Ennemi vivant ciblé : appuyer deux fois",
 	["The first press targets the corpse, the second loots it, a third brings your last target back."] = "Le premier appui cible le cadavre, le second le fouille, un troisième reprend votre dernière cible.",
 	["(drag it with Unlock, at the bottom of this window)"] = "(déplacez-le avec Déverrouiller, en bas de cette fenêtre)",

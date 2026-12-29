@@ -140,6 +140,7 @@ local DEFAULTS = {
 	-- auto = on unless the key already casts something (LootKey.Wants)
 	lootKeyPast = true, -- ...out of fights it loots a body even with a living enemy targeted
 	lootKeyRange = 30, -- ...how far away a body may be, in yards
+	lootKeyBackSize = 12, -- ...the font size of "Target last"
 	lootKeyTwice = "off", -- ...living enemy targeted: first press targets the corpse, second loots: on or off
 	lootKeySlots = true, -- ...the popup says when bags are nearly full
 	lootKeyPin = true, -- ...the popup stands over the corpse on a pin; off: at its own spot

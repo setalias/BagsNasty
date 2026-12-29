@@ -514,9 +514,8 @@ grey("loot-paper", Image.new("L", (S, S), 255), paper)
 
 
 # The key cap of the popup, from the painting media/art/key-cap.png. The popup stretches its middle
-# column for a long key name. The rim is thin for a picture shown at 34 pixels, so a band of plain leather
-# is taken out of the middle, both ways, which makes the rim and corners bigger. Its edge carries stray colors, so that is tightened first;
-# then it is scaled down in linear light, weighted by alpha.
+# column for a long key name. The painting's proportions are kept. Its edge is tightened first; then it
+# is scaled down in linear light, weighted by alpha.
 def scaled(channel, size):
     return np.array(Image.fromarray(channel.astype(np.float32)).resize((size, size), Image.LANCZOS))
 
@@ -524,16 +523,6 @@ def scaled(channel, size):
 art = np.array(Image.open("media/art/key-cap.png").convert("RGBA")).astype(float) / 255
 art[..., 3] = np.clip((art[..., 3] - 0.35) / 0.5, 0, 1)
 
-
-def cut(a, band, blend=120):
-    """a without band columns in its middle; the two sides melt into each other over blend columns."""
-    half = (a.shape[1] - band) // 2 + blend // 2
-    left, right = a[:, :half], a[:, -half:]
-    t = ((np.arange(blend) + 0.5) / blend)[None, :, None]
-    return np.concatenate([left[:, :-blend], left[:, -blend:] * (1 - t) + right[:, :blend] * t, right[:, blend:]], 1)
-
-
-art = cut(cut(art, 360).swapaxes(0, 1), 360).swapaxes(0, 1)
 alpha = art[..., 3]
 ys, xs = np.where(alpha > 0.5)
 side, room = max(np.ptp(xs), np.ptp(ys)) + 1, 122 / 128  # the cap fills this much of the picture

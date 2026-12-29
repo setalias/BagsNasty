@@ -5434,6 +5434,31 @@ test("loot key: Target last can be dragged somewhere while unlocked, apart from 
 	eq(hint.anchors[1][5], 130)
 end)
 
+test("loot key: the size of Target last is a setting, 12 unless changed, and shows while it is set", function()
+	local state = Mock.DefaultState()
+	state.now = 100
+	local ns = LootKeyOn(state)
+	local hint, NewHint = nil, ns.LootPopup.NewHint
+	ns.LootPopup.NewHint = function(parent)
+		hint = NewHint(parent)
+		return hint
+	end
+	ns.LootKey.PreviewBack()
+	eq(hint.shown, true, "up")
+	local strata
+	hint.SetFrameStrata = function(_, to)
+		strata = to
+	end
+	eq(hint.height, 12 + 8 + 12, "12 to begin with")
+	ns.db.lootKeyBackSize = 20
+	ns.LootKey.PreviewBack()
+	eq(hint.height, 20 + 8 + 12, "follows the setting at once")
+	eq(strata, "FULLSCREEN_DIALOG", "over the settings window")
+	state.now = 106
+	ns.LootKey.Poll()
+	eq(hint.shown, false, "gone after a few seconds")
+end)
+
 test("settings: one Unlock at the bottom shows everything that can be dragged", function()
 	local state = Mock.DefaultState()
 	local ns = LootKeyOn(state)

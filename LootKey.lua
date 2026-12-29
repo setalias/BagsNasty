@@ -63,6 +63,8 @@ local owner -- holds the key out of a fight
 local header -- holds it in a fight (secure)
 local taken = false -- the player has a spell, item or macro on the key; see Taken
 local lent = false -- what the key does now, out of a fight: "loot", "pick" or false
+local SAMPLE = 5 -- seconds "Target last" shows while its size is being set
+local sampleBack = 0 -- until when it does
 local step, backUntil = nil, nil -- see After, out of a fight; until when "back" is offered
 local first -- the ID of the enemy that was the target before the first press; nil when hidden
 local aimedAt, opened = 0, false -- when that press was; true once a corpse was opened after it
@@ -1132,7 +1134,6 @@ local function Say(fn, ...)
 	local ok, v = pcall(fn, ...)
 	return not ok and "error" or Kit.IsSecret(v) and "secret" or tostring(v)
 end
-local testBack = 0 -- until when /bn loot last shows its popup
 local presses = 0 -- how often the third press was made
 local foe -- the ID of the last living enemy that was the target
 local function Note(act)
@@ -1218,6 +1219,12 @@ local function PlaceBack()
 	end
 end
 
+-- "Target last" goes over the settings window while it is being set from there.
+local function RaiseBack()
+	local over = unlocked or sampleBack > GetTime()
+	hint:SetFrameStrata(over and "FULLSCREEN_DIALOG" or "DIALOG")
+end
+
 -- Shows how long the key still brings the last target back. left: from 1 down to 0, or nil. Unlocked it stays up
 -- and can be dragged.
 local function ShowBack(left)
@@ -1245,6 +1252,7 @@ local function ShowBack(left)
 		hint:SetShown(left and true or false)
 	end
 	if left then
+		RaiseBack()
 		hint.Paint(L["Target last"], left)
 	end
 end
@@ -1269,12 +1277,15 @@ function LootKey.Fresh()
 	LootKey.ResetSpot()
 	ns.Settings.Refresh()
 end
-
--- Test builds only (/bn loot last): shows the third press's popup for a few seconds, to look at.
-function LootKey.TestBack()
-	testBack = GetTime() + 5
-end
 --@end-do-not-package@
+
+-- Shows "Target last" for a few seconds, to judge its size by.
+function LootKey.PreviewBack()
+	if On() then
+		sampleBack = GetTime() + SAMPLE
+		LootKey.Poll()
+	end
+end
 
 -- Moves the third press along (After). Returns true while the key is held for it, and how much of the
 -- offer's time is left, from 1 to 0; nil when there is nothing to offer (now). The time starts when the
@@ -1346,9 +1357,9 @@ function LootKey.Poll()
 	end
 	Show(act, unit)
 	KeepBagAway()
-	--@do-not-package@
-	left = left or testBack > GetTime() and (testBack - GetTime()) / 5 or nil
-	--@end-do-not-package@
+	if not left and sampleBack > GetTime() then
+		left = (sampleBack - GetTime()) / SAMPLE
+	end
 	ShowBack(left) -- whatever the popup's look: this one says what a third press does
 	OfferTip()
 	local loots = act == "loot" or act == "over" or act == "swap" or act == "fetch" and LootKey.Quick()
@@ -1467,7 +1478,6 @@ function LootKey.SetUnlocked(on)
 	ShowBack(nil)
 	if hint then
 		hint:EnableMouse(unlocked)
-		hint:SetFrameStrata(unlocked and "FULLSCREEN_DIALOG" or "DIALOG") -- over the settings window
 	end
 	owner:SetShown(On() or unlocked)
 end

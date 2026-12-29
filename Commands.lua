@@ -295,7 +295,7 @@ local ROUTES = {
 		end
 		--@do-not-package@
 		if rest == "last" then
-			ns.LootKey.TestBack()
+			ns.LootKey.PreviewBack()
 			return
 		end
 		if rest == "snow" then
