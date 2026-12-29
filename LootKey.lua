@@ -956,7 +956,8 @@ function LootKey.Arm(act)
 	end
 end
 
--- Lends the key out of a fight: "loot", "over", "swap", "pick", "fetch", "back" or false (the key is the player's again).
+-- Lends the key out of a fight: "loot", "over", "swap", "pick", "fetch", "back" or false (the key is the
+-- player's again).
 local function Lend(act)
 	if act == lent or ns.InCombat() then
 		if act == "fetch" and not ns.InCombat() then
