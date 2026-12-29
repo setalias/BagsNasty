@@ -70,51 +70,36 @@ function Fun.SeasonOn(month, day, year)
 	return month == 11 and day == thanks and "thanks" or nil
 end
 
--- Today's event and a name for this year's round of it, or nil.
+-- Today's holiday and a name for this year's round of it, or nil. Today is the player's own day, by the clock
+-- of their computer, not the server's.
 local function Season()
-	local ok, today = pcall(C_DateAndTime.GetCurrentCalendarTime)
-	if not ok or type(today) ~= "table" or not (tonumber(today.month) and tonumber(today.monthDay)) then
+	local ok, today = pcall(_G.date, "*t")
+	if not ok or type(today) ~= "table" or not (tonumber(today.month) and tonumber(today.day)) then
 		return nil
 	end
 	local year = tonumber(today.year) or 2026
-	local season = Fun.SeasonOn(today.month, today.monthDay, year)
+	local season = Fun.SeasonOn(today.month, today.day, year)
 	return season, season and season .. year
 end
 
-local THEME_LOOTS = 5 -- corpses the season's marker shows for, then the player's own is back
-
--- The marker to show: the season's for a few corpses, unless that is turned off, the player is new to the
+-- The marker to show: the holiday's all day, unless that is turned off, the player is new to the
 -- key (SettleIn in LootKey.lua), wants no marker, or picked another one since the season began.
 function Fun.Style()
 	return Fun.Theme() or ns.db.lootKeyMark
 end
 
--- The season's marker while it is the one that shows, and the name of its round. Or snow, on any day, for the
--- few corpses a new player gets to see it (SettleIn in LootKey.lua). Else nil.
+-- The holiday's marker while it is the one that shows. Or snow, on any day, for the few corpses a new player
+-- gets to see it (SettleIn in LootKey.lua). Else nil.
 function Fun.Theme()
 	local db = ns.db
-	if db.lootKeySeason and db.lootKeySnow and db.lootKeyMark ~= "none" then
-		return "snow"
+	if not db.lootKeySeason or db.lootKeyMark == "none" or not (db.lootKeySettled or db.lootKeySnow) then
+		return nil
 	end
-	if db.lootKeySeason and db.lootKeySettled and db.lootKeyMark ~= "none" then
-		local season, round = Season()
-		if season and db.lootKeySeasonPick ~= round
-			and (db.lootKeySeasonRound ~= round or (tonumber(db.lootKeySeasonLoots) or 0) < THEME_LOOTS) then
-			return SEASON_MARK[season], round
-		end
+	local season, round = Season()
+	if season and db.lootKeySeasonPick ~= round then
+		return SEASON_MARK[season]
 	end
-	return nil
-end
-
--- A corpse was looted under the season's marker.
-function Fun.CountTheme()
-	local db = ns.db
-	local _, round = Season()
-	if db.lootKeySeasonRound ~= round then
-		db.lootKeySeasonRound, db.lootKeySeasonLoots = round, 0
-	end
-	db.lootKeySeasonLoots = (tonumber(db.lootKeySeasonLoots) or 0) + 1
-	ns.Settings.Refresh()
+	return db.lootKeySnow and "snow" or nil
 end
 
 -- The player picked a marker: it holds for the rest of the season too.
@@ -127,7 +112,6 @@ end
 function Fun.ChooseSeason(on)
 	ns.db.lootKeySeason, ns.db.lootKeySeasonPick = on and true or false, ""
 	ns.db.lootKeySnow = nil
-	ns.db.lootKeySeasonRound = nil -- it shows for its few corpses again
 	ns.db.lootKeyThemeSeen = true -- the player knows the page: no second card about it
 	if on then
 		ns.db.lootKeySettled = true -- asked for: no need to wait

@@ -5487,16 +5487,12 @@ test("loot popup: what a new player sees, corpse by corpse", function()
 	eq(ns.db.lootKeySeason, false, "the player changed something: no holidays, and the page says so")
 	ns = Loots(25)
 	eq(ns.db.lootKeySeason, true)
-	-- Then each holiday brings its own marker, on that day and for a few corpses.
+	-- Then each holiday brings its own marker, all day.
+	eq(ns.LootFun.Style(), "fireflies")
 	Mock.state.today = { year = 2026, month = 12, monthDay = 31 }
 	eq(ns.LootFun.Style(), "fireworks")
-	for i = 1, 5 do
-		eq(ns.LootFun.Style(), "fireworks", "corpse " .. i)
-		ns.LootFun.CountTheme()
-	end
+	Mock.state.today = { year = 2027, month = 1, monthDay = 1 }
 	eq(ns.LootFun.Style(), "fireflies")
-	ns.LootFun.ChooseSeason(true)
-	eq(ns.LootFun.Style(), "fireworks", "turned on again: five more")
 	-- Changes while the snow is up: it stays when it was set up, and goes when another marker is picked.
 	ns = Loots(30, nil, function(it)
 		it.db.lootKey_snow_Opacity = 40

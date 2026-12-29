@@ -513,11 +513,14 @@ local function Install(state)
 		end
 		return "Testrealm"
 	end
-	_G.date = os.date
-	-- The game's calendar: state.today = { year, month, monthDay }.
-	_G.C_DateAndTime = { GetCurrentCalendarTime = function()
-		return state.today or { year = 2026, month = 6, monthDay = 1 }
-	end }
+	-- The player's own calendar: state.today = { year, month, monthDay }.
+	_G.date = function(format, ...)
+		if format == "*t" and select("#", ...) == 0 then
+			local today = state.today or { year = 2026, month = 6, monthDay = 1 }
+			return { year = today.year, month = today.month, day = today.monthDay }
+		end
+		return os.date(format, ...)
+	end
 	_G.IsInInstance = function()
 		return state.instance ~= nil, state.instance or "none"
 	end

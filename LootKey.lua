@@ -525,7 +525,6 @@ local TIP_X, TIP_Y = 390, 25 -- where the card stands, from the middle of the sc
 local TIP_DELAY = 1.5 -- seconds after the popup went, so the looting is over
 local STOOD = 2 -- seconds after the popup went in which the loot window still belongs to its corpse
 local tip, lookCard, tipWaiting, countedFor
-local themed = false -- the corpse being looted was under a holiday marker
 local stoodFor, stoodAt -- the corpse the popup stood on last (nil when the game hides it), and when
 
 -- Notes the corpse the popup stands on.
@@ -544,7 +543,6 @@ local function Count()
 	end
 	countedFor, stoodAt = stoodFor, nil
 	db.lootKeyCount = (tonumber(db.lootKeyCount) or 0) + 1
-	themed = select(2, ns.LootFun.Theme()) ~= nil
 end
 
 -- After the first few corpses the player knows the key: the popup goes and the marker stays, a little
@@ -1430,10 +1428,6 @@ function LootKey.Setup()
 	ns.On("LOOT_CLOSED", function()
 		Quieten()
 		SettleIn()
-		if themed then
-			themed = false
-			ns.LootFun.CountTheme()
-		end
 		looting = false
 	end)
 	ns.On("BAG_UPDATE_DELAYED", function()
