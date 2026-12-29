@@ -19,7 +19,7 @@ local GREY = { 0.7, 0.7, 0.7 }
 
 -- The colors of Keep while a quest wants the item: those of its mark (Overlay.QuestState).
 local READY = { 0.4, 0.85, 0.4 } -- the Keep green
-local QUEST_COLORS = { HERE = READY, AWAY = { 0.62, 0.8, 0.62 }, ACTIVE = { 0.75, 0.75, 0.75 },
+local QUEST_COLORS = { HERE = READY, AWAY = { 0.62, 0.8, 0.62 }, ACTIVE = { 1, 0.9, 0.2 },
 	WANTED = { 0.75, 0.75, 0.75 } }
 
 -- Short enough to keep on one line without widening the tooltip much: a quest name, an NPC
@@ -48,8 +48,8 @@ Tooltip.ICONS = {
 	-- empty edge around the glow).
 	HERE = "|T" .. MEDIA .. "ready:0:0:0:0:128:128:8:120:8:120|t ", -- bright green ?
 	AWAY = Icon(MEDIA .. "away"), -- pale green ?
-	ACTIVE = Icon(MEDIA .. "unknown"), -- grey ?
-	WANTED = Icon(MEDIA .. "start"), -- grey !
+	ACTIVE = Icon(MEDIA .. "turnin"), -- yellow ?
+	WANTED = Icon(MEDIA .. "unknown"), -- grey ?
 }
 
 -- Lines to add for an item id: { { text, r, g, b }, ... }, or nil. The first line is the verdict in

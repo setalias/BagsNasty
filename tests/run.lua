@@ -899,7 +899,7 @@ test("a banked item is ready when the log lists nothing else open, in either obj
 	end
 end)
 
-test("a banked item gets a grey ? while the quest still needs something else", function()
+test("a banked item gets a yellow ? while the quest still needs something else", function()
 	local state = QuestWorld()
 	state.faction = "Alliance" -- the test world's turn-in NPC is Alliance
 	state.bags[6] = { size = 28, family = 0, slots = {} }
@@ -916,7 +916,7 @@ test("a banked item gets a grey ? while the quest still needs something else", f
 	eq(v.readyTurnin, nil)
 	eq(ns.Assess.Explain(v).label, "Keep")
 	has(table.concat(ns.Assess.Explain(v).lines, "\n"), "In bank")
-	eq(select(2, ns.Overlay.TextureFor(17760)), "ACTIVE", "in the log, not done: grey ?")
+	eq(select(2, ns.Overlay.TextureFor(17760)), "ACTIVE", "in the log, not done: yellow")
 end)
 
 test("an outleveled library book reads review and says who takes it, with the reward", function()
@@ -1066,7 +1066,7 @@ test("repeatable quests keep their items", function()
 	eq(Verdict(ns, 5003).decidedBy, "REPEATABLE_QUEST")
 end)
 
-test("gear a later quest takes gets no grey ! (writs and crates take all sorts); a quest item does", function()
+test("gear a later quest takes gets no grey ? (writs and crates take all sorts); a quest item does", function()
 	local state = QuestWorld()
 	state.level = 60
 	state.questieData.quests[4802] = { name = "Craftsman's Writ: Herbalist's Gloves", questLevel = 60,
@@ -1084,10 +1084,10 @@ test("gear a later quest takes gets no grey ! (writs and crates take all sorts);
 	ok(select(2, ns.Overlay.TextureFor(7349)) ~= nil, "a quest item: marked")
 	state.questieData.quests[4802].objectives = { nil, nil, { { 7349, 1 }, { 7350, 1 } } }
 	ns = Mock.Login(state)
-	eq(select(2, ns.Overlay.TextureFor(7349)), "WANTED", "a quest item not ready: grey !")
+	eq(select(2, ns.Overlay.TextureFor(7349)), "WANTED", "a quest item not ready: grey ?")
 end)
 
-test("a repeatable turn-in item gets a grey ! until every item it asks for is carried, then a ?", function()
+test("a repeatable turn-in item gets a grey ? until every item it asks for is carried, then a ?", function()
 	local state = QuestWorld()
 	state.level = 60
 	state.questieData.quests[4801] = { name = "Libram of Resilience", questLevel = 55, questFlags = 4096,
@@ -1105,7 +1105,7 @@ test("a repeatable turn-in item gets a grey ! until every item it asks for is ca
 	local ns = Mock.Login(state)
 	eq(Verdict(ns, 11736).action, "KEEP")
 	eq(Verdict(ns, 11736).readyTurnin, nil, "two cloth short")
-	eq(select(2, ns.Overlay.TextureFor(11736)), "WANTED", "still needed: grey !")
+	eq(select(2, ns.Overlay.TextureFor(11736)), "WANTED", "still needed: grey ?")
 	Mock.Put(state, 0, 4, 4338, 2, CLOTH)
 	ns = Mock.Login(state)
 	ok(Verdict(ns, 11736).readyTurnin, "everything carried")
@@ -1167,8 +1167,8 @@ test("an item that starts a quest says use it, and who to bring it to", function
 	local v = Verdict(ns, 5007)
 	eq(v.action, "USE")
 	has(ns.Assess.Explain(v).why, "Starts quest:\n[48] A Sealed Letter\nRight-click it to begin.")
-	eq(select(2, ns.Overlay.TextureFor(v.itemID)), "WANTED", "a grey !: the quest is not in the log")
-	has(ns.Tooltip.LinesFor(v.itemID)[1][1], ns.Tooltip.ICONS.WANTED, "the same grey ! in the tooltip")
+	eq(select(2, ns.Overlay.TextureFor(v.itemID)), "WANTED", "a grey ?: the quest is not in the log")
+	has(ns.Tooltip.LinesFor(v.itemID)[1][1], ns.Tooltip.ICONS.WANTED, "the same grey ? in the tooltip")
 	has(table.concat(ns.Assess.TurninLine(v), "\n"), "Gruff Courier\nThe Barrens 51.0, 30.2")
 end)
 
@@ -1207,7 +1207,7 @@ test("the Cenarion Beacon reads Maybe and says what it does", function()
 	has(ns.Assess.Explain(v).why, "Maybess Riverbreeze")
 end)
 
-test("the tooltip shows Keep with the grey ! of the bag slot until the item can be handed in", function()
+test("the tooltip shows Keep with the grey ? of the bag slot until the item can be handed in", function()
 	local state = QuestWorld()
 	state.level = 60
 	state.questieData.quests[4801] = { name = "Libram of Resilience", questLevel = 55, questFlags = 4096,
@@ -1240,8 +1240,8 @@ test("the quest log keeps a Forever quest item QuestieDB does not know", functio
 	eq(v.action, "KEEP")
 	eq(v.decidedBy, "QUEST_LOG_OBJECTIVE")
 	has(ns.Assess.Explain(v).why, "Needed for quest: A Forever Quest (4/4)")
-	eq(select(2, ns.Overlay.TextureFor(7001)), "ACTIVE", "a grey ? on the bag slot")
-	has(ns.Tooltip.LinesFor(7001)[1][1], ns.Tooltip.ICONS.ACTIVE .. "|cffbfbfbfKeep:", "and in the tooltip")
+	eq(select(2, ns.Overlay.TextureFor(7001)), "ACTIVE", "a yellow ? on the bag slot")
+	has(ns.Tooltip.LinesFor(7001)[1][1], ns.Tooltip.ICONS.ACTIVE .. "|cffffe533Keep:", "and in the tooltip")
 end)
 
 test("a Plague Records drop names the weekly and lists the bosses still needed", function()
@@ -3256,7 +3256,7 @@ test("EllesmereUI Bags: items with a quest ? are filed under Quest Items", funct
 	ns.Overlay.TextureFor = function(itemID)
 		return "icon", itemID == MANUAL and "WANTED" or nil
 	end
-	eq(Filed(MANUAL, 0), QUEST, "grey !: Quest Items")
+	eq(Filed(MANUAL, 0), QUEST, "grey ?: Quest Items")
 	eq(Filed(TRASH, 0), MISC, "cross: not a quest mark")
 	ns.Overlay.TextureFor = textureFor
 	_G.EUI_CategoryManager, _G.EllesmereUI, _G.EUI_Bags = nil, nil, nil
@@ -4079,7 +4079,7 @@ test("no ? when the delivery quest is not certain: other giver, stacks, prerequi
 	end), nil, "the quest also wants a kill")
 end)
 
-test("a green ? when the quest in the log is complete and the NPC is here, pale elsewhere, grey until then", function()
+test("a green ? when the quest in the log is complete and the NPC is here, pale elsewhere, yellow until then", function()
 	local state = QuestWorld()
 	state.zone = "Undercity"
 	state.questieData.quests[1001].finishedBy = { { 211022 } }
@@ -4088,10 +4088,10 @@ test("a green ? when the quest in the log is complete and the NPC is here, pale 
 	Mock.Put(state, 0, 1, 5001, 1, TOKEN)
 	local ns = Mock.Login(state)
 	eq(Verdict(ns, 5001).action, "KEEP")
-	eq(select(2, ns.Overlay.TextureFor(5001)), "ACTIVE", "not complete: grey ?")
+	eq(select(2, ns.Overlay.TextureFor(5001)), "ACTIVE", "not complete: yellow")
 	state.quests[1].complete = true
 	ns.ScanNow("test")
-	eq(select(2, ns.Overlay.TextureFor(5001)), "ACTIVE", "the game says complete but the objective still reads 0/1: grey")
+	eq(select(2, ns.Overlay.TextureFor(5001)), "ACTIVE", "the game says complete but the objective still reads 0/1: yellow")
 	local info = ns.Assess.Explain(Verdict(ns, 5001))
 	has(table.concat(info.lines, "\n"), "(you are here)")
 	eq(info.ready, nil, "not ready: the turn-in lines stay grey")

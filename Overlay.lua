@@ -1,9 +1,9 @@
 -- Overlay: a small icon on the bag slot of every item BagsNasty says to Sell or Trash, so bags
--- can be read at a glance. Keep, Use and Maybe get no icon, except a quest mark: a green
--- "?" with a white glow when the item can be handed in now in this zone, pale green when it can be handed in now
--- elsewhere, grey while its quest is in the log but not done, and a grey "!" when a quest the
--- player does not have wants it (not started, repeatable, seasonal). The tooltip leads with the
--- same mark (Tooltip.LinesFor), so slot and tooltip always say the same.
+-- can be read at a glance. Keep, Use and Maybe get no icon, except a quest "?": green
+-- with a white glow when the item can be handed in now in this zone, pale green when it can be
+-- handed in now elsewhere, yellow while its quest is in the log but not done, grey when a quest
+-- the player does not have wants it (not started, repeatable, seasonal). The tooltip leads with
+-- the same "?" (Tooltip.LinesFor), so slot and tooltip always say the same.
 -- Works with the game's own bags and the
 -- bag addons people use on Forever: EllesmereUI Bags (overlay API), Baganator (corner widgets),
 -- Bagnon and Combuctor (their item class), BetterBags (its item messages) and ArkInventory (its
@@ -23,10 +23,10 @@ local MEDIA = ns.MEDIA
 Overlay.TEXTURES = {
 	VENDOR = MEDIA .. "sell", -- gold coin
 	DISCARD = MEDIA .. "trash", -- red X
-	READY = MEDIA .. "ready", -- bright green ? with its glow (tools/make-ready.py)
+	READY = MEDIA .. "ready", -- bright green ? with its glow (tools/make-questmarks.py)
 	QUEST = MEDIA .. "away", -- pale green ?
-	PROGRESS = MEDIA .. "unknown", -- grey ?
-	START = MEDIA .. "start", -- grey !
+	PROGRESS = MEDIA .. "turnin", -- yellow ?
+	WANTED = MEDIA .. "unknown", -- grey ?
 }
 local SIZE = 12
 
@@ -125,7 +125,7 @@ function Overlay.ReadyHere(result)
 	return result ~= nil and Ready(result) and ns.Assess.TurninHere(result) == true
 end
 
-local STATE_TEXTURES = { HERE = "READY", AWAY = "QUEST", ACTIVE = "PROGRESS", WANTED = "START" }
+local STATE_TEXTURES = { HERE = "READY", AWAY = "QUEST", ACTIVE = "PROGRESS", WANTED = "WANTED" }
 
 -- Which icon an item gets: a texture path, or nil for none. The second value is the state of a
 -- quest mark (Overlay.QuestState).
