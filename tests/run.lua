@@ -1110,7 +1110,7 @@ test("a repeatable turn-in item gets a grey ? until every item it asks for is ca
 	ns = Mock.Login(state)
 	ok(Verdict(ns, 11736).readyTurnin, "everything carried")
 	eq((ns.Overlay.TextureFor(11736)), ns.Overlay.TEXTURES.QUEST)
-	eq(select(2, ns.Overlay.TextureFor(11736)), "AWAY", "ready, the NPC is elsewhere: pale green")
+	eq(select(2, ns.Overlay.TextureFor(11736)), "AWAY", "ready, the NPC is elsewhere: mint green")
 end)
 
 test("Libram of Resilience: the ? needs the 4 Crystal Spires and 30 gold QuestieDB leaves out", function()
@@ -3934,7 +3934,7 @@ test("world map pins: one per NPC who takes something carried now, never for the
 	ns.MapPins.Refresh()
 end)
 
-test("a ? on the slot when a library book can be handed in, pale green elsewhere, bright green here, and (you are here)", function()
+test("a ? on the slot when a library book can be handed in, mint green elsewhere, bright green here, and (you are here)", function()
 	local state = QuestWorld()
 	state.zone = "The Barrens"
 	-- As in QuestieDB's Forever data: the librarian gives and takes the book quest.
@@ -3946,12 +3946,12 @@ test("a ? on the slot when a library book can be handed in, pale green elsewhere
 	eq(v.action, "REVIEW")
 	local path, away = ns.Overlay.TextureFor(209847)
 	eq(path, ns.Overlay.TEXTURES.QUEST, "elsewhere: the turn-in icon")
-	eq(away, "AWAY", "pale green: the NPC is in another zone")
+	eq(away, "AWAY", "mint green: the NPC is in another zone")
 	hasnt(table.concat(ns.Assess.Explain(v).lines, "\n"), "you are here")
 	-- The tooltip says what to do, with the turn-in icon, whatever the zone.
 	local tip = ns.Tooltip.LinesFor(209847)
 	has(tip[1][1], "Turn in:")
-	has(tip[1][1], ns.Tooltip.ICONS.AWAY .. "|cff9ecc9eTurn in:", "the same pale ?")
+	has(tip[1][1], ns.Tooltip.ICONS.AWAY .. "|cff66d8b7Turn in:", "the same mint ?")
 	-- Not "Needed for unstarted quest": there is nothing to start first.
 	has(ns.Assess.Explain(v).why, "Hand it in now for:")
 	hasnt(ns.Assess.Explain(v).why, "unstarted")
@@ -4114,21 +4114,21 @@ test("a green ? when the quest in the log is complete and the NPC is here, pale 
 	has(tip[1][1], "Quest ready:")
 	eq(Verdict(ns, 5001).action, "KEEP", "the verdict itself is still Keep")
 	eq(select(2, ns.Overlay.TextureFor(5001)), "HERE", "ready here: green")
-	-- In another zone the same item turns pale green, on the slot and in the tooltip.
+	-- In another zone the same item turns mint green, on the slot and in the tooltip.
 	state.zone = "The Barrens"
 	Mock.Fire("ZONE_CHANGED_NEW_AREA")
 	local path, away = ns.Overlay.TextureFor(5001)
 	eq(path, ns.Overlay.TEXTURES.QUEST)
-	eq(away, "AWAY", "ready, the NPC is elsewhere: pale green")
+	eq(away, "AWAY", "ready, the NPC is elsewhere: mint green")
 	tip = ns.Tooltip.LinesFor(5001)
-	has(tip[1][1], ns.Tooltip.ICONS.AWAY .. "|cff9ecc9eTurn in:")
+	has(tip[1][1], ns.Tooltip.ICONS.AWAY .. "|cff66d8b7Turn in:")
 	local pale = 0
 	for _, line in ipairs(tip) do
-		if line[2] == 0.62 and line[3] == 0.8 then
+		if line[2] == 0.4 and line[4] == 0.72 then
 			pale = pale + 1
 		end
 	end
-	eq(pale, 2, "the NPC and place lines are pale green too")
+	eq(pale, 2, "the NPC and place lines are mint green too")
 end)
 
 

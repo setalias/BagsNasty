@@ -13,7 +13,7 @@ from PIL import Image, ImageChops, ImageFilter
 
 TALL = 0.92  # how much of the picture's height the "?" takes
 GLOW = (0, 255, 0)
-RIM, SOFT = 4, 5  # widens the painted glow, which is too thin to see on a bag slot: steps, softness
+RIM, SOFT = 2, 5  # widens the painted glow, which is too thin to see on a bag slot: steps, softness
 
 
 def mark(name, size, height):

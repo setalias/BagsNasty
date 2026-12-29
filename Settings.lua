@@ -276,7 +276,7 @@ end
 local function BuildTurnins(page)
 	page:Section(L["Bags"])
 	page:Toggle("zoneIcons", L["Mark quest items on bag slots"],
-		L["A bright green ? when you can hand it in here, pale green when you can hand it in elsewhere, yellow when the quest isn't done yet, grey when you don't have the quest."], -- luacheck: no max line length
+		L["A bright green ? when you can hand it in here, mint green when you can hand it in elsewhere, yellow when the quest isn't done yet, grey when you don't have the quest."], -- luacheck: no max line length
 		function()
 			ns.Overlay.Refresh()
 			ns.Overlay.SortEllesmere()
