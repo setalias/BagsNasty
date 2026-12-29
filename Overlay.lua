@@ -1,6 +1,6 @@
 -- Overlay: a small icon on the bag slot of every item BagsNasty says to Sell or Trash, so bags
 -- can be read at a glance. Keep, Use and Maybe get no icon, except a quest "?": green
--- with a white glow when the item can be handed in now in this zone, pale green when it can be
+-- with a glow when the item can be handed in now in this zone, pale green when it can be
 -- handed in now elsewhere, yellow while its quest is in the log but not done, grey when a quest
 -- the player does not have wants it (not started, repeatable, seasonal). The tooltip leads with
 -- the same "?" (Tooltip.LinesFor), so slot and tooltip always say the same.
