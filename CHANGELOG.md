@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Changed
-- The ? on quest items is bright green with a slight glow when you can hand the item in where you are, and pale green when you can hand it in in another zone. It is grey while the quest in your log isn't done yet. A grey ! marks items for a quest you don't have. The tooltip shows the same mark in the same color.
+- The ? on quest items is bright green with a white glow when you can hand the item in where you are, and pale green when you can hand it in in another zone. It is grey while the quest in your log isn't done yet. A grey ! marks items for a quest you don't have. The tooltip shows the same mark in the same color.
 
 ## 2.20.6
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes media/ready.tga, the "?" of media/turnin.tga in bright green with a soft glow around it,
+"""Writes media/ready.tga, the "?" of media/turnin.tga in bright green with a white glow around it,
 and media/away.tga, the same "?" in pale green.
 
 The "?" fills two thirds of the picture, so Overlay.lua draws it 1.5 times as big (GLOW) and it
@@ -10,8 +10,8 @@ from PIL import Image, ImageChops, ImageFilter
 SIZE = 128
 GREEN = (0.25, 1.0, 0.25)
 PALE = (0.62, 0.88, 0.62)
-GLOW = (90, 255, 90)
-STRENGTH = 1.5  # how full the glow is next to the outline
+GLOW = (255, 255, 255)
+RIM, SOFT = 10, 4  # how far the full white reaches past the outline, and how softly it ends
 
 mark = Image.open("media/turnin.tga").convert("RGBA")
 grey = mark.convert("L")
@@ -28,7 +28,8 @@ mark = mark.resize((inner, inner), Image.LANCZOS)
 at = (SIZE - inner) // 2
 layer = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
 layer.paste(mark, (at, at))
-halo = layer.getchannel("A").filter(ImageFilter.GaussianBlur(7)).point(lambda v: min(200, int(v * STRENGTH)))
+halo = layer.getchannel("A").point(lambda v: 255 if v > 128 else 0)
+halo = halo.filter(ImageFilter.MaxFilter(2 * RIM + 1)).filter(ImageFilter.GaussianBlur(SOFT))
 # Fades out before the picture's edge, so the glow never ends in a straight line.
 edge = Image.new("L", (SIZE, SIZE), 0)
 edge.paste(255, (8, 8, SIZE - 8, SIZE - 8))
