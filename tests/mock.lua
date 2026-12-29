@@ -385,6 +385,9 @@ local function Install(state)
 	_G.UnitExists = function(unit)
 		return Seen(unit) ~= nil
 	end
+	_G.UnitIsUnit = function(a, b)
+		return Seen(a) ~= nil and Seen(a) == Seen(b)
+	end
 	_G.UnitIsDead, _G.UnitIsPlayer = Unit("dead"), Unit("player")
 	_G.UnitHasLootInteraction, _G.UnitIsInInteractRange = Unit("loot"), Unit("near")
 	-- Nameplates: state.plates[unit] = a frame, there only while the game setting is on.

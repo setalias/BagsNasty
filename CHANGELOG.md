@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Loot key: a body beside you gets its marker and the key again when the game has already targeted your next enemy. Out of combat press twice, once to target the body and once to loot it. One press is enough when the game's Interact key would go to the body anyway.
+- Loot key: point at a body with the mouse and one press loots it, whatever you have targeted.
+
 ## 2.20.4
 
 ### Fixed

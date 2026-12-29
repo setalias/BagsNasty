@@ -11,8 +11,9 @@
 --
 -- "Interact with target" goes to your target first. With a living enemy targeted it would hit
 -- that enemy, and with a friend it would keep a healer from healing in a fight, so then the key stays
--- yours. With an enemy, (lootKeyTwice) the first press targets the corpse
--- and the second one loots it.
+-- yours. With an enemy: when the game itself says it would go to the corpse (the unit "anyinteract"; the enemy is
+-- too far off, for example), or the mouse is on a corpse, one press loots. Else the first press targets the
+-- corpse and the second one loots it: always out of a fight, and in one with lootKeyTwice.
 
 local _, ns = ...
 local L = ns.L
@@ -69,14 +70,25 @@ local platesUntil = 0 -- until when the nameplates of the fight that just ended 
 
 -- ---------------------------------------------------------------- pure logic
 
--- What the key should do. fact: { targetAlive (a living enemy is targeted), targetFallen (a dead player
--- is: the key may be the one that brings them back), targetLoot (up close), targetBody (at any distance),
--- softLoot, fallen (the last kill has loot, but the game can't point at it: see Fallen) }.
--- Returns "loot", "pick" (target the corpse first), "fetch" (target the last kill first) or false, and the
--- corpse's unit.
+-- What the key should do. fact:
+--   targetAlive   a living enemy is targeted
+--   targetFallen  a dead player is: the key may be the one that brings them back
+--   targetLoot    a corpse with loot is, up close; targetBody: at any distance
+--   softLoot      the game points at a corpse with loot
+--   anySoft       "Interact with target" would go to that corpse in spite of the target
+--   mouseLoot     the mouse is on a corpse with loot
+--   fallen        the last kill has loot, but the game can't point at it: see Fallen
+--   free          the key casts nothing of the player's
+--   fight         in a fight
+-- Returns "loot", "over" (loot what the mouse is on), "pick" (target the corpse first), "fetch" (target the
+-- last kill first) or false, and the corpse's unit.
 function LootKey.Decide(fact, twice)
 	if fact.targetAlive then
-		if twice and fact.softLoot then
+		if fact.free and fact.mouseLoot then
+			return "over", "mouseover"
+		elseif fact.free and fact.softLoot and fact.anySoft then
+			return "loot", SOFT
+		elseif fact.softLoot and (twice or fact.free and not fact.fight) then
 			return "pick", SOFT
 		end
 		return false
@@ -87,6 +99,8 @@ function LootKey.Decide(fact, twice)
 		return "loot", "target"
 	elseif fact.softLoot then
 		return "loot", SOFT
+	elseif fact.mouseLoot then
+		return "over", "mouseover"
 	elseif fact.targetBody then
 		return "loot", "target"
 	elseif fact.fallen then
@@ -100,6 +114,8 @@ LootKey.DRIVERS = {
 	fight = "[combat] on; off",
 	target = "[@target,help] friend; [@target,harm,nodead] alive; [@target,dead] dead; none",
 	corpse = "[@softinteract,help] off; [@softinteract,dead] on; off",
+	any = "[@anyinteract,help] off; [@anyinteract,dead] on; off", -- what "Interact with target" would go to
+	mouse = "[@mouseover,help] off; [@mouseover,dead] on; off",
 	look = "1", -- see After
 }
 LootKey.SNIPPET = [[
@@ -142,12 +158,16 @@ LootKey.SNIPPET = [[
 			act = "none"
 		elseif target == "dead" then
 			act = "loot"
+		elseif target == "alive" and self:GetAttribute("lootfree") and self:GetAttribute("state-mouse") == "on" then
+			act = "over"
 		elseif corpse then
-			if target ~= "alive" then
+			if target ~= "alive" or self:GetAttribute("lootfree") and self:GetAttribute("state-any") == "on" then
 				act = "loot"
 			elseif self:GetAttribute("loottwice") then
 				act = "pick"
 			end
+		elseif target ~= "alive" and self:GetAttribute("state-mouse") == "on" then
+			act = "over"
 		end
 	end
 	if self:GetAttribute("lootwait") then
@@ -161,6 +181,8 @@ LootKey.SNIPPET = [[
 		self:ClearBindings()
 		if act == "loot" then
 			self:SetBinding(true, key, "INTERACTTARGET")
+		elseif act == "over" then
+			self:SetBinding(true, key, "INTERACTMOUSEOVER")
 		elseif act == "pick" then
 			self:SetBindingClick(true, key, "BagsNastyLootPick", "LeftButton")
 		elseif act == "back" then
@@ -281,6 +303,9 @@ local function Look()
 	around.targetBody = HasLoot("target")
 	around.targetLoot = around.targetBody and Yes(_G.UnitIsInInteractRange, "target")
 	around.softLoot = HasLoot(SOFT)
+	around.anySoft = around.softLoot and Yes(_G.UnitIsUnit, "anyinteract", SOFT)
+	around.mouseLoot = HasLoot("mouseover")
+	around.fight = ns.InCombat()
 	Remember(around.targetAlive)
 	around.fallen = not around.softLoot and Fallen()
 	return around
@@ -461,7 +486,7 @@ local function PlateOf(unit)
 	local ok, plate = pcall(get, unit)
 	if ok and type(plate) == "table" and Yes(plate.IsVisible, plate) then
 		return plate
-	elseif unit == "target" and Yes(_G.UnitIsUnit, unit, SOFT) then
+	elseif unit ~= SOFT and Yes(_G.UnitIsUnit, unit, SOFT) then
 		return PlateOf(SOFT)
 	end
 	return nil
@@ -840,6 +865,8 @@ local function Lend(act)
 	ClearOverrideBindings(owner)
 	if act == "loot" then
 		SetOverrideBinding(owner, true, ns.db.lootKeyBind, "INTERACTTARGET")
+	elseif act == "over" then
+		SetOverrideBinding(owner, true, ns.db.lootKeyBind, "INTERACTMOUSEOVER")
 	elseif act == "pick" then
 		SetOverrideBindingClick(owner, true, ns.db.lootKeyBind, PICK, "LeftButton")
 	elseif act == "fetch" then
@@ -1016,6 +1043,9 @@ local function Note(act)
 		tostring(Get("SoftTargetInteract")), tostring(Get("SoftTargetInteractArc")),
 		tostring(Get("SoftTargetInteractRange")),
 		tostring(Get("autoInteract")), tostring(Get("autoLootDefault")), tostring(LootKey.OtherLoots()))
+	parts[#parts + 1] = ("any: exists %s dead %s same %s range %s"):format(Say(_G.UnitExists, "anyinteract"),
+		Say(_G.UnitIsDead, "anyinteract"), Say(_G.UnitIsUnit, "anyinteract", SOFT),
+		header and Say(header.GetAttribute, header, "state-any") or "none")
 	parts[#parts + 1] = ("last foe has loot %s may loot %s is soft %s"):format(tostring(has), tostring(may),
 		tostring(foe ~= nil and IdOf(SOFT) == foe))
 	local note = table.concat(parts, " | ")
@@ -1129,7 +1159,9 @@ function LootKey.Poll()
 	local fight = ns.InCombat()
 	local act, unit, held, left = false, nil, false, nil
 	if On() and (fight and LootKey.InFights() or not fight and not LootKey.OtherLoots()) then
-		act, unit = LootKey.Decide(Look(), LootKey.Wants("lootKeyTwice"))
+		local fact = Look()
+		fact.free = not Taken()
+		act, unit = LootKey.Decide(fact, LootKey.Wants("lootKeyTwice"))
 		held, left = Back(fight)
 		if held then
 			act, unit = false, nil
@@ -1150,8 +1182,9 @@ function LootKey.Poll()
 	--@end-do-not-package@
 	ShowBack(left) -- whatever the popup's look: this one says what a third press does
 	OfferTip()
-	Borrow("autoInteract", act == "loot") -- the game's click-to-move: walks to the corpse
-	Borrow("autoLootDefault", act == "loot")
+	local loots = act == "loot" or act == "over"
+	Borrow("autoInteract", loots) -- the game's click-to-move: walks to the corpse
+	Borrow("autoLootDefault", loots)
 	if not fight then
 		local want = act or On() and GetTime() < platesUntil
 		Borrow(PLATE, want and ns.db.lootKeyPin and true or false)
@@ -1200,6 +1233,7 @@ local function Configure()
 	header:SetAttribute("lootkey", held and ns.db.lootKeyBind or nil)
 	-- A spell, item or macro on the key still works on a living enemy beside a corpse.
 	header:SetAttribute("lootwait", LootKey.Waits() and (Taken() and "nofoe" or "always") or nil)
+	header:SetAttribute("lootfree", not Taken() or nil)
 	header:SetAttribute("loottwice", LootKey.Wants("lootKeyTwice") or nil)
 	header:SetAttribute("lootstep", step)
 	-- The game looks around between two frames only.
@@ -1422,7 +1456,7 @@ function LootKey.Setup()
 	pick:SetAttribute("useOnKeyDown", true) -- acts on the press, not the release
 	pick:RegisterForClicks("AnyDown", "AnyUp")
 	pick:SetScript("PostClick", function(_, _, down)
-		if down and aimedAt == GetTime() and not ns.InCombat() then
+		if down and aimedAt == GetTime() and not ns.InCombat() and LootKey.Wants("lootKeyTwice") then
 			step = "aim"
 		end
 	end)

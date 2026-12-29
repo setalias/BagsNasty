@@ -4782,7 +4782,7 @@ test("loot key: a body beside another target, and after the first one is looted"
 	F(Corpse({ loot = false }), Corpse(), "INTERACTTARGET", "an empty body targeted, a full one beside it")
 	F(Corpse({ near = false }), Corpse(), "INTERACTTARGET", "a far body targeted, a near one beside it")
 	F({ name = "Ann" }, Corpse(), "INTERACTTARGET", "a friend targeted")
-	F({ hostile = true, name = "Ogre" }, Corpse(), nil, "a living enemy targeted")
+	F({ hostile = true, name = "Ogre" }, Corpse(), "CLICK BagsNastyLootPick", "a living enemy targeted: the body first")
 	F(nil, Corpse({ loot = false }), nil, "looted")
 	F(nil, Corpse({ name = "Second" }), "INTERACTTARGET", "the next body")
 end)
@@ -4812,6 +4812,48 @@ test("loot key: the game's wide look around is borrowed, given back, and taken a
 	eq(next(ns.db.lootKeyKept), nil, "already so: nothing to give back")
 	ns.LootKey.Choose(false)
 	eq(state.cvars.SoftTargetInteractArc, "2")
+end)
+
+test("loot key: a full body beside you while the game has targeted the next enemy", function()
+	-- From the log of 2026-12-29: the enemy died, the game targeted another one, the fight ended.
+	local state = Mock.DefaultState()
+	state.now = 100
+	local ns = LootKeyOn(state)
+	local body, ogre = Corpse(), { hostile = true, name = "Ogre" }
+	local function F(wanted, what)
+		Mock.Drive()
+		ns.LootKey.Poll()
+		eq(Mock.keys.F, wanted, what)
+	end
+	for _, fight in ipairs({ false, true }) do
+		local where = fight and " in combat" or " out of combat"
+		state.units = { target = ogre, softinteract = body, anyinteract = ogre }
+		if fight then
+			Fight(state, ns)
+		end
+		F(not fight and "CLICK BagsNastyLootPick" or nil, "the game's own key would go to the enemy" .. where)
+		state.units.anyinteract = body
+		F("INTERACTTARGET", "it would go to the body: one press" .. where)
+		eq(state.cvars.autoInteract, "1")
+		state.units.anyinteract, state.units.mouseover = ogre, body
+		F("INTERACTMOUSEOVER", "the mouse is on the body: one press" .. where)
+		eq(state.cvars.autoInteract, "1")
+		state.units.softinteract = nil
+		F("INTERACTMOUSEOVER", "even if the game does not point at it" .. where)
+		state.units.target = nil
+		F("INTERACTMOUSEOVER", "nor anything targeted" .. where)
+		state.units.mouseover = nil
+		F(nil, "nothing there" .. where)
+	end
+	state.combat = false
+	Mock.Drive()
+	Mock.Fire("PLAYER_REGEN_ENABLED")
+	state.units = { target = ogre, softinteract = body, anyinteract = ogre }
+	F("CLICK BagsNastyLootPick")
+	Mock.Click("BagsNastyLootPick")
+	F("INTERACTTARGET", "the second press")
+	state.units = {}
+	F(nil, "no offer to bring the target back without the option")
 end)
 
 test("loot key: a kill the game can't point at (behind you): press once to target it, again to loot it", function()
@@ -5041,7 +5083,12 @@ test("loot key: press twice with a living enemy targeted, unless turned off", fu
 	eq(ns.LootKey.Wants("lootKeyTwice"), false, "off by default")
 	state.units = { softinteract = Corpse(), target = { hostile = true, name = "Ogre" } }
 	ns.LootKey.Poll()
-	eq(Mock.keys.F, nil)
+	eq(Mock.keys.F, "CLICK BagsNastyLootPick", "out of combat always")
+	Fight(state, ns)
+	eq(Mock.keys.F, nil, "not in combat")
+	state.combat = false
+	Mock.Drive()
+	Mock.Fire("PLAYER_REGEN_ENABLED")
 	ns.db.lootKeyTwice = "on"
 	ns.LootKey.Apply()
 	ns.LootKey.Poll()
@@ -5569,7 +5616,7 @@ test("loot key: a key with a spell on it stays the player's in fights and at a l
 		eq(Mock.keys.F, "INTERACTTARGET", action .. ": out of combat it loots")
 		state.units.target = { hostile = true, name = "Ogre" }
 		ns.LootKey.Poll()
-		eq(Mock.keys.F, nil, action .. ": living enemy")
+		eq(Mock.keys.F == nil, mine, action .. ": living enemy")
 		state.units.target = nil
 		ns.LootKey.Poll()
 		Fight(state, ns)
