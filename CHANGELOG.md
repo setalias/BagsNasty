@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.20.6
 
 ### Added
 - Loot key: it can be a side mouse button, the middle button or the mouse wheel.
