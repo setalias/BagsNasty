@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.20.3
 
 ### Changed
 - Loot key: it now loots in combat too, by default. Not if the key already casts something. Turn it off with "Works in combat" on the Autoloot Popup page.
