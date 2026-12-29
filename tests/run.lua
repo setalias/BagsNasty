@@ -4847,6 +4847,7 @@ end)
 test("loot key: works in a fight through the secure side", function()
 	local state = Mock.DefaultState()
 	local ns = LootKeyOn(state)
+	ns.LootKey.ChooseWants("lootKeyTwice", true)
 	Fight(state, ns)
 	eq(Mock.keys.F, nil, "nothing near")
 	state.units.softinteract = Corpse()
@@ -4921,8 +4922,7 @@ end)
 test("loot key: press twice with a living enemy targeted, unless turned off", function()
 	local state = Mock.DefaultState()
 	local ns = LootKeyOn(state)
-	eq(ns.LootKey.Wants("lootKeyTwice"), true, "on by default")
-	ns.db.lootKeyTwice = "off"
+	eq(ns.LootKey.Wants("lootKeyTwice"), false, "off by default")
 	state.units = { softinteract = Corpse(), target = { hostile = true, name = "Ogre" } }
 	ns.LootKey.Poll()
 	eq(Mock.keys.F, nil)
@@ -4941,9 +4941,9 @@ end)
 -- A living enemy, a corpse beside it: press, press, and the target is the corpse, then looted.
 -- another: one more corpse is near.
 local function PressTwice(state, Step, another)
-	local ogre = { hostile = true, name = "Ogre" }
+	local ogre = { hostile = true, name = "Ogre", id = "Creature-ogre" }
 	state.lastEnemy = ogre
-	state.units = { softinteract = Corpse(), target = ogre }
+	state.units = { softinteract = Corpse(), target = ogre, nameplate3 = ogre }
 	Step()
 	eq(Mock.keys.F, "CLICK BagsNastyLootPick")
 	Mock.Click("BagsNastyLootPick")
@@ -4951,7 +4951,7 @@ local function PressTwice(state, Step, another)
 	eq(Mock.keys.F, "INTERACTTARGET", "the second press loots")
 	Mock.Fire("LOOT_OPENED")
 	Step()
-	state.units = { softinteract = another and Corpse() or nil } -- looted: the game lets go of the corpse
+	state.units = { softinteract = another and Corpse() or nil, nameplate3 = ogre } -- looted: the game lets go of the corpse
 	Step()
 	eq(Mock.keys.F, "CLICK BagsNastyLootBack", "the third brings the enemy back")
 	return ogre
@@ -4963,6 +4963,7 @@ test("loot key: a third press brings the last target back, for a moment, in a fi
 		state.now = 100
 		local ns = LootKeyOn(state)
 		local where = fight and " (fight)" or " (no fight)"
+		ns.LootKey.ChooseWants("lootKeyTwice", true)
 		ns.db.lootKeyLook = "none" -- it shows without the F Loot popup too
 		local hint, NewHint = nil, ns.LootPopup.NewHint
 		ns.LootPopup.NewHint = function(parent)
@@ -5017,6 +5018,69 @@ test("loot key: a third press brings the last target back, for a moment, in a fi
 		Step(54)
 		eq(Mock.keys.F, nil, "the player's again" .. where)
 		eq(hint.shown, false)
+	end
+end)
+
+test("loot key: pressing it quickly never offers a last target when no enemy is there", function()
+	for _, fight in ipairs({ true, false }) do
+		local state = Mock.DefaultState()
+		state.now = 100
+		local ns = LootKeyOn(state)
+		ns.LootKey.ChooseWants("lootKeyTwice", true)
+		local hint, NewHint = nil, ns.LootPopup.NewHint
+		ns.LootPopup.NewHint = function(parent)
+			hint = NewHint(parent)
+			return hint
+		end
+		local function Step(times)
+			for _ = 1, times or 1 do
+				state.now = state.now + 0.05
+				if fight then
+					Mock.Drive()
+				end
+				ns.LootKey.Poll()
+				eq(hint and hint.shown or false, false, fight and "fight" or "no fight")
+			end
+		end
+		if fight then
+			Fight(state, ns)
+		end
+		-- The enemy from before is gone when the loot window closes.
+		local ogre = { hostile = true, name = "Ogre", id = "Creature-ogre" }
+		state.units = { softinteract = Corpse(), target = ogre, nameplate3 = ogre }
+		Step()
+		Mock.Click("BagsNastyLootPick")
+		Mock.Click("BagsNastyLootPick") -- again before the key changed
+		Step()
+		Mock.Fire("LOOT_OPENED")
+		Step()
+		state.units = {}
+		Mock.Fire("LOOT_CLOSED")
+		Step(4)
+		eq(fight or Mock.keys.F == nil, true, "the key is the player's")
+		Step(110)
+		-- The first press did not reach the corpse. Later the enemy dies and is looted: no first press then.
+		state.units = { softinteract = Corpse(), target = ogre, nameplate3 = ogre }
+		Step()
+		Mock.Click("BagsNastyLootPick")
+		state.units.target = ogre
+		Step(60)
+		state.units = { target = Corpse(), softinteract = Corpse(), nameplate4 = { hostile = true, id = "Creature-other" } }
+		Step()
+		Mock.Fire("LOOT_OPENED")
+		Step()
+		state.units = { nameplate4 = state.units.nameplate4 }
+		Mock.Fire("LOOT_CLOSED")
+		Step(4)
+		eq(Mock.keys.F, nil)
+	end
+end)
+
+test("loot key: press twice is off for who had the default of 2.20.0, and stays on when chosen", function()
+	for from, to in pairs({ auto = "off", on = "on", off = "off" }) do
+		local state = Mock.DefaultState()
+		state.savedDB = { version = 1, lootKeyTwice = from }
+		eq(Mock.Login(state).db.lootKeyTwice, to, from)
 	end
 end)
 
@@ -5361,7 +5425,7 @@ test("loot key: a key with a spell on it stays the player's in fights and at a l
 		eq(Mock.keys.F, "INTERACTTARGET", action .. ": out of combat it loots")
 		state.units.target = { hostile = true, name = "Ogre" }
 		ns.LootKey.Poll()
-		eq(Mock.keys.F, not mine and "CLICK BagsNastyLootPick" or nil, action .. ": living enemy")
+		eq(Mock.keys.F, nil, action .. ": living enemy")
 		state.units.target = nil
 		ns.LootKey.Poll()
 		Fight(state, ns)

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Loot key: "Target last" no longer shows when you press the key quickly to loot. It needs a living enemy that you had targeted before the first press and that is still in sight.
+
+### Changed
+- Loot key: "Living enemy targeted: press twice" is now off until you turn it on.
+
 ## 2.20.0
 
 ### Added
