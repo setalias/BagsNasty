@@ -12,7 +12,8 @@
 -- "Interact with target" goes to your target first. With a living enemy targeted it would hit
 -- that enemy, and with a friend it would keep a healer from healing in a fight, so then the key stays
 -- yours. With an enemy: when the game itself says it would go to the corpse (the unit "anyinteract"; the enemy is
--- too far off, for example), or the mouse is on a corpse, one press loots. Out of a fight one press does too
+-- too far off, for example), or the mouse is on a corpse, one press loots, except in a fight with lootKeyTwice:
+-- there it always takes two, so no single press ever walks off from a living enemy. Out of a fight one press does too
 -- (lootKeyPast): a macro targets the corpse, then clicks the interact button of the game's own gamepad action
 -- bar, which goes to a dead target with loot (see Button). Where that button can't be used, and in a fight with
 -- lootKeyTwice, the first press targets the corpse and the second one loots it.
@@ -101,11 +102,12 @@ local platesUntil = 0 -- until when the nameplates of the fight that just ended 
 function LootKey.Decide(fact, twice)
 	if fact.targetAlive then
 		local past = fact.free and fact.past and not fact.fight
-		if fact.free and fact.mouseLoot then
+		twice = twice and fact.fight -- then never with one press
+		if fact.free and fact.mouseLoot and not twice then
 			return "over", "mouseover"
 		elseif past and fact.softLoot and fact.button then
 			return "swap", SOFT
-		elseif fact.free and fact.softLoot and fact.anySoft then
+		elseif fact.free and fact.softLoot and fact.anySoft and not twice then
 			return "loot", SOFT
 		elseif fact.softLoot and (twice or past) then
 			return "pick", SOFT
@@ -172,6 +174,7 @@ LootKey.SNIPPET = [[
 	end
 	self:SetAttribute("lootstep", step)
 	local act = "none"
+	local quick = self:GetAttribute("lootfree") and not self:GetAttribute("loottwice")
 	if key and fight then
 		if step == "back" then
 			act = "back"
@@ -179,10 +182,10 @@ LootKey.SNIPPET = [[
 			act = "none"
 		elseif target == "dead" then
 			act = "loot"
-		elseif target == "alive" and self:GetAttribute("lootfree") and self:GetAttribute("state-mouse") == "on" then
+		elseif target == "alive" and quick and self:GetAttribute("state-mouse") == "on" then
 			act = "over"
 		elseif corpse then
-			if target ~= "alive" or self:GetAttribute("lootfree") and self:GetAttribute("state-any") == "on" then
+			if target ~= "alive" or quick and self:GetAttribute("state-any") == "on" then
 				act = "loot"
 			elseif self:GetAttribute("loottwice") then
 				act = "pick"
@@ -1055,14 +1058,15 @@ local function Taken()
 			action = ok and type(action) == "string" and action or ""
 			for _, kind in ipairs({ "ACTIONBUTTON", "MULTIACTIONBAR", "SHAPESHIFTBUTTON", "BONUSACTIONBUTTON", "CLICK ",
 				"SPELL ", "MACRO ", "ITEM " }) do
-				taken = taken or action:sub(1, #kind) == kind
+				-- Our own buttons don't count: right after a fight the secure side may still hold the key.
+				taken = taken or action:sub(1, #kind) == kind and not action:find("BagsNastyLoot", 1, true)
 			end
 		end
 	end
 	return taken
 end
 
--- What lootKeyCombat, lootKeyWait or lootKeyTwice comes to. Until the player chooses, the first two are on
+-- What lootKeyCombat, lootKeyWait or lootKeyTwice comes to. Until the player chooses, all are on
 -- ("auto"), except for a key that already casts something: that one stays the player's.
 function LootKey.Wants(setting)
 	local how = ns.db[setting]
@@ -1628,8 +1632,12 @@ function LootKey.Setup()
 			ns.db.lootKey_snow_Opacity = ns.DEFAULTS.lootKey_snow_Opacity
 		end
 	end
-	if ns.db.lootKeyTwice == "auto" then -- 2.20.0 started with it on
-		ns.db.lootKeyTwice = "off"
+	-- 2.20.1 to 2.20.4 had it off and saved that for everyone.
+	if not ns.db.lootKeyTwiceAutoMoved then
+		ns.db.lootKeyTwiceAutoMoved = true
+		if ns.db.lootKeyTwice == "off" then
+			ns.db.lootKeyTwice = "auto"
+		end
 	end
 	owner = CreateFrame("Frame", nil, UIParent)
 	owner:Hide()

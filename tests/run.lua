@@ -4819,6 +4819,7 @@ test("loot key: a full body beside you while the game has targeted the next enem
 	local state = Mock.DefaultState()
 	state.now = 100
 	local ns = LootKeyOn(state)
+	ns.LootKey.ChooseWants("lootKeyTwice", false)
 	local body, ogre = Corpse(), { hostile = true, name = "Ogre" }
 	local function F(wanted, what)
 		Mock.Drive()
@@ -4860,6 +4861,7 @@ test("loot key: out of combat one press loots the body, whoever is targeted, the
 	local state = Mock.DefaultState()
 	state.now, state.padBar = 100, "safe"
 	local ns = LootKeyOn(state)
+	ns.LootKey.ChooseWants("lootKeyTwice", false)
 	local function F(wanted, what)
 		state.now = state.now + 0.05
 		Mock.Drive()
@@ -5204,7 +5206,8 @@ end)
 test("loot key: press twice with a living enemy targeted, unless turned off", function()
 	local state = Mock.DefaultState()
 	local ns = LootKeyOn(state)
-	eq(ns.LootKey.Wants("lootKeyTwice"), false, "off by default")
+	eq(ns.LootKey.Wants("lootKeyTwice"), true, "on by default")
+	ns.LootKey.ChooseWants("lootKeyTwice", false)
 	state.units = { softinteract = Corpse(), target = { hostile = true, name = "Ogre" } }
 	ns.LootKey.Poll()
 	eq(Mock.keys.F, "CLICK BagsNastyLootPick", "out of combat always")
@@ -5532,12 +5535,36 @@ test("loot key: the last target is offered though it went out of sight on the wa
 	end
 end)
 
-test("loot key: press twice is off for who had the default of 2.20.0, and stays on when chosen", function()
-	for from, to in pairs({ auto = "off", on = "on", off = "off" }) do
+test("loot key: press twice is on for everyone who had an old default, and off stays off once chosen", function()
+	for from, to in pairs({ auto = "auto", on = "on", off = "auto" }) do
 		local state = Mock.DefaultState()
 		state.savedDB = { version = 1, lootKeyTwice = from }
 		eq(Mock.Login(state).db.lootKeyTwice, to, from)
 	end
+	local state = Mock.DefaultState()
+	state.savedDB = { version = 1, lootKeyTwice = "off", lootKeyTwiceAutoMoved = true }
+	eq(Mock.Login(state).db.lootKeyTwice, "off", "turned off since")
+end)
+
+test("loot key: with press twice, one press never leaves a living enemy in a fight", function()
+	local state = Mock.DefaultState()
+	local ns = LootKeyOn(state)
+	Fight(state, ns)
+	local body = Corpse()
+	local function F(wanted, what)
+		Mock.Drive()
+		ns.LootKey.Poll()
+		eq(Mock.keys.F, wanted, what)
+	end
+	state.units = { target = { hostile = true, name = "Ogre" }, softinteract = body, anyinteract = body }
+	F("CLICK BagsNastyLootPick", "the game would go to the body at once")
+	eq(state.cvars.autoInteract, "0", "and does not walk")
+	state.units.mouseover = body
+	F("CLICK BagsNastyLootPick", "the mouse is on it")
+	state.units.softinteract = nil
+	F(nil, "the mouse is on one out of reach")
+	state.units.target = nil
+	F("INTERACTMOUSEOVER", "no enemy targeted: one press")
 end)
 
 test("loot key: works in fights for who had the old default, and for who turned it on", function()
@@ -5562,7 +5589,7 @@ test("loot key: loots in fights; turned off there, it is kept ready near a corps
 	eq(Mock.keys.F, "INTERACTTARGET", "loots in the fight")
 	state.units.target = { hostile = true, name = "Ogre" }
 	Mock.Drive()
-	eq(Mock.keys.F, nil, "a living enemy targeted: no press twice by default")
+	eq(Mock.keys.F, "CLICK BagsNastyLootPick", "a living enemy targeted: press twice by default")
 	state.units, state.combat = {}, false
 	Mock.Fire("PLAYER_REGEN_ENABLED")
 	ns.LootKey.ChooseCombat(false)
