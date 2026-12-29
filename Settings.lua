@@ -508,7 +508,7 @@ local function BuildRolls(page)
 end
 
 -- Autoloot Popup, first section: the key that loots the corpse beside you, and how much the popup shows.
-local function LootKeyRows(page, choice, height)
+local function LootKeyRows(page, choice)
 	local LK = ns.LootKey
 	page:Section(L["Loot nearby"], L["(uses the game's Interact Key option)"])
 	page:Row(L["Keybind"], L["Click to change, right-click to turn off. Away from corpses it does what it always did."],
@@ -516,7 +516,6 @@ local function LootKeyRows(page, choice, height)
 			return KeyPickerControl(parent, "lootKeyBind", false, LK.Apply)
 		end)
 	choice("lootKeyLook", L["Popup"], ns.LootPopup.LOOKS)
-	height()
 	local other = page:Text("")
 	other.refresh = function()
 		other.fs:SetText(not LK.OtherLoots() and "" or LK.IsOn()
@@ -901,17 +900,7 @@ local function BuildLoot(page)
 	page:Add({ refresh = PaintStage, place = function(y)
 		return y
 	end })
-	LootKeyRows(page, Choice, function()
-		OnlyWhen(page:Slider(L["Move the marker down"],
-			L["Raise it if the marker floats over the corpse, lower it if it sinks below. Each marker has its own."],
-			LK.DROP_LOW, LK.DROP_HIGH, 5, function()
-				return ns.db[Mine("Drop")] or 0
-			end, function(v)
-				ns.db[Mine("Drop")] = math.floor(v + 0.5)
-				LK.Apply()
-				PaintStage()
-			end, Whole, Pinned), Marked)
-	end)
+	LootKeyRows(page, Choice)
 
 	page:Section(L["Marker"], L["on the corpse"])
 	MarkTiles(page, Pinned, function(key)
@@ -921,6 +910,15 @@ local function BuildLoot(page)
 	OnlyWhen(page:Row(L["Colors"], L["Without color it is white."], function(parent)
 		return MarkColors(parent, Mine, Look)
 	end, Pinned), Marked)
+	-- Shown as the height above the ground, saved as the way down from the nameplate.
+	OnlyWhen(page:Slider(L["Adjust marker height"], L["0 is on the ground. Each marker has its own height."],
+		LK.GROUND - LK.DROP_HIGH, LK.GROUND - LK.DROP_LOW, 5, function()
+			return LK.GROUND - (tonumber(ns.db[Mine("Drop")]) or LK.GROUND)
+		end, function(v)
+			ns.db[Mine("Drop")] = LK.GROUND - math.floor(v + 0.5)
+			LK.Apply()
+			PaintStage()
+		end, Whole, Pinned), Marked)
 	OnlyWhen(page:Cycler(L["Team colors"], nil, function()
 		return TeamList(Mine)
 	end, function()

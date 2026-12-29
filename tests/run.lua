@@ -4804,61 +4804,36 @@ end)
 test("loot key: each marker keeps its own height", function()
 	local ns = Mock.Login(Mock.DefaultState())
 	ns.db.lootKeySeason = false
-	local zoom = ns.LootKey.Zoom()
 	for mark, drop in pairs({ snow = 55, beam = 160, aurora = 0, fireflies = 110 }) do
 		ns.db.lootKeyMark = mark
-		eq(ns.LootKey.Drop(nil), drop * zoom, mark)
+		eq(ns.LootKey.Drop(), drop, mark)
 	end
 	for _, def in ipairs(ns.LootPopup.MARKS) do
 		eq(type(ns.DEFAULTS["lootKey_" .. def[1] .. "_Drop"]), def[1] == "none" and "nil" or "number", def[1])
 	end
 	ns.db.lootKey_snow_Drop, ns.db.lootKeyMark = 80, "snow"
-	eq(ns.LootKey.Drop(nil), 80 * zoom)
+	eq(ns.LootKey.Drop(), 80)
 	ns.db.lootKeyMark = "none"
-	eq(ns.LootKey.Drop(nil), 0)
+	eq(ns.LootKey.Drop(), 0)
 end)
 
-test("loot key: the marker drops further below the nameplate of a tall creature", function()
-	local state = Mock.DefaultState()
-	state.now = 100
-	local ns = LootKeyOn(state)
-	local Create, high, there = _G.CreateFrame, 9, false
-	_G.CreateFrame = function(kind, ...)
-		local made = Create(kind, ...)
-		if kind == "ModelScene" then
-			made.CreateActor = function()
-				return {
-					SetModelByUnit = function() return true end,
-					IsLoaded = function() return there end,
-					GetActiveBoundingBox = function() return { z = 0 }, { z = high } end,
-					ClearModel = function() end,
-				}
-			end
+test("loot key: the marker's height on the page goes up as it goes up on the corpse", function()
+	local ns = Mock.Login(Mock.DefaultState())
+	ns.db.lootKeySeason, ns.db.lootKeyMark = false, "snow"
+	ns.Options.Open("lootkey")
+	local slider
+	for _, item in ipairs(ns.Settings.pages.lootkey.items) do
+		local label = rawget(item, "slider") and item.frame.label
+		if label and label:GetText() == "Adjust marker height" then
+			slider = item.slider
 		end
-		return made
 	end
-	local usual = ns.LootKey.Drop("softinteract")
-	state.units.softinteract = Corpse({ id = "Creature-0-1-2-3-4567-00AB" })
-	ns.LootKey.Tick(0.1)
-	eq(ns.LootKey.Drop("softinteract"), usual, "the usual until the model is there")
-	there = true
-	ns.LootKey.Tick(0.1)
-	eq(math.floor(ns.LootKey.Drop("softinteract") / usual * 100 + 0.5), 100 + math.floor(220 * 160 / 110 + 0.5))
-	-- Every marker goes down as far as the ground did.
-	local function More(mark)
-		return ns.LootKey.Drop("softinteract", mark) - ns.LootKey.Drop(nil, mark)
-	end
-	eq(math.abs(More("snow") - More("beam")) < 0.01, true)
-	-- A small one, and one the game hides.
-	high = 0.6
-	state.units.softinteract = Corpse({ id = "Creature-0-1-2-3-89-00AB" })
-	ns.LootKey.Tick(0.1)
-	ns.LootKey.Tick(0.1)
-	eq(math.abs(ns.LootKey.Drop("softinteract") - usual * 30 / 110) < 0.01, true)
-	state.units.softinteract = Corpse({ id = Mock.SECRET })
-	ns.LootKey.Tick(0.1)
-	eq(ns.LootKey.Drop("softinteract"), usual)
-	_G.CreateFrame = Create
+	ok(slider, "on the page")
+	slider.scripts.OnValueChanged(slider, 105)
+	eq(ns.LootKey.Drop(), 55, "snow as it comes")
+	slider.scripts.OnValueChanged(slider, 0)
+	eq(ns.LootKey.Drop(), ns.LootKey.GROUND, "on the ground")
+	eq(ns.db.lootKey_beam_Drop, ns.DEFAULTS.lootKey_beam_Drop, "the others stay")
 end)
 
 test("loot key: a corpse the first question says nothing about still counts", function()
