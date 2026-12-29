@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.20.7
 
 ### Added
 - A slider for the opacity of the ? marks on your bag slots, from 50 to 100%, on the Turn-ins page.
