@@ -426,15 +426,6 @@ local PAGES = {
 			ns.db.rolls = on
 			ns.Rolls.Apply()
 		end } },
-	{ key = "lootkey", label = "LootScooper", subtitle = L["Loot the corpse beside you with one keybind."],
-		build = ns.LootPage.Build, pinned = ns.LootPage.STAGE, aliases = { "lootpopup" },
-		power = { plain = true, unavailable = function()
-			return ns.LootKey.Elsewhere() and L["The LootScooper addon does this now."] or nil
-		end, get = function()
-			return ns.LootKey.IsOn()
-		end, set = function(on)
-			ns.LootKey.Choose(on)
-		end } },
 	{ key = "help", label = L["Help"], subtitle = L["Tools, and every command."], build = BuildHelp },
 }
 
@@ -450,7 +441,6 @@ function Settings.Apply()
 	ns.Overlay.SortEllesmere()
 	ns.MapPins.Refresh()
 	ns.Rolls.Apply()
-	ns.LootKey.Apply()
 	ns.RequestScan("options")
 end
 
@@ -485,8 +475,10 @@ local function Window()
 end
 
 -- What can be dragged: the popups that come and go by themselves. The marker on a corpse is not one of them.
+-- LootScooper's entry in the menu names the loot popup that runs, ours or that of the addon of its own.
 local function Movable()
-	return ns.LootKey.Elsewhere() and { ns.Rolls } or { ns.LootKey, ns.Rolls }
+	local loot = Kit.SuiteEntry("LootScooper")
+	return { ns.Rolls, loot and loot.movable or nil }
 end
 
 -- True while they are unlocked.
@@ -524,10 +516,27 @@ function Settings.LockOnRight(_, button)
 	end
 end
 
+-- The loot key's pages are a guest's in the menu, like PackYerBags' and FullSend's. By their short names, and by
+-- those they had while they were BagsNasty's own.
+local LOOT_PAGES = { lootkey = "lootkey", lootpopup = "popup", marker = "marker", popup = "popup", sounds = "sounds" }
+
+-- Lists LootScooper in the menu, under its own heading and icon. The addon of its own lists itself.
+function Settings.RegisterLoot()
+	if ns.LootElsewhere() then
+		return
+	end
+	Kit.RegisterSuite({ key = "LootScooper", title = "LootScooper", icon = Kit.BadgeIcon("LootScooper"), open = function()
+		Settings.Open("lootkey")
+	end, host = "BagsNasty", pages = ns.LootPage.Pages(), db = function()
+		return ns.db
+	end, movable = ns.LootKey })
+end
+
 -- Opens the window on page key (or the last page shown).
 function Settings.Open(key)
 	local w = Window()
-	w:Open(key or ns.db.settingsPage or "display")
+	key = key or ns.db.settingsPage or "display"
+	w:Open(LOOT_PAGES[key] and Kit.GuestKey("LootScooper", LOOT_PAGES[key]) or key)
 	Settings.frame = w.frame -- for tests
 	PaintLock()
 end

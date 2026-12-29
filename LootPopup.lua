@@ -759,7 +759,7 @@ function Popup.New(parent, name)
 	edge:SetPoint("BOTTOMLEFT")
 	edge:SetWidth(2)
 	p.icon = p.back:CreateTexture(nil, "ARTWORK")
-	p.icon:SetTexture(ns.MEDIA .. "icon")
+	p.icon:SetTexture(ns.ICON or ns.MEDIA .. "icon")
 	p.ribbon = { top, edge, p.icon }
 
 	-- Up to three thin stripes along the bottom, in the marker's colors.

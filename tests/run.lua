@@ -4693,6 +4693,11 @@ local function Corpse(extra)
 	return u
 end
 
+-- One of the loot key's pages in the menu, where they are a guest's (LootScooper) or, in LootScooper's own, not.
+local function LootTab(ns, page)
+	return ns.Settings.pages["LootScooper:" .. page] or ns.Settings.pages[page]
+end
+
 -- Logged in with the loot key on. state is the mock's state.
 local function LootKeyOn(state)
 	local ns = Mock.Login(state)
@@ -5194,9 +5199,9 @@ end)
 test("loot key: the marker's height on the page goes up as it goes up on the corpse", function()
 	local ns = Mock.Login(Mock.DefaultState())
 	ns.db.lootKeySeason, ns.db.lootKeyMark = false, "snow"
-	ns.Options.Open("lootkey")
+	ns.Options.Open("marker")
 	local slider
-	for _, item in ipairs(ns.Settings.pages.lootkey.items) do
+	for _, item in ipairs(LootTab(ns, "marker").items) do
 		local label = rawget(item, "slider") and item.frame.label
 		if label and label:GetText() == "Adjust marker height" then
 			slider = item.slider
@@ -5918,7 +5923,7 @@ test("loot key: after six corpses a card offers the settings, once", function()
 	SlashCmdList.BAGSNASTY("loot tip")
 	ok(Up(), "/bn loot tip shows it again")
 	_G.BagsNastyLootTip.links[1].scripts.OnClick(_G.BagsNastyLootTip.links[1])
-	eq(ns.Settings.pages.lootkey.scroll.shown, true, "the one button opens the menu")
+	eq(LootTab(ns, "lootkey").scroll.shown, true, "the one button opens the menu")
 	ok(not Up(), "and the card closes")
 	_G.UnitGUID = realGUID
 end)
@@ -6258,7 +6263,7 @@ test("loot popup: what a new player sees, corpse by corpse", function()
 	eq(_G.BagsNastyLookCard.lines[1].text, "Want a different look? Select from 32 loot markers")
 	_G.BagsNastyLookCard.links[1].scripts.OnClick(_G.BagsNastyLookCard.links[1])
 	ok(not Card())
-	eq(ns.Settings.pages.lootkey.scroll.shown, true, "its one button opens the menu")
+	eq(LootTab(ns, "marker").scroll.shown, true, "its one button opens the menu")
 	eq(#_G.BagsNastyLookCard.links, 1)
 	eq(ns.LootFun.Style(), "fireflies", "nothing changes by itself")
 	_G.BagsNastyLookCard = nil
@@ -6543,18 +6548,18 @@ end)
 test("settings: LootScooper and Loot rolls turn off with a power button in the menu", function()
 	local ns = LootKeyOn(Mock.DefaultState())
 	ns.Settings.Open("lootkey")
-	local win = ns.Settings.pages.lootkey.window
+	local win = LootTab(ns, "lootkey").window
 	local function Item(key)
 		for _, it in ipairs(win.navItems) do
-			if it.def and it.def.key == key then
+			if it.def and it.def.key == key or it.group and it.group.group == key then
 				return it
 			end
 		end
 	end
-	local loot, rolls = Item("lootkey"), Item("rolls")
+	local loot, rolls = Item("LootScooper"), Item("rolls")
 	loot.power.scripts.OnClick(loot.power)
 	eq(ns.LootKey.IsOn(), false)
-	eq(win:IsOff(loot.def), true, "its page is greyed out")
+	eq(win:IsOff(LootTab(ns, "lootkey").def), true, "its page is greyed out")
 	loot.power.scripts.OnClick(loot.power)
 	eq(ns.LootKey.IsOn(), true)
 	rolls.power.scripts.OnClick(rolls.power)
@@ -6563,8 +6568,9 @@ test("settings: LootScooper and Loot rolls turn off with a power button in the m
 	eq(ns.db.rolls, true)
 	eq(Item("display").power, nil)
 	-- The popup's look sits right under the keybind, and Nothing leaves no empty Plaque section.
+	ns.Settings.Open("popup")
 	local plaque
-	for _, section in ipairs(ns.Settings.pages.lootkey.sections) do
+	for _, section in ipairs(LootTab(ns, "popup").sections) do
 		plaque = section.label == "Plaque" and section or plaque
 	end
 	eq(plaque.shown(), true)
@@ -6587,9 +6593,24 @@ test("loot key: rests while the LootScooper addon is installed", function()
 	Fight(state, ns)
 	eq(next(Mock.keys), nil, "no key")
 	eq(state.cvars.SoftTargetInteract, "1", "Interact Key option untouched")
+	local Kit = LibStub("ForeverKit-1")
+	eq(Kit.SuiteEntry("LootScooper"), nil, "not in the menu: the addon lists itself")
+	-- As that addon does.
+	local shown
+	Kit.RegisterSuite({ key = "LootScooper", title = "LootScooper", open = function() end, host = "BagsNasty",
+		pages = { { group = "LootScooper" }, { key = "lootkey", label = "Loot key", build = function() end } },
+		movable = { IsUnlocked = function()
+			return shown
+		end, SetUnlocked = function(on)
+			shown = on
+		end } })
 	ns.Settings.Open("lootkey")
-	local page = ns.Settings.pages.lootkey
-	eq(page.window:IsOff(page.def), true, "its page is greyed out")
+	ok(LootTab(ns, "lootkey"), "its pages are in our menu")
+	eq(ns.Settings.pages.lootkey, nil)
+	state.combat = false
+	ns.Settings.SetUnlocked(true)
+	eq(shown, true, "our Unlock shows its popup")
+	eq(ns.LootKey.IsUnlocked(), false, "not ours")
 	eq(ns.db.lootKey, true, "the setting stays")
 end)
 
@@ -6597,8 +6618,8 @@ test("loot marker: team colors", function()
 	local state = Mock.DefaultState()
 	local ns = LootKeyOn(state)
 	ns.LootFun.Pick("beam")
-	ns.Settings.Open("lootkey")
-	local page, row = ns.Settings.pages.lootkey, nil
+	ns.Settings.Open("marker")
+	local page, row = LootTab(ns, "marker"), nil
 	for _, it in ipairs(page.items) do
 		if it.frame and rawget(it.frame, "label") and it.frame.label.text == "Team colors" then
 			row = it
@@ -6812,8 +6833,8 @@ test("loot popup: its settings page, the tiles and Reset page", function()
 	state.savedDB = { version = 1, lootKey_beam_Color1 = { "red" } }
 	local ns = LootKeyOn(state)
 	eq(ns.db.lootKey_beam_Color1[2], 0.80, "a damaged color goes back")
-	ns.Settings.Open("lootkey")
-	local page = ns.Settings.pages.lootkey
+	ns.Settings.Open("marker")
+	local page = LootTab(ns, "marker")
 	local tiles
 	for _, it in ipairs(page.items) do
 		tiles = tiles or it.tiles
@@ -6860,6 +6881,9 @@ test("loot popup: its settings page, the tiles and Reset page", function()
 	eq(ns.db.lootKeyMark, "fireflies")
 	eq(ns.db.lootKey_fireworks_Colors, 3, "Reset page also reaches the markers not picked")
 	eq(ns.db.lootKeyPin, true)
+	eq(ns.db.lootKeyCapColor[1], 0, "the popup's, on its own page")
+	ns.Settings.Open("popup")
+	LootTab(ns, "popup"):ResetToDefaults()
 	eq(ns.db.lootKeyCapColor[1], 1)
 	eq(ns.DEFAULTS.lootKeyCapColor[2], 0.80, "the defaults stay as they were")
 end)
@@ -6885,7 +6909,7 @@ test("loot key: settings left on by a crash go back at login", function()
 	eq(state.cvars.autoInteract, "0")
 	eq(ns.db.lootKeyBind, false, "a key turned off stays off")
 	SlashCmdList.BAGSNASTY("loot")
-	ok(ns.Settings.pages.lootkey, "page")
+	ok(LootTab(ns, "lootkey"), "page")
 	eq(#Mock.KeyboardTraps(), 0, "no frame swallows keys")
 end)
 

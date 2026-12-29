@@ -1,5 +1,5 @@
--- LootPage: the settings of the loot key, its popup and its markers, section by section. BagsNasty has them all
--- on one page, LootScooper on pages of their own. Shared with LootScooper, see LootKey.lua.
+-- LootPage: the settings of the loot key, its popup and its markers, section by section. the same pages in
+-- BagsNasty's menu and in LootScooper's own. Shared with LootScooper, see LootKey.lua.
 
 local _, ns = ...
 local L = ns.L
@@ -15,7 +15,7 @@ local stages = {}
 -- Low, so the settings below it get the room: the marker is shorter and smaller than on a corpse.
 local STAGE_H, STAGE_REACH, STAGE_FOOT, STAGE_MARK = 92, 36, 13, 0.6
 
--- Paints the strip with the settings as they are now. LootScooper has one on several pages.
+-- Paints the strip with the settings as they are now. Several pages have one.
 local function PaintStage()
 	for _, popup in ipairs(stages) do
 		ns.LootPopup.Paint(popup, ns.LootKey.SAMPLE, L["Loot"], "", STAGE_REACH, STAGE_MARK, nil, true)
@@ -595,10 +595,40 @@ function LootPage.Follow(page)
 	end })
 end
 
--- Everything on one page.
-function LootPage.Build(page)
-	LootPage.Follow(page)
-	for _, section in ipairs({ "Key", "Marker", "Extras", "Sounds", "Plaque", "Position", "Combat" }) do
-		LootPage[section](page)
+-- A page made of the sections named, with the strip on top.
+local function Sections(...)
+	local names = { ... }
+	return function(page)
+		LootPage.Follow(page)
+		for _, name in ipairs(names) do
+			LootPage[name](page)
+		end
 	end
+end
+
+-- The heading and the pages, for Kit.NewSettings or a guest in BagsNasty's window (Kit.RegisterSuite). A new list
+-- each time, so the caller can add its own.
+function LootPage.Pages()
+	local pages = {
+		{ group = "LootScooper", power = { get = function()
+			return ns.LootKey.IsOn()
+		end, set = function(on)
+			ns.LootKey.Choose(on)
+		end } },
+		{ key = "lootkey", label = L["Loot key"], subtitle = L["Run to the corpse and loot it with one key."],
+			build = Sections("Key", "Combat"), pinned = LootPage.STAGE },
+		{ key = "marker", label = L["Marker"], subtitle = L["What stands on the corpse."],
+			build = Sections("Marker", "Extras"), pinned = LootPage.STAGE },
+		{ key = "popup", label = L["Popup"], subtitle = L["The words and the key above the corpse."],
+			build = Sections("Plaque", "Position"), pinned = LootPage.STAGE },
+		{ key = "sounds", label = L["Sounds"], subtitle = L["A sound when you loot, off unless you pick one."],
+			build = LootPage.Sounds },
+	}
+	for i = 2, #pages do
+		pages[i].defaults = ns.DEFAULTS
+		pages[i].onReset = function()
+			ns.LootKey.Apply()
+		end
+	end
+	return pages
 end

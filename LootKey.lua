@@ -954,7 +954,7 @@ function LootKey.ShowLookCard()
 	}, links = {
 		{ L["Open settings"], function()
 			lookCard:Hide()
-			ns.Options.Open("lootkey")
+			ns.Options.Open("marker")
 		end },
 	} })
 	lookCard:ClearAllPoints()

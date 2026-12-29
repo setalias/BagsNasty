@@ -145,6 +145,10 @@ function Options.CreateMinimap()
 		ns.Settings.Open()
 	end, window = function()
 		return ns.Settings.Window()
+	end, setUnlocked = function(on) -- LootScooper's popup is unlocked with ours, see Movable in Settings.lua
+		ns.Settings.SetUnlocked(on)
+	end, refresh = function()
+		ns.Settings.Refresh()
 	end })
 	Options.minimap = Kit.NewMinimapButton({
 		name = "BagsNasty",

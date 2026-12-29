@@ -260,6 +260,8 @@ BagsNastyAPI = {
 	-- BagsNasty's menu lists PackYerBags' and FullSend's pages and its minimap button is the one
 	-- door: the addons of their own, when installed too, then add no minimap button.
 	HostsMenus = true,
+	-- The same for LootScooper, which came later.
+	HostsLootScooper = true,
 	-- BagsNasty's result for an item ({ action = "DISCARD" | "VENDOR" | "KEEP" | ... }), or nil.
 	Verdict = function(itemID)
 		local a = ns.snapshot and ns.snapshot.assessment
@@ -444,6 +446,7 @@ ns.On("PLAYER_LOGIN", function()
 	if not started then
 		ns.Fault("FullSend: " .. tostring(why))
 	end
+	ns.Settings.RegisterLoot() -- after those two in the menu
 	for _, module in ipairs({ ns.Overlay, ns.Verdicts, ns.Welcome, ns.MapPins, ns.QuestClick, ns.Rolls,
 		ns.LootKey }) do
 		local ok, err = pcall(module.Setup)
