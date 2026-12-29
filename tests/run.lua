@@ -4697,7 +4697,7 @@ end
 local function LootKeyOn(state)
 	local ns = Mock.Login(state)
 	ns.db.lootKey = true
-	ns.db.lootKeyCombat, ns.db.lootKeyWait = true, "off" -- the other way round by default
+	ns.db.lootKeyCombat, ns.db.lootKeyWait = "on", "off"
 	ns.LootKey.Apply()
 	return ns
 end
@@ -4898,7 +4898,7 @@ test("loot key: no wait between the kill and the key", function()
 	state.combat = false
 	Mock.Fire("PLAYER_REGEN_ENABLED")
 	eq(Mock.keys.F, "INTERACTTARGET", "with the event")
-	ns.db.lootKeyCombat = false
+	ns.db.lootKeyCombat = "off"
 	ns.LootKey.Apply()
 	eq(manager:GetAttribute("updatetime"), 0.2, "back to the game's own pace")
 	eq(next(Mock.driverEvents), nil, "nothing left behind")
@@ -4913,7 +4913,7 @@ test("loot key: walks to the corpse in combat too, and combat can be turned off"
 	eq(state.cvars.autoInteract, "1", "walks there")
 	state.combat = false
 	Mock.Drive()
-	ns.db.lootKeyCombat = false
+	ns.db.lootKeyCombat = "off"
 	Mock.Fire("PLAYER_REGEN_ENABLED")
 	Fight(state, ns)
 	eq(Mock.keys.F, nil, "not in combat")
@@ -5084,11 +5084,32 @@ test("loot key: press twice is off for who had the default of 2.20.0, and stays 
 	end
 end)
 
-test("loot key: not in fights, but kept ready near a corpse", function()
+test("loot key: works in fights for who had the old default, and for who turned it on", function()
+	for from, to in pairs({ [false] = "auto", [true] = "on", off = "off" }) do
+		local state = Mock.DefaultState()
+		state.savedDB = { version = 1, lootKeyCombat = from, lootKeyCombatMoved = true, lootKeyWaitMoved = true }
+		local ns = Mock.Login(state)
+		eq(ns.db.lootKeyCombat, to)
+		eq(ns.LootKey.InFights(), to ~= "off")
+	end
+end)
+
+test("loot key: loots in fights; turned off there, it is kept ready near a corpse", function()
 	local state = Mock.DefaultState()
 	local ns = Mock.Login(state)
 	eq(ns.LootKey.IsOn(), true)
-	eq(ns.LootKey.InFights(), false, "off by default")
+	eq(ns.LootKey.InFights(), true, "on by default")
+	eq(ns.LootKey.Waits(), false, "nothing to wait for")
+	Fight(state, ns)
+	state.units.softinteract = Corpse()
+	Mock.Drive()
+	eq(Mock.keys.F, "INTERACTTARGET", "loots in the fight")
+	state.units.target = { hostile = true, name = "Ogre" }
+	Mock.Drive()
+	eq(Mock.keys.F, nil, "a living enemy targeted: no press twice by default")
+	state.units, state.combat = {}, false
+	Mock.Fire("PLAYER_REGEN_ENABLED")
+	ns.LootKey.ChooseCombat(false)
 	eq(ns.LootKey.Waits(), true, "ready by default")
 	Fight(state, ns)
 	eq(Mock.keys.F, nil, "no corpse: the player's")
@@ -5433,10 +5454,12 @@ test("loot key: a key with a spell on it stays the player's in fights and at a l
 		ns.LootKey.Poll()
 		Fight(state, ns)
 		eq(Mock.keys.F == nil, mine, action .. ": in combat")
-		eq(ns.LootKey.Waits(), not mine, action)
+		eq(ns.LootKey.InFights(), not mine, action)
+		eq(ns.LootKey.Waits(), false, action)
 		state.combat = false
 		Mock.Drive()
 		Mock.Fire("PLAYER_REGEN_ENABLED")
+		ns.LootKey.ChooseCombat(false)
 		ns.LootKey.ChooseWants("lootKeyWait", true)
 		Fight(state, ns)
 		ok(Mock.keys.F ~= nil, action .. ": the player's choice wins")
@@ -5978,7 +6001,7 @@ test("loot extras: the kill sparkle when the game is slow or hides things, and n
 		end
 	end
 	ns.db.lootKeyKill = true
-	ns.db.lootKeyCombat = false
+	ns.db.lootKeyCombat = "off"
 	Mock.Fire("PLAYER_REGEN_DISABLED")
 	state.combat = true
 	eq(state.cvars.SoftTargetNameplateInteract, "1", "corpses need nameplates in the fight")

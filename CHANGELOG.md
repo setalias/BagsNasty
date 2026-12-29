@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Changed
+- Loot key: it now loots in combat too, by default. Not if the key already casts something. Turn it off with "Works in combat" on the Autoloot Popup page.
+
 ### Fixed
 - Loot key: with "Keep the keybind ready in combat" on, the keybind near a corpse also does nothing while a living enemy is targeted. Before, F could still swap your target there (the game's Assist Target).
 

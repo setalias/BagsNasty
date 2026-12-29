@@ -135,7 +135,7 @@ local DEFAULTS = {
 	lootKey = true, -- one key loots the corpse beside you (LootKey.lua, 2026-12-28)
 	lootKeyChosen = false, -- the player set lootKey: then it holds even beside an addon that does the same
 	lootKeyBind = "F", -- ...the key; false = none
-	lootKeyCombat = false, -- ...works in fights
+	lootKeyCombat = "auto", -- ...works in fights: on, off, or auto = on unless the key already casts something
 	lootKeyWait = "auto", -- ...not in fights, but the key is kept near a corpse there and does nothing: on, off, or
 	-- auto = on unless the key already casts something (LootKey.Wants)
 	lootKeyTwice = "off", -- ...living enemy targeted: first press targets the corpse, second loots: on or off
@@ -240,6 +240,10 @@ function ns.InitDB()
 		db = { previous = db }
 	end
 	db.version = ns.DB_VERSION
+	-- Until 2.20.2 the loot key was off in fights unless turned on, and that was saved as true or false.
+	if type(db.lootKeyCombat) == "boolean" then
+		db.lootKeyCombat = db.lootKeyCombat and "on" or "auto"
+	end
 	for key, value in pairs(DEFAULTS) do
 		-- A value of the wrong type (a damaged file) goes back to the default. A key may be false.
 		local off = (key == "wayKey" or key == "lootKeyBind") and db[key] == false

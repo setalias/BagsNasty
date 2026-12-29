@@ -1,5 +1,5 @@
 -- LootKey: walk up to a lootable corpse, press one key (F by default) and it is looted, in a fight
--- too (off by default). The first times a small popup says when the key is ready, then the marker does.
+-- too. The first times a small popup says when the key is ready, then the marker does.
 --
 -- How it works. The game keeps track of the nearest thing you could interact with (the unit
 -- "softinteract"). While that is a corpse with loot, the player's key is lent to the game's own
@@ -834,7 +834,7 @@ end
 -- True while the loot key works in fights. It takes the key near any corpse there, whatever the player
 -- has on it, except while a living enemy is targeted.
 function LootKey.InFights()
-	return ns.db.lootKeyCombat == true
+	return LootKey.Wants("lootKeyCombat")
 end
 
 -- True when the player's key already casts or uses something: an action button (an empty one counts too),
@@ -855,8 +855,8 @@ local function Taken()
 	return taken
 end
 
--- What lootKeyWait or lootKeyTwice comes to. Until the player chooses, the first is on ("auto"), except for a key
--- that already casts something: that one stays the player's.
+-- What lootKeyCombat, lootKeyWait or lootKeyTwice comes to. Until the player chooses, the first two are on
+-- ("auto"), except for a key that already casts something: that one stays the player's.
 function LootKey.Wants(setting)
 	local how = ns.db[setting]
 	if how == "auto" then
@@ -880,8 +880,7 @@ end
 
 -- The player turned the loot key on or off for fights.
 function LootKey.ChooseCombat(on)
-	ns.db.lootKeyCombat = on and true or false
-	LootKey.Apply()
+	LootKey.ChooseWants("lootKeyCombat", on)
 end
 
 -- Notices any other addon that lends a key to "Interact with target" beside a corpse with loot.
