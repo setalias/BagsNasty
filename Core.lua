@@ -276,7 +276,7 @@ function ns.CleanDB(db)
 	if db.recipes ~= nil and type(db.recipes) ~= "table" then
 		db.recipes = nil
 	end
-	for _, key in ipairs({ "rollsPoint", "lootKeyPoint" }) do
+	for _, key in ipairs({ "rollsPoint", "lootKeyPoint", "lootKeyBackPoint" }) do
 		local spot = db[key]
 		if spot ~= nil and not (type(spot) == "table" and type(spot[1]) == "string" and tonumber(spot[3])) then
 			db[key] = nil

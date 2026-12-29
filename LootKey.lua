@@ -519,19 +519,19 @@ end
 
 -- ---------------------------------------------------------------- the popup
 
--- Pins the popup by its middle, on the grid, and saves the spot.
-local function Settle()
-	local x, y = f:GetCenter()
+-- Pins a popup by its middle, on the grid, and saves the spot under that name.
+local function Settle(frame, name)
+	local x, y = frame:GetCenter()
 	local ux, uy = UIParent:GetCenter()
 	if not (x and y and ux and uy) then
 		return
 	end
-	local scale = f:GetScale() or 1
+	local scale = frame:GetScale() or 1
 	x = math.floor((x - ux / scale) / GRID + 0.5) * GRID
 	y = math.floor((y - uy / scale) / GRID + 0.5) * GRID
-	f:ClearAllPoints()
-	f:SetPoint("CENTER", UIParent, "CENTER", x, y)
-	Kit.SavePoint(ns.db, f, "lootKeyPoint")
+	frame:ClearAllPoints()
+	frame:SetPoint("CENTER", UIParent, "CENTER", x, y)
+	Kit.SavePoint(ns.db, frame, name)
 end
 
 -- Puts the popup at its saved spot, or the default one.
@@ -563,7 +563,7 @@ local function Build()
 	end)
 	f:SetScript("OnDragStop", function(self)
 		self:StopMovingOrSizing()
-		Settle()
+		Settle(self, "lootKeyPoint")
 	end)
 	f.label = Popup.Text(f)
 	f.label:SetPoint("BOTTOM", f, "TOP", 0, 5)
@@ -1208,21 +1208,42 @@ local function Note(act)
 end
 --@end-do-not-package@
 
--- Shows how long the key still brings the last target back. left: from 1 down to 0, or nil.
+-- Puts "Target last" at the spot it was dragged to, or the default one.
+local function PlaceBack()
+	if not Kit.RestorePoint(ns.db, hint, "lootKeyBackPoint") then
+		local p = BACK_SPOT
+		hint:ClearAllPoints()
+		hint:SetPoint(p[1], UIParent, p[2], p[3], p[4])
+	end
+end
+
+-- Shows how long the key still brings the last target back. left: from 1 down to 0, or nil. Unlocked it stays up
+-- and can be dragged.
 local function ShowBack(left)
+	if unlocked then
+		left = 0.7
+	end
 	if left and not hint then
 		hint = Popup.NewHint(UIParent)
+		hint:SetClampedToScreen(true)
+		hint:SetMovable(true)
+		hint:RegisterForDrag("LeftButton")
+		hint:SetScript("OnDragStart", function(self)
+			if unlocked then
+				self:StartMoving()
+			end
+		end)
+		hint:SetScript("OnDragStop", function(self)
+			self:StopMovingOrSizing()
+			Settle(self, "lootKeyBackPoint")
+		end)
+		PlaceBack()
 	end
 	if hint then
 		hint:SetShown(left and true or false)
 	end
 	if left then
 		hint.Paint(L["Target last"], left)
-		hint:ClearAllPoints()
-		if not Kit.RestorePoint(ns.db, hint, "lootKeyPoint") then
-			local p = BACK_SPOT
-			hint:SetPoint(p[1], UIParent, p[2], p[3], p[4])
-		end
 	end
 end
 
@@ -1441,6 +1462,11 @@ function LootKey.SetUnlocked(on)
 		f:EnableMouse(unlocked)
 		f.label:SetShown(unlocked)
 	end
+	ShowBack(nil)
+	if hint then
+		hint:EnableMouse(unlocked)
+		hint:SetFrameStrata(unlocked and "FULLSCREEN_DIALOG" or "DIALOG") -- over the settings window
+	end
 	owner:SetShown(On() or unlocked)
 end
 
@@ -1462,7 +1488,10 @@ end
 
 -- Back to the default spot.
 function LootKey.ResetSpot()
-	ns.db.lootKeyPoint = nil
+	ns.db.lootKeyPoint, ns.db.lootKeyBackPoint = nil, nil
+	if hint then
+		PlaceBack()
+	end
 	if f then
 		Place()
 	end

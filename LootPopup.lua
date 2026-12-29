@@ -48,7 +48,8 @@ local FONT_FILES = {
 	skurri = "Fonts\\skurri.ttf",
 	arial = "Fonts\\ARIALN.TTF",
 }
-local HINT_SIZE = 18 -- the font size of "Target last"
+local HINT_SIZE = 14 -- the font size of "Target last"
+local HINT_FADE = 44 -- pixels its backing goes on past the words, fading out
 local GAP = 3 -- between the plaque and the top of its marker
 local TALL = 141 -- how far up a marker reaches at the usual camera distance
 local PAD = 12 -- around the text on the plaque's backing
@@ -814,28 +815,85 @@ function Popup.NewHint(parent)
 	h:SetFrameStrata("DIALOG") -- over other addons' bars
 	h:EnableMouse(false)
 	h:Hide()
-	local back = Kit.Tex(h, { 0.06, 0.04, 0.03, 0.85 }, "BACKGROUND")
-	back:SetAllPoints()
-	local key, text = Popup.Text(h), Popup.Text(h)
-	key:SetFont(FONT_FILES.game, HINT_SIZE, "")
-	key:SetTextColor(gold[1], gold[2], gold[3])
-	key:SetPoint("LEFT", 10, 0)
+
+	-- A picture in two halves that is strongest in the middle and fades out to both ends.
+	local function Fading(layer, color, strength)
+		local halves = {}
+		for n, side in ipairs({ "RIGHT", "LEFT" }) do
+			local t = h:CreateTexture(nil, layer)
+			t:SetTexture("Interface\\Buttons\\WHITE8X8")
+			local full = CreateColor(color[1], color[2], color[3], strength)
+			local none = CreateColor(color[1], color[2], color[3], 0)
+			t:SetGradient("HORIZONTAL", n == 1 and none or full, n == 1 and full or none)
+			halves[n] = t
+			halves[side] = t
+		end
+		return halves
+	end
+	-- The backing is even behind the words and fades out beside them.
+	local dark = { 0.05, 0.03, 0.08, 0.8 }
+	local wash, middle = Fading("BACKGROUND", dark, dark[4]), Kit.Tex(h, dark, "BACKGROUND")
+	middle:SetPoint("TOPLEFT", HINT_FADE, 0)
+	middle:SetPoint("BOTTOMRIGHT", -HINT_FADE, 0)
+	wash.RIGHT:SetPoint("TOPLEFT")
+	wash.RIGHT:SetPoint("BOTTOMLEFT")
+	wash.LEFT:SetPoint("TOPRIGHT")
+	wash.LEFT:SetPoint("BOTTOMRIGHT")
+	for n = 1, 2 do
+		wash[n]:SetWidth(HINT_FADE)
+	end
+	local top = Fading("BORDER", gold, 0.45)
+	top.RIGHT:SetPoint("TOPRIGHT", h, "TOP")
+	top.LEFT:SetPoint("TOPLEFT", h, "TOP")
+	-- The time left: a faint line, and a bright one on it that closes in on the middle.
+	local rail, bar = Fading("BORDER", gold, 0.25), Fading("ARTWORK", gold, 1)
+	for _, line in ipairs({ rail, bar }) do
+		line.RIGHT:SetPoint("BOTTOMRIGHT", h, "BOTTOM")
+		line.LEFT:SetPoint("BOTTOMLEFT", h, "BOTTOM")
+	end
+	for n = 1, 2 do
+		top[n]:SetHeight(1)
+		rail[n]:SetHeight(1)
+		bar[n]:SetHeight(2)
+	end
+
+	local cap = NewCap(h)
+	local letter = CreateFrame("Frame", nil, h)
+	letter:SetFrameLevel((cap:GetFrameLevel() or 1) + 1)
+	letter:SetAllPoints(cap)
+	local key, text = Popup.Text(letter), Popup.Text(h)
+	key:SetFont(FONT_FILES.game, HINT_SIZE - 1, "")
+	key:SetPoint("CENTER", 0, 1)
 	text:SetFont(FONT_FILES.game, HINT_SIZE, "")
-	text:SetPoint("LEFT", key, "RIGHT", 8, 0)
-	local bar = Kit.Tex(h, gold, "ARTWORK")
-	bar:SetPoint("BOTTOMLEFT")
-	bar:SetHeight(2)
-	local width = 100
+	text:SetTextColor(1, 0.96, 0.88)
+	text:SetPoint("LEFT", cap, "RIGHT", 8, 0)
+
+	local half = 80
 	function h.Paint(word, left)
 		local label = ns.Waypoint.Label(ns.db.lootKeyBind)
 		if h.shows ~= label .. word then
 			h.shows = label .. word
 			key:SetText(label)
 			text:SetText(word)
-			width = 28 + WidthOf(label, FONT_FILES.game, HINT_SIZE, 12) + WidthOf(word, FONT_FILES.game, HINT_SIZE, 82)
-			h:SetSize(width, HINT_SIZE + 14)
+			local capH = HINT_SIZE + 8
+			local capW = math.max(capH, WidthOf(label, FONT_FILES.game, HINT_SIZE - 1, 10) + 12)
+			local inner = capW + 8 + WidthOf(word, FONT_FILES.game, HINT_SIZE, 64)
+			cap.Fit(capW, capH)
+			cap:ClearAllPoints()
+			cap:SetPoint("LEFT", h, "CENTER", -inner / 2, 0)
+			half = inner / 2 + HINT_FADE
+			h:SetSize(half * 2, capH + 12)
+			for n = 1, 2 do
+				top[n]:SetWidth(half)
+				rail[n]:SetWidth(half)
+			end
 		end
-		bar:SetWidth(math.max(0.5, width * left))
+		key:SetTextColor(Color("lootKeyCapColor"))
+		for n = 1, 2 do
+			bar[n]:SetWidth(math.max(0.5, half * left))
+		end
+		-- In quickly, out softly.
+		h:SetAlpha(math.max(0.05, math.min(1, 0.3 + (1 - left) * 14, left * 7)))
 	end
 	return h
 end

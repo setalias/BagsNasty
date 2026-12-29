@@ -6,7 +6,7 @@
 - Loot key: a "Range" slider, from 30 down to 10 yards.
 
 ### Changed
-- Loot key: "Target last" is larger, stands over your character and stays for 2.5 seconds.
+- Loot key: "Target last" has a new look, stands over your character and stays for 2.5 seconds. Drag it anywhere with Unlock on the Autoloot Popup page.
 
 ### Fixed
 - Loot key: out of combat, one press runs to the body and loots it even when another enemy is targeted. Before, the key did nothing then. Afterwards "Target last" offers your enemy back. Turn it off with "Loot with another enemy targeted" on the Autoloot Popup page.

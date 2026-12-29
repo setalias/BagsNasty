@@ -511,6 +511,7 @@ ns.AddLocale("deDE", {
 	["Out of combat only. After the loot, press again to get your last target back."] = "Nur außerhalb des Kampfes. Drücke nach dem Plündern erneut, um dein letztes Ziel zurückzuholen.",
 	["Living enemy targeted: press twice"] = "Lebender Gegner im Ziel: zweimal drücken",
 	["The first press targets the corpse, the second loots it, a third brings your last target back."] = "Der erste Druck nimmt die Leiche ins Ziel, der zweite plündert sie, ein dritter holt dein letztes Ziel zurück.",
+	["(Unlock also shows \"Target last\", so you can drag it)"] = "(Entsperren zeigt auch „Letztes Ziel“, damit du es ziehen kannst)",
 	["Target last"] = "Letztes Ziel",
 	["Popup"] = "Popup",
 	["Font"] = "Schriftart",

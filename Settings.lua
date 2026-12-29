@@ -1031,7 +1031,7 @@ local function BuildLoot(page)
 	OnlyWhen(page:Toggle("lootKeySlots", L["Say when bags are nearly full"],
 		L["Out of combat, at 4 free slots or less."], Look), LP.Worded)
 
-	page:Section(L["Position"])
+	page:Section(L["Position"], L["(Unlock also shows \"Target last\", so you can drag it)"])
 	page:Toggle("lootKeyPin", L["Pin it to the corpse"],
 		L["Off, or when the game shows no nameplate there: it uses the spot you drag it to with Unlock."], Look)
 	OnlyWhen(Slider("lootKeyHeight", L["Height above the corpse"], nil, 10, 120, 2, Whole, Pinned), function()

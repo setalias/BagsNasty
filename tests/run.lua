@@ -5398,6 +5398,42 @@ test("loot key: pressing it quickly never offers a last target when no enemy is 
 	end
 end)
 
+test("loot key: Target last can be dragged somewhere while unlocked, apart from the popup", function()
+	local state = Mock.DefaultState()
+	local ns = LootKeyOn(state)
+	local hint, NewHint = nil, ns.LootPopup.NewHint
+	ns.LootPopup.NewHint = function(parent)
+		hint = NewHint(parent)
+		return hint
+	end
+	ns.LootKey.SetUnlocked(true)
+	eq(hint.shown, true, "up while unlocked")
+	ns.LootKey.Poll()
+	eq(hint.shown, true, "and stays")
+	eq(hint.anchors[1][5], 130, "over the character")
+	hint.GetCenter = function()
+		return 700, 300
+	end
+	hint.GetScale = function()
+		return 1
+	end
+	_G.UIParent.GetCenter = function()
+		return 500, 400
+	end
+	hint.GetPoint = function(self)
+		local p = self.anchors[1]
+		return p[1], p[2], p[3], p[4], p[5]
+	end
+	hint.scripts.OnDragStop(hint)
+	eq(type(ns.db.lootKeyBackPoint), "table", "saved")
+	eq(ns.db.lootKeyPoint, nil, "the popup's own spot is untouched")
+	ns.LootKey.SetUnlocked(false)
+	eq(hint.shown, false, "gone when locked")
+	ns.LootKey.ResetSpot()
+	eq(ns.db.lootKeyBackPoint, nil, "reset")
+	eq(hint.anchors[1][5], 130)
+end)
+
 test("loot key: the last target is offered though it went out of sight on the way to the body", function()
 	for _, how in ipairs({ "swap", "mouse" }) do
 		local state = Mock.DefaultState()

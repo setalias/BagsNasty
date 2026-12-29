@@ -511,6 +511,7 @@ ns.AddLocale("frFR", {
 	["Out of combat only. After the loot, press again to get your last target back."] = "Hors combat seulement. Après la fouille, appuyez à nouveau pour reprendre votre dernière cible.",
 	["Living enemy targeted: press twice"] = "Ennemi vivant ciblé : appuyer deux fois",
 	["The first press targets the corpse, the second loots it, a third brings your last target back."] = "Le premier appui cible le cadavre, le second le fouille, un troisième reprend votre dernière cible.",
+	["(Unlock also shows \"Target last\", so you can drag it)"] = "(Déverrouiller affiche aussi « Cible précédente », pour le déplacer)",
 	["Target last"] = "Cible précédente",
 	["Popup"] = "Popup",
 	["Font"] = "Police",
