@@ -141,7 +141,10 @@ LootKey.SNIPPET = [[
 		end
 	end
 	if self:GetAttribute("lootwait") then
-		act = act == "loot" and "wait" or "none"
+		-- A living enemy as the target changes nothing here: the player's own F, the game's Assist Target,
+		-- would swap targets while they wait for the loot. Unless it is the key of a spell: see Configure.
+		local free = target ~= "friend" and (target ~= "alive" or self:GetAttribute("lootwait") == "always")
+		act = key and fight and free and (corpse or target == "dead") and "wait" or "none"
 	end
 	if act ~= self:GetAttribute("lootact") then
 		self:SetAttribute("lootact", act)
@@ -1108,7 +1111,8 @@ local function Configure()
 	end
 	local held = On() and (LootKey.InFights() or LootKey.Waits())
 	header:SetAttribute("lootkey", held and ns.db.lootKeyBind or nil)
-	header:SetAttribute("lootwait", LootKey.Waits() or nil)
+	-- A spell, item or macro on the key still works on a living enemy beside a corpse.
+	header:SetAttribute("lootwait", LootKey.Waits() and (Taken() and "nofoe" or "always") or nil)
 	header:SetAttribute("loottwice", LootKey.Wants("lootKeyTwice") or nil)
 	header:SetAttribute("lootstep", step)
 	-- The game looks around between two frames only.

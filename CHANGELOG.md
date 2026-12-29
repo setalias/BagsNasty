@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Loot key: with "Keep the keybind ready in combat" on, the keybind near a corpse also does nothing while a living enemy is targeted. Before, F could still swap your target there (the game's Assist Target).
+
 ## 2.20.2
 
 ### Changed

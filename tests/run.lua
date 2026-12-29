@@ -5095,7 +5095,10 @@ test("loot key: not in fights, but kept ready near a corpse", function()
 	state.units.target = { hostile = true, name = "Ogre" }
 	state.units.softinteract = Corpse()
 	Mock.Drive()
-	eq(Mock.keys.F, nil, "a living enemy targeted: the player's")
+	eq(Mock.keys.F, "CLICK BagsNastyLootWait", "a living enemy targeted: no Assist Target beside a corpse")
+	state.units.target = { friend = true, name = "Ann" }
+	Mock.Drive()
+	eq(Mock.keys.F, nil, "a friend targeted: the player's, for a heal")
 	state.units.target = nil
 	Mock.Drive()
 	ns.LootKey.Poll()
@@ -5437,6 +5440,9 @@ test("loot key: a key with a spell on it stays the player's in fights and at a l
 		ns.LootKey.ChooseWants("lootKeyWait", true)
 		Fight(state, ns)
 		ok(Mock.keys.F ~= nil, action .. ": the player's choice wins")
+		state.units.target = { hostile = true, name = "Ogre" }
+		Mock.Drive()
+		eq(Mock.keys.F == nil, mine, action .. ": a spell still hits a living enemy beside a corpse")
 	end
 end)
 
