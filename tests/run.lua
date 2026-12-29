@@ -4801,6 +4801,23 @@ test("loot key: moving the marker or the popup never stretches the marker", func
 	eq(long - short, 220, "the line goes up to the popup")
 end)
 
+test("loot key: each marker keeps its own height", function()
+	local ns = Mock.Login(Mock.DefaultState())
+	ns.db.lootKeySeason = false
+	local zoom = ns.LootKey.Zoom()
+	for mark, drop in pairs({ snow = 55, beam = 160, aurora = 0, fireflies = 110 }) do
+		ns.db.lootKeyMark = mark
+		eq(ns.LootKey.Drop(nil), drop * zoom, mark)
+	end
+	for _, def in ipairs(ns.LootPopup.MARKS) do
+		eq(type(ns.DEFAULTS["lootKey_" .. def[1] .. "_Drop"]), def[1] == "none" and "nil" or "number", def[1])
+	end
+	ns.db.lootKey_snow_Drop, ns.db.lootKeyMark = 80, "snow"
+	eq(ns.LootKey.Drop(nil), 80 * zoom)
+	ns.db.lootKeyMark = "none"
+	eq(ns.LootKey.Drop(nil), 0)
+end)
+
 test("loot key: the marker drops further below the nameplate of a tall creature", function()
 	local state = Mock.DefaultState()
 	state.now = 100
@@ -4826,13 +4843,18 @@ test("loot key: the marker drops further below the nameplate of a tall creature"
 	eq(ns.LootKey.Drop("softinteract"), usual, "the usual until the model is there")
 	there = true
 	ns.LootKey.Tick(0.1)
-	eq(math.floor(ns.LootKey.Drop("softinteract") / usual * 100 + 0.5), 320)
+	eq(math.floor(ns.LootKey.Drop("softinteract") / usual * 100 + 0.5), 100 + math.floor(220 * 160 / 110 + 0.5))
+	-- Every marker goes down as far as the ground did.
+	local function More(mark)
+		return ns.LootKey.Drop("softinteract", mark) - ns.LootKey.Drop(nil, mark)
+	end
+	eq(math.abs(More("snow") - More("beam")) < 0.01, true)
 	-- A small one, and one the game hides.
 	high = 0.6
 	state.units.softinteract = Corpse({ id = "Creature-0-1-2-3-89-00AB" })
 	ns.LootKey.Tick(0.1)
 	ns.LootKey.Tick(0.1)
-	eq(ns.LootKey.Drop("softinteract"), usual * 0.5)
+	eq(math.abs(ns.LootKey.Drop("softinteract") - usual * 30 / 110) < 0.01, true)
 	state.units.softinteract = Corpse({ id = Mock.SECRET })
 	ns.LootKey.Tick(0.1)
 	eq(ns.LootKey.Drop("softinteract"), usual)

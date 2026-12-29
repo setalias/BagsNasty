@@ -211,7 +211,8 @@ function Fun.Stand(unit, plate)
 	local guid = IdOf(unit)
 	local new = now - here.at > QUIET or guid ~= here.guid
 	here.guid, here.plate, here.at = guid, plate, now
-	here.drop = ns.LootKey.Drop(unit)
+	here.drop = ns.LootKey.Drop(unit, "kill") -- the body
+	here.foot = ns.LootKey.Drop(unit)
 	ns.LootKill.End(guid) -- the marker takes over
 	if new and now - rang > QUIET and (not guid or guid ~= rangFor) then
 		local crowned = Crowned(unit)
@@ -301,7 +302,7 @@ local function Opened()
 		end
 	end
 	if best >= EPIC and Fun.Style() == "d20" and here.plate then
-		RollTwenty(here.plate, -(here.drop or 110))
+		RollTwenty(here.plate, -(here.foot or 160))
 	end
 	if best >= RARE and ns.db.lootKeySoundRare then
 		rang = GetTime()

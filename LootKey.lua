@@ -412,9 +412,13 @@ end
 
 -- A nameplate floats over the head a creature had when it stood (or flew), and the game doesn't say how high
 -- that is. Its model does: it is loaded once per kind of creature into a frame nobody sees, and measured.
-local USUAL, OVER = 2.4, 0.6 -- yards: how tall what lootKeyDrop is set for is, and how far a nameplate floats over it
+local USUAL, OVER = 2.4, 0.6 -- yards: how tall the creature is that the markers are set for, and how far a nameplate
+-- floats over it
+local GROUND = 160 -- pixels from the nameplate of such a creature to the ground
 local sizes = {} -- [creature ID] = its height in yards, or false while it is unknown
 local scene, actor, measuring
+
+LootKey.DROP_LOW, LootKey.DROP_HIGH = -100, 250 -- what the settings page offers
 
 -- A unit's creature ID, or nil when the game hides it.
 local function KindOf(unit)
@@ -478,13 +482,16 @@ local function Measure(unit)
 	end
 end
 
--- How far below its nameplate a creature's body lies, in pixels: the player's setting, more for a tall or
--- flying creature and less for a small one.
-function LootKey.Drop(unit)
+-- How far below a marker's nameplate its foot stands, in pixels: the player's setting, more over a tall or
+-- flying creature and less over a small one, so it always is as high above the ground. mark: the one that
+-- shows when left out.
+function LootKey.Drop(unit, mark)
+	mark = mark or ns.LootFun.Style()
 	local kind = unit and KindOf(unit)
 	local high = kind and sizes[kind]
 	local times = high and math.max(0.5, math.min(3.5, (high + OVER) / (USUAL + OVER))) or 1
-	return Popup.Number("lootKeyDrop", 0, 250) * times * LootKey.Zoom()
+	local drop = mark ~= "none" and Popup.Number("lootKey_" .. mark .. "_Drop", LootKey.DROP_LOW, LootKey.DROP_HIGH) or 0
+	return (drop + GROUND * (times - 1)) * LootKey.Zoom()
 end
 
 -- Hides the game's own icon (a loot bag) over a corpse's nameplate, and shows the last one hidden
@@ -548,7 +555,7 @@ local function Paint(name, act, unit)
 	local zoom = pinned and LootKey.Zoom() or 1
 	local reach
 	if pinned or ns.db.lootKeyPin and (unlocked or previewUntil) then
-		reach = Above() + (pinned and LootKey.Drop(unit) or Popup.Number("lootKeyDrop", 0, 250))
+		reach = Above() + LootKey.Drop(pinned and unit)
 	end
 	Popup.Paint(f, name, act == "pick" and L["Press twice to loot"] or L["Loot"], space, reach, zoom,
 		ns.LootFun.Extras(unit))
@@ -696,7 +703,7 @@ end
 -- True when the player set up the holiday marker that shows: its colors, opacity, size or number.
 local function ThemeChanged(mark)
 	for _, key in ipairs({ mark .. "_Colors", mark .. "_Color1", mark .. "_Color2", mark .. "_Color3", mark .. "_Opacity",
-		"MarkSize", "MarkCount" }) do
+		mark .. "_Drop", "MarkSize", "MarkCount" }) do
 		key = (key:find("^Mark") and "lootKey" or "lootKey_") .. key
 		if not Same(ns.db[key], ns.DEFAULTS[key]) then
 			return true

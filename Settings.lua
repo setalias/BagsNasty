@@ -508,7 +508,7 @@ local function BuildRolls(page)
 end
 
 -- Autoloot Popup, first section: the key that loots the corpse beside you, and how much the popup shows.
-local function LootKeyRows(page, choice)
+local function LootKeyRows(page, choice, height)
 	local LK = ns.LootKey
 	page:Section(L["Loot nearby"], L["(uses the game's Interact Key option)"])
 	page:Row(L["Keybind"], L["Click to change, right-click to turn off. Away from corpses it does what it always did."],
@@ -516,6 +516,7 @@ local function LootKeyRows(page, choice)
 			return KeyPickerControl(parent, "lootKeyBind", false, LK.Apply)
 		end)
 	choice("lootKeyLook", L["Popup"], ns.LootPopup.LOOKS)
+	height()
 	local other = page:Text("")
 	other.refresh = function()
 		other.fs:SetText(not LK.OtherLoots() and "" or LK.IsOn()
@@ -781,7 +782,7 @@ local function MarkTiles(page, enabled, pick)
 		all[#all + 1] = def
 	end
 	for _, def in ipairs(all) do
-		for _, what in ipairs({ "Colors", "Color1", "Color2", "Color3", "Opacity" }) do
+		for _, what in ipairs({ "Colors", "Color1", "Color2", "Color3", "Opacity", "Drop" }) do
 			page.probes[#page.probes + 1] = function()
 				return ns.db["lootKey_" .. def[1] .. "_" .. what]
 			end
@@ -900,7 +901,17 @@ local function BuildLoot(page)
 	page:Add({ refresh = PaintStage, place = function(y)
 		return y
 	end })
-	LootKeyRows(page, Choice)
+	LootKeyRows(page, Choice, function()
+		OnlyWhen(page:Slider(L["Move the marker down"],
+			L["Raise it if the marker floats over the corpse, lower it if it sinks below. Each marker has its own."],
+			LK.DROP_LOW, LK.DROP_HIGH, 5, function()
+				return ns.db[Mine("Drop")] or 0
+			end, function(v)
+				ns.db[Mine("Drop")] = math.floor(v + 0.5)
+				LK.Apply()
+				PaintStage()
+			end, Whole, Pinned), Marked)
+	end)
 
 	page:Section(L["Marker"], L["on the corpse"])
 	MarkTiles(page, Pinned, function(key)
@@ -1018,9 +1029,6 @@ local function BuildLoot(page)
 	OnlyWhen(Slider("lootKeyHeight", L["Height above the corpse"], nil, 10, 120, 2, Whole, Pinned), function()
 		return ns.db.lootKeyLook ~= "none"
 	end)
-	OnlyWhen(Slider("lootKeyDrop", L["Move the marker down"],
-		L["Raise it if the marker floats over the corpse, lower it if it sinks below."],
-		0, 250, 5, Whole, Pinned), Marked)
 	local row
 	row = page:Buttons({
 		{ L["Unlock"], 100, function()

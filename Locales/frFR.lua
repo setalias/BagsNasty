@@ -600,7 +600,7 @@ ns.AddLocale("frFR", {
 	["Line and ball"] = "Ligne et boule",
 	["None"] = "Aucun",
 	["Move the marker down"] = "Descendre le repère",
-	["Raise it if the marker floats over the corpse, lower it if it sinks below."] = "Augmentez la valeur si le repère flotte au-dessus du cadavre, baissez-la s'il est trop bas.",
+	["Raise it if the marker floats over the corpse, lower it if it sinks below. Each marker has its own."] = "Augmentez la valeur si le repère flotte au-dessus du cadavre, baissez-la s'il est trop bas. Chaque repère a sa propre valeur.",
 	["Plaque"] = "Plaque",
 	["above the corpse"] = "au-dessus du cadavre",
 	["Background opacity"] = "Opacité du fond",

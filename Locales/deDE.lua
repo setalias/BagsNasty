@@ -600,7 +600,7 @@ ns.AddLocale("deDE", {
 	["Line and ball"] = "Linie mit Kugel",
 	["None"] = "Keine",
 	["Move the marker down"] = "Markierung nach unten schieben",
-	["Raise it if the marker floats over the corpse, lower it if it sinks below."] = "Erhöhe den Wert, wenn die Markierung über der Leiche schwebt, senke ihn, wenn sie darunter liegt.",
+	["Raise it if the marker floats over the corpse, lower it if it sinks below. Each marker has its own."] = "Erhöhe den Wert, wenn die Markierung über der Leiche schwebt, senke ihn, wenn sie darunter liegt. Jede Markierung hat ihren eigenen Wert.",
 	["Plaque"] = "Plakette",
 	["above the corpse"] = "über der Leiche",
 	["Background opacity"] = "Deckkraft des Hintergrunds",

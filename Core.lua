@@ -143,7 +143,6 @@ local DEFAULTS = {
 	lootKeyPin = true, -- ...the popup stands over the corpse on a pin; off: at its own spot
 	lootKeyHeight = 34, -- ...how far above it
 	lootKeyLook = "key", -- ...the popup's look: LootPopup.LOOKS
-	lootKeyDrop = 110, -- ...how far below its nameplate the body lies, in pixels
 	lootKeyMark = "fireflies", -- ...the marker on the body: LootPopup.MARKS
 	lootKeyMarkSize = 100, -- ...in percent
 	lootKeySeason = true, -- ...events bring their own marker (LootFun.lua)
@@ -212,6 +211,20 @@ for mark, def in pairs({
 	for i = 1, 3 do
 		DEFAULTS[key .. "_Color" .. i] = def[2 + i]
 	end
+end
+
+-- How far below the corpse's nameplate each marker's foot stands, in pixels. What stands on the ground is at 160.
+for mark, drop in pairs({
+	beam = 160, line = 160, pin = 160, ring = 160, runes = 160, coin = 160, bang = 160, d20 = 160, frogs = 160,
+	snail = 160, eggs = 160, shadow = 160, felfire = 160, spotlight = 160, confetti = 160,
+	-- Around the body, or rising out of it.
+	sparkles = 110, fireflies = 110, butterflies = 110, moths = 110, bats = 110, spirit = 110, glitch = 110,
+	sparklers = 110, ghosts = 110, wisps = 110, hearts = 110, bubbles = 110, shamrocks = 110, fireworks = 110,
+	kill = 110,
+	-- Falling, and the sky.
+	snow = 55, feathers = 55, aurora = 0,
+}) do
+	DEFAULTS["lootKey_" .. mark .. "_Drop"] = drop
 end
 
 ns.DEFAULTS = DEFAULTS
