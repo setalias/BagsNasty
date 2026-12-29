@@ -299,7 +299,7 @@ local ROUTES = {
 			return
 		end
 		if rest == "snow" then
-			ns.LootKey.ShowThemeCard()
+			ns.LootKey.ShowLookCard()
 			return
 		end
 		if rest == "fresh" then

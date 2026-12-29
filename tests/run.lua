@@ -5440,11 +5440,11 @@ test("loot key: a key with a spell on it stays the player's in fights and at a l
 	end
 end)
 
-test("loot popup: the holiday marker waits until ten corpses, and for no changes", function()
+test("loot popup: the holiday marker waits until ten corpses, shows for three, and for no changes", function()
 	local realGUID = _G.UnitGUID
 	local function Loots(times, change, later)
 		local state = Mock.DefaultState()
-		_G.BagsNastyLootTip, _G.BagsNastyThemeCard = nil, nil
+		_G.BagsNastyLootTip, _G.BagsNastyLookCard = nil, nil
 		state.now, state.today = 100, { year = 2026, month = 12, monthDay = 28 }
 		state.savedDB = { version = 1, welcomed = true, notesSeen = 99 }
 		local ns = Mock.Login(state)
@@ -5453,8 +5453,9 @@ test("loot popup: the holiday marker waits until ten corpses, and for no changes
 			return state.units[unit] and "Corpse-" .. n or nil
 		end
 		for i = 1, times do
-			eq(ns.LootFun.Style(), (i <= 10 or change) and "fireflies" or i > 30 and later and ns.LootFun.Style() or "snow",
-				"before corpse " .. i)
+			if not later or i <= 30 then
+				eq(ns.LootFun.Style(), (i <= 10 or i > 13 or change) and "fireflies" or "snow", "before corpse " .. i)
+			end
 			n = i
 			state.units.softinteract = Corpse()
 			ns.LootKey.Tick(1)
@@ -5491,31 +5492,41 @@ test("loot popup: the holiday marker waits until ten corpses, and for no changes
 		it.LootFun.ChooseSeason(true)
 	end)
 	eq(ns.LootFun.Style(), "snow", "asked for early")
-	-- The card about the holiday marker.
+	-- Three corpses, then the fireflies are back, until the next holiday.
+	ns = Loots(12)
+	eq(ns.LootFun.Style(), "snow")
+	ns = Loots(13)
+	eq(ns.LootFun.Style(), "fireflies")
+	eq(ns.db.lootKey_fireflies_Opacity, 90)
+	Mock.state.today = { year = 2026, month = 12, monthDay = 31 }
+	eq(ns.LootFun.Style(), "fireworks")
+	for _ = 1, 3 do
+		ns.LootFun.CountTheme()
+	end
+	Mock.state.today = { year = 2027, month = 1, monthDay = 1 }
+	eq(ns.LootFun.Style(), "fireflies", "the same New Year")
+	ns.LootFun.ChooseSeason(true)
+	eq(ns.LootFun.Style(), "fireworks", "turned on again: three more")
+	-- The second card.
 	local function Card()
-		return _G.BagsNastyThemeCard ~= nil and _G.BagsNastyThemeCard.shown == true
+		return _G.BagsNastyLookCard ~= nil and _G.BagsNastyLookCard.shown == true
 	end
 	Loots(49)
 	ok(not Card(), "not yet")
 	ns = Loots(50)
 	ok(Card(), "after fifty")
-	eq(_G.BagsNastyThemeCard.lines[1].text, "Last ask to change or turn off the snowflakes")
-	_G.BagsNastyThemeCard.links[1].scripts.OnClick(_G.BagsNastyThemeCard.links[1])
+	eq(_G.BagsNastyLookCard.lines[1].text, "Want a different look? Select from 32 loot markers")
+	_G.BagsNastyLookCard.links[1].scripts.OnClick(_G.BagsNastyLookCard.links[1])
 	ok(not Card())
 	eq(ns.Settings.pages.lootkey.scroll.shown, true, "its one button opens the menu")
-	eq(#_G.BagsNastyThemeCard.links, 1)
-	eq(ns.LootFun.Style(), "snow", "nothing changes by itself")
-	_G.BagsNastyThemeCard = nil
-	ns = Loots(50, nil, function(it)
-		it.db.lootKey_snow_Opacity = 40
-	end)
-	ok(not Card(), "the player set up the snow")
-	eq(ns.LootFun.Style(), "snow")
-	ns = Loots(50, nil, function(it)
-		it.LootFun.Pick("frogs")
-	end)
-	ok(not Card(), "another marker")
-	eq(ns.LootFun.Style(), "frogs")
+	eq(#_G.BagsNastyLookCard.links, 1)
+	eq(ns.LootFun.Style(), "fireflies", "nothing changes by itself")
+	_G.BagsNastyLookCard = nil
+	for _, change in ipairs({ function(it) it.db.lootKey_snow_Opacity = 40 end,
+		function(it) it.LootFun.Pick("frogs") end }) do
+		Loots(60, nil, change)
+		ok(not Card(), "the player changed something")
+	end
 	_G.UnitGUID = realGUID
 end)
 

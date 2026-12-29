@@ -89,11 +89,13 @@ local function Season()
 	end
 	local year = tonumber(today.year) or 2026
 	local season = Fun.SeasonOn(today.month, today.monthDay, year)
-	return season, season and season .. year
+	return season, season and season .. (today.month == 1 and year - 1 or year) -- New Year's Day is still the old round
 end
 
--- The marker to show: the season's, unless that is turned off, the player is new to the key (SettleIn in
--- LootKey.lua), wants no marker, or picked another one since the season began.
+local THEME_LOOTS = 3 -- corpses the season's marker shows for, then the player's own is back
+
+-- The marker to show: the season's for a few corpses, unless that is turned off, the player is new to the
+-- key (SettleIn in LootKey.lua), wants no marker, or picked another one since the season began.
 function Fun.Style()
 	return Fun.Theme() or ns.db.lootKeyMark
 end
@@ -103,11 +105,23 @@ function Fun.Theme()
 	local db = ns.db
 	if db.lootKeySeason and db.lootKeySettled and db.lootKeyMark ~= "none" then
 		local season, round = Season()
-		if season and db.lootKeySeasonPick ~= round then
+		if season and db.lootKeySeasonPick ~= round
+			and (db.lootKeySeasonRound ~= round or (tonumber(db.lootKeySeasonLoots) or 0) < THEME_LOOTS) then
 			return SEASON_MARK[season]
 		end
 	end
 	return nil
+end
+
+-- A corpse was looted under the season's marker.
+function Fun.CountTheme()
+	local db = ns.db
+	local _, round = Season()
+	if db.lootKeySeasonRound ~= round then
+		db.lootKeySeasonRound, db.lootKeySeasonLoots = round, 0
+	end
+	db.lootKeySeasonLoots = (tonumber(db.lootKeySeasonLoots) or 0) + 1
+	ns.Settings.Refresh()
 end
 
 -- The player picked a marker: it holds for the rest of the season too.
@@ -119,7 +133,8 @@ end
 -- The player turned the seasonal markers on or off. On again: this season's comes back.
 function Fun.ChooseSeason(on)
 	ns.db.lootKeySeason, ns.db.lootKeySeasonPick = on and true or false, ""
-	ns.db.lootKeyThemeSeen = true -- the player knows the switch: no card about it
+	ns.db.lootKeySeasonRound = nil -- it shows for its few corpses again
+	ns.db.lootKeyThemeSeen = true -- the player knows the page: no second card about it
 	if on then
 		ns.db.lootKeySettled = true -- asked for: no need to wait
 	end

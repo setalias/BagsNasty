@@ -520,11 +520,12 @@ local QUIET_AFTER = 3 -- corpses looted before the popup goes and only the marke
 local QUIET_FIREFLIES = 90 -- the fireflies' opacity from then on
 local TIP_AFTER = 6 -- corpses looted before the card comes
 local SETTLE_AFTER = 4 -- corpses looted after the card before the holiday markers may come
-local THEME_AFTER = 40 -- corpses looted under a holiday marker before the card about it (50 for a new player)
+local LOOK_AFTER = 50 -- corpses looted before the second card, for who never changed anything
 local TIP_X, TIP_Y = 390, 25 -- where the card stands, from the middle of the screen
 local TIP_DELAY = 1.5 -- seconds after the popup went, so the looting is over
 local STOOD = 2 -- seconds after the popup went in which the loot window still belongs to its corpse
-local tip, themeCard, tipWaiting, countedFor
+local tip, lookCard, tipWaiting, countedFor
+local themed = false -- the corpse being looted was under a holiday marker
 local stoodFor, stoodAt -- the corpse the popup stood on last (nil when the game hides it), and when
 
 -- Notes the corpse the popup stands on.
@@ -537,15 +538,13 @@ end
 -- The loot window opened: counts the popup's corpse, once, however often it is opened.
 local function Count()
 	local db = ns.db
-	if db.lootKeySettled and db.lootKeyThemeSeen or not stoodAt or GetTime() - stoodAt > STOOD
+	if not stoodAt or GetTime() - stoodAt > STOOD
 		or stoodFor and stoodFor == countedFor then
 		return
 	end
 	countedFor, stoodAt = stoodFor, nil
 	db.lootKeyCount = (tonumber(db.lootKeyCount) or 0) + 1
-	if ns.LootFun.Theme() then
-		db.lootKeyThemed = (tonumber(db.lootKeyThemed) or 0) + 1
-	end
+	themed = ns.LootFun.Theme() ~= nil
 end
 
 -- After the first few corpses the player knows the key: the popup goes and the marker stays, a little
@@ -633,45 +632,33 @@ function LootKey.ShowTip()
 	tip:SetPoint("CENTER", UIParent, "CENTER", TIP_X, TIP_Y)
 end
 
--- The card that says where the holiday markers are turned off, like the first one. Once per account.
-function LootKey.ShowThemeCard()
+-- The second card: there is more to select. Like the first one, once per account.
+function LootKey.ShowLookCard()
 	ns.db.lootKeyThemeSeen = true
-	local lines = {
-		ns.LootFun.Theme() == "snow" and L["Last ask to change or turn off the snowflakes"]
-			or L["Last ask to change or turn off the holiday marker"],
-		L["Select another marker, or turn off Seasonal markers, in settings"],
-	}
-	themeCard = ns.Welcome.Card({ name = "BagsNastyThemeCard", plain = true, lines = lines, fade = true, links = {
+	lookCard = ns.Welcome.Card({ name = "BagsNastyLookCard", plain = true, fade = true, lines = {
+		L["Want a different look? Select from %d loot markers"]:format(#Popup.MARKS - 1), -- without None
+		L["Change colors, size and height, or turn it off, in settings"],
+	}, links = {
 		{ L["Open settings"], function()
-			themeCard:Hide()
+			lookCard:Hide()
 			ns.Options.Open("lootkey")
 		end },
 	} })
-	themeCard.lines[1]:SetText(lines[1]) -- another holiday since the card was built
-	themeCard:ClearAllPoints()
-	themeCard:SetPoint("CENTER", UIParent, "CENTER", TIP_X, TIP_Y)
+	lookCard:ClearAllPoints()
+	lookCard:SetPoint("CENTER", UIParent, "CENTER", TIP_X, TIP_Y)
 end
 
--- True when the player set up the holiday marker that shows: its colors, opacity, size or number.
-local function ThemeChanged(mark)
-	for _, key in ipairs({ mark .. "_Colors", mark .. "_Color1", mark .. "_Color2", mark .. "_Color3", mark .. "_Opacity",
-		mark .. "_Drop", "MarkSize", "MarkCount" }) do
-		key = (key:find("^Mark") and "lootKey" or "lootKey_") .. key
-		if not Same(ns.db[key], ns.DEFAULTS[key]) then
-			return true
-		end
-	end
-	return false
-end
-
--- True when the card about the holiday marker is wanted: it has shown for a while, and the player has not
--- touched it.
-local function ThemeDue()
-	if ns.db.lootKeyThemeSeen or (tonumber(ns.db.lootKeyThemed) or 0) < THEME_AFTER then
+-- True when the second card is wanted. Who changed something knows the page, and never gets it.
+local function LookDue()
+	local db = ns.db
+	if db.lootKeyThemeSeen or (tonumber(db.lootKeyCount) or 0) < LOOK_AFTER then
 		return false
 	end
-	local mark = ns.LootFun.Theme()
-	return mark ~= nil and not ThemeChanged(mark)
+	if Changed() then
+		db.lootKeyThemeSeen = true
+		return false
+	end
+	return true
 end
 
 -- The card that may come now, as the function that shows it, or nil: enough corpses, never shown, and
@@ -679,7 +666,7 @@ end
 local function TipDue()
 	local loot = _G.LootFrame
 	local show = not ns.db.lootKeyTipSeen and (tonumber(ns.db.lootKeyCount) or 0) >= TIP_AFTER and LootKey.ShowTip
-		or ns.db.lootKeyTipSeen and ThemeDue() and LootKey.ShowThemeCard or nil
+		or ns.db.lootKeyTipSeen and LookDue() and LootKey.ShowLookCard or nil
 	return show and not lootOf and not unlocked and not previewUntil and not ns.InCombat() and not ns.Welcome.Showing()
 		and not (type(loot) == "table" and Yes(loot.IsShown, loot)) and show or nil
 end
@@ -1387,7 +1374,7 @@ function LootKey.Setup()
 		-- Nameplate settings may be locked in a fight, so this one stays on for all of it.
 		Borrow(PLATE, On() and (LootKey.InFights() or LootKey.Waits()) and ns.db.lootKeyPin
 			or ns.LootKill.NeedsPlates())
-		for _, card in pairs({ tip or false, themeCard or false }) do
+		for _, card in pairs({ tip or false, lookCard or false }) do
 			if card and card:IsShown() then
 				card:Hide()
 			end
@@ -1416,6 +1403,10 @@ function LootKey.Setup()
 	ns.On("LOOT_CLOSED", function()
 		Quieten()
 		SettleIn()
+		if themed then
+			themed = false
+			ns.LootFun.CountTheme()
+		end
 		looting = false
 	end)
 	ns.On("BAG_UPDATE_DELAYED", function()
