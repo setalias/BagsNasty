@@ -46,7 +46,7 @@ Tooltip.ICONS = {
 	DISCARD = Icon(MEDIA .. "trash"), -- red X
 	-- The bag slot's quest marks. The numbers: file size, the part of the picture to show (without
 	-- the edge around the glow).
-	HERE = "|T" .. MEDIA .. "ready:0:0:0:0:64:64:12:52:12:52|t ", -- bright green ?
+	HERE = "|T" .. MEDIA .. "ready:0:0:0:0:64:64:10:54:10:54|t ", -- bright green ?
 	AWAY = Icon(MEDIA .. "away"), -- mint green ?
 	ACTIVE = Icon(MEDIA .. "turnin"), -- yellow ?
 	WANTED = Icon(MEDIA .. "unknown"), -- grey ?

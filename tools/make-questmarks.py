@@ -16,8 +16,8 @@ from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter
 SIZE = 32  # of a plain mark; ready.tga is twice that
 TALL = 0.96  # how much of the picture's height a mark takes
 FATTER, OUTLINE = 6, 21  # how far color and outline grow, in steps of 2 pixels of the painting
-GLOW = (110, 225, 110)
-STRENGTH = 0.9  # of the glow, where it is strongest
+GLOW = (90, 255, 90)
+RIM, SOFT = 2, 2.2  # the glow outside the black outline: steps at full strength, softness of its end
 
 
 def grow(image, steps):
@@ -58,7 +58,7 @@ layer = mark("quest-green", 2 * SIZE, SIZE * TALL)
 alpha = layer.getchannel("A")
 layer = ImageEnhance.Brightness(ImageEnhance.Color(layer.convert("RGB")).enhance(0.78)).enhance(0.95)
 layer.putalpha(alpha)
-halo = alpha.filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(2.2))
+halo = grow(alpha, RIM).filter(ImageFilter.GaussianBlur(SOFT))
 glow = Image.new("RGBA", layer.size, GLOW + (0,))
-glow.putalpha(halo.point(lambda v: int(v * STRENGTH)))
+glow.putalpha(halo)
 Image.alpha_composite(glow, layer).save("media/ready.tga")
