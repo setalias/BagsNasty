@@ -5434,6 +5434,38 @@ test("loot key: Target last can be dragged somewhere while unlocked, apart from 
 	eq(hint.anchors[1][5], 130)
 end)
 
+test("settings: one Unlock at the bottom shows everything that can be dragged", function()
+	local state = Mock.DefaultState()
+	local ns = LootKeyOn(state)
+	ns.db.lootKeyLook, ns.db.lootKeyLookChosen = "none", true
+	local reach = "none"
+	local Paint = ns.LootPopup.Paint
+	ns.LootPopup.Paint = function(p, name, word, space, far, ...)
+		if p == _G.BagsNastyLootKey then
+			reach = far
+		end
+		return Paint(p, name, word, space, far, ...)
+	end
+	ns.Settings.Open("lootkey")
+	local b = ns.Settings.frame.footerButtons[1]
+	eq(b.label:GetText(), "Unlock")
+	b.scripts.OnClick(b)
+	eq(b.label:GetText(), "Lock")
+	eq(ns.LootKey.IsUnlocked() and ns.Rolls.IsUnlocked(), true, "all of them")
+	eq(_G.BagsNastyLootKey.shown, true)
+	eq(_G.BagsNastyRolls.shown, true)
+	eq(reach, nil, "without the marker")
+	_G.BagsNastyRolls.scripts.OnMouseUp(_G.BagsNastyRolls, "RightButton")
+	eq(b.label:GetText(), "Unlock", "locked by a right-click")
+	eq(ns.LootKey.IsUnlocked() or ns.Rolls.IsUnlocked(), false)
+	b.scripts.OnClick(b)
+	Mock.Fire("PLAYER_REGEN_DISABLED")
+	eq(b.label:GetText(), "Unlock", "locked by a fight")
+	state.combat = true
+	b.scripts.OnClick(b)
+	eq(ns.Settings.IsUnlocked(), false, "not in combat")
+end)
+
 test("loot key: the last target is offered though it went out of sight on the way to the body", function()
 	for _, how in ipairs({ "swap", "mouse" }) do
 		local state = Mock.DefaultState()

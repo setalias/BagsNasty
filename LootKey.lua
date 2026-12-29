@@ -565,6 +565,7 @@ local function Build()
 		self:StopMovingOrSizing()
 		Settle(self, "lootKeyPoint")
 	end)
+	f:SetScript("OnMouseUp", ns.Settings.LockOnRight)
 	f.label = Popup.Text(f)
 	f.label:SetPoint("BOTTOM", f, "TOP", 0, 5)
 	f.label:SetTextColor(gold[1], gold[2], gold[3])
@@ -676,7 +677,7 @@ local function Paint(name, act, unit)
 		or LootKey.SlotText(FreeSlots())) or ""
 	local zoom = pinned and LootKey.Zoom() or 1
 	local reach
-	if pinned or ns.db.lootKeyPin and (unlocked or previewUntil) then
+	if pinned or ns.db.lootKeyPin and previewUntil then -- never the marker while unlocked: it goes with the corpse
 		reach = Above() + LootKey.Drop() * zoom
 	end
 	local twice = act == "pick" or act == "fetch" and not LootKey.Quick()
@@ -1237,6 +1238,7 @@ local function ShowBack(left)
 			self:StopMovingOrSizing()
 			Settle(self, "lootKeyBackPoint")
 		end)
+		hint:SetScript("OnMouseUp", ns.Settings.LockOnRight)
 		PlaceBack()
 	end
 	if hint then

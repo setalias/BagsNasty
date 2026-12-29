@@ -449,12 +449,7 @@ local function BuildRolls(page)
 	local function Apply()
 		ns.Rolls.Apply()
 	end
-	local row
-	row = page:Buttons({
-		{ L["Unlock"], 100, function()
-			ns.Rolls.SetUnlocked(not ns.Rolls.IsUnlocked())
-			Settings.Refresh()
-		end },
+	page:Buttons({
 		{ L["Reset spot"], 100, function()
 			ns.Rolls.ResetSpot()
 		end },
@@ -462,15 +457,6 @@ local function BuildRolls(page)
 			ns.Rolls.Preview()
 		end },
 	})
-	-- The first button reads Lock while the popup is unlocked.
-	local lock = row and row.buttons and row.buttons[1]
-	if lock and lock.label then
-		page:Add({ refresh = function()
-			lock.label:SetText(ns.Rolls.IsUnlocked() and L["Lock"] or L["Unlock"])
-		end, place = function(y)
-			return y
-		end })
-	end
 	page:Section(L["Loot rolls"], L["(click an item to reopen its roll window)"])
 	page:Toggle("rollsPass", L["List players who passed"], nil, Apply)
 	page:Slider(L["Stays after the roll"], L["Then it fades out. The X closes it right away."], 3, 30, 1, function()
@@ -1031,18 +1017,13 @@ local function BuildLoot(page)
 	OnlyWhen(page:Toggle("lootKeySlots", L["Say when bags are nearly full"],
 		L["Out of combat, at 4 free slots or less."], Look), LP.Worded)
 
-	page:Section(L["Position"], L["(Unlock also shows \"Target last\", so you can drag it)"])
+	page:Section(L["Position"], L["(drag it with Unlock, at the bottom of this window)"])
 	page:Toggle("lootKeyPin", L["Pin it to the corpse"],
 		L["Off, or when the game shows no nameplate there: it uses the spot you drag it to with Unlock."], Look)
 	OnlyWhen(Slider("lootKeyHeight", L["Height above the corpse"], nil, 10, 120, 2, Whole, Pinned), function()
 		return ns.db.lootKeyLook ~= "none"
 	end)
-	local row
-	row = page:Buttons({
-		{ L["Unlock"], 100, function()
-			LK.SetUnlocked(not LK.IsUnlocked())
-			Settings.Refresh()
-		end },
+	page:Buttons({
 		{ L["Reset spot"], 100, function()
 			LK.ResetSpot()
 		end },
@@ -1050,15 +1031,6 @@ local function BuildLoot(page)
 			LK.Preview()
 		end },
 	})
-	-- The first button reads Lock while the popup is unlocked.
-	local lock = row and row.buttons and row.buttons[1]
-	if lock and lock.label then
-		page:Add({ refresh = function()
-			lock.label:SetText(LK.IsUnlocked() and L["Lock"] or L["Unlock"])
-		end, place = function(y)
-			return y
-		end })
-	end
 	LootCombatRows(page)
 end
 
@@ -1129,9 +1101,52 @@ local function Window()
 		onReset = Settings.Apply,
 		version = Kit.Version("BagsNasty"),
 		suite = "BagsNasty",
+		footer = { { L["Unlock"], 80, function()
+			Settings.SetUnlocked(not Settings.IsUnlocked())
+		end } },
 	})
 	Settings.pages = win.pages -- for tests
 	return win
+end
+
+-- What can be dragged: the popups that come and go by themselves. The marker on a corpse is not one of them.
+local function Movable()
+	return { ns.LootKey, ns.Rolls }
+end
+
+-- True while they are unlocked.
+function Settings.IsUnlocked()
+	for _, piece in ipairs(Movable()) do
+		if piece.IsUnlocked() then
+			return true
+		end
+	end
+	return false
+end
+
+-- The footer's button reads Lock while they are unlocked.
+local function PaintLock()
+	local b = win and win.frame and win.frame.footerButtons and win.frame.footerButtons[1]
+	if b then
+		b.label:SetText(Settings.IsUnlocked() and L["Lock"] or L["Unlock"])
+	end
+end
+
+-- Unlock shows them all with made-up contents, to drag anywhere; lock puts them away. Not in a fight, which
+-- also locks them.
+function Settings.SetUnlocked(on)
+	on = on and not ns.InCombat()
+	for _, piece in ipairs(Movable()) do
+		piece.SetUnlocked(on)
+	end
+	Settings.Refresh()
+end
+
+-- A right-click on an unlocked popup locks them all, also with the window closed. For OnMouseUp.
+function Settings.LockOnRight(_, button)
+	if button == "RightButton" and Settings.IsUnlocked() then
+		Settings.SetUnlocked(false)
+	end
 end
 
 -- Opens the window on page key (or the last page shown).
@@ -1139,6 +1154,7 @@ function Settings.Open(key)
 	local w = Window()
 	w:Open(key or ns.db.settingsPage or "display")
 	Settings.frame = w.frame -- for tests
+	PaintLock()
 end
 
 -- Opens or closes the window.
@@ -1159,6 +1175,7 @@ end
 function Settings.Refresh()
 	if win then
 		win:Refresh()
+		PaintLock()
 	end
 end
 

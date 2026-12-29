@@ -906,7 +906,7 @@ end
 -- settings page).
 function Popup.Paint(p, name, word, space, reach, zoom, extras, low)
 	local look = ns.db.lootKeyLook
-	if look == "none" and not reach and not ns.db.lootKeyLookChosen then
+	if look == "none" and not reach and (not ns.db.lootKeyLookChosen or ns.LootKey.IsUnlocked()) then
 		look = "key" -- no marker without a nameplate: there would be no sign of the loot at all
 	end
 	local file = FONT_FILES[ns.db.lootKeyFont] or FONT_FILES.game

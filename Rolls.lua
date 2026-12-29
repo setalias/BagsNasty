@@ -409,6 +409,7 @@ local function Build()
 		self:StopMovingOrSizing()
 		Settle()
 	end)
+	f:SetScript("OnMouseUp", ns.Settings.LockOnRight)
 	Kit.Tex(f, { C.bg[1], C.bg[2], C.bg[3], 0.88 }):SetAllPoints()
 	Kit.Outline(f, { C.border[1], C.border[2], C.border[3], 0.6 })
 	local edge = Kit.Tex(f, C.gold, "BORDER")
@@ -650,8 +651,7 @@ function Rolls.Dismiss()
 	end
 	Rolls.active = {}
 	if unlocked then
-		Rolls.SetUnlocked(false)
-		ns.Options.refresh()
+		ns.Settings.SetUnlocked(false)
 	end
 	Rolls.Render()
 end
@@ -679,6 +679,7 @@ function Rolls.SetUnlocked(on)
 	if f then
 		sizing = false
 		f:EnableMouse(unlocked)
+		f:SetFrameStrata(unlocked and "FULLSCREEN_DIALOG" or "MEDIUM") -- over the settings window
 		f.label:SetShown(unlocked)
 		f.grip:SetShown(unlocked)
 	end
