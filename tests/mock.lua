@@ -166,6 +166,11 @@ local function NewFrame(kind, name)
 	return f
 end
 
+-- Every frame made so far.
+function Mock.Frames()
+	return frames
+end
+
 -- Frames that would swallow every key press: keyboard on, keys not passed on.
 function Mock.KeyboardTraps()
 	local out = {}
@@ -412,14 +417,26 @@ local function Install(state)
 			return u ~= nil and u[field] == true
 		end
 	end
-	_G.UnitExists = function(unit)
-		return Seen(unit) ~= nil
+	_G.UnitExists = function(unit) -- false for objects, as on Forever
+		return Seen(unit) ~= nil and not Seen(unit).object
 	end
 	_G.UnitIsUnit = function(a, b)
 		return Seen(a) ~= nil and Seen(a) == Seen(b)
 	end
 	_G.UnitIsDead, _G.UnitIsPlayer = Unit("dead"), Unit("player")
 	_G.UnitHasLootInteraction, _G.UnitIsInInteractRange = Unit("loot"), Unit("near")
+	-- An object, not a creature: { object = true, cursor = the name of the mouse cursor over it }.
+	_G.UnitIsGameObject = Unit("object")
+	_G.SetUnitCursorTexture = function(texture, unit)
+		local cursor = Seen(unit) and Seen(unit).cursor
+		texture.GetAtlas = function()
+			return cursor
+		end
+		return cursor ~= nil
+	end
+	_G.UnitChannelInfo = function()
+		return state.channel
+	end
 	-- Nameplates: state.plates[unit] = a frame, there only while the game setting is on.
 	_G.C_NamePlate = {
 		GetNamePlateForUnit = function(unit)

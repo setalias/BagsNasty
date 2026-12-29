@@ -4745,6 +4745,96 @@ test("loot key: lent beside a corpse with loot, given back after", function()
 	eq(state.cvars.SoftTargetInteract, "1", "Interact Key option back")
 end)
 
+test("loot key: quest objects and chests, only when turned on", function()
+	local state = Mock.DefaultState()
+	state.now = 100
+	local ns = LootKeyOn(state)
+	local quest = { object = true, near = true, name = "Crate", cursor = "Cursor Crosshair_questinteract_64" }
+	local function F(wanted, what)
+		ns.LootKey.Poll()
+		eq(Mock.keys.F, wanted, what)
+	end
+	state.units.softinteract = quest
+	F(nil, "off by default")
+	ns.db.lootKeyObjects = true
+	F("INTERACTTARGET", "a quest object")
+	eq(state.cvars.autoInteract, "1", "walks")
+	state.units.target = { hostile = true, name = "Ogre" }
+	F(nil, "the game would go to the target")
+	state.units.anyinteract = quest
+	F("INTERACTTARGET", "the game would go to the object")
+	state.units.target, state.units.anyinteract = nil, nil
+	state.channel = "Fishing"
+	F(nil, "a fishing bobber may be one")
+	state.channel = nil
+
+	for cursor, wanted in pairs({ ["cursor_lootall_32"] = "INTERACTTARGET", ["cursor_unablelootall_32"] = false,
+		["cursor_gatherherbs_32"] = false, ["cursor_mine_32"] = false, ["cursor_mail_32"] = false,
+		["cursor_interact_32"] = false }) do
+		state.units.softinteract = { object = true, near = true, cursor = cursor }
+		F(wanted or nil, cursor)
+	end
+	-- HarvestMate, with its key on chests but not on corpses.
+	local loaded = ns.Compat.IsAddOnLoaded
+	ns.Compat.IsAddOnLoaded = function(name)
+		return name == "HarvestMate"
+	end
+	_G.HarvestMateDB = { opt = { enabled = true, nearby = true, gatherKey = true, chests = true } }
+	state.units.softinteract = { object = true, near = true, cursor = "cursor_lootall_32" }
+	F(nil, "HarvestMate has the chests")
+	state.units.softinteract = quest
+	F("INTERACTTARGET", "but not quest objects")
+	_G.HarvestMateDB, ns.Compat.IsAddOnLoaded = nil, loaded
+	state.units.softinteract = { object = true, near = false, cursor = "cursor_unablequestinteract_32" }
+	F("INTERACTTARGET", "out of reach: it walks up")
+	state.units.softinteract = { object = true, near = true, cursor = Mock.SECRET }
+	F(nil, "hidden by the game")
+	eq(ns.db.lootKeyCount, 0, "no corpse counted")
+	state.units.softinteract = quest
+	F("INTERACTTARGET", "again")
+	Fight(state, ns)
+	F(nil, "not in combat")
+end)
+
+test("loot key: a side mouse button or the wheel as the key", function()
+	local state = Mock.DefaultState()
+	local ns = LootKeyOn(state)
+	local WP = ns.Waypoint
+	eq(WP.MouseCombo("Button4"), "BUTTON4")
+	eq(WP.MouseCombo("MiddleButton"), "BUTTON3")
+	eq(WP.MouseCombo("LeftButton"), nil, "never the left button")
+	eq(WP.MouseCombo("RightButton"), nil, "nor the right one")
+	eq(WP.MouseCombo(1), "MOUSEWHEELUP")
+	eq(WP.MouseCombo(-1), "MOUSEWHEELDOWN")
+	eq(WP.ClickCombo("Button4"), nil, "the waypoint key stays as it was")
+	eq(WP.Label("SHIFT-BUTTON4"), "Shift + Mouse 4")
+	eq(WP.Label("MOUSEWHEELUP"), "Wheel up")
+	eq(ns.LootKey.Spare("MOUSEWHEELUP", function(key)
+		return key == "MOUSEWHEELUP" and "CAMERAZOOMIN" or ""
+	end), nil, "zooming is not moved")
+	-- The picker on the page: each button and the wheel only count after a click on it.
+	SlashCmdList.BAGSNASTY("loot")
+	local picker
+	for _, f in ipairs(Mock.Frames()) do
+		if f.scripts.OnMouseWheel and f.scripts.OnKeyDown and f.scripts.OnClick then
+			picker = f
+		end
+	end
+	ok(picker, "the picker")
+	picker.scripts.OnMouseWheel(picker, -1)
+	eq(ns.db.lootKeyBind, "F", "scrolling past it changes nothing")
+	picker.scripts.OnClick(picker, "LeftButton")
+	picker.scripts.OnMouseWheel(picker, -1)
+	eq(ns.db.lootKeyBind, "MOUSEWHEELDOWN")
+	picker.scripts.OnClick(picker, "LeftButton")
+	picker.scripts.OnClick(picker, "Button4")
+	eq(ns.db.lootKeyBind, "BUTTON4")
+	state.units.softinteract = Corpse()
+	ns.LootKey.Poll()
+	eq(Mock.keys.BUTTON4, "INTERACTTARGET")
+	eq(Mock.keys.F, nil)
+end)
+
 test("loot key: which bodies count", function()
 	local secret = Mock.SECRET
 	for name, case in pairs({

@@ -13,7 +13,9 @@ Languages: English, Deutsch, Français, Español.
 * **Knows what pieces make.** Map fragments, card sets and doll pieces follow the quest of what they make. Summoning items say what they summon and where.
 * **Never guesses.** An item it can't place reads "Unknown quest item", never Trash. Class quest items are never Trash, since many can't be replaced.
 * **Marks on your bag slots.** A coin on Sell items, a red X on Trash, and a ? on quest items (green when you can hand it in, yellow when the quest isn't done yet, grey when you don't have the quest). Works in the game's bags and the popular bag addons: Bagnon, Baganator, BetterBags, ArkInventory, Combuctor and EllesmereUI Bags.
-* **Loot with one key.** Walk near a corpse and press F to loot it, with a marker on the body: 32 looks, from fireflies to northern lights. Change it or turn it off under Autoloot Popup.
+* **Loot with one key.** Press F and you run to the corpse and loot it, even in combat.
+* **Keeps your target.** Loot with an enemy targeted, then press F again to get it back.
+* **A marker on the body.** 32 looks, from fireflies to northern lights, or none.
 * **Waypoint to the turn-in.** Alt + right-click a quest item for a waypoint to whoever takes it in (change the key in the settings). Uses TomTom when installed, otherwise the game's map pin.
 * **Verdict list.** Everything in your bags, keyring and bank, most urgent first, with what clearing it gives you ("8 slots to free, 1g 20s from vendors"). Drag it, size it, fold sections.
 * **Sell at a vendor.** The list opens beside the vendor when you have something to sell. Right-click a Sell row to sell every stack you carry. Never from the bank, and Buyback undoes it.

@@ -139,6 +139,7 @@ local DEFAULTS = {
 	lootKeyWait = "auto", -- ...not in fights, but the key is kept near a corpse there and does nothing: on, off, or
 	-- auto = on unless the key already casts something (LootKey.Wants)
 	lootKeyPast = true, -- ...out of fights it loots a body even with a living enemy targeted
+	lootKeyObjects = false, -- ...out of fights it also uses quest objects and chests
 	lootKeyRange = 30, -- ...how far away a body may be, in yards
 	lootKeyBackSize = 12, -- ...the font size of "Target last"
 	lootKeyTwice = "off", -- ...in fights the first press targets the corpse, the second loots: on or off

@@ -131,12 +131,23 @@ end
 
 local MODIFIERS = { LALT = "ALT", RALT = "ALT", LCTRL = "CTRL", RCTRL = "CTRL", LSHIFT = "SHIFT", RSHIFT = "SHIFT" }
 local NAMES = { ALT = L["Alt"], CTRL = L["Ctrl"], SHIFT = L["Shift"],
-	BUTTON1 = L["Left click"], BUTTON2 = L["Right click"], BUTTON3 = L["Middle click"] }
+	BUTTON1 = L["Left click"], BUTTON2 = L["Right click"], BUTTON3 = L["Middle click"],
+	MOUSEWHEELUP = L["Wheel up"], MOUSEWHEELDOWN = L["Wheel down"] }
 Waypoint.MODIFIERS = MODIFIERS
 
 -- Mouse buttons, as click handlers and GLOBAL_MOUSE_DOWN name them, to binding names.
 local BUTTONS = { LeftButton = "BUTTON1", RightButton = "BUTTON2", MiddleButton = "BUTTON3" }
 Waypoint.BUTTONS = BUTTONS
+
+-- Mouse buttons and the wheel by themselves, for a key that may be one: "BUTTON4", "SHIFT-MOUSEWHEELUP". The left
+-- and right button are never one. what: the button as click handlers name it, or 1 or -1 for the wheel.
+function Waypoint.MouseCombo(what)
+	if type(what) == "number" then
+		return Waypoint.Combo(what > 0 and "MOUSEWHEELUP" or "MOUSEWHEELDOWN")
+	end
+	local n = what == "MiddleButton" and "3" or type(what) == "string" and what:match("^Button(%d+)$")
+	return n and Waypoint.Combo("BUTTON" .. n) or nil
+end
 
 -- A mouse click as a combo, only with a modifier held ("ALT-BUTTON1"). A bare click is never a key.
 function Waypoint.ClickCombo(button)
@@ -187,7 +198,8 @@ function Waypoint.Label(combo)
 	end
 	local parts = {}
 	for part in combo:gmatch("[^-]+") do
-		parts[#parts + 1] = NAMES[part] or part
+		local side = part:match("^BUTTON(%d+)$")
+		parts[#parts + 1] = NAMES[part] or side and L["Mouse %d"]:format(tonumber(side)) or part
 	end
 	return table.concat(parts, " + ")
 end

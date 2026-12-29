@@ -99,11 +99,13 @@ local platesUntil = 0 -- until when the nameplates of the fight that just ended 
 --   fight         in a fight
 --   past          the player wants to loot past a living target out of fights
 --   armed         in a fight, the first of two presses was made
+--   object        out of fights, the key would go to a quest object or chest: see ObjectKind
 --   button        the game's button for doing that with one press can be used
 -- twice: in a fight it takes two presses.
 -- Returns "loot", "over" (loot what the mouse is on), "swap" (target the corpse and loot it), "pick" (target
 -- the corpse first), "arm" (the corpse is the target already: the first press only counts), "fetch" (the last
--- kill: target it, and loot it at once with the button) or false, and the corpse's unit.
+-- kill: target it, and loot it at once with the button), "use" (the quest object or chest) or false, and the
+-- unit it is about. A corpse always goes before an object.
 function LootKey.Decide(fact, twice)
 	if fact.fight and twice then
 		if fact.targetFallen then
@@ -129,6 +131,8 @@ function LootKey.Decide(fact, twice)
 			return "pick", SOFT
 		elseif past and fact.fallen and not fact.fight then
 			return "fetch", "target"
+		elseif fact.object then
+			return "use", SOFT
 		end
 		return false
 	elseif fact.targetFallen then
@@ -144,6 +148,8 @@ function LootKey.Decide(fact, twice)
 		return "loot", "target"
 	elseif fact.fallen then
 		return "fetch", "target"
+	elseif fact.object then
+		return "use", SOFT
 	end
 	return false
 end
@@ -431,6 +437,63 @@ function LootKey.Button()
 	return ok and type(name) == "string" and _G[name] ~= nil and name or nil
 end
 
+-- True when HarvestMate has a key of its own for chests.
+local function OtherChests()
+	local saved = _G.HarvestMateDB
+	local opt = type(saved) == "table" and saved.opt
+	return type(opt) == "table" and Compat.IsAddOnLoaded("HarvestMate")
+		and opt.enabled and opt.nearby and opt.gatherKey and opt.chests and true or false
+end
+
+-- What the thing beside you is, by the mouse cursor the game has for it: "quest" (a quest object), "chest" or
+-- nil. Herbs and ore are left alone, and so are mailboxes, chairs and doors. The game says "unable" when it is
+-- out of reach, which the key can walk to, but also when it is locked: near and "unable" is nothing for the key.
+-- name: the cursor's, near: true when it is in reach.
+function LootKey.CursorKind(name, near)
+	if type(name) ~= "string" then
+		return nil
+	end
+	name = name:lower()
+	if near and name:find("unable", 1, true) then
+		return nil
+	elseif name:find("questinteract", 1, true) then
+		return "quest"
+	elseif name:find("loot", 1, true) or name:find("pickup", 1, true) then
+		return "chest"
+	end
+	return nil
+end
+
+-- The name of the mouse cursor for what the game points at, when that is an object and not a creature. nil
+-- when the game hides it, as in dungeons.
+local probe -- never shown, the game paints the cursor on it
+local function ObjectCursor()
+	if not Yes(_G.UnitIsGameObject, SOFT) or type(_G.SetUnitCursorTexture) ~= "function" then
+		return nil
+	end
+	probe = probe or CreateFrame("Frame"):CreateTexture()
+	local ok, name = pcall(function()
+		local has = _G.SetUnitCursorTexture(probe, SOFT, nil, true)
+		return not Kit.IsSecret(has) and has and probe:GetAtlas() or nil
+	end)
+	return ok and not Kit.IsSecret(name) and name or nil
+end
+
+-- "quest" or "chest" when the key would go to one now, else nil. Out of fights only, and with something targeted
+-- only when "Interact with target" would not go to that. Not while channeling: a fishing bobber is an object too.
+local function ObjectKind()
+	if not ns.db.lootKeyObjects or ns.InCombat() then
+		return nil
+	end
+	local kind = LootKey.CursorKind(ObjectCursor(), Yes(_G.UnitIsInInteractRange, SOFT))
+	if not kind or kind == "chest" and OtherChests()
+		or Yes(_G.UnitExists, "target") and not Yes(_G.UnitIsUnit, "anyinteract", SOFT) then
+		return nil
+	end
+	local ok, channel = pcall(_G.UnitChannelInfo, "player")
+	return ok and not Kit.IsSecret(channel) and channel == nil and kind or nil
+end
+
 -- What is around: see Decide. One table, filled again every frame.
 local around = {}
 local function Look()
@@ -446,6 +509,7 @@ local function Look()
 	Remember(around.targetAlive)
 	around.fallen = not around.softLoot and Fallen(around.targetAlive) or nil
 	around.past = ns.db.lootKeyPast ~= false
+	around.object = ObjectKind()
 	around.button = LootKey.Button()
 	return around
 end
@@ -728,8 +792,8 @@ local function Paint(name, act, unit)
 		reach = Above() + LootKey.Drop() * zoom
 	end
 	local twice = act == "pick" or act == "arm" or act == "fetch" and not LootKey.Quick()
-	Popup.Paint(f, name, twice and L["Press twice to loot"] or L["Loot"], space, reach, zoom,
-		ns.LootFun.Extras(unit))
+	local word = twice and L["Press twice to loot"] or act == "use" and around.object == "quest" and L["Use"] or L["Loot"]
+	Popup.Paint(f, name, word, space, reach, zoom, ns.LootFun.Extras(unit))
 end
 
 -- ---------------------------------------------------------------- the one-time card
@@ -912,7 +976,7 @@ end
 -- game's own default, Assist Target on F, and Shift+F is free, so it just moves. "offer": the player is asked.
 -- nil: nothing there, or nowhere to go; no key that has a keybind is ever used.
 function LootKey.Spare(key, bound)
-	if type(key) ~= "string" or key:find("%-.") then
+	if type(key) ~= "string" or key:find("%-.") or key:find("^MOUSEWHEEL") then -- the wheel goes on zooming
 		return nil
 	end
 	local action = bound(key)
@@ -1080,7 +1144,7 @@ local function Show(act, unit)
 	end
 	local now = GetTime()
 	local same = act == lootOf and unit == shownUnit and pinned == stoodOn and now - paintedAt < REPAINT
-	if act and act ~= "fetch" then
+	if act and act ~= "fetch" and act ~= "use" then -- those are no corpse to count or ring for
 		Stood(unit)
 		ns.LootFun.Stand(unit, pinned)
 	end
@@ -1154,7 +1218,7 @@ function LootKey.Arm(act)
 	end
 end
 
--- Lends the key out of a fight: "loot", "over", "swap", "pick", "fetch", "back" or false (the key is the
+-- Lends the key out of a fight: "loot", "use", "over", "swap", "pick", "fetch", "back" or false (the key is the
 -- player's again).
 local function Lend(act)
 	if act == lent or ns.InCombat() then
@@ -1168,7 +1232,7 @@ local function Lend(act)
 	if act == "swap" or act == "fetch" then
 		LootKey.Arm(act)
 	end
-	if act == "loot" then
+	if act == "loot" or act == "use" then
 		SetOverrideBinding(owner, true, ns.db.lootKeyBind, "INTERACTTARGET")
 	elseif act == "over" then
 		SetOverrideBinding(owner, true, ns.db.lootKeyBind, "INTERACTMOUSEOVER")
@@ -1341,6 +1405,8 @@ local function Note(act)
 	parts[#parts + 1] = ("hint up %s seen %s alpha %s at %s %s"):format(hint and Say(hint.IsShown, hint) or "none",
 		hint and Say(hint.IsVisible, hint) or "", hint and Say(hint.GetEffectiveAlpha, hint) or "",
 		hint and Say(hint.GetCenter, hint) or "", hint and Say(hint.GetWidth, hint) or "")
+	parts[#parts + 1] = ("object %s cursor %s kind %s on %s"):format(Say(_G.UnitIsGameObject, SOFT),
+		tostring(ObjectCursor()), tostring(around.object), tostring(ns.db.lootKeyObjects))
 	parts[#parts + 1] = "step " .. tostring(step) .. "/"
 		.. (header and Say(header.GetAttribute, header, "lootstep") or "none")
 	parts[#parts + 1] = ("plate soft %s target %s set %s"):format(tostring(PlateOf(SOFT) ~= nil),
@@ -1519,7 +1585,7 @@ function LootKey.Poll()
 		fact.armed = made == "loot" or made == "armed"
 		act, unit = LootKey.Decide(fact, LootKey.Wants("lootKeyTwice"))
 		held, left = Back(fight)
-		if held and act and not fight then
+		if held and act and act ~= "use" and not fight then
 			held, left, backUntil = false, nil, nil -- another body goes first; the last target is offered after it
 		elseif held then
 			act, unit = false, nil
@@ -1540,7 +1606,7 @@ function LootKey.Poll()
 	end
 	ShowBack(left) -- whatever the popup's look: this one says what a third press does
 	OfferTip()
-	local loots = act == "loot" or act == "over" or act == "swap" or act == "fetch" and LootKey.Quick()
+	local loots = act == "loot" or act == "use" or act == "over" or act == "swap" or act == "fetch" and LootKey.Quick()
 	Borrow("autoInteract", loots) -- the game's click-to-move: walks to the corpse
 	Borrow("autoLootDefault", loots)
 	if not fight then

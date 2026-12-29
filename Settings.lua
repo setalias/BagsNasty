@@ -23,10 +23,14 @@ local BANNER_W, BANNER_H = 803, 256
 -- A key picker for the setting ns.db[key]. Left-click, then press a key (or a combo like Alt + W,
 -- or a modifier + mouse click, or with alone a modifier on its own). Escape cancels, a right-click
 -- clears it. changed() runs after a change.
-local function KeyPickerControl(parent, key, alone, changed)
+local function KeyPickerControl(parent, key, alone, changed, mouse)
 	local WP = ns.Waypoint
 	local b = Kit.FlatButton(parent, "", 170, nil)
-	b:RegisterForClicks("LeftButtonUp", "RightButtonUp", "MiddleButtonUp")
+	if mouse then
+		b:RegisterForClicks("AnyUp")
+	else
+		b:RegisterForClicks("LeftButtonUp", "RightButtonUp", "MiddleButtonUp")
+	end
 	local capturing, modifier = false, nil
 	b.Refresh = function()
 		if capturing then
@@ -41,6 +45,7 @@ local function KeyPickerControl(parent, key, alone, changed)
 	local function Stop()
 		capturing, modifier = false, nil
 		b:EnableKeyboard(false)
+		b:EnableMouseWheel(false) -- the page scrolls again
 		b.Refresh()
 	end
 	local function Save(combo)
@@ -52,7 +57,7 @@ local function KeyPickerControl(parent, key, alone, changed)
 	end
 	b:SetScript("OnClick", function(_, button)
 		-- While capturing, a click with a modifier held is the key ("Alt + Left click").
-		local click = capturing and WP.ClickCombo(button)
+		local click = capturing and (mouse and WP.MouseCombo(button) or WP.ClickCombo(button))
 		if click then
 			Save(click)
 			return
@@ -70,6 +75,7 @@ local function KeyPickerControl(parent, key, alone, changed)
 		end
 		capturing, modifier = true, nil
 		b:EnableKeyboard(true)
+		b:EnableMouseWheel(mouse == true)
 		-- The key pressed next is for this picker, not the game.
 		-- restricted-ok: out of combat (checked above), from the player's click.
 		b:SetPropagateKeyboardInput(false)
@@ -88,6 +94,13 @@ local function KeyPickerControl(parent, key, alone, changed)
 			Save(WP.Combo(pressed))
 		end
 	end)
+	if mouse then
+		b:SetScript("OnMouseWheel", function(_, delta)
+			if capturing then
+				Save(WP.MouseCombo(delta))
+			end
+		end)
+	end
 	-- A modifier pressed and let go on its own is the key itself ("Alt").
 	b:SetScript("OnKeyUp", function(_, pressed)
 		if capturing and modifier and WP.MODIFIERS[pressed] == modifier then
@@ -497,9 +510,10 @@ end
 local function LootKeyRows(page, choice)
 	local LK = ns.LootKey
 	page:Section(L["Loot nearby"], L["(uses the game's Interact Key option)"])
-	page:Row(L["Keybind"], L["Click to change, right-click to turn off. Away from corpses it does what it always did."],
+	page:Row(L["Keybind"],
+		L["A key, a side mouse button or the wheel. Right-click to turn off. Away from corpses it does what it always did."],
 		function(parent)
-			return KeyPickerControl(parent, "lootKeyBind", false, LK.Apply)
+			return KeyPickerControl(parent, "lootKeyBind", false, LK.Apply, true)
 		end)
 	choice("lootKeyLook", L["Popup"], ns.LootPopup.LOOKS)
 	page:Slider(L["Range"], nil, LK.RANGE_LOW, LK.RANGE_HIGH, 1, LK.Range, function(v)
@@ -510,6 +524,10 @@ local function LootKeyRows(page, choice)
 	end)
 	page:Toggle("lootKeyPast", L["Loot with another enemy targeted"],
 		L["Out of combat only. After the loot, press again to get your last target back."], function()
+			LK.Apply()
+		end)
+	page:Toggle("lootKeyObjects", L["Quest objects and chests"],
+		L["Out of combat only. The same key uses them. Not herbs or ore."], function()
 			LK.Apply()
 		end)
 	page:Slider(L["Size of \"Target last\""], L["The font size of the popup that offers your last target back."],
