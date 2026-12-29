@@ -941,7 +941,7 @@ local function BuildLoot(page)
 
 	page:Section(L["Extras"])
 	page:Check(L["Seasonal markers"],
-		L["Hallow's End, Winter Veil, Easter, July 4th and more, that day only, for 3 corpses. Your own pick wins."],
+		L["Hallow's End, Winter Veil, Easter, July 4th and more, that day only, for 5 corpses. Your own pick wins."],
 		function()
 			return ns.db.lootKeySeason
 		end, function(on)

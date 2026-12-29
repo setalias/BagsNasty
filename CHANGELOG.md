@@ -3,7 +3,8 @@
 ## Unreleased
 
 ### Changed
-- Loot key: holiday markers only show on the holiday itself, for 3 corpses, then your own marker is back.
+- Loot key: holiday markers only show on the holiday itself, for 5 corpses, then your own marker is back.
+- Loot key: new players see snow for 5 corpses, some time after the first card, to show that there are other markers. Not if you changed anything.
 - Loot key: the one-time card after 50 corpses is about all the markers you can select, not the holiday one. It only comes if you never changed anything on the page.
 
 ## 2.20.1

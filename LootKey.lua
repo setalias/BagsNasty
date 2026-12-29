@@ -519,7 +519,7 @@ local GOLD = "|cfff2c259"
 local QUIET_AFTER = 3 -- corpses looted before the popup goes and only the marker stays
 local QUIET_FIREFLIES = 90 -- the fireflies' opacity from then on
 local TIP_AFTER = 6 -- corpses looted before the card comes
-local SETTLE_AFTER = 4 -- corpses looted after the card before the holiday markers may come
+local SNOW_AFTER, SNOW_FOR = 10, 5 -- corpses looted after the card before the marker is snow, and how many it is
 local LOOK_AFTER = 50 -- corpses looted before the second card, for who never changed anything
 local TIP_X, TIP_Y = 390, 25 -- where the card stands, from the middle of the screen
 local TIP_DELAY = 1.5 -- seconds after the popup went, so the looting is over
@@ -544,7 +544,7 @@ local function Count()
 	end
 	countedFor, stoodAt = stoodFor, nil
 	db.lootKeyCount = (tonumber(db.lootKeyCount) or 0) + 1
-	themed = ns.LootFun.Theme() ~= nil
+	themed = select(2, ns.LootFun.Theme()) ~= nil
 end
 
 -- After the first few corpses the player knows the key: the popup goes and the marker stays, a little
@@ -594,17 +594,37 @@ local function Changed()
 	return false
 end
 
--- A few corpses after the card a new player is settled in: from then on holidays bring their own
--- marker. Not for one who changed something: the holiday markers are turned off then, and stay a choice.
+-- True when the player set up the snow: its colors, opacity or height.
+local function SnowChanged()
+	for key, value in pairs(ns.DEFAULTS) do
+		if key:find("^lootKey_snow_") and not Same(ns.db[key], value) then
+			return true
+		end
+	end
+	return false
+end
+
+-- After the card: some more corpses with the fireflies, a few with snow, to show that there is more, and the
+-- fireflies are back. Then the player is settled in, and from then on each holiday brings its own marker. Who
+-- changed something is settled at once: no snow, and the holiday markers are off but stay a choice.
 local function SettleIn()
 	local db = ns.db
-	if db.lootKeySettled or not db.lootKeyTipSeen
-		or (tonumber(db.lootKeyCount) or 0) < (tonumber(db.lootKeyTipAt) or TIP_AFTER) + SETTLE_AFTER then
+	if db.lootKeySettled or not db.lootKeyTipSeen then
 		return
 	end
-	db.lootKeySettled = true
+	local n = (tonumber(db.lootKeyCount) or 0) - (tonumber(db.lootKeyTipAt) or TIP_AFTER)
+	if n < SNOW_AFTER then
+		return
+	end
+	if db.lootKeySnow and SnowChanged() then
+		ns.LootFun.Pick("snow") -- the player wants to keep it
+	end
 	if Changed() then
-		db.lootKeySeason = false
+		db.lootKeySeason, db.lootKeySnow, db.lootKeySettled = false, nil, true
+	elseif n < SNOW_AFTER + SNOW_FOR then
+		db.lootKeySnow = true
+	else
+		db.lootKeySnow, db.lootKeySettled = nil, true
 	end
 	ns.Settings.Refresh()
 end
@@ -952,7 +972,7 @@ local function ShowBack(left)
 end
 
 --@do-not-package@
--- Test builds only (/bn loot fresh, and once with test build 273): every setting of the page, the corpse
+-- Test builds only (/bn loot fresh, and once with test build 282): every setting of the page, the corpse
 -- counter and the one-time card are as for a player who just got the update.
 function LootKey.Fresh()
 	local db = ns.db
@@ -1291,6 +1311,13 @@ function LootKey.Setup()
 		end
 	end
 	--@end-do-not-package@
+	-- 2.20 had the snow at 90%.
+	if not ns.db.lootKeySnowDimMoved then
+		ns.db.lootKeySnowDimMoved = true
+		if ns.db.lootKey_snow_Opacity == 90 and ns.db.lootKeyMark ~= "snow" then
+			ns.db.lootKey_snow_Opacity = ns.DEFAULTS.lootKey_snow_Opacity
+		end
+	end
 	if ns.db.lootKeyTwice == "auto" then -- 2.20.0 started with it on
 		ns.db.lootKeyTwice = "off"
 	end
@@ -1357,8 +1384,8 @@ function LootKey.Setup()
 	GiveBack()
 	Borrow(PLATE, false)
 	--@do-not-package@
-	if ns.db.lootKeyFreshMoved ~= 273 then
-		ns.db.lootKeyFreshMoved = 273
+	if ns.db.lootKeyFreshMoved ~= 282 then
+		ns.db.lootKeyFreshMoved = 282
 		if tested then
 			LootKey.Fresh()
 		end

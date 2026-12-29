@@ -5440,12 +5440,12 @@ test("loot key: a key with a spell on it stays the player's in fights and at a l
 	end
 end)
 
-test("loot popup: the holiday marker waits until ten corpses, shows for three, and for no changes", function()
+test("loot popup: what a new player sees, corpse by corpse", function()
 	local realGUID = _G.UnitGUID
 	local function Loots(times, change, later)
 		local state = Mock.DefaultState()
 		_G.BagsNastyLootTip, _G.BagsNastyLookCard = nil, nil
-		state.now, state.today = 100, { year = 2026, month = 12, monthDay = 25 }
+		state.now, state.today = 100, { year = 2026, month = 12, monthDay = 28 }
 		state.savedDB = { version = 1, welcomed = true, notesSeen = 99 }
 		local ns = Mock.Login(state)
 		local n = 0
@@ -5453,8 +5453,13 @@ test("loot popup: the holiday marker waits until ten corpses, shows for three, a
 			return state.units[unit] and "Corpse-" .. n or nil
 		end
 		for i = 1, times do
-			if not later or i <= 30 then
-				eq(ns.LootFun.Style(), (i <= 10 or i > 13 or change) and "fireflies" or "snow", "before corpse " .. i)
+			if not later or i <= 18 then
+				local snow = i >= 17 and i <= 21 and not change
+				eq(ns.LootFun.Style(), snow and "snow" or "fireflies", "corpse " .. i)
+				eq(ns.db.lootKey_fireflies_Opacity, i <= 3 and 50 or 90, "corpse " .. i)
+				eq(ns.db.lootKeyLook, i <= 3 and "key" or "none", "corpse " .. i)
+				eq(ns.db.lootKeyTipSeen or false, i > 6, "corpse " .. i)
+				eq(ns.db.lootKey_snow_Opacity, 75)
 			end
 			n = i
 			state.units.softinteract = Corpse()
@@ -5468,44 +5473,46 @@ test("loot popup: the holiday marker waits until ten corpses, shows for three, a
 			Mock.RunTimers()
 			if i == 7 and change then
 				change(ns)
-			elseif i == 30 and later then
+			elseif i == 18 and later then
 				later(ns)
 			end
 		end
 		return ns
 	end
-	local ns = Loots(9)
-	eq(ns.LootFun.Style(), "fireflies")
-	ns = Loots(10)
-	eq(ns.db.lootKeyCount, 10)
-	eq(ns.LootFun.Style(), "snow")
-	eq(ns.db.lootKey_snow_Opacity, 90)
-	eq(ns.db.lootKeySeason, true)
-	ns = Loots(10, function(it)
+	Loots(6)
+	eq(_G.BagsNastyLootTip.shown, true, "the first card")
+	local ns = Loots(25, function(it)
 		it.db.lootKeyMarkSize = 120
 	end)
-	eq(ns.LootFun.Style(), "fireflies", "the player changed something")
-	eq(ns.db.lootKeySeason, false, "and the page says so")
-	ns.LootFun.ChooseSeason(true)
-	eq(ns.LootFun.Style(), "snow", "asked for")
-	ns = Loots(7, function(it)
-		it.LootFun.ChooseSeason(true)
-	end)
-	eq(ns.LootFun.Style(), "snow", "asked for early")
-	-- Three corpses, then the fireflies are back, until the next holiday.
-	ns = Loots(12)
-	eq(ns.LootFun.Style(), "snow")
-	ns = Loots(13)
-	eq(ns.LootFun.Style(), "fireflies")
-	eq(ns.db.lootKey_fireflies_Opacity, 90)
+	eq(ns.db.lootKeySeason, false, "the player changed something: no holidays, and the page says so")
+	ns = Loots(25)
+	eq(ns.db.lootKeySeason, true)
+	-- Then each holiday brings its own marker, on that day and for a few corpses.
 	Mock.state.today = { year = 2026, month = 12, monthDay = 31 }
 	eq(ns.LootFun.Style(), "fireworks")
-	for _ = 1, 3 do
+	for i = 1, 5 do
+		eq(ns.LootFun.Style(), "fireworks", "corpse " .. i)
 		ns.LootFun.CountTheme()
 	end
-	eq(ns.LootFun.Style(), "fireflies", "three again")
+	eq(ns.LootFun.Style(), "fireflies")
 	ns.LootFun.ChooseSeason(true)
-	eq(ns.LootFun.Style(), "fireworks", "turned on again: three more")
+	eq(ns.LootFun.Style(), "fireworks", "turned on again: five more")
+	-- Changes while the snow is up: it stays when it was set up, and goes when another marker is picked.
+	ns = Loots(30, nil, function(it)
+		it.db.lootKey_snow_Opacity = 40
+	end)
+	eq(ns.LootFun.Style(), "snow")
+	eq(ns.db.lootKeyMark, "snow")
+	ns = Loots(30, nil, function(it)
+		it.LootFun.Pick("frogs")
+		eq(it.LootFun.Style(), "frogs", "at once")
+	end)
+	eq(ns.LootFun.Style(), "frogs")
+	ns = Loots(30, nil, function(it)
+		it.LootFun.ChooseSeason(false)
+		eq(it.LootFun.Style(), "fireflies", "at once")
+	end)
+	eq(ns.LootFun.Style(), "fireflies")
 	-- The second card.
 	local function Card()
 		return _G.BagsNastyLookCard ~= nil and _G.BagsNastyLookCard.shown == true
