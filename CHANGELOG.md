@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Loot key: bodies a little to the side or behind you are found too. The game only looked straight ahead.
+- Loot key: it no longer turns itself off until the next login because another addon used the game's Interact key once beside a body.
+
 ## 2.20.3
 
 ### Changed

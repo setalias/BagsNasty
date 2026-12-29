@@ -60,7 +60,7 @@ local lootOf = false -- what the popup shows: "loot", "pick" or false
 local alpha = 0 -- the popup's fade
 local pinned, waiting = nil, nil -- the nameplate the popup stands on; since when it waits for one
 local shownUnit, paintedAt = nil, 0 -- whose name the popup holds, and since when
-local seen = false -- another addon was caught lending a key beside a corpse
+local seen = false -- another addon lends a key beside corpses, see Watch
 local platesUntil = 0 -- until when the nameplates of the fight that just ended stay on
 
 -- ---------------------------------------------------------------- pure logic
@@ -308,7 +308,8 @@ end
 -- Changes a game setting. True when it took.
 local function Set(name, value)
 	local ok, done = pcall(C_CVar.SetCVar, name, value)
-	return ok and done ~= false and Get(name) == value
+	local now = Get(name)
+	return ok and done ~= false and (now == value or now ~= nil and tonumber(now) == tonumber(value))
 end
 
 local BORROWED = { "autoInteract", "autoLootDefault" }
@@ -334,19 +335,25 @@ local function GiveBack()
 	end
 end
 
--- The game looks for things to interact with only when its Interact Key option is on (3). It is
--- turned on with the loot key and put back when the loot key is turned off.
+-- What the game needs to notice a corpse. It looks for things to interact with only when its Interact Key
+-- option is on (3), and then only at what is straight ahead or very near: a body a little to the side is
+-- missed. With the arc at 2 it looks at everything on the screen.
+local NEEDS = { SoftTargetInteract = "3", SoftTargetInteractArc = "2" }
+
+-- Those two are set with the loot key and put back when the loot key is turned off. Called after every fight
+-- too, in case another addon (a fishing one, say) left its own values.
 local function SoftTargeting(on)
 	if ns.InCombat() then
 		return
 	end
-	if on then
-		local now = Get("SoftTargetInteract")
-		if now and now ~= "3" and Set("SoftTargetInteract", "3") and ns.db.lootKeyKept.SoftTargetInteract == nil then
-			ns.db.lootKeyKept.SoftTargetInteract = now
+	local kept = ns.db.lootKeyKept
+	for name, value in pairs(NEEDS) do
+		local now = Get(name)
+		if not on then
+			Borrow(name, false)
+		elseif now and now ~= value and Set(name, value) and kept[name] == nil then
+			kept[name] = now
 		end
-	else
-		Borrow("SoftTargetInteract", false)
 	end
 end
 
@@ -884,11 +891,14 @@ function LootKey.ChooseCombat(on)
 end
 
 -- Notices any other addon that lends a key to "Interact with target" beside a corpse with loot.
--- HarvestMate is asked directly instead, and a fishing addon does this for its bobber.
+-- HarvestMate is asked directly instead, and a fishing addon does this for its bobber. Once can be chance,
+-- and would turn this key off until the next login, so it takes three corpses.
+local CAUGHT = 3
 local function Watch()
 	if type(hooksecurefunc) ~= "function" then
 		return
 	end
+	local caught, last = 0, nil
 	hooksecurefunc("SetOverrideBinding", function(who, _, _, command)
 		if seen or who == owner or command ~= "INTERACTTARGET" or ns.InCombat() or Compat.IsAddOnLoaded("HarvestMate")
 			or not HasLoot(SOFT) then
@@ -896,6 +906,14 @@ local function Watch()
 		end
 		local ok, channel = pcall(_G.UnitChannelInfo, "player")
 		if ok and (Kit.IsSecret(channel) or channel ~= nil) then
+			return
+		end
+		local id = IdOf(SOFT)
+		if id and id == last then
+			return
+		end
+		caught, last = caught + 1, id
+		if caught < CAUGHT then
 			return
 		end
 		seen = true
@@ -918,7 +936,18 @@ local function Say(fn, ...)
 end
 local testBack = 0 -- until when /bn loot last shows its popup
 local presses = 0 -- how often the third press was made
+local foe -- the ID of the last living enemy that was the target
 local function Note(act)
+	if around.targetAlive then
+		foe = IdOf("target") or foe
+	end
+	local has, may = nil, nil
+	if foe and type(_G.CanLootUnit) == "function" then
+		local ok, a, b = pcall(_G.CanLootUnit, foe)
+		if ok and not Kit.IsSecret(a) and not Kit.IsSecret(b) then
+			has, may = a, b
+		end
+	end
 	local parts = { "fight " .. tostring(ns.InCombat()), "act " .. tostring(act) }
 	for _, unit in ipairs({ SOFT, "target" }) do
 		parts[#parts + 1] = ("%s: exists %s dead %s enemy %s loot %s canloot %s near %s"):format(unit,
@@ -938,8 +967,16 @@ local function Note(act)
 	parts[#parts + 1] = ("plate soft %s target %s set %s"):format(tostring(PlateOf(SOFT) ~= nil),
 		tostring(PlateOf("target") ~= nil), tostring(Get(PLATE)))
 	parts[#parts + 1] = "key " .. Say(_G.GetBindingAction, ns.db.lootKeyBind or "F", true)
-	parts[#parts + 1] = ("soft %s walk %s auto %s other %s"):format(tostring(Get("SoftTargetInteract")),
+	-- Point at a body the key misses, and this tells what the game knows about it.
+	parts[#parts + 1] = ("mouse: dead %s loot %s canloot %s near %s same %s"):format(Say(_G.UnitIsDead, "mouseover"),
+		Say(_G.UnitHasLootInteraction, "mouseover"), tostring(CanLoot("mouseover")),
+		Say(_G.UnitIsInInteractRange, "mouseover"), Say(_G.UnitIsUnit, "mouseover", SOFT))
+	parts[#parts + 1] = ("soft %s arc %s range %s walk %s auto %s other %s"):format(
+		tostring(Get("SoftTargetInteract")), tostring(Get("SoftTargetInteractArc")),
+		tostring(Get("SoftTargetInteractRange")),
 		tostring(Get("autoInteract")), tostring(Get("autoLootDefault")), tostring(LootKey.OtherLoots()))
+	parts[#parts + 1] = ("last foe has loot %s may loot %s is soft %s"):format(tostring(has), tostring(may),
+		tostring(foe ~= nil and IdOf(SOFT) == foe))
 	local note = table.concat(parts, " | ")
 	if note ~= lastNote then
 		lastNote = note
@@ -948,6 +985,16 @@ local function Note(act)
 		list[#list + 1] = ("%.1f %s"):format(GetTime(), note)
 		if #list > 60 then
 			table.remove(list, 1)
+		end
+		-- A body with loot, or one the mouse is on, and the key does nothing: kept apart, so later notes don't push
+		-- it out.
+		if not act and not looting and (has == true or Yes(_G.UnitIsDead, "mouseover")) then
+			local missed = type(ns.db.lootMissed) == "table" and ns.db.lootMissed or {}
+			ns.db.lootMissed = missed
+			missed[#missed + 1] = list[#list]
+			if #missed > 80 then
+				table.remove(missed, 1)
+			end
 		end
 	end
 end

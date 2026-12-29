@@ -4745,6 +4745,73 @@ test("loot key: lent beside a corpse with loot, given back after", function()
 	eq(state.cvars.SoftTargetInteract, "1", "Interact Key option back")
 end)
 
+test("loot key: which bodies count", function()
+	local secret = Mock.SECRET
+	for name, case in pairs({
+		["straight ahead"] = { Corpse(), "INTERACTTARGET" },
+		["a little to the side"] = { Corpse({ aside = true }), "INTERACTTARGET" },
+		["too far to loot from here: it walks up"] = { Corpse({ near = false }), "INTERACTTARGET" },
+		["only the second question says there is loot"] = { Corpse({ loot = false, canLoot = true }), "INTERACTTARGET" },
+		["the first answer is hidden, the second is not"] = { Corpse({ loot = secret, canLoot = true }), "INTERACTTARGET" },
+		["a friendly creature that died"] = { Corpse({ hostile = false }), "INTERACTTARGET" },
+		["a name the game hides"] = { Corpse({ name = secret }), "INTERACTTARGET" },
+		["empty"] = { Corpse({ loot = false }) },
+		["whether it is dead is hidden"] = { Corpse({ dead = secret }) },
+		["alive"] = { Corpse({ dead = false }) },
+		["a player's body"] = { Corpse({ player = true }) },
+	}) do
+		local state = Mock.DefaultState()
+		LootKeyOn(state)
+		state.units.softinteract = case[1]
+		_G.BagsNastyLootKey = nil
+		local ns = Mock.Login(state)
+		ns.LootKey.Poll()
+		eq(Mock.keys.F, case[2], name)
+	end
+end)
+
+test("loot key: a body beside another target, and after the first one is looted", function()
+	local state = Mock.DefaultState()
+	local ns = LootKeyOn(state)
+	local function F(target, soft, wanted, what)
+		state.units.target, state.units.softinteract = target, soft
+		ns.LootKey.Poll()
+		eq(Mock.keys.F, wanted, what)
+	end
+	F(Corpse(), nil, "INTERACTTARGET", "the body you have targeted, not the one the game picks")
+	F(Corpse({ loot = false }), Corpse(), "INTERACTTARGET", "an empty body targeted, a full one beside it")
+	F(Corpse({ near = false }), Corpse(), "INTERACTTARGET", "a far body targeted, a near one beside it")
+	F({ name = "Ann" }, Corpse(), "INTERACTTARGET", "a friend targeted")
+	F({ hostile = true, name = "Ogre" }, Corpse(), nil, "a living enemy targeted")
+	F(nil, Corpse({ loot = false }), nil, "looted")
+	F(nil, Corpse({ name = "Second" }), "INTERACTTARGET", "the next body")
+end)
+
+test("loot key: the game's wide look around is borrowed, given back, and taken again after a fight", function()
+	local state = Mock.DefaultState()
+	local ns = LootKeyOn(state)
+	eq(state.cvars.SoftTargetInteractArc, "2")
+	eq(ns.db.lootKeyKept.SoftTargetInteractArc, "0", "remembered")
+	Fight(state, ns)
+	state.cvars.SoftTargetInteractArc = "1" -- a fishing addon put back what it remembered
+	state.combat = false
+	Mock.Drive()
+	Mock.Fire("PLAYER_REGEN_ENABLED")
+	eq(state.cvars.SoftTargetInteractArc, "2")
+	eq(ns.db.lootKeyKept.SoftTargetInteractArc, "0", "still the player's own")
+	ns.LootKey.Choose(false)
+	eq(state.cvars.SoftTargetInteractArc, "0", "given back")
+	ns.LootKey.Choose(true)
+	Mock.Fire("PLAYER_LOGOUT")
+	eq(state.cvars.SoftTargetInteractArc, "0")
+	state = Mock.DefaultState()
+	state.cvars = { SoftTargetInteract = "3", SoftTargetInteractArc = "2" }
+	ns = LootKeyOn(state)
+	eq(next(ns.db.lootKeyKept), nil, "already so: nothing to give back")
+	ns.LootKey.Choose(false)
+	eq(state.cvars.SoftTargetInteractArc, "2")
+end)
+
 test("loot key: the popup stands on the corpse's nameplate, or at its own spot without one", function()
 	local state = Mock.DefaultState()
 	state.now = 100
@@ -5216,8 +5283,12 @@ test("loot key: on by default, off once another addon lends a key beside a corps
 	state.units.softinteract = Corpse()
 	ns.LootKey.Poll()
 	eq(ns.LootKey.IsOn(), true, "our own key is not another addon")
-	_G.SetOverrideBinding({}, true, "G", "INTERACTTARGET")
-	Mock.RunTimers()
+	for i = 1, 4 do
+		eq(ns.LootKey.IsOn(), true, "one corpse, or two, can be chance")
+		state.units.softinteract.id = "Creature-softinteract" .. (i > 2 and i or "")
+		_G.SetOverrideBinding({}, true, "G", "INTERACTTARGET")
+		Mock.RunTimers()
+	end
 	eq(ns.LootKey.IsOn(), false, "caught")
 	ns.LootKey.Choose(true)
 	eq(ns.LootKey.IsOn(), true, "the player has the last word")

@@ -356,7 +356,7 @@ local function Install(state)
 	end
 	-- Game settings: state.cvars[name] = text.
 	state.cvars = state.cvars or { autoInteract = "0", autoLootDefault = "0", SoftTargetInteract = "1",
-		SoftTargetNameplateInteract = "0" }
+		SoftTargetInteractArc = "0", SoftTargetNameplateInteract = "0" }
 	_G.C_CVar = {
 		GetCVar = function(name)
 			return state.cvars[name]
@@ -367,10 +367,15 @@ local function Install(state)
 		end,
 	}
 	-- Units: state.units[unit] = { dead, loot, near, hostile, name, player }.
+	-- One with `aside` lies a little to the side: the game only notices it with the wide arc.
 	state.units = state.units or {}
+	local function Seen(unit)
+		local u = state.units[unit]
+		return not (u and u.aside and unit == "softinteract" and state.cvars.SoftTargetInteractArc ~= "2") and u or nil
+	end
 	local function Unit(field)
 		return function(unit)
-			local u = state.units[unit]
+			local u = Seen(unit)
 			if u and u[field] == Mock.SECRET then
 				return Mock.SECRET
 			end
@@ -378,7 +383,7 @@ local function Install(state)
 		end
 	end
 	_G.UnitExists = function(unit)
-		return state.units[unit] ~= nil
+		return Seen(unit) ~= nil
 	end
 	_G.UnitIsDead, _G.UnitIsPlayer = Unit("dead"), Unit("player")
 	_G.UnitHasLootInteraction, _G.UnitIsInInteractRange = Unit("loot"), Unit("near")
