@@ -224,7 +224,7 @@ LootKey.SNIPPET = [[
 -- macro returns to the attacker. The popup goes when the first enemy is the target again.
 --
 -- Pressing the key quickly many times is no reason for it: the first press must have found a living enemy
--- targeted, a corpse must have been opened since, and that enemy must still be in sight (see Back, IsNear).
+-- targeted, a corpse must have been opened since, and that enemy must still be there (see Worth).
 --
 -- The snippet above does the same. It has no clock, so it counts its looks around: the state "look" is
 -- always 1, and setting it to 0 makes the game set it again at its next look. It can't see the loot
@@ -274,6 +274,24 @@ local function IsNear()
 		end
 	end
 	return false
+end
+
+-- True while the last target is worth offering: a corpse was opened since the first press, and that enemy is
+-- there. In a fight only its nameplate tells. Out of one it was alive a moment ago, and the player may have run
+-- off or turned away from it to the body, which takes the nameplate away: so it counts for OFFER seconds.
+local OFFER = 30
+local function Worth(fight)
+	return opened and (IsNear() or not fight and first ~= nil and GetTime() - aimedAt < OFFER)
+end
+
+-- Out of fights: the ID of the living enemy, when a press just took the player from it to a body, whichever way
+-- the game did it. Else nil.
+local lastAlive -- the ID of the living enemy that was the target a frame ago
+local function Left(alive)
+	local id = IdOf("target")
+	local from = lastAlive
+	lastAlive = alive and id or nil
+	return from and lent and id and id ~= from and Yes(_G.UnitIsDead, "target") and from or nil
 end
 
 -- True when the game says a corpse holds loot for you.
@@ -1139,6 +1157,7 @@ local function Note(act)
 	parts[#parts + 1] = ("first target %s id %s was %s third presses %d"):format(tostring(IsFirst()),
 		not ok and "error" or Kit.IsSecret(name) and "secret" or tostring(name):sub(-10), tostring(first):sub(-10),
 		presses)
+	parts[#parts + 1] = ("opened %s sight %s"):format(tostring(opened), tostring(IsNear()))
 	parts[#parts + 1] = "step " .. tostring(step) .. "/"
 		.. (header and Say(header.GetAttribute, header, "lootstep") or "none")
 	parts[#parts + 1] = ("plate soft %s target %s set %s"):format(tostring(PlateOf(SOFT) ~= nil),
@@ -1239,6 +1258,10 @@ local function Back(fight)
 	if fight then
 		held = header and header:GetAttribute("lootact") == "back"
 	else
+		local from = Left(around.targetAlive)
+		if from and step ~= "aim" then
+			first, aimedAt, opened, step = from, GetTime(), false, "loot"
+		end
 		if step == "aim" and GetTime() - aimedAt > AIM then
 			step = nil -- it never came into target
 		end
@@ -1246,7 +1269,7 @@ local function Back(fight)
 			step = "loot" -- the next body
 		end
 		step = LootKey.After(step, target, around.softLoot)
-		if step == "back" and not looting and not (opened and IsNear()) then
+		if step == "back" and not looting and not Worth(fight) then
 			step = nil
 		end
 		held = step == "back"
@@ -1267,7 +1290,7 @@ local function Back(fight)
 		end
 		return true, nil
 	end
-	return true, opened and not IsFirst() and IsNear() and left or nil
+	return true, not IsFirst() and Worth(fight) and left or nil
 end
 
 -- Looks around and sets the key, the popup and the borrowed settings to match.

@@ -5320,6 +5320,7 @@ test("loot key: pressing it quickly never offers a last target when no enemy is 
 			hint = NewHint(parent)
 			return hint
 		end
+		local where = fight and "fight" or "no fight"
 		local function Step(times)
 			for _ = 1, times or 1 do
 				state.now = state.now + 0.05
@@ -5327,39 +5328,90 @@ test("loot key: pressing it quickly never offers a last target when no enemy is 
 					Mock.Drive()
 				end
 				ns.LootKey.Poll()
-				eq(hint and hint.shown or false, false, fight and "fight" or "no fight")
+				eq(hint and hint.shown or false, false, where)
 			end
 		end
 		if fight then
 			Fight(state, ns)
 		end
-		-- The enemy from before is gone when the loot window closes.
-		local ogre = { hostile = true, name = "Ogre", id = "Creature-ogre" }
-		state.units = { softinteract = Corpse(), target = ogre, nameplate3 = ogre }
+		-- Nothing was targeted.
+		state.units = { softinteract = Corpse() }
 		Step()
-		Mock.Click("BagsNastyLootPick")
-		Mock.Click("BagsNastyLootPick") -- again before the key changed
+		state.units.target = state.units.softinteract
 		Step()
 		Mock.Fire("LOOT_OPENED")
 		Step()
 		state.units = {}
 		Mock.Fire("LOOT_CLOSED")
-		Step(4)
-		eq(fight or Mock.keys.F == nil, true, "the key is the player's")
 		Step(110)
+		-- In a fight: the enemy from before is gone when the loot window closes.
+		local ogre = { hostile = true, name = "Ogre", id = "Creature-ogre" }
+		if fight then
+			state.units = { softinteract = Corpse(), target = ogre, nameplate3 = ogre }
+			Step()
+			Mock.Click("BagsNastyLootPick")
+			Mock.Click("BagsNastyLootPick") -- again before the key changed
+			Step()
+			Mock.Fire("LOOT_OPENED")
+			Step()
+			state.units = {}
+			Mock.Fire("LOOT_CLOSED")
+			Step(4)
+			eq(state.units.target, nil)
+			Step(110)
+		end
 		-- The first press did not reach the corpse. Later the enemy dies and is looted: no first press then.
 		state.units = { softinteract = Corpse(), target = ogre, nameplate3 = ogre }
 		Step()
 		Mock.Click("BagsNastyLootPick")
 		state.units.target = ogre
 		Step(60)
-		state.units = { target = Corpse(), softinteract = Corpse(), nameplate4 = { hostile = true, id = "Creature-other" } }
+		state.units = { target = Corpse({ id = ogre.id }), softinteract = Corpse({ id = ogre.id }), nameplate4 = { hostile = true, id = "Creature-other" } }
 		Step()
 		Mock.Fire("LOOT_OPENED")
 		Step()
 		state.units = { nameplate4 = state.units.nameplate4 }
 		Mock.Fire("LOOT_CLOSED")
 		Step(4)
+		eq(Mock.keys.F, nil)
+	end
+end)
+
+test("loot key: the last target is offered though it went out of sight on the way to the body", function()
+	for _, how in ipairs({ "swap", "mouse" }) do
+		local state = Mock.DefaultState()
+		state.now, state.padBar = 100, "safe"
+		local ns = LootKeyOn(state)
+		local hint, NewHint = nil, ns.LootPopup.NewHint
+		ns.LootPopup.NewHint = function(parent)
+			hint = NewHint(parent)
+			return hint
+		end
+		local function Step(seconds)
+			state.now = state.now + (seconds or 0.05)
+			ns.LootKey.Poll()
+		end
+		local ogre, body = { hostile = true, name = "Ogre", id = "Creature-ogre" }, Corpse({ id = "Creature-1" })
+		state.lastEnemy = ogre
+		state.units = { target = ogre, softinteract = body, mouseover = how == "mouse" and body or nil }
+		Step()
+		if how == "swap" then
+			Mock.Click("BagsNastyLootSwap")
+		else
+			eq(Mock.keys.F, "INTERACTMOUSEOVER")
+			state.units.target = body -- what the game does with it
+		end
+		Step()
+		Step(3)
+		Mock.Fire("LOOT_OPENED")
+		Step()
+		state.units = {}
+		Mock.Fire("LOOT_CLOSED")
+		Step()
+		eq(Mock.keys.F, "CLICK BagsNastyLootBack", how)
+		eq(hint and hint.shown, true, how .. ": popup")
+		Step(2)
+		eq(hint.shown, false)
 		eq(Mock.keys.F, nil)
 	end
 end)
