@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.20.5
 
 ### Added
 - Loot key: a "Range" slider, from 30 down to 10 yards.
