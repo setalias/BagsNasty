@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- Loot key: when F is still the game's Assist Target and Shift+F is free, Assist Target moves to Shift+F after your first loot, so F only loots. A small card says so, with an Undo. If you have something else on your loot key, it asks once whether to move that, and it never replaces a keybind you have.
+
 ## 2.20.5
 
 ### Added

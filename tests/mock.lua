@@ -504,6 +504,21 @@ local function Install(state)
 	_G.GetBindingAction = function(key, override)
 		return override and Mock.keys[key] or state.binds and state.binds[key] or ""
 	end
+	_G.SetBinding = function(key, action)
+		assert(not state.combat, "keybinds are locked in combat")
+		state.binds = state.binds or {}
+		state.binds[key] = action
+		return true
+	end
+	_G.GetCurrentBindingSet = function()
+		return state.bindingSet or 1
+	end
+	_G.SaveBindings = function(set)
+		state.savedBinds = set
+	end
+	_G.GetBindingName = function(action)
+		return action == "ASSISTTARGET" and "Assist Target" or action
+	end
 	_G.RegisterStateDriver = function(frame, name, conditions)
 		Mock.drivers[#Mock.drivers + 1] = { frame = frame, name = name, conditions = conditions }
 	end

@@ -6003,6 +6003,91 @@ test("loot key: a key with a spell on it stays the player's in fights and at a l
 	end
 end)
 
+test("loot key: what to do with the player's own keybind on it", function()
+	local ns = Mock.Login(Mock.DefaultState())
+	local function Plan(key, binds)
+		local how, action, to = ns.LootKey.Spare(key, function(k)
+			return binds[k] or ""
+		end)
+		return how and how .. " " .. action .. " " .. to
+	end
+	eq(Plan("F", {}), nil, "nothing on it")
+	eq(Plan("F", { F = "INTERACTTARGET" }), nil, "loots anyway")
+	eq(Plan("F", { F = "ASSISTTARGET" }), "move ASSISTTARGET SHIFT-F", "the default")
+	eq(Plan("F", { F = "ASSISTTARGET", ["SHIFT-F"] = "JUMP" }), "offer ASSISTTARGET CTRL-F", "Shift+F is taken: ask")
+	eq(Plan("F", { F = "ACTIONBUTTON5" }), "offer ACTIONBUTTON5 SHIFT-F", "the player's own: ask")
+	eq(Plan("G", { G = "ASSISTTARGET" }), "offer ASSISTTARGET SHIFT-G", "not where the game has it: ask")
+	eq(Plan("F", { F = "JUMP", ["SHIFT-F"] = "A", ["CTRL-F"] = "B", ["ALT-F"] = "C" }), nil, "nowhere to go")
+	eq(Plan("SHIFT-F", { ["SHIFT-F"] = "JUMP" }), nil)
+	eq(Plan(false, {}), nil, "no loot key")
+end)
+
+test("loot key: Assist Target moves off F after the first loot, once; anything else is only offered", function()
+	-- Loots one corpse, then lets the card come.
+	local function Loot(state, ns)
+		state.units.softinteract = Corpse()
+		ns.LootKey.Tick(1)
+		state.now = state.now + 1
+		ns.LootKey.Tick(1)
+		Mock.Fire("LOOT_OPENED")
+		Mock.Fire("LOOT_CLOSED")
+		state.units = {}
+		ns.LootKey.Tick(1)
+		ns.LootKey.Tick(1)
+		Mock.RunTimers()
+	end
+	local function Start(binds, db)
+		local state = Mock.DefaultState()
+		_G.BagsNastyFreeCard = nil
+		state.now, state.binds = 100, binds
+		state.savedDB = db or { version = 1, welcomed = true, notesSeen = 99, lootKeyTipSeen = true }
+		local ns = Mock.Login(state)
+		ns.LootKey.Tick(1)
+		Mock.RunTimers()
+		return state, ns
+	end
+	local function Click(n)
+		local link = _G.BagsNastyFreeCard.links[n]
+		link.scripts.OnClick(link)
+	end
+	local state, ns = Start({ F = "ASSISTTARGET" })
+	eq(state.binds.F, "ASSISTTARGET", "nothing before a loot")
+	Loot(state, ns)
+	eq(state.binds.F, nil)
+	eq(state.binds["SHIFT-F"], "ASSISTTARGET", "moved")
+	eq(state.savedBinds, 1, "saved")
+	has(_G.BagsNastyFreeCard.lines[1].text, "Assist Target moved to")
+	Click(1)
+	eq(state.binds.F, "ASSISTTARGET", "undone")
+	eq(state.binds["SHIFT-F"], nil)
+	local db = ns.db
+	state, ns = Start({ F = "ASSISTTARGET" }, db)
+	Loot(state, ns)
+	eq(state.binds.F, "ASSISTTARGET", "never a second time")
+	eq(_G.BagsNastyFreeCard, nil)
+
+	state, ns = Start({ F = "ACTIONBUTTON5" })
+	Loot(state, ns)
+	eq(state.binds.F, "ACTIONBUTTON5", "only asked")
+	eq(#_G.BagsNastyFreeCard.lines, 2)
+	Click(2)
+	eq(state.binds.F, "ACTIONBUTTON5", "kept")
+	state, ns = Start({ F = "ACTIONBUTTON5" })
+	Loot(state, ns)
+	Click(1)
+	eq(state.binds["SHIFT-F"], "ACTIONBUTTON5", "moved when the player says so")
+	eq(state.binds.F, nil)
+	state, ns = Start({ F = "ACTIONBUTTON5" })
+	Loot(state, ns)
+	state.binds["SHIFT-F"] = "JUMP"
+	Click(1)
+	eq(state.binds["SHIFT-F"], "JUMP", "never over another keybind")
+	eq(state.binds.F, "ACTIONBUTTON5")
+	state, ns = Start({})
+	Loot(state, ns)
+	eq(_G.BagsNastyFreeCard, nil, "nothing on F: nothing to say")
+end)
+
 test("loot popup: what a new player sees, corpse by corpse", function()
 	local realGUID = _G.UnitGUID
 	local function Loots(times, change, later)

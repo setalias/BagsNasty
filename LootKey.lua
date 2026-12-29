@@ -744,7 +744,10 @@ local TIP_X, TIP_Y = 390, 25 -- where the card stands, from the middle of the sc
 local TIP_DELAY = 1.5 -- seconds after the popup went, so the looting is over
 local STOOD = 2 -- seconds after the popup went in which the loot window still belongs to its corpse
 local tip, lookCard, tipWaiting, countedFor
+local freeCard -- see ShowFree
 local stoodFor, stoodAt -- the corpse the popup stood on last (nil when the game hides it), and when
+
+local freeing -- the player's keybind on the loot key: "due" from the first corpse of a session, "done" when settled
 
 -- Notes the corpse the popup stands on.
 local function Stood(unit)
@@ -761,6 +764,7 @@ local function Count()
 		return
 	end
 	countedFor, stoodAt = stoodFor, nil
+	freeing = freeing or "due"
 	db.lootKeyCount = (tonumber(db.lootKeyCount) or 0) + 1
 end
 
@@ -872,6 +876,9 @@ end
 -- The second card: there is more to select. Like the first one, once per account.
 function LootKey.ShowLookCard()
 	ns.db.lootKeyThemeSeen = true
+	if tip then
+		tip:Hide() -- never closed since: the two stand at the same spot
+	end
 	lookCard = ns.Welcome.Card({ name = "BagsNastyLookCard", plain = true, fade = true, lines = {
 		L["Want a different look? Select from %d loot markers"]:format(#Popup.MARKS - 1), -- without None
 		L["Change colors, size and height, or turn it off, in settings"],
@@ -898,14 +905,137 @@ local function LookDue()
 	return true
 end
 
--- The card that may come now, as the function that shows it, or nil: enough corpses, never shown, and
--- nothing else going on.
+-- ---------------------------------------------------------------- the player's own keybind on the loot key
+
+-- What to do about the player's own keybind on the loot key, which the key is again away from corpses. bound(key)
+-- gives the keybind on a key, "" for none. Returns how, its action and the key it can go to. "move": it is the
+-- game's own default, Assist Target on F, and Shift+F is free, so it just moves. "offer": the player is asked.
+-- nil: nothing there, or nowhere to go; no key that has a keybind is ever used.
+function LootKey.Spare(key, bound)
+	if type(key) ~= "string" or key:find("%-.") then
+		return nil
+	end
+	local action = bound(key)
+	if action == "" or action == "INTERACTTARGET" then
+		return nil
+	end
+	for _, with in ipairs({ "SHIFT-", "CTRL-", "ALT-" }) do
+		if bound(with .. key) == "" then
+			return key == "F" and with == "SHIFT-" and action == "ASSISTTARGET" and "move" or "offer", action, with .. key
+		end
+	end
+	return nil
+end
+
+-- The player's own keybind on a key, without what addons lend. nil when the game does not say.
+local function Bound(key)
+	local ok, action = pcall(_G.GetBindingAction, key, false)
+	return ok and type(action) == "string" and not Kit.IsSecret(action) and action or nil
+end
+
+-- What the game calls a keybind: "Assist Target", the spell on it, or "something else".
+local function ActionName(action)
+	local ok, name = pcall(_G.GetBindingName, action)
+	name = ok and Kit.String(name) or nil
+	if name and name ~= action then
+		return name
+	end
+	return action:match("^SPELL (.+)") or action:match("^MACRO (.+)") or action:match("^ITEM (.+)")
+		or Kit.String(_G["BINDING_NAME_" .. action]) or L["something else"]
+end
+
+-- Moves a keybind from one key to another and saves it, if the first still has it and the other is still free.
+local function MoveBinding(action, from, to)
+	if ns.InCombat() or Bound(from) ~= action or Bound(to) ~= "" then
+		return false
+	end
+	local ok, done = pcall(_G.SetBinding, to, action)
+	if not ok or not done then
+		return false
+	end
+	pcall(_G.SetBinding, from)
+	pcall(function()
+		_G.SaveBindings(_G.GetCurrentBindingSet())
+	end)
+	LootKey.Apply()
+	return Bound(to) == action
+end
+
+-- Whose keybinds these are: the account's, or this character's own.
+local function BindingsOf()
+	local ok, set = pcall(_G.GetCurrentBindingSet)
+	return ok and set == 1 and "account" or ns.Compat.CharacterKey() or "account"
+end
+
+-- The plan from Spare, once per set of keybinds. Only after a corpse was looted: right after the login the
+-- player's keybinds may not have come from the server yet, and it means nothing to them then either.
+local function FreePlan()
+	if freeing ~= "due" or not Bound(ns.db.lootKeyBind) then
+		return nil
+	end
+	local freed = ns.db.lootKeyFreed
+	local how, action, to
+	if type(freed) ~= "table" or not freed[BindingsOf()] then
+		how, action, to = LootKey.Spare(ns.db.lootKeyBind, Bound)
+	end
+	if not how then
+		freeing = "done"
+	end
+	return how, action, to
+end
+
+-- Moves the game's Assist Target off F and says so, or offers to move what else is there. Once.
+function LootKey.ShowFree()
+	local how, action, to = FreePlan()
+	if not how then
+		return
+	end
+	local from = ns.db.lootKeyBind
+	freeing = "done"
+	ns.db.lootKeyFreed = type(ns.db.lootKeyFreed) == "table" and ns.db.lootKeyFreed or {}
+	ns.db.lootKeyFreed[BindingsOf()] = true
+	local name, short, long = ActionName(action), ns.Waypoint.Label(from), ns.Waypoint.Label(to)
+	local lines, links
+	if how == "move" then
+		if not MoveBinding(action, from, to) then
+			return
+		end
+		lines = { L["%s moved to %s, so %s only loots"]:format(name, GOLD .. long .. "|r", GOLD .. short .. "|r") }
+		links = { { L["Undo"], function()
+			freeCard:Hide()
+			MoveBinding(action, to, from)
+		end } }
+	else
+		lines = {
+			L["Your loot key %s is also set to: %s"]:format(GOLD .. short .. "|r", name),
+			L["Move that to %s, so %s only loots?"]:format(GOLD .. long .. "|r", GOLD .. short .. "|r"),
+		}
+		links = { { L["Move it"], function()
+			freeCard:Hide()
+			MoveBinding(action, from, to)
+		end }, { L["Keep it"], function()
+			freeCard.Close()
+		end } }
+	end
+	freeCard = ns.Welcome.Card({ name = "BagsNastyFreeCard", plain = true, fade = true, lines = lines, links = links })
+	freeCard:ClearAllPoints()
+	freeCard:SetPoint("CENTER", UIParent, "CENTER", TIP_X, TIP_Y)
+end
+
+-- True while that card is up.
+local function Up(card)
+	return card ~= nil and card:IsShown() == true
+end
+
+-- The card that may come now, as the function that shows it, or nil: never shown, and nothing else going on.
 local function TipDue()
 	local loot = _G.LootFrame
-	local show = not ns.db.lootKeyTipSeen and (tonumber(ns.db.lootKeyCount) or 0) >= TIP_AFTER and LootKey.ShowTip
+	local show = FreePlan() and LootKey.ShowFree
+		or not ns.db.lootKeyTipSeen and (tonumber(ns.db.lootKeyCount) or 0) >= TIP_AFTER and LootKey.ShowTip
 		or ns.db.lootKeyTipSeen and LookDue() and LootKey.ShowLookCard or nil
 	return show and not lootOf and not unlocked and not previewUntil and not ns.InCombat() and not ns.Welcome.Showing()
-		and not (type(loot) == "table" and Yes(loot.IsShown, loot)) and show or nil
+		and not (type(loot) == "table" and Yes(loot.IsShown, loot)) and not Up(freeCard)
+		and not (show == LootKey.ShowFree and (Up(tip) or Up(lookCard))) and show or nil
 end
 
 -- Shows the card a moment after the popup went, if it is still due then.
@@ -1795,7 +1925,7 @@ function LootKey.Setup()
 		-- Nameplate settings may be locked in a fight, so this one stays on for all of it.
 		Borrow(PLATE, On() and (LootKey.InFights() or LootKey.Waits()) and ns.db.lootKeyPin
 			or ns.LootKill.NeedsPlates())
-		for _, card in pairs({ tip or false, lookCard or false }) do
+		for _, card in pairs({ tip or false, lookCard or false, freeCard or false }) do
 			if card and card:IsShown() then
 				card:Hide()
 			end
