@@ -129,83 +129,10 @@ end
 
 -- ----------------------------------------------------------------- the waypoint key
 
-local MODIFIERS = { LALT = "ALT", RALT = "ALT", LCTRL = "CTRL", RCTRL = "CTRL", LSHIFT = "SHIFT", RSHIFT = "SHIFT" }
-local NAMES = { ALT = L["Alt"], CTRL = L["Ctrl"], SHIFT = L["Shift"],
-	BUTTON1 = L["Left click"], BUTTON2 = L["Right click"], BUTTON3 = L["Middle click"],
-	MOUSEWHEELUP = L["Wheel up"], MOUSEWHEELDOWN = L["Wheel down"] }
-Waypoint.MODIFIERS = MODIFIERS
-
--- Mouse buttons, as click handlers and GLOBAL_MOUSE_DOWN name them, to binding names.
-local BUTTONS = { LeftButton = "BUTTON1", RightButton = "BUTTON2", MiddleButton = "BUTTON3" }
-Waypoint.BUTTONS = BUTTONS
-
--- Mouse buttons and the wheel by themselves, for a key that may be one: "BUTTON4", "SHIFT-MOUSEWHEELUP". The left
--- and right button are never one. what: the button as click handlers name it, or 1 or -1 for the wheel.
-function Waypoint.MouseCombo(what)
-	if type(what) == "number" then
-		return Waypoint.Combo(what > 0 and "MOUSEWHEELUP" or "MOUSEWHEELDOWN")
-	end
-	local n = what == "MiddleButton" and "3" or type(what) == "string" and what:match("^Button(%d+)$")
-	return n and Waypoint.Combo("BUTTON" .. n) or nil
+local IsClick = ns.Keys.IsClick
+for _, name in ipairs({ "MODIFIERS", "BUTTONS", "REFUSED", "MouseCombo", "ClickCombo", "IsClick", "Combo", "Label" }) do
+	Waypoint[name] = ns.Keys[name]
 end
-
--- A mouse click as a combo, only with a modifier held ("ALT-BUTTON1"). A bare click is never a key.
-function Waypoint.ClickCombo(button)
-	local name = BUTTONS[button]
-	if not name then
-		return nil
-	end
-	local combo = Waypoint.Combo(name)
-	if combo == name then
-		return nil
-	end
-	return combo
-end
-
--- True for a mouse combo ("ALT-BUTTON1").
-local function IsClick(combo)
-	return type(combo) == "string" and combo:find("BUTTON%d$") ~= nil
-end
-Waypoint.IsClick = IsClick
-
--- True when a modifier check (IsAltKeyDown...) says the key is held.
-local function Down(fn)
-	return type(fn) == "function" and fn() == true
-end
-
--- A key press as one name: "W", "ALT-W", "CTRL-SHIFT-Q", or a modifier on its own ("ALT").
-function Waypoint.Combo(key)
-	if MODIFIERS[key] then
-		return MODIFIERS[key]
-	end
-	local prefix = ""
-	if Down(IsAltKeyDown) then
-		prefix = prefix .. "ALT-"
-	end
-	if Down(IsControlKeyDown) then
-		prefix = prefix .. "CTRL-"
-	end
-	if Down(IsShiftKeyDown) then
-		prefix = prefix .. "SHIFT-"
-	end
-	return prefix .. key
-end
-
--- "Alt + W" for people; "Off" when there is no key.
-function Waypoint.Label(combo)
-	if type(combo) ~= "string" or combo == "" then
-		return L["Off"]
-	end
-	local parts = {}
-	for part in combo:gmatch("[^-]+") do
-		local side = part:match("^BUTTON(%d+)$")
-		parts[#parts + 1] = NAMES[part] or side and L["Mouse %d"]:format(tonumber(side)) or part
-	end
-	return table.concat(parts, " + ")
-end
-
--- Keys that cannot be the waypoint key: Escape closes things, and the rest are not real keys.
-Waypoint.REFUSED = { ESCAPE = true, PRINTSCREEN = true, UNKNOWN = true }
 
 local listener
 local hooked = {}

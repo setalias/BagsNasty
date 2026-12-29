@@ -1,4 +1,4 @@
--- LootPopup: what the loot key's popup looks like. Two pieces, both set on the Autoloot Popup page:
+-- LootPopup: what the loot key's popup looks like. Two pieces, both set in the settings:
 -- the plaque (the corpse's name, the key cap and the word Loot) and the marker below it (a beam
 -- of light, butterflies, fireworks and the like) that stands on the corpse. LootKey.lua decides when and where
 -- it shows; the settings page draws the same pieces for its preview.

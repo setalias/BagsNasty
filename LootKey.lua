@@ -20,6 +20,11 @@
 -- a macro targets the corpse, then clicks the interact button of the game's own gamepad action
 -- bar, which goes to a dead target with loot (see Button). Where that button can't be used, the first press
 -- targets the corpse and the second one loots it.
+--
+-- LootScooper is this key as an addon of its own. It runs the same files, copied by its
+-- tools/sync-from-bagsnasty.sh: Keys.lua and Loot*.lua. Change them here. What they need from the addon around
+-- them: ns.db, ns.DEFAULTS, ns.On, ns.InCombat, ns.MEDIA, ns.Compat, ns.Settings, ns.Options, ns.Welcome.Card
+-- and ns.QuestData. ns.LootElsewhere() is true where the other addon has the key: then this one rests.
 
 local _, ns = ...
 local L = ns.L
@@ -918,7 +923,7 @@ end
 function LootKey.ShowTip()
 	ns.db.lootKeyTipSeen = true
 	ns.db.lootKeyTipAt = ns.db.lootKeyTipAt or math.max(TIP_AFTER, tonumber(ns.db.lootKeyCount) or 0)
-	local key = ns.Waypoint.Label(ns.db.lootKeyBind or "F")
+	local key = ns.Keys.Label(ns.db.lootKeyBind or "F")
 	local lines = {
 		L["New: tap %s to autoloot nearby corpses"]:format(GOLD .. key .. "|r"),
 		L["Change keybind/look, or turn it off, in settings"],
@@ -1058,7 +1063,7 @@ function LootKey.ShowFree()
 	freeing = "done"
 	ns.db.lootKeyFreed = type(ns.db.lootKeyFreed) == "table" and ns.db.lootKeyFreed or {}
 	ns.db.lootKeyFreed[BindingsOf()] = true
-	local name, short, long = ActionName(action), ns.Waypoint.Label(from), ns.Waypoint.Label(to)
+	local name, short, long = ActionName(action), ns.Keys.Label(from), ns.Keys.Label(to)
 	local lines, links
 	if how == "move" then
 		if not MoveBinding(action, from, to) then
@@ -1247,9 +1252,14 @@ local function Lend(act)
 	end
 end
 
+-- True when another of our addons has the loot key.
+function LootKey.Elsewhere()
+	return ns.LootElsewhere ~= nil and ns.LootElsewhere() == true
+end
+
 -- True while the loot key is switched on and has a key.
 local function On()
-	return ns.db.lootKey == true and type(ns.db.lootKeyBind) == "string"
+	return ns.db.lootKey == true and not LootKey.Elsewhere() and type(ns.db.lootKeyBind) == "string"
 		and (ns.db.lootKeyChosen == true or not LootKey.OtherLoots())
 end
 
@@ -1268,7 +1278,7 @@ end
 -- True while the loot key works. On by default, but it stays off beside an addon that does the
 -- same, until the player turns it on (Choose).
 function LootKey.IsOn()
-	return ns.db.lootKey == true and (ns.db.lootKeyChosen == true or not LootKey.OtherLoots())
+	return ns.db.lootKey == true and not LootKey.Elsewhere() and (ns.db.lootKeyChosen == true or not LootKey.OtherLoots())
 end
 
 -- The player turned the loot key on or off.
@@ -1340,7 +1350,8 @@ local function Watch()
 	end
 	local caught, last = 0, nil
 	hooksecurefunc("SetOverrideBinding", function(who, _, _, command)
-		if seen or who == owner or command ~= "INTERACTTARGET" or ns.InCombat() or Compat.IsAddOnLoaded("HarvestMate")
+		if seen or who == owner or ns.LootOurs ~= nil and ns.LootOurs()
+			or command ~= "INTERACTTARGET" or ns.InCombat() or Compat.IsAddOnLoaded("HarvestMate")
 			or not HasLoot(SOFT) then
 			return
 		end

@@ -48,7 +48,7 @@ end
 
 -- True while the feature is on.
 local function On()
-	return ns.db.lootKey and ns.db.lootKeyKill
+	return ns.db.lootKeyKill and ns.db.lootKey and not ns.LootKey.Elsewhere()
 end
 
 -- True when the player can expect loot from a dead unit: an enemy creature nobody else tapped.

@@ -535,7 +535,7 @@ ns.AddLocale("esES", {
 	["Pin it to the corpse"] = "Fijarlo al cadáver",
 	["Off, or when the game shows no nameplate there: it uses the spot you drag it to with Unlock."] = "Desactivado, o si el juego no muestra ahí una placa de nombre: aparece donde lo arrastres con Desbloquear.",
 	["Height above the corpse"] = "Altura sobre el cadáver",
-	["Autoloot Popup"] = "Aviso de botín automático",
+	["The LootScooper addon does this now."] = "Ahora lo hace el addon LootScooper.",
 	["Marker"] = "Marca",
 	["Butterflies"] = "Mariposas",
 	["Ghost butterflies"] = "Mariposas fantasma",

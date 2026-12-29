@@ -6540,7 +6540,7 @@ test("loot popup: the game's loot bag icon hides under the popup and comes back"
 	eq(icon.alpha, 1)
 end)
 
-test("settings: Autoloot Popup and Loot rolls turn off with a power button in the menu", function()
+test("settings: LootScooper and Loot rolls turn off with a power button in the menu", function()
 	local ns = LootKeyOn(Mock.DefaultState())
 	ns.Settings.Open("lootkey")
 	local win = ns.Settings.pages.lootkey.window
@@ -6573,6 +6573,24 @@ test("settings: Autoloot Popup and Loot rolls turn off with a power button in th
 	eq(plaque.shown(), false)
 	eq(plaque.item.place(100, 400), 100)
 	ns.Settings.Refresh()
+end)
+
+test("loot key: rests while the LootScooper addon is installed", function()
+	local state = Mock.DefaultState()
+	state.units = { softinteract = Corpse() }
+	state.loadedAddons = { LootScooper = true }
+	state.savedDB = { version = 1, lootKey = true, lootKeyChosen = true, lootKeyKill = true }
+	local ns = Mock.Login(state)
+	ns.LootKey.Poll()
+	eq(ns.LootKey.IsOn(), false)
+	eq(ns.LootKill.NeedsPlates(), false)
+	Fight(state, ns)
+	eq(next(Mock.keys), nil, "no key")
+	eq(state.cvars.SoftTargetInteract, "1", "Interact Key option untouched")
+	ns.Settings.Open("lootkey")
+	local page = ns.Settings.pages.lootkey
+	eq(page.window:IsOff(page.def), true, "its page is greyed out")
+	eq(ns.db.lootKey, true, "the setting stays")
 end)
 
 test("loot marker: team colors", function()

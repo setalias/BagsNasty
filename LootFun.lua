@@ -1,6 +1,6 @@
 -- LootFun: the extras of the loot key's popup. Seasonal markers, a burst in the color of a rare drop,
 -- holidays, a gold "!" over corpses that can drop a quest item, a crown for rares and elites, flames for a kill
--- streak, and sounds. Each has its own switch on the Autoloot Popup page.
+-- streak, and sounds. Each has its own switch in the settings.
 --
 -- The game never tells an addon what lies on a corpse before it is opened. So the colors come with
 -- the looting (or on a corpse that was opened and still holds something), and the "!" says that the
