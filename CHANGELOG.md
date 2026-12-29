@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.20.0
 
 ### Added
 - Loot key: walk up to a corpse and press F to loot it. In combat the key waits, ready for the moment the fight ends, or turn on looting in combat. The popup stands over the corpse for the first three, then only the marker stays. On from the start, unless HarvestMate or another addon already does this. With a living enemy targeted, press F twice: the first press targets the corpse, the second loots it, and for a moment a third brings your last target back. If the key already has a spell, item or macro on it, it stays yours in combat and while a living enemy is targeted, until you turn those on. Pick the keybind or turn it off under Autoloot Popup in the settings, which also sets the marker on the corpse (32 of them, from butterflies, northern lights, fel fire, a D20 and a snail to a plain line, each in up to three colors, team colors or none) and the plaque above it: colors, opacity, sizes, font and look.
@@ -9,8 +9,6 @@
 
 ### Changed
 - `/bn` opens the settings. The chat summary it used to print is now `/bn summary`.
-
-## 2.19.2
 
 ### Fixed
 - Student Fodder no longer says "Turn in" or shows a ? while Wet Job is in your log. No quest takes it.
