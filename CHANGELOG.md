@@ -1,11 +1,5 @@
 # Changelog
 
-## Unreleased
-
-### Changed
-- The ? on quest items is bright green with a glow when you can hand the item in where you are, and mint green when you can hand it in in another zone. As before, it is yellow while the quest in your log isn't done yet and grey when you don't have the quest. The tooltip shows the same ? in the same color.
-- New painted icons for the ? marks, bolder and cleaner at bag size.
-
 ## 2.20.6
 
 ### Added
@@ -13,6 +7,8 @@
 - Loot key: "Quest objects and chests" on the Loot key page, off by default. The same key uses them out of combat.
 
 ### Changed
+- The ? on quest items is bright green with a glow when you can hand the item in where you are, and mint green when you can hand it in in another zone. As before, it is yellow while the quest in your log isn't done yet and grey when you don't have the quest. The tooltip shows the same ? in the same color.
+- New painted icons for the ? marks, bolder and cleaner at bag size.
 - The Autoloot Popup page is now called LootScooper. It has its own heading and icon in the menu, beside PackYerBags and FullSend, with pages for the key, the marker, the popup and the sounds.
 - Loot key: when F is still the game's Assist Target and Shift+F is free, Assist Target moves to Shift+F after your first loot, so F only loots. A small card says so, with an Undo. If you have something else on your loot key, it asks once whether to move that, and it never replaces a keybind you have.
 
