@@ -44,9 +44,9 @@ Tooltip.ICONS = {
 	-- REVIEW has no icon: a "?" always means a quest, as below.
 	VENDOR = Icon(MEDIA .. "sell"), -- gold coin
 	DISCARD = Icon(MEDIA .. "trash"), -- red X
-	-- The bag slot's quest marks. The numbers: file size, the part of the picture to show (without the
-	-- empty edge around the glow).
-	HERE = "|T" .. MEDIA .. "ready:0:0:0:0:128:128:8:120:8:120|t ", -- bright green ?
+	-- The bag slot's quest marks. The numbers: file size, the part of the picture to show (without
+	-- the edge around the glow).
+	HERE = "|T" .. MEDIA .. "ready:0:0:0:0:64:64:12:52:12:52|t ", -- bright green ?
 	AWAY = Icon(MEDIA .. "away"), -- mint green ?
 	ACTIVE = Icon(MEDIA .. "turnin"), -- yellow ?
 	WANTED = Icon(MEDIA .. "unknown"), -- grey ?

@@ -152,8 +152,8 @@ function Overlay.QuestMarked(itemID)
 	return tint ~= nil
 end
 
--- The glowing "?" fills two thirds of its picture: drawn this much bigger, it matches the others.
-local GLOW = 1.5
+-- The glowing "?" fills half of its picture: drawn this much bigger, it matches the others.
+local GLOW = 2
 -- texture -> the button whose top right corner it sits on; none where a bag addon places it.
 local homes = setmetatable({}, { __mode = "kv" })
 

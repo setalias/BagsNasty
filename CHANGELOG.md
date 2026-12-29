@@ -4,7 +4,7 @@
 
 ### Changed
 - The ? on quest items is bright green with a glow when you can hand the item in where you are, and mint green when you can hand it in in another zone. As before, it is yellow while the quest in your log isn't done yet and grey when you don't have the quest. The tooltip shows the same ? in the same color.
-- New painted icons for the ? marks.
+- New painted icons for the ? marks, bolder and cleaner at bag size.
 
 ## 2.20.6
 

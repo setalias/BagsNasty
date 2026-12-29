@@ -3974,8 +3974,8 @@ test("the glowing ? is drawn bigger, so the ? itself keeps its size and place", 
 		size = w
 	end
 	ns.Overlay.Draw(texture, "ready", "HERE", 12, button, -1, -1)
-	eq(size, 18)
-	eq(texture.anchors[1][4], 2)
+	eq(size, 24)
+	eq(texture.anchors[1][4], 5)
 	ns.Overlay.Draw(texture, "turnin", "AWAY", 12, button, -1, -1)
 	eq(size, 12, "back to the plain size")
 	eq(#texture.anchors, 1)
