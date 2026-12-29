@@ -410,6 +410,83 @@ function LootKey.Zoom()
 	return math.max(0.5, math.min(2, (ZOOM_AT + AWAY) / (math.max(0, back) + AWAY)))
 end
 
+-- A nameplate floats over the head a creature had when it stood (or flew), and the game doesn't say how high
+-- that is. Its model does: it is loaded once per kind of creature into a frame nobody sees, and measured.
+local USUAL, OVER = 2.4, 0.6 -- yards: how tall what lootKeyDrop is set for is, and how far a nameplate floats over it
+local sizes = {} -- [creature ID] = its height in yards, or false while it is unknown
+local scene, actor, measuring
+
+-- A unit's creature ID, or nil when the game hides it.
+local function KindOf(unit)
+	local ok, guid = pcall(_G.UnitGUID, unit)
+	if not ok or Kit.IsSecret(guid) or type(guid) ~= "string" then
+		return nil
+	end
+	return tonumber(guid:match("^%a+%-%d+%-%d+%-%d+%-%d+%-(%d+)%-"))
+end
+
+-- Reads the model that is being loaded once it is there. Gives up after a while.
+local function ReadModel()
+	if not measuring then
+		return
+	end
+	local ok, there = pcall(actor.IsLoaded, actor)
+	if ok and there == true then
+		local fine, _, top = pcall(actor.GetActiveBoundingBox, actor)
+		local high = fine and type(top) == "table" and top.z
+		if not Kit.IsSecret(high) and type(high) == "number" and high > 0.1 and high < 60 then
+			sizes[measuring.kind] = high
+			--@do-not-package@
+			ns.db.lootSizes = type(ns.db.lootSizes) == "table" and ns.db.lootSizes or {}
+			ns.db.lootSizes[measuring.kind] = high
+			--@end-do-not-package@
+			measuring = nil
+			pcall(actor.ClearModel, actor)
+			return
+		end
+	end
+	if GetTime() > measuring.till then
+		measuring = nil
+	end
+end
+
+-- Asks for the height of a unit's kind, unless it is known or another one is being measured.
+local function Measure(unit)
+	ReadModel()
+	local kind = not measuring and KindOf(unit)
+	if not kind or sizes[kind] ~= nil then
+		return
+	end
+	sizes[kind] = false
+	if not scene then
+		local ok, made = pcall(CreateFrame, "ModelScene", nil, UIParent)
+		scene = ok and made or false
+		if scene then
+			scene:SetSize(1, 1)
+			scene:SetPoint("BOTTOMLEFT")
+			scene:SetAlpha(0)
+			scene:EnableMouse(false)
+			ok, made = pcall(scene.CreateActor, scene)
+			actor = ok and type(made) == "table" and made or nil
+		end
+	end
+	if actor then
+		local ok, on = pcall(actor.SetModelByUnit, actor, unit)
+		if ok and on == true then
+			measuring = { kind = kind, till = GetTime() + 5 }
+		end
+	end
+end
+
+-- How far below its nameplate a creature's body lies, in pixels: the player's setting, more for a tall or
+-- flying creature and less for a small one.
+function LootKey.Drop(unit)
+	local kind = unit and KindOf(unit)
+	local high = kind and sizes[kind]
+	local times = high and math.max(0.5, math.min(3.5, (high + OVER) / (USUAL + OVER))) or 1
+	return Popup.Number("lootKeyDrop", 0, 250) * times * LootKey.Zoom()
+end
+
 -- Hides the game's own icon (a loot bag) over a corpse's nameplate, and shows the last one hidden
 -- again: the game uses the nameplate for something else next. Only its see-through setting changes,
 -- so the game stays in charge of the icon itself.
@@ -463,7 +540,7 @@ end
 
 -- Paints the popup. act: what the key does. The marker needs to know where the corpse is, so it
 -- only shows on a nameplate, or with a made-up corpse. The nameplate floats where the creature's
--- head was; the body lies lootKeyDrop below it.
+-- head was; the body lies LootKey.Drop below it.
 local function Paint(name, act, unit)
 	Build()
 	local space = ns.db.lootKeySlots and (unlocked and L["%d free slots"]:format(2)
@@ -471,7 +548,7 @@ local function Paint(name, act, unit)
 	local zoom = pinned and LootKey.Zoom() or 1
 	local reach
 	if pinned or ns.db.lootKeyPin and (unlocked or previewUntil) then
-		reach = Above() + Popup.Number("lootKeyDrop", 0, 250) * zoom
+		reach = Above() + (pinned and LootKey.Drop(unit) or Popup.Number("lootKeyDrop", 0, 250))
 	end
 	Popup.Paint(f, name, act == "pick" and L["Press twice to loot"] or L["Loot"], space, reach, zoom,
 		ns.LootFun.Extras(unit))
@@ -1156,6 +1233,7 @@ function LootKey.Tick(dt)
 		DropSample()
 		owner:SetShown(On())
 	end
+	Measure(Yes(_G.UnitIsDead, SOFT) and SOFT or "target") -- while it still fights, so it is known when it dies
 	LootKey.Poll()
 	Fade(dt)
 	if f and f:IsShown() then

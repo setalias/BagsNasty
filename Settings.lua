@@ -557,7 +557,7 @@ local STAGE_H, STAGE_REACH, STAGE_FOOT, STAGE_MARK = 92, 36, 13, 0.6
 -- Paints the strip with the settings as they are now.
 local function PaintStage()
 	if stage.popup then
-		ns.LootPopup.Paint(stage.popup, ns.LootKey.SAMPLE, L["Loot"], "", STAGE_REACH, STAGE_MARK)
+		ns.LootPopup.Paint(stage.popup, ns.LootKey.SAMPLE, L["Loot"], "", STAGE_REACH, STAGE_MARK, nil, true)
 		-- A large font or look is shrunk to fit the strip.
 		local high = tonumber((stage.popup:GetHeight())) or 31
 		local scale = math.min(1, (STAGE_H - STAGE_FOOT - 5) / (high + STAGE_REACH))
@@ -1015,8 +1015,11 @@ local function BuildLoot(page)
 	page:Section(L["Position"])
 	page:Toggle("lootKeyPin", L["Pin it to the corpse"],
 		L["Off, or when the game shows no nameplate there: it uses the spot you drag it to with Unlock."], Look)
-	Slider("lootKeyHeight", L["Height above the corpse"], nil, 10, 120, 2, Whole, Pinned)
-	OnlyWhen(Slider("lootKeyDrop", L["Reach down to the body"], L["Raise it if the marker floats over the corpse."],
+	OnlyWhen(Slider("lootKeyHeight", L["Height above the corpse"], nil, 10, 120, 2, Whole, Pinned), function()
+		return ns.db.lootKeyLook ~= "none"
+	end)
+	OnlyWhen(Slider("lootKeyDrop", L["Move the marker down"],
+		L["Raise it if the marker floats over the corpse, lower it if it sinks below."],
 		0, 250, 5, Whole, Pinned), Marked)
 	local row
 	row = page:Buttons({

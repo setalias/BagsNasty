@@ -4782,6 +4782,63 @@ test("loot key: the popup stands on the corpse's nameplate, or at its own spot w
 	eq(state.cvars.SoftTargetNameplateInteract, "0", "put back")
 end)
 
+test("loot key: moving the marker or the popup never stretches the marker", function()
+	local ns = Mock.Login(Mock.DefaultState())
+	local p = ns.LootPopup.New(_G.UIParent)
+	local function Mark(style, reach)
+		ns.db.lootKeyMark = style
+		ns.LootPopup.Paint(p, "Gnoll", "Loot", "", reach, 1)
+		return p.mark.high, p.mark.anchors[1][5]
+	end
+	for _, style in ipairs({ "fireflies", "snow", "aurora", "beam" }) do
+		local high, foot = Mark(style, 60)
+		local other, lower = Mark(style, 280)
+		eq(high, other, style .. ": same height")
+		eq(foot, -60, style)
+		eq(lower, -280, style .. ": moved down")
+	end
+	local short, long = Mark("line", 60), Mark("line", 280)
+	eq(long - short, 220, "the line goes up to the popup")
+end)
+
+test("loot key: the marker drops further below the nameplate of a tall creature", function()
+	local state = Mock.DefaultState()
+	state.now = 100
+	local ns = LootKeyOn(state)
+	local Create, high, there = _G.CreateFrame, 9, false
+	_G.CreateFrame = function(kind, ...)
+		local made = Create(kind, ...)
+		if kind == "ModelScene" then
+			made.CreateActor = function()
+				return {
+					SetModelByUnit = function() return true end,
+					IsLoaded = function() return there end,
+					GetActiveBoundingBox = function() return { z = 0 }, { z = high } end,
+					ClearModel = function() end,
+				}
+			end
+		end
+		return made
+	end
+	local usual = ns.LootKey.Drop("softinteract")
+	state.units.softinteract = Corpse({ id = "Creature-0-1-2-3-4567-00AB" })
+	ns.LootKey.Tick(0.1)
+	eq(ns.LootKey.Drop("softinteract"), usual, "the usual until the model is there")
+	there = true
+	ns.LootKey.Tick(0.1)
+	eq(math.floor(ns.LootKey.Drop("softinteract") / usual * 100 + 0.5), 320)
+	-- A small one, and one the game hides.
+	high = 0.6
+	state.units.softinteract = Corpse({ id = "Creature-0-1-2-3-89-00AB" })
+	ns.LootKey.Tick(0.1)
+	ns.LootKey.Tick(0.1)
+	eq(ns.LootKey.Drop("softinteract"), usual * 0.5)
+	state.units.softinteract = Corpse({ id = Mock.SECRET })
+	ns.LootKey.Tick(0.1)
+	eq(ns.LootKey.Drop("softinteract"), usual)
+	_G.CreateFrame = Create
+end)
+
 test("loot key: a corpse the first question says nothing about still counts", function()
 	local state = Mock.DefaultState()
 	local ns = LootKeyOn(state)

@@ -60,7 +60,7 @@ end
 -- Puts a sparkle's foot on the body below a nameplate, and remembers where on the screen that is, if
 -- the game says so.
 local function PutOn(s, plate)
-	local drop = Popup.Number("lootKeyDrop", 0, 250) * ns.LootKey.Zoom()
+	local drop = ns.LootKey.Drop(s.unit)
 	if s.plate ~= plate then
 		s.plate = plate
 		s:ClearAllPoints()
@@ -158,7 +158,7 @@ local function Died(unit)
 	local s = plate and Take()
 	if s then
 		done[guid] = true
-		s.plate, s.spot = false, false
+		s.plate, s.spot, s.unit = false, false, unit
 		PutOn(s, plate)
 		Start(s, guid, unit)
 	end

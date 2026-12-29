@@ -49,6 +49,7 @@ local FONT_FILES = {
 	arial = "Fonts\\ARIALN.TTF",
 }
 local GAP = 3 -- between the plaque and the top of its marker
+local TALL = 141 -- how far up a marker reaches at the usual camera distance
 local PAD = 12 -- around the text on the plaque's backing
 
 local ruler -- measures text; never touches a nameplate, so its answers are never hidden
@@ -842,8 +843,9 @@ end
 -- name may be a hidden (secret) value: it is handed to the game as it is. word: what the key does.
 -- space: the word on bag space, or "". reach: how far below the popup the corpse is, in pixels;
 -- nil when that is unknown, and then there is no marker. zoom: how big things look out there.
--- extras: what LootFun.Extras says about the corpse.
-function Popup.Paint(p, name, word, space, reach, zoom, extras)
+-- extras: what LootFun.Extras says about the corpse. low: the marker has to fit below the popup (the
+-- settings page).
+function Popup.Paint(p, name, word, space, reach, zoom, extras, low)
 	local look = ns.db.lootKeyLook
 	if look == "none" and not reach and not ns.db.lootKeyLookChosen then
 		look = "key" -- no marker without a nameplate: there would be no sign of the loot at all
@@ -940,6 +942,14 @@ function Popup.Paint(p, name, word, space, reach, zoom, extras)
 		end
 	end
 	p.mark:SetAlpha(style == "none" and 1 or Popup.Number("lootKey_" .. style .. "_Opacity", 10, 100) / 100)
+	-- The marker stands on the corpse. Only the line goes all the way up to the popup; the others keep their
+	-- height, so moving the popup or the marker never stretches them.
+	local high = math.max(1, (reach or 1) - GAP)
+	if not low and style ~= "line" and style ~= "pin" then
+		high = TALL * (zoom or 1)
+	end
+	p.mark:ClearAllPoints()
+	p.mark:SetPoint("BOTTOM", p, "BOTTOM", 0, -(reach or 1))
 	Popup.SetMark(p.mark, style, Popup.Number("lootKeyMarkSize", 50, 200) / 100 * (zoom or 1),
-		Popup.Number("lootKeyMarkCount", 1, Popup.MAX_LIGHTS), math.max(1, (reach or 1) - GAP), reach and extras or nil)
+		Popup.Number("lootKeyMarkCount", 1, Popup.MAX_LIGHTS), high, reach and extras or nil)
 end
