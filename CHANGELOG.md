@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.20.2
 
 ### Changed
 - Loot key: holiday markers only show on the holiday itself, for 5 corpses, then your own marker is back.
