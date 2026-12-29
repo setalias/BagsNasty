@@ -4792,6 +4792,7 @@ test("loot key: the game's wide look around is borrowed, given back, and taken a
 	local ns = LootKeyOn(state)
 	eq(state.cvars.SoftTargetInteractArc, "2")
 	eq(ns.db.lootKeyKept.SoftTargetInteractArc, "0", "remembered")
+	eq(state.cvars.SoftTargetInteractRange, "30", "farther than the game's 10 yards")
 	Fight(state, ns)
 	state.cvars.SoftTargetInteractArc = "1" -- a fishing addon put back what it remembered
 	state.combat = false
@@ -4804,12 +4805,60 @@ test("loot key: the game's wide look around is borrowed, given back, and taken a
 	ns.LootKey.Choose(true)
 	Mock.Fire("PLAYER_LOGOUT")
 	eq(state.cvars.SoftTargetInteractArc, "0")
+	eq(state.cvars.SoftTargetInteractRange, "10.000000")
 	state = Mock.DefaultState()
-	state.cvars = { SoftTargetInteract = "3", SoftTargetInteractArc = "2" }
+	state.cvars = { SoftTargetInteract = "3", SoftTargetInteractArc = "2", SoftTargetInteractRange = "60" }
 	ns = LootKeyOn(state)
 	eq(next(ns.db.lootKeyKept), nil, "already so: nothing to give back")
 	ns.LootKey.Choose(false)
 	eq(state.cvars.SoftTargetInteractArc, "2")
+end)
+
+test("loot key: a kill the game can't point at (behind you): press once to target it, again to loot it", function()
+	local state = Mock.DefaultState()
+	state.now = 100
+	local ns = LootKeyOn(state)
+	local function F(wanted, what)
+		ns.LootKey.Poll()
+		eq(Mock.keys.F, wanted, what)
+	end
+	local ogre = { hostile = true, name = "Ogre", id = "Creature-9" }
+	state.units.target = ogre
+	F(nil, "alive")
+	state.units.target, state.fallen = nil, { ["Creature-9"] = true }
+	F(nil, "it just died: the game may still find it")
+	state.now = 101
+	F("CLICK BagsNastyLootFetch", "nothing found: offered")
+	state.units.softinteract = Corpse()
+	F("INTERACTTARGET", "a body the game does point at goes first")
+	state.units.softinteract = nil
+	state.units.target = { name = "Ann", id = "Player-1" }
+	F(nil, "a friend targeted")
+	state.units.target = nil
+	F(nil, "the game's last target is no longer that kill")
+	state.units.target = ogre
+	F(nil)
+	state.units.target, state.now = nil, 102
+	F("CLICK BagsNastyLootFetch")
+	state.lastEnemy = Corpse({ near = false, id = "Creature-9" })
+	Mock.Click("BagsNastyLootFetch")
+	F("INTERACTTARGET", "targeted now, however far: the next press walks up and loots")
+	eq(state.cvars.autoInteract, "1", "walks")
+	state.units.target.loot, state.fallen = false, {}
+	F(nil, "looted")
+	state.units.target = nil
+	F(nil, "done")
+	state.units.target, state.fallen = ogre, { ["Creature-9"] = true }
+	F(nil)
+	state.units.target, state.now = nil, 104
+	Fight(state, ns)
+	eq(Mock.keys.F, nil, "not in a fight")
+	state.combat = false
+	Mock.Drive()
+	Mock.Fire("PLAYER_REGEN_ENABLED")
+	F("CLICK BagsNastyLootFetch", "after it")
+	state.now = 140
+	F(nil, "given up")
 end)
 
 test("loot key: the popup stands on the corpse's nameplate, or at its own spot without one", function()

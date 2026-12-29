@@ -3,7 +3,8 @@
 ## Unreleased
 
 ### Fixed
-- Loot key: bodies a little to the side or behind you are found too. The game only looked straight ahead.
+- Loot key: it finds bodies anywhere on your screen, up to 30 yards away, and runs to them. Before, only straight ahead or very near.
+- Loot key: when the game can't see your last kill, because it is behind you for example, press twice: once to target it, once to run there and loot it. Out of combat only.
 - Loot key: it no longer turns itself off until the next login because another addon used the game's Interact key once beside a body.
 
 ## 2.20.3

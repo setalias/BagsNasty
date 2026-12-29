@@ -356,7 +356,7 @@ local function Install(state)
 	end
 	-- Game settings: state.cvars[name] = text.
 	state.cvars = state.cvars or { autoInteract = "0", autoLootDefault = "0", SoftTargetInteract = "1",
-		SoftTargetInteractArc = "0", SoftTargetNameplateInteract = "0" }
+		SoftTargetInteractArc = "0", SoftTargetInteractRange = "10.000000", SoftTargetNameplateInteract = "0" }
 	_G.C_CVar = {
 		GetCVar = function(name)
 			return state.cvars[name]
@@ -397,7 +397,11 @@ local function Install(state)
 	_G.UnitGUID = function(unit)
 		return state.units[unit] and (state.units[unit].id or "Creature-" .. unit) or nil
 	end
+	-- state.fallen[id]: a body with loot that no unit points at.
 	_G.CanLootUnit = function(guid)
+		if state.fallen and state.fallen[guid] then
+			return true
+		end
 		local u = state.units[guid:match("^Creature%-(.+)$")]
 		return u ~= nil and u.canLoot == true
 	end
