@@ -5438,21 +5438,23 @@ test("loot key: the size of Target last is a setting, 12 unless changed, and sho
 	local state = Mock.DefaultState()
 	state.now = 100
 	local ns = LootKeyOn(state)
-	local hint, NewHint = nil, ns.LootPopup.NewHint
+	local hint, height, strata, NewHint = nil, nil, nil, ns.LootPopup.NewHint
 	ns.LootPopup.NewHint = function(parent)
 		hint = NewHint(parent)
+		hint.SetSize = function(_, _, h)
+			height = h
+		end
+		hint.SetFrameStrata = function(_, to)
+			strata = to
+		end
 		return hint
 	end
 	ns.LootKey.PreviewBack()
 	eq(hint.shown, true, "up")
-	local strata
-	hint.SetFrameStrata = function(_, to)
-		strata = to
-	end
-	eq(hint.height, 12 + 8 + 12, "12 to begin with")
+	eq(height, 12 + 8 + 12, "12 to begin with")
 	ns.db.lootKeyBackSize = 20
 	ns.LootKey.PreviewBack()
-	eq(hint.height, 20 + 8 + 12, "follows the setting at once")
+	eq(height, 20 + 8 + 12, "follows the setting at once")
 	eq(strata, "FULLSCREEN_DIALOG", "over the settings window")
 	state.now = 106
 	ns.LootKey.Poll()
