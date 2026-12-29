@@ -5245,6 +5245,27 @@ local function PressTwice(state, Step, another)
 	return ogre
 end
 
+test("/bn loot last (test builds): shows Target last for five seconds, not the settings", function()
+	local state = Mock.DefaultState()
+	state.now = 100
+	local ns = LootKeyOn(state)
+	local hint, opened, NewHint = nil, 0, ns.LootPopup.NewHint
+	ns.LootPopup.NewHint = function(parent)
+		hint = NewHint(parent)
+		return hint
+	end
+	ns.Options.Open = function()
+		opened = opened + 1
+	end
+	SlashCmdList.BAGSNASTY("loot last")
+	ns.LootKey.Poll()
+	eq(opened, 0, "the settings stay closed")
+	ok(hint and hint:IsShown(), "the popup is up")
+	state.now = 106
+	ns.LootKey.Poll()
+	ok(not hint:IsShown(), "and gone after five seconds")
+end)
+
 test("loot key: a third press brings the last target back, for a moment, in a fight and out of one", function()
 	for _, fight in ipairs({ true, false }) do
 		local state = Mock.DefaultState()
