@@ -11,7 +11,7 @@ SIZE = 128
 GREEN = (0.25, 1.0, 0.25)
 PALE = (0.62, 0.88, 0.62)
 GLOW = (255, 255, 255)
-RIM, SOFT = 10, 4  # how far the full white reaches past the outline, and how softly it ends
+RIM, SOFT = 8, 4  # how far the full white reaches past the outline (steps), and how softly it ends
 
 mark = Image.open("media/turnin.tga").convert("RGBA")
 grey = mark.convert("L")
@@ -29,7 +29,9 @@ at = (SIZE - inner) // 2
 layer = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
 layer.paste(mark, (at, at))
 halo = layer.getchannel("A").point(lambda v: 255 if v > 128 else 0)
-halo = halo.filter(ImageFilter.MaxFilter(2 * RIM + 1)).filter(ImageFilter.GaussianBlur(SOFT))
+for _ in range(RIM):  # small steps keep the rim round
+    halo = halo.filter(ImageFilter.GaussianBlur(2)).point(lambda v: 255 if v > 78 else 0)
+halo = halo.filter(ImageFilter.GaussianBlur(SOFT))
 # Fades out before the picture's edge, so the glow never ends in a straight line.
 edge = Image.new("L", (SIZE, SIZE), 0)
 edge.paste(255, (8, 8, SIZE - 8, SIZE - 8))
