@@ -141,8 +141,8 @@ local DEFAULTS = {
 	lootKeyPast = true, -- ...out of fights it loots a body even with a living enemy targeted
 	lootKeyRange = 30, -- ...how far away a body may be, in yards
 	lootKeyBackSize = 12, -- ...the font size of "Target last"
-	lootKeyTwice = "auto", -- ...in fights, living enemy targeted: first press targets the corpse, second loots, never
-	-- one press: on, off, or auto = on unless the key already casts something
+	lootKeyTwice = "auto", -- ...in fights the first press targets the corpse, the second loots: on, off, or auto =
+	-- on, but a key that already casts something stays the player's while a living enemy is targeted
 	lootKeySlots = true, -- ...the popup says when bags are nearly full
 	lootKeyPin = true, -- ...the popup stands over the corpse on a pin; off: at its own spot
 	lootKeyHeight = 34, -- ...how far above it

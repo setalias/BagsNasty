@@ -545,12 +545,12 @@ local function LootCombatRows(page)
 		end, function()
 			return not LK.InFights()
 		end)
-	page:Check(L["Living enemy targeted: press twice"],
-		L["The first press targets the corpse, the second loots it, a third brings your last target back."], function()
+	page:Check(L["Press twice in combat"],
+		L["The first press targets the corpse, the second loots it. Off: one press loots."], function()
 			return LK.Wants("lootKeyTwice")
 		end, function(on)
 			LK.ChooseWants("lootKeyTwice", on)
-		end)
+		end, LK.InFights)
 end
 
 -- The strip pinned to the top of the Autoloot Popup page: a made-up corpse's popup and its marker,

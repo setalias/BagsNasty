@@ -9,14 +9,17 @@
 -- change a binding, so the header frame below does it by itself, from macro conditions. Those
 -- know "a corpse is close", not "it has loot", so in a fight the key is lent near any corpse.
 --
+-- In a fight looting takes two presses (lootKeyTwice), so no single one walks off by accident: the first
+-- targets the corpse, or does nothing when it is the target already, and the second loots it. Everywhere else
+-- it takes one, as far as the game allows:
+--
 -- "Interact with target" goes to your target first. With a living enemy targeted it would hit
 -- that enemy, and with a friend it would keep a healer from healing in a fight, so then the key stays
 -- yours. With an enemy: when the game itself says it would go to the corpse (the unit "anyinteract"; the enemy is
--- too far off, for example), or the mouse is on a corpse, one press loots, except in a fight with lootKeyTwice:
--- there it always takes two, so no single press ever walks off from a living enemy. Out of a fight one press does too
--- (lootKeyPast): a macro targets the corpse, then clicks the interact button of the game's own gamepad action
--- bar, which goes to a dead target with loot (see Button). Where that button can't be used, and in a fight with
--- lootKeyTwice, the first press targets the corpse and the second one loots it.
+-- too far off, for example), or the mouse is on a corpse, one press loots. Else (out of a fight with lootKeyPast)
+-- a macro targets the corpse, then clicks the interact button of the game's own gamepad action
+-- bar, which goes to a dead target with loot (see Button). Where that button can't be used, the first press
+-- targets the corpse and the second one loots it.
 
 local _, ns = ...
 local L = ns.L
@@ -95,23 +98,37 @@ local platesUntil = 0 -- until when the nameplates of the fight that just ended 
 --   free          the key casts nothing of the player's
 --   fight         in a fight
 --   past          the player wants to loot past a living target out of fights
+--   picks         in a fight the key may leave a living target, see lootpicks
+--   armed         in a fight, the first of two presses was made
 --   button        the game's button for doing that with one press can be used
+-- twice: in a fight it takes two presses.
 -- Returns "loot", "over" (loot what the mouse is on), "swap" (target the corpse and loot it), "pick" (target
--- the corpse first), "fetch" (the last kill: target it, and loot it at once with the button) or false, and the
--- corpse's unit.
+-- the corpse first), "arm" (the corpse is the target already: the first press only counts), "fetch" (the last
+-- kill: target it, and loot it at once with the button) or false, and the corpse's unit.
 function LootKey.Decide(fact, twice)
+	if fact.fight and twice then
+		if fact.targetFallen or fact.targetAlive and not fact.picks then
+			return false
+		elseif fact.armed and not fact.targetAlive and (fact.targetBody or fact.softLoot) then
+			return "loot", fact.targetBody and "target" or SOFT
+		elseif fact.softLoot then
+			return "pick", SOFT
+		elseif fact.targetBody then
+			return "arm", "target"
+		end
+		return false
+	end
 	if fact.targetAlive then
-		local past = fact.free and fact.past and not fact.fight
-		twice = twice and fact.fight -- then never with one press
-		if fact.free and fact.mouseLoot and not twice then
+		local past = fact.free and (fact.fight or fact.past)
+		if fact.free and fact.mouseLoot then
 			return "over", "mouseover"
 		elseif past and fact.softLoot and fact.button then
 			return "swap", SOFT
-		elseif fact.free and fact.softLoot and fact.anySoft and not twice then
+		elseif fact.free and fact.softLoot and fact.anySoft then
 			return "loot", SOFT
-		elseif fact.softLoot and (twice or past) then
+		elseif past and fact.softLoot then
 			return "pick", SOFT
-		elseif past and fact.fallen then
+		elseif past and fact.fallen and not fact.fight then
 			return "fetch", "target"
 		end
 		return false
@@ -160,6 +177,20 @@ LootKey.SNIPPET = [[
 		step = "back"
 		self:SetAttribute("lootlooked", 0)
 	end
+	-- Two presses with no living enemy targeted: "arm" (the first was made), "armed" (the corpse is the target).
+	if step == "arm" then
+		if target == "dead" then
+			step = "armed"
+		elseif tostring(self:GetAttribute("state-look")) == "1" then
+			local looked = (self:GetAttribute("lootlooked") or 0) + 1
+			self:SetAttribute("lootlooked", looked)
+			if looked >= (self:GetAttribute("lootlooks") or 0) then
+				step = nil
+			end
+		end
+	elseif step == "armed" and target ~= "dead" then
+		step = nil
+	end
 	local corpse = self:GetAttribute("state-corpse") == "on"
 	if step == "back" and (target == "dead" or target == "friend" or target == "alive" and corpse) then
 		step = nil
@@ -174,23 +205,33 @@ LootKey.SNIPPET = [[
 	end
 	self:SetAttribute("lootstep", step)
 	local act = "none"
-	local quick = self:GetAttribute("lootfree") and not self:GetAttribute("loottwice")
+	local mouse = self:GetAttribute("state-mouse") == "on"
 	if key and fight then
 		if step == "back" then
 			act = "back"
 		elseif target == "friend" then
 			act = "none"
+		elseif self:GetAttribute("loottwice") then
+			if target == "dead" and (step == "loot" or step == "armed") then
+				act = "loot"
+			elseif corpse and (target ~= "alive" or self:GetAttribute("lootpicks")) then
+				act = "pick"
+			elseif target == "dead" then
+				act = "arm"
+			end
 		elseif target == "dead" then
 			act = "loot"
-		elseif target == "alive" and quick and self:GetAttribute("state-mouse") == "on" then
-			act = "over"
-		elseif corpse then
-			if target ~= "alive" or quick and self:GetAttribute("state-any") == "on" then
-				act = "loot"
-			elseif self:GetAttribute("loottwice") then
-				act = "pick"
+		elseif target == "alive" then
+			if not self:GetAttribute("lootfree") then
+				act = "none"
+			elseif mouse then
+				act = "over"
+			elseif corpse then
+				act = self:GetAttribute("lootswap") and "swap" or self:GetAttribute("state-any") == "on" and "loot" or "pick"
 			end
-		elseif target ~= "alive" and self:GetAttribute("state-mouse") == "on" then
+		elseif corpse then
+			act = "loot"
+		elseif mouse then
 			act = "over"
 		end
 	end
@@ -211,11 +252,13 @@ LootKey.SNIPPET = [[
 			self:SetBindingClick(true, key, "BagsNastyLootPick", "LeftButton")
 		elseif act == "back" then
 			self:SetBindingClick(true, key, "BagsNastyLootBack", "LeftButton")
-		elseif act == "wait" then
+		elseif act == "swap" then
+			self:SetBindingClick(true, key, "BagsNastyLootSwap", "LeftButton")
+		elseif act == "wait" or act == "arm" then
 			self:SetBindingClick(true, key, "BagsNastyLootWait", "LeftButton")
 		end
 	end
-	if (step == "back" or step == "aim") and tostring(self:GetAttribute("state-look")) == "1" then
+	if (step == "back" or step == "aim" or step == "arm") and tostring(self:GetAttribute("state-look")) == "1" then
 		self:SetAttribute("state-look", 0)
 	end
 ]]
@@ -685,7 +728,7 @@ local function Paint(name, act, unit)
 	if pinned or ns.db.lootKeyPin and previewUntil then -- never the marker while unlocked: it goes with the corpse
 		reach = Above() + LootKey.Drop() * zoom
 	end
-	local twice = act == "pick" or act == "fetch" and not LootKey.Quick()
+	local twice = act == "pick" or act == "arm" or act == "fetch" and not LootKey.Quick()
 	Popup.Paint(f, name, twice and L["Press twice to loot"] or L["Loot"], space, reach, zoom,
 		ns.LootFun.Extras(unit))
 end
@@ -1067,11 +1110,11 @@ local function Taken()
 end
 
 -- What lootKeyCombat, lootKeyWait or lootKeyTwice comes to. Until the player chooses, all are on
--- ("auto"), except for a key that already casts something: that one stays the player's.
+-- ("auto"), the first two except for a key that already casts something: that one stays the player's.
 function LootKey.Wants(setting)
 	local how = ns.db[setting]
 	if how == "auto" then
-		return not Taken()
+		return setting == "lootKeyTwice" or not Taken()
 	end
 	return how == "on"
 end
@@ -1080,6 +1123,12 @@ end
 function LootKey.ChooseWants(setting, on)
 	ns.db[setting] = on and "on" or "off"
 	LootKey.Apply()
+end
+
+-- True when two presses in a fight may leave a living target. A key that casts something stays the player's then,
+-- unless they turned the two presses on themselves.
+local function Picks()
+	return not Taken() or ns.db.lootKeyTwice == "on"
 end
 
 -- True while the loot key does not work in fights but is kept ready there: near a corpse the key does
@@ -1342,7 +1391,9 @@ function LootKey.Poll()
 	local act, unit, held, left = false, nil, false, nil
 	if On() and (fight and LootKey.InFights() or not fight and not LootKey.OtherLoots()) then
 		local fact = Look()
-		fact.free = not Taken()
+		fact.free, fact.picks = not Taken(), Picks()
+		local made = fight and header and header:GetAttribute("lootstep")
+		fact.armed = made == "loot" or made == "armed"
 		act, unit = LootKey.Decide(fact, LootKey.Wants("lootKeyTwice"))
 		held, left = Back(fight)
 		if held and act and not fight then
@@ -1419,6 +1470,12 @@ local function Configure()
 	header:SetAttribute("lootwait", LootKey.Waits() and (Taken() and "nofoe" or "always") or nil)
 	header:SetAttribute("lootfree", not Taken() or nil)
 	header:SetAttribute("loottwice", LootKey.Wants("lootKeyTwice") or nil)
+	header:SetAttribute("lootpicks", Picks() or nil)
+	around.button = LootKey.Button()
+	if around.button then
+		LootKey.Arm("swap")
+	end
+	header:SetAttribute("lootswap", around.button and true or nil)
 	header:SetAttribute("lootstep", step)
 	-- The game looks around between two frames only.
 	local ok, rate = pcall(_G.GetFramerate)
@@ -1690,7 +1747,9 @@ function LootKey.Setup()
 		button:SetScript("PostClick", Aimed)
 	end
 
-	CreateFrame("Button", "BagsNastyLootWait", UIParent, "SecureActionButtonTemplate") -- does nothing, see Waits
+	-- Does nothing: see Waits, and "arm" in Decide.
+	local wait = CreateFrame("Button", "BagsNastyLootWait", UIParent, "SecureActionButtonTemplate")
+	wait:RegisterForClicks("AnyDown", "AnyUp")
 
 	-- A /reload in a fight: the secure side is set up when it ends.
 	local function Secure()
@@ -1699,13 +1758,16 @@ function LootKey.Setup()
 		end
 		header = CreateFrame("Frame", "BagsNastyLootHeader", UIParent, "SecureHandlerStateTemplate")
 		if type(_G.SecureHandlerWrapScript) == "function" then
-			pcall(_G.SecureHandlerWrapScript, pick, "OnClick", header, [[
-				if down and owner:GetAttribute("state-target") == "alive" then
-					owner:SetAttribute("lootstep", "aim")
-					owner:SetAttribute("lootlooked", 0)
-					owner:SetAttribute("state-look", 0)
-				end
-			]])
+			for _, button in ipairs({ pick, swap, wait }) do
+				pcall(_G.SecureHandlerWrapScript, button, "OnClick", header, [[
+					local act = owner:GetAttribute("lootact")
+					if down and (act == "pick" or act == "swap" or act == "arm") then
+						owner:SetAttribute("lootstep", owner:GetAttribute("state-target") == "alive" and "aim" or "arm")
+						owner:SetAttribute("lootlooked", 0)
+						owner:SetAttribute("state-look", 0)
+					end
+				]])
+			end
 		end
 		for state, conditions in pairs(LootKey.DRIVERS) do
 			header:SetAttribute("_onstate-" .. state, LootKey.SNIPPET)

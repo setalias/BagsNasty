@@ -259,7 +259,7 @@ function Mock.Click(name)
 		state.units.target = u and u.dead and u or state.units.target
 	elseif button:GetAttribute("type") == "target" then
 		state.units.target = state.units[button:GetAttribute("unit")]
-	elseif not state.units.target or state.units.target.dead or macro:find("^/targetlasttarget\n") then
+	elseif macro ~= "" and (not state.units.target or state.units.target.dead or macro:find("^/targetlasttarget\n")) then
 		state.units.target = state.lastEnemy
 	end
 	-- The game's own interact button: Mock.interacted is what it was used on.
