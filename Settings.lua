@@ -272,12 +272,12 @@ local function BuildSell(page)
 	})
 end
 
--- Turn-ins: everything that points at who takes an item: the quest ? on bag slots, the pins on the
+-- Turn-ins: everything that points at who takes an item: the quest marks on bag slots, the pins on the
 -- world map and the waypoint key.
 local function BuildTurnins(page)
 	page:Section(L["Bags"])
 	page:Toggle("zoneIcons", L["Mark quest items on bag slots"],
-		L["A green ? when you can hand it in, yellow when the quest isn't done yet, grey when you don't have the quest."],
+		L["A green ? when you can hand it in here, yellow when you can hand it in elsewhere, grey when the quest isn't done yet. A grey ! when you don't have the quest."], -- luacheck: no max line length
 		function()
 			ns.Overlay.Refresh()
 			ns.Overlay.SortEllesmere()

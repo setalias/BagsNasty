@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- The ? on quest items is green only when you can hand the item in in the zone you are in, and yellow when you can hand it in in another zone. It is grey while the quest in your log isn't done yet. A grey ! marks items for a quest you don't have. The tooltip shows the same mark in the same color.
+
 ## 2.20.6
 
 ### Added

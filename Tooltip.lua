@@ -17,9 +17,10 @@ ns.Tooltip = Tooltip
 local WHITE = { 0.9, 0.9, 0.9 }
 local GREY = { 0.7, 0.7, 0.7 }
 
--- The colors of Keep while a quest wants the item: those of its "?" (Overlay.QuestState).
-local QUEST_COLORS = { ACTIVE = { 1, 0.9, 0.2 }, WANTED = { 0.75, 0.75, 0.75 } }
+-- The colors of Keep while a quest wants the item: those of its mark (Overlay.QuestState).
 local READY = { 0.4, 0.85, 0.4 } -- the Keep green
+local QUEST_COLORS = { HERE = READY, AWAY = { 1, 0.9, 0.2 }, ACTIVE = { 0.75, 0.75, 0.75 },
+	WANTED = { 0.75, 0.75, 0.75 } }
 
 -- Short enough to keep on one line without widening the tooltip much: a quest name, an NPC
 -- with their title, a place. Long sentences still wrap.
@@ -40,14 +41,15 @@ local MEDIA = ns.MEDIA
 Tooltip.ICONS = {
 	KEEP = Icon(MEDIA .. "keep"), -- green check
 	USE = Icon(MEDIA .. "use"), -- blue !
-	-- REVIEW has no icon: a "?" always means a quest, in its own colors below.
+	-- REVIEW has no icon: a "?" always means a quest, as below.
 	VENDOR = Icon(MEDIA .. "sell"), -- gold coin
 	DISCARD = Icon(MEDIA .. "trash"), -- red X
-	-- The bag slot's quest "?". Green is the yellow texture tinted: file size, then the whole
+	-- The bag slot's quest marks. Green is the yellow texture tinted: file size, then the whole
 	-- picture, then the color.
-	READY = "|T" .. MEDIA .. "turnin:0:0:0:0:64:64:0:64:0:64:64:255:64|t ",
-	ACTIVE = Icon(MEDIA .. "turnin"),
-	WANTED = Icon(MEDIA .. "unknown"), -- grey ?
+	HERE = "|T" .. MEDIA .. "turnin:0:0:0:0:64:64:0:64:0:64:64:255:64|t ",
+	AWAY = Icon(MEDIA .. "turnin"), -- yellow ?
+	ACTIVE = Icon(MEDIA .. "unknown"), -- grey ?
+	WANTED = Icon(MEDIA .. "start"), -- grey !
 }
 
 -- Lines to add for an item id: { { text, r, g, b }, ... }, or nil. The first line is the verdict in
@@ -66,12 +68,13 @@ function Tooltip.LinesFor(itemID)
 	end
 	local color = ns.Assess.COLORS[info.action] or WHITE
 	local icon = Tooltip.ICONS[info.action] or ""
-	-- The same "?" as on its bag slot. Use and Maybe keep their own word color: they say what to
+	-- The same mark as on its bag slot. Use and Maybe keep their own word color: they say what to
 	-- do, not how far the quest is.
-	local state = info.turnin and "READY" or ns.Overlay.QuestState(result)
+	local state = info.turnin and ns.Overlay.ReadyState(result) or ns.Overlay.QuestState(result)
 	if state then
 		icon = Tooltip.ICONS[state]
-		color = info.turnin and ns.Assess.TURNIN_COLOR or info.action == "KEEP" and QUEST_COLORS[state] or color
+		color = state == "HERE" and info.turnin and ns.Assess.TURNIN_COLOR
+			or (info.turnin or info.action == "KEEP") and QUEST_COLORS[state] or color
 	end
 	-- The sentence can run over several lines ("Used by repeatable quest:" then the quest).
 	local lines = {}
@@ -87,9 +90,9 @@ function Tooltip.LinesFor(itemID)
 	end
 	-- Details are short facts (an NPC, a place, a reward): kept whole on their line, since a
 	-- wrapped piece would lose its indent and read as a new fact.
-	-- The turn-in NPC and place go green when the item can be handed in now.
+	-- The turn-in NPC and place take the color of the "?" when the item can be handed in now.
 	for i, text in ipairs(info.lines) do
-		local c = info.ready and info.ready[i] and READY or GREY
+		local c = info.ready and info.ready[i] and QUEST_COLORS[state] or GREY
 		lines[#lines + 1] = { Tooltip.INDENT .. text, c[1], c[2], c[3], not Tooltip.Short(text) }
 	end
 	return lines

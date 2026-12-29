@@ -494,7 +494,7 @@ function Assess.TurninHere(result)
 end
 
 -- True when the NPC on the turn-in lines takes the item now (Engine.ReadyTurnin, the same rule
--- as the bag mark, in any zone): those lines show green on the tooltip.
+-- as the bag mark, in any zone): those lines show in the color of the "?" on the tooltip.
 function Assess.TurninReady(result)
 	local t = Assess.DeliveredTo(result)
 	local r = result and result.readyTurnin
@@ -745,7 +745,7 @@ local ITEM_SENTENCES = { PROTECTED_ITEM = true, USER_PROTECTED = true, USER_REVI
 
 -- What the tooltip and the verdict list call an item that can be handed in now.
 Assess.TURNIN_LABEL = L["Turn in"]
-Assess.TURNIN_COLOR = { 0.35, 1, 0.35 } -- the ready "?" green
+Assess.TURNIN_COLOR = { 0.35, 1, 0.35 } -- the green "?"
 
 -- Everything worth saying about a verdict: { action, label, why = sentence, lines = { ... },
 -- ready, turnin }. No color codes: /bn export prints it as it is.
