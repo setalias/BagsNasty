@@ -7,7 +7,7 @@
 - Loot key: a size slider for "Target last".
 
 ### Changed
-- Loot key: in combat it now takes two presses to loot, whatever you have targeted: the first targets the corpse, the second loots it. Out of combat one press loots. Turn "Press twice in combat" off on the Autoloot Popup page to loot with one press in combat too.
+- Loot key: one press loots in combat too, also with a living enemy targeted. "Press twice in combat" on the Autoloot Popup page (it was "Living enemy targeted: press twice") makes it two presses for every corpse in combat, and says that this includes the moment after a kill.
 - Unlock at the bottom of the settings window shows every popup you can place, the loot popup, "Target last" and the loot rolls, so you can drag them. Lock, or a right-click on one, puts them away. It replaces the separate Unlock buttons.
 - Loot key: "Target last" has a new look, stands over your character and stays for 2.5 seconds.
 - Loot key: a new painted key in "Target last" and the loot popup.

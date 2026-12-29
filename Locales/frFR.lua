@@ -512,7 +512,7 @@ ns.AddLocale("frFR", {
 	["Size of \"Target last\""] = "Taille de \"Cible précédente\"",
 	["The font size of the popup that offers your last target back."] = "La taille de police de l'affichage qui propose de reprendre votre dernière cible.",
 	["Press twice in combat"] = "Appuyer deux fois en combat",
-	["The first press targets the corpse, the second loots it. Off: one press loots."] = "Le premier appui cible le cadavre, le second le fouille. Désactivé : un seul appui fouille.",
+	["Target the corpse, then loot. Combat lasts a moment after a kill, so a quick loot takes two presses too."] = "Ciblez le cadavre, puis fouillez. Le combat dure encore un instant après une victoire : une fouille rapide demande aussi deux appuis.",
 	["(drag it with Unlock, at the bottom of this window)"] = "(déplacez-le avec Déverrouiller, en bas de cette fenêtre)",
 	["Target last"] = "Cible précédente",
 	["Popup"] = "Popup",

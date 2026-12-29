@@ -546,7 +546,7 @@ local function LootCombatRows(page)
 			return not LK.InFights()
 		end)
 	page:Check(L["Press twice in combat"],
-		L["The first press targets the corpse, the second loots it. Off: one press loots."], function()
+		L["Target the corpse, then loot. Combat lasts a moment after a kill, so a quick loot takes two presses too."], function()
 			return LK.Wants("lootKeyTwice")
 		end, function(on)
 			LK.ChooseWants("lootKeyTwice", on)

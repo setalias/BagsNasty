@@ -512,7 +512,7 @@ ns.AddLocale("esES", {
 	["Size of \"Target last\""] = "Tamaño de \"Último objetivo\"",
 	["The font size of the popup that offers your last target back."] = "El tamaño de letra del aviso que ofrece recuperar tu último objetivo.",
 	["Press twice in combat"] = "Pulsar dos veces en combate",
-	["The first press targets the corpse, the second loots it. Off: one press loots."] = "La primera pulsación selecciona el cadáver, la segunda lo despoja. Desactivado: basta una pulsación.",
+	["Target the corpse, then loot. Combat lasts a moment after a kill, so a quick loot takes two presses too."] = "Selecciona el cadáver y luego despoja. El combate dura un momento más tras una muerte, así que un botín rápido también requiere dos pulsaciones.",
 	["(drag it with Unlock, at the bottom of this window)"] = "(muévelo con Desbloquear, al pie de esta ventana)",
 	["Target last"] = "Último objetivo",
 	["Popup"] = "Ventana emergente",

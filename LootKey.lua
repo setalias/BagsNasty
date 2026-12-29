@@ -9,9 +9,9 @@
 -- change a binding, so the header frame below does it by itself, from macro conditions. Those
 -- know "a corpse is close", not "it has loot", so in a fight the key is lent near any corpse.
 --
--- In a fight looting takes two presses (lootKeyTwice), so no single one walks off by accident: the first
--- targets the corpse, or does nothing when it is the target already, and the second loots it. Everywhere else
--- it takes one, as far as the game allows:
+-- One press loots, as far as the game allows, see below. With lootKeyTwice it takes two in a fight: the first
+-- targets the corpse, or does nothing when it is the target already, and the second loots it. That is off by
+-- default: the game ends a fight a moment after the last kill, and players press the key before that.
 --
 -- "Interact with target" goes to your target first. With a living enemy targeted it would hit
 -- that enemy, and with a friend it would keep a healer from healing in a fight, so then the key stays
@@ -98,7 +98,6 @@ local platesUntil = 0 -- until when the nameplates of the fight that just ended 
 --   free          the key casts nothing of the player's
 --   fight         in a fight
 --   past          the player wants to loot past a living target out of fights
---   picks         in a fight the key may leave a living target, see lootpicks
 --   armed         in a fight, the first of two presses was made
 --   button        the game's button for doing that with one press can be used
 -- twice: in a fight it takes two presses.
@@ -107,7 +106,7 @@ local platesUntil = 0 -- until when the nameplates of the fight that just ended 
 -- kill: target it, and loot it at once with the button) or false, and the corpse's unit.
 function LootKey.Decide(fact, twice)
 	if fact.fight and twice then
-		if fact.targetFallen or fact.targetAlive and not fact.picks then
+		if fact.targetFallen then
 			return false
 		elseif fact.armed and not fact.targetAlive and (fact.targetBody or fact.softLoot) then
 			return "loot", fact.targetBody and "target" or SOFT
@@ -214,7 +213,7 @@ LootKey.SNIPPET = [[
 		elseif self:GetAttribute("loottwice") then
 			if target == "dead" and (step == "loot" or step == "armed") then
 				act = "loot"
-			elseif corpse and (target ~= "alive" or self:GetAttribute("lootpicks")) then
+			elseif corpse then
 				act = "pick"
 			elseif target == "dead" then
 				act = "arm"
@@ -1109,12 +1108,12 @@ local function Taken()
 	return taken
 end
 
--- What lootKeyCombat, lootKeyWait or lootKeyTwice comes to. Until the player chooses, all are on
--- ("auto"), the first two except for a key that already casts something: that one stays the player's.
+-- What lootKeyCombat, lootKeyWait or lootKeyTwice comes to. Until the player chooses, the first two are on
+-- ("auto"), except for a key that already casts something: that one stays the player's.
 function LootKey.Wants(setting)
 	local how = ns.db[setting]
 	if how == "auto" then
-		return setting == "lootKeyTwice" or not Taken()
+		return not Taken()
 	end
 	return how == "on"
 end
@@ -1123,12 +1122,6 @@ end
 function LootKey.ChooseWants(setting, on)
 	ns.db[setting] = on and "on" or "off"
 	LootKey.Apply()
-end
-
--- True when two presses in a fight may leave a living target. A key that casts something stays the player's then,
--- unless they turned the two presses on themselves.
-local function Picks()
-	return not Taken() or ns.db.lootKeyTwice == "on"
 end
 
 -- True while the loot key does not work in fights but is kept ready there: near a corpse the key does
@@ -1391,7 +1384,7 @@ function LootKey.Poll()
 	local act, unit, held, left = false, nil, false, nil
 	if On() and (fight and LootKey.InFights() or not fight and not LootKey.OtherLoots()) then
 		local fact = Look()
-		fact.free, fact.picks = not Taken(), Picks()
+		fact.free = not Taken()
 		local made = fight and header and header:GetAttribute("lootstep")
 		fact.armed = made == "loot" or made == "armed"
 		act, unit = LootKey.Decide(fact, LootKey.Wants("lootKeyTwice"))
@@ -1470,7 +1463,6 @@ local function Configure()
 	header:SetAttribute("lootwait", LootKey.Waits() and (Taken() and "nofoe" or "always") or nil)
 	header:SetAttribute("lootfree", not Taken() or nil)
 	header:SetAttribute("loottwice", LootKey.Wants("lootKeyTwice") or nil)
-	header:SetAttribute("lootpicks", Picks() or nil)
 	around.button = LootKey.Button()
 	if around.button then
 		LootKey.Arm("swap")
@@ -1689,13 +1681,18 @@ function LootKey.Setup()
 			ns.db.lootKey_snow_Opacity = ns.DEFAULTS.lootKey_snow_Opacity
 		end
 	end
-	-- 2.20.1 to 2.20.4 had it off and saved that for everyone.
-	if not ns.db.lootKeyTwiceAutoMoved then
-		ns.db.lootKeyTwiceAutoMoved = true
-		if ns.db.lootKeyTwice == "off" then
-			ns.db.lootKeyTwice = "auto"
+	if ns.db.lootKeyTwice == "auto" then -- 2.20.0 started with it on
+		ns.db.lootKeyTwice = "off"
+	end
+	--@do-not-package@
+	-- Test builds 295 and 296 had it on.
+	if not ns.db.lootKeyTwiceOffMoved then
+		ns.db.lootKeyTwiceOffMoved, ns.db.lootKeyTwiceAutoMoved = true, nil
+		if ns.db.lootKeyTwiceMoved then -- only on a PC that ran test builds
+			ns.db.lootKeyTwice = "off"
 		end
 	end
+	--@end-do-not-package@
 	owner = CreateFrame("Frame", nil, UIParent)
 	owner:Hide()
 	owner:SetScript("OnUpdate", function(_, dt)

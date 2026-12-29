@@ -512,7 +512,7 @@ ns.AddLocale("deDE", {
 	["Size of \"Target last\""] = "Größe von \"Letztes Ziel\"",
 	["The font size of the popup that offers your last target back."] = "Die Schriftgröße der Anzeige, die dein letztes Ziel zurückholt.",
 	["Press twice in combat"] = "Im Kampf zweimal drücken",
-	["The first press targets the corpse, the second loots it. Off: one press loots."] = "Der erste Druck nimmt die Leiche ins Ziel, der zweite plündert sie. Aus: Ein Druck plündert.",
+	["Target the corpse, then loot. Combat lasts a moment after a kill, so a quick loot takes two presses too."] = "Erst Leiche ins Ziel, dann plündern. Der Kampf dauert nach einem Kill noch kurz an, daher braucht auch schnelles Plündern zwei Drücke.",
 	["(drag it with Unlock, at the bottom of this window)"] = "(mit Entsperren unten in diesem Fenster verschieben)",
 	["Target last"] = "Letztes Ziel",
 	["Popup"] = "Popup",
