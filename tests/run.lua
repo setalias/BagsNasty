@@ -5445,7 +5445,7 @@ test("loot popup: the holiday marker waits until ten corpses, shows for three, a
 	local function Loots(times, change, later)
 		local state = Mock.DefaultState()
 		_G.BagsNastyLootTip, _G.BagsNastyLookCard = nil, nil
-		state.now, state.today = 100, { year = 2026, month = 12, monthDay = 28 }
+		state.now, state.today = 100, { year = 2026, month = 12, monthDay = 25 }
 		state.savedDB = { version = 1, welcomed = true, notesSeen = 99 }
 		local ns = Mock.Login(state)
 		local n = 0
@@ -5503,8 +5503,7 @@ test("loot popup: the holiday marker waits until ten corpses, shows for three, a
 	for _ = 1, 3 do
 		ns.LootFun.CountTheme()
 	end
-	Mock.state.today = { year = 2027, month = 1, monthDay = 1 }
-	eq(ns.LootFun.Style(), "fireflies", "the same New Year")
+	eq(ns.LootFun.Style(), "fireflies", "three again")
 	ns.LootFun.ChooseSeason(true)
 	eq(ns.LootFun.Style(), "fireworks", "turned on again: three more")
 	-- The second card.
@@ -5595,37 +5594,27 @@ test("loot extras: the seasons, and the player's own pick", function()
 	local state = Mock.DefaultState()
 	local ns = LootKeyOn(state)
 	local Fun = ns.LootFun
-	eq(Fun.SeasonOn(6, 1), nil)
-	eq(Fun.SeasonOn(12, 14), nil)
-	eq(Fun.SeasonOn(12, 28), "winter")
-	eq(Fun.SeasonOn(1, 2), "winter")
-	eq(Fun.SeasonOn(1, 3), nil)
-	eq(Fun.SeasonOn(12, 31), "newyear")
-	eq(Fun.SeasonOn(1, 1), "newyear")
-	eq(Fun.SeasonOn(2, 14), "love")
-	eq(Fun.SeasonOn(10, 31), "hallow")
-	eq(Fun.SeasonOn(3, 17, 2027), "patrick")
-	eq(Fun.SeasonOn(7, 4, 2027), "july")
-	-- Easter Sundays: 28 March 2027, 16 April 2028, 1 April 2029.
-	for year, date in pairs({ [2027] = { 3, 28 }, [2028] = { 4, 16 }, [2029] = { 4, 1 } }) do
-		local month, day = Fun.Easter(year)
-		eq(month, date[1])
-		eq(day, date[2])
-		eq(Fun.SeasonOn(month, day, year), "easter")
+	for date, holiday in pairs({ [214] = "love", [317] = "patrick", [704] = "july", [1031] = "hallow", [1225] = "winter",
+		[1231] = "newyear" }) do
+		local month, day = math.floor(date / 100), date % 100
+		eq(Fun.SeasonOn(month, day, 2027), holiday)
+		eq(Fun.SeasonOn(month, day - 1, 2027), nil, holiday .. ": not the day before")
+		eq(Fun.SeasonOn(month, day + 1, 2027), nil, holiday .. ": not the day after")
 	end
-	eq(Fun.SeasonOn(3, 29, 2027), "easter")
-	eq(Fun.SeasonOn(3, 30, 2027), nil)
-	-- Thanksgivings: 25 November 2027, 23 November 2028, 26 November 2026.
-	eq(Fun.SeasonOn(11, 25, 2027), "thanks")
-	eq(Fun.SeasonOn(11, 22, 2027), "thanks")
-	eq(Fun.SeasonOn(11, 21, 2027), nil)
-	eq(Fun.SeasonOn(11, 28, 2027), "thanks")
-	eq(Fun.SeasonOn(11, 29, 2027), nil)
-	eq(Fun.SeasonOn(11, 20, 2028), "thanks")
-	eq(Fun.SeasonOn(11, 19, 2028), nil)
-	eq(Fun.SeasonOn(11, 26, 2026), "thanks")
+	eq(Fun.SeasonOn(1, 1, 2027), nil)
+	for year, date in pairs({ [2026] = { 4, 5 }, [2027] = { 3, 28 }, [2028] = { 4, 16 } }) do
+		eq(Fun.SeasonOn(date[1], date[2], year), "easter")
+		eq(Fun.SeasonOn(date[1], date[2] - 1, year), nil)
+		eq(Fun.SeasonOn(date[1], date[2] + 1, year), nil)
+	end
+	-- 1 November is a Sunday, Monday and Wednesday in these years.
+	for year, day in pairs({ [2026] = 26, [2027] = 25, [2028] = 23 }) do
+		for other = 1, 30 do
+			eq(Fun.SeasonOn(11, other, year), other == day and "thanks" or nil, year .. "-11-" .. other)
+		end
+	end
 	eq(Fun.Style(), "fireflies")
-	state.today = { year = 2026, month = 12, monthDay = 28 }
+	state.today = { year = 2026, month = 12, monthDay = 25 }
 	eq(Fun.Style(), "fireflies", "new to the key")
 	ns.db.lootKeySettled = true
 	eq(Fun.Style(), "snow")
@@ -5638,7 +5627,7 @@ test("loot extras: the seasons, and the player's own pick", function()
 	eq(Fun.Style(), "frogs")
 	Fun.ChooseSeason(true)
 	Fun.Pick("none")
-	state.today = { year = 2027, month = 10, monthDay = 20 }
+	state.today = { year = 2027, month = 10, monthDay = 31 }
 	eq(Fun.Style(), "none", "no marker means no marker")
 end)
 

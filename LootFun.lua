@@ -52,33 +52,22 @@ function Fun.Easter(year)
 	return math.floor(f / 31), f % 31 + 1
 end
 
--- The event of a day, or nil. The game's dates move a little from year to year; these are the usual
--- ones. Easter runs from the Monday before it to the day after, Thanksgiving all of its week.
+local HOLIDAYS = { [214] = "love", [317] = "patrick", [704] = "july", [1031] = "hallow", [1225] = "winter",
+	[1231] = "newyear" } -- month * 100 + day
+
+-- The holiday of a day, or nil. Each is one day: the holiday itself.
 function Fun.SeasonOn(month, day, year)
 	year = year or 2026
-	local d = month * 100 + day
-	if d == 1231 or d == 101 then
-		return "newyear"
-	elseif d >= 1215 or d <= 102 then
-		return "winter"
-	elseif d >= 209 and d <= 223 then
-		return "love"
-	elseif d >= 1018 and d <= 1101 then
-		return "hallow"
-	elseif d >= 311 and d <= 317 then
-		return "patrick"
-	elseif d >= 701 and d <= 705 then
-		return "july"
+	if HOLIDAYS[month * 100 + day] then
+		return HOLIDAYS[month * 100 + day]
 	end
-	local today = DayNumber(year, month, day)
-	local easter = DayNumber(year, Fun.Easter(year))
-	if today >= easter - 6 and today <= easter + 1 then
+	local easterMonth, easterDay = Fun.Easter(year)
+	if month == easterMonth and day == easterDay then
 		return "easter"
 	end
 	-- The fourth Thursday of November. Day numbers that divide by 7 are Mondays.
-	local first = DayNumber(year, 11, 1)
-	local thanks = first + (3 - first) % 7 + 21
-	return today >= thanks - 3 and today <= thanks + 3 and "thanks" or nil
+	local thanks = 1 + (3 - DayNumber(year, 11, 1)) % 7 + 21
+	return month == 11 and day == thanks and "thanks" or nil
 end
 
 -- Today's event and a name for this year's round of it, or nil.
@@ -89,7 +78,7 @@ local function Season()
 	end
 	local year = tonumber(today.year) or 2026
 	local season = Fun.SeasonOn(today.month, today.monthDay, year)
-	return season, season and season .. (today.month == 1 and year - 1 or year) -- New Year's Day is still the old round
+	return season, season and season .. year
 end
 
 local THEME_LOOTS = 3 -- corpses the season's marker shows for, then the player's own is back

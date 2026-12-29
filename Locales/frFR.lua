@@ -529,7 +529,7 @@ ns.AddLocale("frFR", {
 	["Hearts"] = "Cœurs",
 	["Extras"] = "Extras",
 	["Seasonal markers"] = "Repères de saison",
-	["Hallow's End, Winter Veil, Easter, July 4th and more, for 3 corpses each. A marker you select yourself wins."] = "La Sanssaint, la fête du Voile d'hiver, Pâques, le 4 juillet et d'autres, pour 3 cadavres chacun. Un marqueur que vous choisissez l'emporte.",
+	["Hallow's End, Winter Veil, Easter, July 4th and more, that day only, for 3 corpses. Your own pick wins."] = "À la Sanssaint, au Voile d'hiver, à Pâques, le 4 juillet et plus : ce jour-là seulement, pour 3 cadavres. Un repère que vous choisissez l'emporte.",
 	["Snail trail"] = "Trace d'escargot",
 	["Bubbles"] = "Bulles",
 	["Fel fire"] = "Gangrefeu",
