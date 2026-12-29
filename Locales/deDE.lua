@@ -525,6 +525,7 @@ ns.AddLocale("deDE", {
 	["Frogs"] = "Frösche",
 	["Bats"] = "Fledermäuse",
 	["Snowflakes"] = "Schnee",
+	["Aurora borealis"] = "Polarlicht",
 	["Hearts"] = "Herzen",
 	["Extras"] = "Extras",
 	["Seasonal markers"] = "Markierungen zu Festen",
@@ -605,8 +606,8 @@ ns.AddLocale("deDE", {
 	["Background opacity"] = "Deckkraft des Hintergrunds",
 	["Position"] = "Position",
 	["Change keybind/look, or turn it off, in settings"] = "Taste/Aussehen ändern oder ausschalten: in den Einstellungen",
-	["Turn off the snow?"] = "Schnee ausschalten?",
-	["Turn off the holiday marker?"] = "Feiertagsmarkierung ausschalten?",
+	["Last ask to change or turn off the snowflakes"] = "Letzte Nachfrage: Schneeflocken ändern oder ausschalten?",
+	["Last ask to change or turn off the holiday marker"] = "Letzte Nachfrage: Feiertagsmarkierung ändern oder ausschalten?",
 	["Select another marker, or turn off Seasonal markers, in settings"] = "Andere Markierung wählen oder „Markierungen zu Festen“ ausschalten: in den Einstellungen",
 	["New: tap %s to autoloot nearby corpses"] = "Neu: Drücke %s, um Leichen in der Nähe zu plündern",
 })

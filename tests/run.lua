@@ -5381,7 +5381,7 @@ test("loot popup: the holiday marker waits until ten corpses, and for no changes
 	ok(not Card(), "not yet")
 	ns = Loots(50)
 	ok(Card(), "after fifty")
-	eq(_G.BagsNastyThemeCard.lines[1].text, "Turn off the snow?")
+	eq(_G.BagsNastyThemeCard.lines[1].text, "Last ask to change or turn off the snowflakes")
 	_G.BagsNastyThemeCard.links[1].scripts.OnClick(_G.BagsNastyThemeCard.links[1])
 	ok(not Card())
 	eq(ns.Settings.pages.lootkey.scroll.shown, true, "its one button opens the menu")
@@ -5446,7 +5446,7 @@ test("loot popup: every marker draws, stays within its lights, and only shows on
 			or ns.DEFAULTS["lootKey_" .. def[1] .. "_Opacity"] / 100, def[1] .. " opacity")
 		eq(mark.shown, def[1] ~= "none", def[1] .. " shown")
 		eq(mark.count, ({ beam = 6, sparkles = 6, fireflies = 6, butterflies = 6, ghosts = 6, fireworks = 3,
-			wisps = 6, moths = 6, frogs = 5, snow = 12, hearts = 6, bats = 6,
+			wisps = 6, moths = 6, frogs = 5, snow = 12, aurora = 2, hearts = 6, bats = 6,
 			snail = 1, bubbles = 6, felfire = 4, runes = 3, spirit = 1, shadow = 6, coin = 1, bang = 1, d20 = 1, glitch = 1,
 			confetti = 48, spotlight = 1, sparklers = 2, shamrocks = 6, eggs = 5, feathers = 6 })[def[1]] or 0, def[1])
 		local fixed = ({ runes = true, coin = true, bang = true, d20 = true, glitch = true, spotlight = true })[def[1]]

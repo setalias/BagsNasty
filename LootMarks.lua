@@ -6,7 +6,8 @@
 local _, ns = ...
 local L = ns.L
 local Popup = ns.LootPopup
-local STYLES, Put, Chance = Popup.STYLES, Popup.Put, Popup.Chance
+local STYLES, Put, Chance, Turn, Cut, Pick = Popup.STYLES, Popup.Put, Popup.Chance, Popup.Turn, Popup.Cut, Popup.Pick
+local Slant = Popup.Slant
 
 local sin, cos, abs, floor, max, min, pi = math.sin, math.cos, math.abs, math.floor, math.max, math.min, math.pi
 
@@ -27,11 +28,6 @@ Popup.TEAMS = {
 	{ "blackgold", L["Black and gold"], { INK, GOLD } },
 	{ "orangeblack", L["Orange and black"], { { 1, 0.42, 0.06 }, INK } },
 }
-
--- Turns a light by an angle, against the clock.
-local function Turn(light, angle)
-	light:SetRotation(angle)
-end
 
 -- Always the same few lights: how many the player asks for plays no part.
 local function Third(count)
@@ -114,6 +110,48 @@ STYLES.d20 = { few = 1, lights = "d20", blend = "BLEND", parts = { "glow" }, Dra
 end }
 
 -- ---------------------------------------------------------------- magic
+
+-- Curtains of northern light that wave over the body. Each is a row of slices that lie half over each other
+-- and bend with it; where the curtain turns away from you it glows, as in the sky. Its foot has one color and
+-- its top another.
+local SLICES = 24
+STYLES.aurora = { lights = "aurora", per = SLICES, blend = "BLEND", parts = {}, Thin = function(count)
+	return math.ceil(count / 3)
+end, Dress = function(mark, light, n)
+	local i = floor((n - 1) / SLICES) + 1
+	local three = #mark.colors == 3 -- the third is the top of all of them
+	local foot = three and mark.colors[2 - i % 2] or Pick(mark.colors, i)
+	local top = three and mark.colors[3] or Pick(mark.colors, i + 1)
+	light:SetGradient("VERTICAL", CreateColor(foot[1], foot[2], foot[3], 1), CreateColor(top[1], top[2], top[3], 1))
+end, Draw = function(mark, t, high)
+	for i = 1, mark.count do
+		local back = (i - 1) / max(1, mark.count - 1) -- the ones behind stand higher and are fainter
+		-- The curtain at u, -1 to 1 along it: where it stands, how tall it is, how bright.
+		local function At(u)
+			local x = 78 * u + 13 * sin(u * 4.2 + t * 0.55 + i * 2.1) + 5 * sin(u * 8 - t * 0.8 + i)
+			local foot = 12 + 24 * back + 10 * sin(u * 3.1 - t * 0.45 + i * 1.7)
+			local ray = 0.5 + 0.3 * sin(u * 9 + t * 1.1 + i * 3) + 0.2 * sin(u * 17 - t * 1.7 + i)
+			return x, foot, high * (0.62 + 0.42 * ray) * (1 - 0.3 * u * u), ray
+		end
+		local step = 2 / (SLICES - 1)
+		for n = 1, SLICES do
+			local u = (n - 1) * step - 1
+			local _, y, tall, ray = At(u)
+			local x1, y1, tall1 = At(u - step)
+			local x2, y2, tall2 = At(u + step)
+			local wide = max(3, abs(x2 - x1))
+			local glow = min(1.5, 2 * 78 * step / wide) ^ 0.6
+			local light = mark.light[(i - 1) * SLICES + n]
+			Put(mark, light, (x1 + x2) / 2, y + tall / 2, wide, tall,
+				(0.70 + 0.40 * ray) * glow * (1 - u * u * u * u) * (0.9 + 0.1 * sin(t * 0.6 + i)) * (1 - 0.25 * back))
+			if x2 < x1 then -- it runs the other way here
+				y1, tall1, y2, tall2 = y2, tall2, y1, tall1
+			end
+			local s = mark.scale
+			Slant(light, (y1 + tall1 - y - tall) * s, (y1 - y) * s, (y2 + tall2 - y - tall) * s, (y2 - y) * s)
+		end
+	end
+end }
 
 -- Flames lick up from the body, tall ones behind and low ones before them, and embers fly.
 local LICKS = 4
@@ -224,7 +262,7 @@ STYLES.snail = { per = TRAIL + 1, blend = "BLEND", parts = {}, Thin = Third, lig
 			local pull = 0.07 * sin(t * 3)
 			local snail = mark.light[first + TRAIL + 1]
 			local right = way > 0
-			snail:SetTexCoord(right and 0 or 1, right and 1 or 0, 0, 1)
+			Cut(snail, right and 0 or 1, right and 1 or 0, 0, 1)
 			-- It turns round at the ends of its path instead of flipping.
 			Put(mark, snail, x, y + 8, 34 * (1 + pull) * min(1, 0.25 + abs(way) * 5), 34 * (1 - pull), 1)
 		end

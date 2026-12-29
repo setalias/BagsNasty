@@ -21,6 +21,7 @@ Popup.MARKS = {
 	{ "butterflies", L["Butterflies"] }, { "ghosts", L["Ghost butterflies"] }, { "frogs", L["Frogs"] },
 	{ "moths", L["Moths"] }, { "bats", L["Bats"] }, { "snail", L["Snail trail"] }, { "bubbles", L["Bubbles"] },
 	{ "hearts", L["Hearts"] },
+	{ "aurora", L["Aurora borealis"] },
 	{ "felfire", L["Fel fire"] }, { "runes", L["Arcane runes"] }, { "spirit", L["Spirit wisp"] },
 	{ "wisps", L["Wisps"] }, { "shadow", L["Shadow tendrils"] }, { "coin", L["Pixel coin"] },
 	{ "bang", L["Treasure !"] }, { "d20", L["D20"] },
@@ -96,7 +97,27 @@ local function Put(mark, light, x, y, w, h, alpha)
 	light:ClearAllPoints()
 	light:SetPoint("CENTER", mark, "BOTTOM", x * s, y * s)
 	light:SetSize(math.max(1, w * s), math.max(1, h * s))
-	light:SetAlpha(math.max(0, math.min(1, alpha)))
+	alpha = math.max(0, math.min(1, alpha))
+	light:SetAlpha(alpha)
+	if light.lit then
+		light.shine:SetAlpha(alpha * (light.glint or 1))
+	end
+end
+
+-- Maps a light's picture, and the shine on it: four numbers (its edges) or eight (its corners).
+local function Cut(light, ...)
+	light:SetTexCoord(...)
+	if light.lit then
+		light.shine:SetTexCoord(...)
+	end
+end
+
+-- Turns a light by an angle, against the clock, with its shine.
+local function Turn(light, angle)
+	light:SetRotation(angle)
+	if light.lit then
+		light.shine:SetRotation(angle)
+	end
 end
 
 -- Each style: lights = the texture its small lights use, few = how many there are (else the
@@ -108,6 +129,7 @@ end
 local STYLES = {}
 -- For the markers in LootMarks.lua.
 Popup.STYLES, Popup.Put, Popup.Chance, Popup.FONT = STYLES, Put, Chance, FONT_FILES.game
+Popup.Cut, Popup.Turn, Popup.Pick = Cut, Turn, Pick
 
 STYLES.beam = { lights = "star", own = true, parts = { "beam", "core", "glow" }, Draw = function(mark, t, high)
 	local breath = math.sin(t * 1.7)
@@ -152,17 +174,43 @@ STYLES.ring = { lights = "star", few = 0, parts = { "glow", "ring", "ring2" }, D
 	end
 end }
 
+-- Moves the corners of a light up (in pixels on screen): top left, bottom left, top right, bottom right.
+local function Slant(light, ...)
+	for k = 1, light.lit and 2 or 1 do
+		local tex = k == 1 and light or light.shine
+		if type(tex.SetVertexOffset) == "function" then
+			for corner = 1, 4 do
+				tex:SetVertexOffset(corner, 0, (select(corner, ...)))
+			end
+		end
+	end
+end
+Popup.Slant = Slant
+
 -- Puts a pair of wings, lights n and n + 1, one the mirror of the other. open: 1 flat, near 0 folded
--- up. lean: which wing is nearer and looks wider.
-local function Wings(mark, n, x, y, size, open, lean, alpha)
+-- up. lean: which wing is nearer and looks wider. dim: a folded wing turns out of the light (painted ones).
+local function Wings(mark, n, x, y, size, open, lean, alpha, dim)
 	local left, right = size * 0.85 * open * (1 - lean), size * 0.85 * open * (1 + lean)
+	local lift = 0.42 * size * mark.scale * math.sqrt(math.max(0, 1 - open * open))
 	Put(mark, mark.light[n], x - left / 2, y, left, size, alpha)
 	Put(mark, mark.light[n + 1], x + right / 2, y, right, size, alpha)
+	for k = 0, 1 do
+		local wing = mark.light[n + k]
+		-- The outer edge goes up, so a folded wing points at you and does not just get narrow.
+		local up = lift * (1 + (k == 0 and -lean or lean))
+		Slant(wing, k == 0 and up or 0, k == 0 and up or 0, k == 1 and up or 0, k == 1 and up or 0)
+		if dim and wing.tint then
+			-- The left one faces the light when the wings go up, the right one turns away from it.
+			local bright = 1 - (1 - open) * (k == 0 and 0.12 or 0.42)
+			wing:SetVertexColor(wing.tint[1] * bright, wing.tint[2] * bright, wing.tint[3] * bright)
+			wing.glint = open
+		end
+	end
 end
 
 -- Butterflies: wings and a body. blend: painted, not light, so they show their colors on bright ground too.
-local BODY = { 0.13, 0.09, 0.07 } -- of a butterfly
-local INSECT = { { "wing", true }, { "wing" }, { "ball", false, BODY } }
+local BODY = { 0.62, 0.48, 0.38 } -- of a butterfly
+local INSECT = { { "wing", true }, { "wing" }, { "bug", false, BODY } }
 STYLES.butterflies = { pieces = INSECT, per = 3, blend = "BLEND", parts = {}, Draw = function(mark, t)
 	for i = 1, mark.count do
 		local a, b, c = Chance(i, 1), Chance(i, 2), Chance(i, 3)
@@ -171,11 +219,14 @@ STYLES.butterflies = { pieces = INSECT, per = 3, blend = "BLEND", parts = {}, Dr
 		-- Quick beats, then a short glide on open wings.
 		local glide = math.max(0, math.sin(t * (0.7 + 0.4 * c) + i * 1.1) * 2 - 1)
 		local open = glide + (1 - glide) * (0.22 + 0.78 * math.abs(math.sin(t * (6 + 2 * b) + i)))
-		local size = 17 + 6 * c
+		-- Some fly in front, large and clear, others behind the body, small and dimmer; they change places.
+		local near = 0.5 + 0.5 * math.sin(t * (0.35 + 0.2 * c) + i * 2.9)
+		local size = 15 + 5 * c + 9 * near
+		local seen = 0.8 + 0.2 * near
 		local lean = 0.16 * math.sin(t * (0.3 + 0.25 * a) + i * 2.4 + 1.6) -- the far wing looks narrower
 		local n = i * 3 - 2
-		Wings(mark, n, x, y, size, open, lean, 1)
-		Put(mark, mark.light[n + 2], x, y, size * 0.13, size * 0.62, 1)
+		Wings(mark, n, x, y, size, open, lean, seen, true)
+		Put(mark, mark.light[n + 2], x, y, size * 0.8, size * 0.8, seen)
 	end
 end }
 
@@ -254,8 +305,8 @@ STYLES.moths = { own = true, pieces = INSECT, per = 3, blend = "BLEND", parts = 
 		local x = math.cos(angle) * far + 3 * math.sin(t * 9 + i)
 		local y = 40 + math.sin(angle) * far * 0.75 + 3 * math.sin(t * 11 + i * 2)
 		local size, n = 13 + 5 * c, i * 3 - 2
-		Wings(mark, n, x, y, size, 0.35 + 0.65 * math.abs(math.sin(t * (13 + 4 * a) + i)), 0.1 * math.sin(angle), 1)
-		Put(mark, mark.light[n + 2], x, y, size * 0.2, size * 0.6, 1)
+		Wings(mark, n, x, y, size, 0.35 + 0.65 * math.abs(math.sin(t * (13 + 4 * a) + i)), 0.1 * math.sin(angle), 1, true)
+		Put(mark, mark.light[n + 2], x, y, size * 0.8, size * 0.8, 1)
 	end
 end }
 
@@ -310,12 +361,12 @@ local function Tip(light, axis, lean, spin)
 	local llx, lly = Corner(-0.5, -0.5)
 	local urx, ury = Corner(0.5, 0.5)
 	local lrx, lry = Corner(0.5, -0.5)
-	light:SetTexCoord(ulx, uly, llx, lly, urx, ury, lrx, lry)
+	Cut(light, ulx, uly, llx, lly, urx, ury, lrx, lry)
 end
 
 -- Snowflakes of cut ice tumble from the plaque to the body. The near ones are large, clear and quick, the
 -- far ones small, faint and slow, and each glints white as it turns through the light.
-STYLES.snow = { pieces = { { "snow" }, { "snowshine", false, WHITE } }, per = 2, blend = "BLEND", parts = {},
+STYLES.snow = { lights = "snow", blend = "BLEND", parts = {},
 	Thin = function(count)
 		return count * 2
 	end, Draw = function(mark, t, high)
@@ -331,12 +382,10 @@ STYLES.snow = { pieces = { { "snow" }, { "snowshine", false, WHITE } }, per = 2,
 			local axis = 2 * math.pi * Chance(i, 6) + t * 0.25 * (i % 2 == 0 and -1 or 1)
 			local lean = math.sin(t * (0.9 + 0.8 * Chance(i, 7)) + i * 2)
 			local spin = 0.45 * math.sin(t * (0.5 + 0.4 * Chance(i, 8)) + i)
-			local glint = 0.35 + 0.65 * math.max(0, math.cos(lean * 2 - 1)) ^ 6
-			for n, alpha in ipairs({ seen, seen * glint }) do
-				local light = mark.light[(i - 1) * 2 + n]
-				Tip(light, axis, lean, spin)
-				Put(mark, light, x, y, size, size, alpha)
-			end
+			local light = mark.light[i]
+			light.glint = 0.35 + 0.65 * math.max(0, math.cos(lean * 2 - 1)) ^ 6
+			Tip(light, axis, lean, spin)
+			Put(mark, light, x, y, size, size, seen)
 		end
 	end }
 
@@ -361,7 +410,7 @@ STYLES.bats = { own = true, pieces = { { "bat", true }, { "bat" } }, per = 2, bl
 			local a, b, c = Chance(i, 1), Chance(i, 2), Chance(i, 3)
 			local x = 66 * math.sin(t * (0.6 + 0.5 * a) + i * 2.2)
 			local y = 46 + 32 * math.sin(t * (0.9 + 0.5 * b) + i * 1.4) + 4 * math.sin(t * 8 + i)
-			Wings(mark, i * 2 - 1, x, y, 21 + 8 * c, 0.5 + 0.5 * math.abs(math.sin(t * (7 + 3 * a) + i)), 0, 1)
+			Wings(mark, i * 2 - 1, x, y, 21 + 8 * c, 0.5 + 0.5 * math.abs(math.sin(t * (7 + 3 * a) + i)), 0, 1, true)
 		end
 	end }
 
@@ -384,10 +433,14 @@ end }
 
 local DOT = 11 -- the size of the look "Just a dot"
 local FILES = {}
-for _, name in ipairs({ "star", "glow", "wing", "ball", "frog", "snow", "snowshine", "heart", "bat", "flame", "quest", "crown",
-	"pixelcoin", "bang", "scan", "d20", "runes", "snail", "bubble", "paper", "search", "shamrock", "egg", "feather" }) do
+for _, name in ipairs({ "star", "glow", "wing", "bug", "ball", "frog", "snow", "heart", "bat", "flame",
+	"quest", "crown", "pixelcoin", "bang", "scan", "d20", "runes", "snail", "bubble", "paper", "search",
+	"shamrock", "egg", "feather", "aurora" }) do
 	FILES[name] = ns.MEDIA .. "loot-" .. name
 end
+-- Painted things with a white light on them, a picture of its own that keeps its color (loot-<name>shine).
+local SHINES = { wing = true, frog = true, snow = true, heart = true, bang = true, snail = true, shamrock = true,
+	egg = true }
 local HEAT = { { 1, 0.74, 0.22 }, { 1, 0.40, 0.08 }, { 0.30, 0.58, 1 } } -- the flames of a kill streak
 local FLAMES = 7
 
@@ -398,6 +451,7 @@ local function Light(mark, file, layer)
 		tex:SetTexture(file)
 	end
 	tex:SetBlendMode("ADD")
+	tex.lit, tex.shine, tex.glint, tex.tint = false, false, false, false -- see DressLight
 	tex:SetSnapToPixelGrid(false)
 	tex:SetTexelSnappingBias(0)
 	tex:Hide()
@@ -428,6 +482,7 @@ function Popup.NewMark(parent)
 		part:SetSnapToPixelGrid(false)
 		part:SetTexelSnappingBias(0)
 	end
+	mark.dot.lit = false
 	mark.dot:Hide()
 	mark.number = mark:CreateFontString(nil, "OVERLAY") -- the die's
 	mark.number:SetFont(FONT_FILES.game, 13, "OUTLINE")
@@ -443,16 +498,38 @@ local function DressLight(mark, def, n)
 	local i = math.floor((n - 1) / per) + 1
 	local piece = def.pieces and def.pieces[(n - 1) % per + 1] or { def.lights }
 	light:SetTexture(FILES[piece[1]], nil, nil, piece[1] == "pixelcoin" and "NEAREST" or "TRILINEAR")
-	light:SetRotation(0) -- the light may have been another marker's
+	-- The light on top of it, for painted things: it moves and turns with the light.
+	light.lit = def.blend == "BLEND" and SHINES[piece[1]] or false
+	light.glint = false
+	if light.lit and not light.shine then
+		light.shine = Light(mark)
+		light.shine:SetAllPoints(light)
+		light.shine:SetBlendMode("BLEND")
+	end
+	if light.shine then
+		light.shine:SetShown(light.lit)
+		if light.lit then
+			light.shine:SetTexture(FILES[piece[1]] .. "shine", nil, nil, "TRILINEAR")
+		end
+	end
+	Turn(light, 0) -- the light may have been another marker's
+	Slant(light, 0, 0, 0, 0)
 	local from, to = piece[4] or 0, piece[5] or 1
-	light:SetTexCoord(piece[2] and to or from, piece[2] and from or to, 0, 1)
+	Cut(light, piece[2] and to or from, piece[2] and from or to, 0, 1)
 	light:SetBlendMode(def.blend or "ADD")
-	light:SetDrawLayer("ARTWORK", piece[3] and 1 or 0)
+	light:SetDrawLayer("ARTWORK", piece[3] and 2 or 0)
+	if light.lit then
+		light.shine:SetDrawLayer("ARTWORK", 1)
+	end
 	local c = piece[3] or Pick(mark.colors, i)
 	if def.own and not piece[3] and #mark.colors > 1 then -- the first color is the beam's (the lamp's) own
 		c = mark.colors[2 + (i - 1) % (#mark.colors - 1)]
 	end
 	light:SetVertexColor(c[1], c[2], c[3])
+	light.tint = c
+	if def.Dress then
+		def.Dress(mark, light, n)
+	end
 end
 
 -- The flames of a kill streak around a marker's foot. heat: 0 (none) to 3.
@@ -516,6 +593,8 @@ function Popup.SetMark(mark, style, scale, count, high, extras)
 		mark.light[n]:SetShown(n <= used)
 		if n <= used then
 			DressLight(mark, def, n)
+		elseif mark.light[n].shine then
+			mark.light[n].shine:Hide()
 		end
 	end
 	mark:SetShown(def ~= nil or mark.heat > 0)

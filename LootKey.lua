@@ -601,7 +601,8 @@ end
 function LootKey.ShowThemeCard()
 	ns.db.lootKeyThemeSeen = true
 	local lines = {
-		ns.LootFun.Theme() == "snow" and L["Turn off the snow?"] or L["Turn off the holiday marker?"],
+		ns.LootFun.Theme() == "snow" and L["Last ask to change or turn off the snowflakes"]
+			or L["Last ask to change or turn off the holiday marker"],
 		L["Select another marker, or turn off Seasonal markers, in settings"],
 	}
 	themeCard = ns.Welcome.Card({ name = "BagsNastyThemeCard", plain = true, lines = lines, fade = true, links = {

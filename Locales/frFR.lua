@@ -525,6 +525,7 @@ ns.AddLocale("frFR", {
 	["Frogs"] = "Grenouilles",
 	["Bats"] = "Chauves-souris",
 	["Snowflakes"] = "Flocons de neige",
+	["Aurora borealis"] = "Aurore boréale",
 	["Hearts"] = "Cœurs",
 	["Extras"] = "Extras",
 	["Seasonal markers"] = "Repères de saison",
@@ -605,8 +606,8 @@ ns.AddLocale("frFR", {
 	["Background opacity"] = "Opacité du fond",
 	["Position"] = "Position",
 	["Change keybind/look, or turn it off, in settings"] = "Changez la touche/l'apparence, ou désactivez, dans les options",
-	["Turn off the snow?"] = "Désactiver la neige ?",
-	["Turn off the holiday marker?"] = "Désactiver le repère de fête ?",
+	["Last ask to change or turn off the snowflakes"] = "Dernier rappel : changer ou désactiver les flocons de neige",
+	["Last ask to change or turn off the holiday marker"] = "Dernier rappel : changer ou désactiver le repère de fête",
 	["Select another marker, or turn off Seasonal markers, in settings"] = "Choisissez un autre repère, ou désactivez « Repères de saison », dans les options",
 	["New: tap %s to autoloot nearby corpses"] = "Nouveau : appuyez sur %s pour fouiller les cadavres proches",
 })
