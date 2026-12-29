@@ -2,7 +2,7 @@
 """Turns the painted "?" pictures in media/art into the quest marks:
 
     quest-green.png   media/ready.tga    hand it in here, with a soft green glow
-    quest-pale.png    media/away.tga     hand it in elsewhere
+    quest-pale.png    media/away.tga     hand it in elsewhere (mint turned light green)
     quest-yellow.png  media/turnin.tga   in the log, not done (and the map pins)
     quest-grey.png    media/unknown.tga  not in the log
 
@@ -50,7 +50,18 @@ def mark(name, size, height):
     return square.convert("RGBa").resize((size, size), Image.LANCZOS).convert("RGBA")
 
 
-for name, out in (("quest-pale", "away"), ("quest-yellow", "turnin"), ("quest-grey", "unknown")):
+def greener(image):
+    """The mint of the painting turned to a light green, black and highlights as they are."""
+    hue, saturation, value = image.convert("RGB").convert("HSV").split()
+    hue = hue.point(lambda v: max(0, v - 28))
+    saturation = saturation.point(lambda v: int(v * 0.8))
+    out = Image.merge("HSV", (hue, saturation, value)).convert("RGB").convert("RGBA")
+    out.putalpha(image.getchannel("A"))
+    return out
+
+
+greener(mark("quest-pale", SIZE, SIZE * TALL)).save("media/away.tga")
+for name, out in (("quest-yellow", "turnin"), ("quest-grey", "unknown")):
     mark(name, SIZE, SIZE * TALL).save(f"media/{out}.tga")
 
 layer = mark("quest-green", 2 * SIZE, SIZE * TALL)

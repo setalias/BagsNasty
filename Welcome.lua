@@ -22,7 +22,7 @@ Welcome.POINTS = {
 	{ "Interface\\Icons\\INV_Misc_Bag_08",
 		L["Right-click the minimap button for the verdict list: everything judged, most urgent first, and how many slots you can free. It opens on its own at vendors, where a right-click sells a row. Shift + right-click a row to always keep or always sell it."] }, -- luacheck: no max line length
 	{ ns.MEDIA .. "sell",
-		L["Sell and Trash items get a coin or a red X right on their bag slot. A ? marks quest items: bright green when you can hand it in here, mint green when you can hand it in elsewhere, yellow when the quest isn't done yet, grey when you don't have the quest."] }, -- luacheck: no max line length
+		L["Sell and Trash items get a coin or a red X right on their bag slot. A ? marks quest items: bright green when you can hand it in here, light green when you can hand it in elsewhere, yellow when the quest isn't done yet, grey when you don't have the quest."] }, -- luacheck: no max line length
 }
 
 -- What's new: a small card shown once per account after an update that carries notes. Leave

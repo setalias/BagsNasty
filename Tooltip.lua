@@ -19,7 +19,7 @@ local GREY = { 0.7, 0.7, 0.7 }
 
 -- The colors of Keep while a quest wants the item: those of its mark (Overlay.QuestState).
 local READY = { 0.4, 0.85, 0.4 } -- the Keep green
-local QUEST_COLORS = { HERE = READY, AWAY = { 0.4, 0.85, 0.72 }, ACTIVE = { 1, 0.9, 0.2 },
+local QUEST_COLORS = { HERE = READY, AWAY = { 0.6, 0.9, 0.6 }, ACTIVE = { 1, 0.9, 0.2 },
 	WANTED = { 0.75, 0.75, 0.75 } }
 
 -- Short enough to keep on one line without widening the tooltip much: a quest name, an NPC
@@ -47,7 +47,7 @@ Tooltip.ICONS = {
 	-- The bag slot's quest marks. The numbers: file size, the part of the picture to show (without
 	-- the edge around the glow).
 	HERE = "|T" .. MEDIA .. "ready:0:0:0:0:64:64:10:54:10:54|t ", -- bright green ?
-	AWAY = Icon(MEDIA .. "away"), -- mint green ?
+	AWAY = Icon(MEDIA .. "away"), -- light green ?
 	ACTIVE = Icon(MEDIA .. "turnin"), -- yellow ?
 	WANTED = Icon(MEDIA .. "unknown"), -- grey ?
 }

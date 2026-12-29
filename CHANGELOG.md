@@ -5,6 +5,9 @@
 ### Added
 - A slider for the opacity of the ? marks on your bag slots, from 50 to 100%, on the Turn-ins page.
 
+### Changed
+- The ? for items you can hand in in another zone is a light green instead of mint, and so is its text in the tooltip.
+
 ## 2.20.6
 
 ### Added

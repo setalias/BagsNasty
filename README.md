@@ -12,7 +12,7 @@ Languages: English, Deutsch, Français, Español.
 * **Catches what the game misses.** Soulbound leftovers like the Pendant of Myzrael, outgrown quest gear and quest-giving letters are judged by their quests, not their item type.
 * **Knows what pieces make.** Map fragments, card sets and doll pieces follow the quest of what they make. Summoning items say what they summon and where.
 * **Never guesses.** An item it can't place reads "Unknown quest item", never Trash. Class quest items are never Trash, since many can't be replaced.
-* **Marks on your bag slots.** A coin on Sell items, a red X on Trash, and a ? on quest items (bright green when you can hand it in here, mint green when you can hand it in elsewhere, yellow when the quest isn't done yet, grey when you don't have the quest). Works in the game's bags and the popular bag addons: Bagnon, Baganator, BetterBags, ArkInventory, Combuctor and EllesmereUI Bags.
+* **Marks on your bag slots.** A coin on Sell items, a red X on Trash, and a ? on quest items (bright green when you can hand it in here, light green when you can hand it in elsewhere, yellow when the quest isn't done yet, grey when you don't have the quest). Works in the game's bags and the popular bag addons: Bagnon, Baganator, BetterBags, ArkInventory, Combuctor and EllesmereUI Bags.
 * **Loot with one key.** Press F and you run to the corpse and loot it, even in combat.
 * **Keeps your target.** Loot with an enemy targeted, then press F again to get it back.
 * **A marker on the body.** 32 looks, from fireflies to northern lights, or none.
