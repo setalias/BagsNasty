@@ -253,10 +253,20 @@ function Mock.Click(name)
 		assert(loadstring("local owner, down = ... " .. wrap.body))(Handle(wrap.header), true)
 		Mock.secure = false
 	end
-	if button:GetAttribute("type") == "target" then
+	local macro = button:GetAttribute("macrotext") or ""
+	if macro:find("^/target %[@softinteract,dead%]") then
+		local u = state.units.softinteract
+		state.units.target = u and u.dead and u or state.units.target
+	elseif button:GetAttribute("type") == "target" then
 		state.units.target = state.units[button:GetAttribute("unit")]
-	elseif not state.units.target or state.units.target.dead then
+	elseif not state.units.target or state.units.target.dead or macro:find("^/targetlasttarget\n") then
 		state.units.target = state.lastEnemy
+	end
+	-- The game's own interact button: Mock.interacted is what it was used on.
+	Mock.interacted = nil
+	if macro:find("\n/stopmacro [nodead]\n/click GamepadButton5 LeftButton 1\n/click GamepadButton5 LeftButton 0", 1, true)
+		and state.units.target and state.units.target.dead then
+		Mock.interacted = state.units.target
 	end
 	if button.scripts.PostClick then
 		button.scripts.PostClick(button, "LeftButton", true)
@@ -366,6 +376,26 @@ local function Install(state)
 			return true
 		end,
 	}
+	-- The hidden interact button of the game's gamepad bar: state.padBar = "safe", or "changed" by an addon.
+	_G.GamepadMainActionBarFrame, _G.GamepadButton5 = nil, nil
+	if state.padBar then
+		local button = { IsEnabled = function()
+			return true
+		end, GetName = function()
+			return "GamepadButton5"
+		end }
+		_G.GamepadButton5 = button
+		_G.GamepadMainActionBarFrame = { PageUnit = { actionBars = { topBar = { Right = { ActionButton1 = button } } } } }
+	end
+	_G.issecurevariable = function()
+		return state.padBar ~= "changed"
+	end
+	-- Where the player stands: state.spot = { x, y }, nil in dungeons.
+	_G.UnitPosition = function()
+		if state.spot then
+			return state.spot[1], state.spot[2]
+		end
+	end
 	-- Units: state.units[unit] = { dead, loot, near, hostile, name, player }.
 	-- One with `aside` lies a little to the side: the game only notices it with the wide arc.
 	state.units = state.units or {}

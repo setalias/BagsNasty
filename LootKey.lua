@@ -12,8 +12,10 @@
 -- "Interact with target" goes to your target first. With a living enemy targeted it would hit
 -- that enemy, and with a friend it would keep a healer from healing in a fight, so then the key stays
 -- yours. With an enemy: when the game itself says it would go to the corpse (the unit "anyinteract"; the enemy is
--- too far off, for example), or the mouse is on a corpse, one press loots. Else the first press targets the
--- corpse and the second one loots it: always out of a fight, and in one with lootKeyTwice.
+-- too far off, for example), or the mouse is on a corpse, one press loots. Out of a fight one press does too
+-- (lootKeyPast): a macro targets the corpse, then clicks the interact button of the game's own gamepad action
+-- bar, which goes to a dead target with loot (see Button). Where that button can't be used, and in a fight with
+-- lootKeyTwice, the first press targets the corpse and the second one loots it.
 
 local _, ns = ...
 local L = ns.L
@@ -30,6 +32,13 @@ local BACK_BUTTON = "BagsNastyLootBack" -- the one whose click brings the last t
 local FETCH = "BagsNastyLootFetch" -- the one whose click targets the last kill where the game can't point at it
 -- The game's own "last target" is that kill, see Fallen. Should it be anything alive, it is let go again.
 local FETCH_MACRO = "/targetlasttarget [noexists]\n/cleartarget [nodead]"
+-- The same with a living enemy targeted, whom the game targeted after that kill. Should the last target be alive
+-- too, the enemy is the target again.
+local FETCH_PAST_MACRO = "/targetlasttarget\n/targetlasttarget [nodead]"
+local SWAP = "BagsNastyLootSwap" -- the one whose click targets the corpse and loots it at once
+local SWAP_MACRO = "/target [@softinteract,dead]"
+-- What makes one press of those: with a corpse as the target now, the press and the release of the game's button.
+local PRESS_MACRO = "%s\n/stopmacro [nodead]\n/click %s LeftButton 1\n/click %s LeftButton 0"
 local FETCH_AFTER, FETCH_FOR = 0.5, 30 -- seconds after its death from which, and until when, the key offers that
 local BACK, HOLD = 1.5, 5 -- seconds the key offers that; see After
 local SPARE = 1.7 -- times as many looks as BACK needs: in a fight events make the game look more often
@@ -80,16 +89,24 @@ local platesUntil = 0 -- until when the nameplates of the fight that just ended 
 --   fallen        the last kill has loot, but the game can't point at it: see Fallen
 --   free          the key casts nothing of the player's
 --   fight         in a fight
--- Returns "loot", "over" (loot what the mouse is on), "pick" (target the corpse first), "fetch" (target the
--- last kill first) or false, and the corpse's unit.
+--   past          the player wants to loot past a living target out of fights
+--   button        the game's button for doing that with one press can be used
+-- Returns "loot", "over" (loot what the mouse is on), "swap" (target the corpse and loot it), "pick" (target
+-- the corpse first), "fetch" (the last kill: target it, and loot it at once with the button) or false, and the
+-- corpse's unit.
 function LootKey.Decide(fact, twice)
 	if fact.targetAlive then
+		local past = fact.free and fact.past and not fact.fight
 		if fact.free and fact.mouseLoot then
 			return "over", "mouseover"
+		elseif past and fact.softLoot and fact.button then
+			return "swap", SOFT
 		elseif fact.free and fact.softLoot and fact.anySoft then
 			return "loot", SOFT
-		elseif fact.softLoot and (twice or fact.free and not fact.fight) then
+		elseif fact.softLoot and (twice or past) then
 			return "pick", SOFT
+		elseif past and fact.fallen then
+			return "fetch", "target"
 		end
 		return false
 	elseif fact.targetFallen then
@@ -273,25 +290,78 @@ local function HasLoot(unit)
 end
 
 -- The last living enemy that was the target: { id, name, at (when it was last seen alive), last (the ID of the
--- last target of any kind) }.
-local kill = {}
+-- last target of any kind), x, y (where the player stood then) }. before: the same for the one targeted
+-- right before that.
+local kill, before = {}, nil
 local function Remember(alive)
 	local id = IdOf("target")
+	if alive and id and kill.id and kill.id ~= id then
+		before = kill.last == kill.id and kill or nil
+		kill = {}
+	end
 	kill.last = id or not Yes(_G.UnitExists, "target") and kill.last or nil
 	if alive and id then
 		local ok, name = pcall(_G.UnitName, "target")
+		kill.x, kill.y = LootKey.Where()
 		kill.id, kill.at = id, GetTime()
 		kill.name = ok and not Kit.IsSecret(name) and type(name) == "string" and name or ""
 	end
 end
 
--- True when that enemy lies dead with loot on it, and the game does not point at it: behind the player, off
+-- Where the player stands, in yards; nil when the game doesn't say (in dungeons).
+function LootKey.Where()
+	local ok, x, y = pcall(_G.UnitPosition, "player")
+	if ok and not Kit.IsSecret(x) and not Kit.IsSecret(y) and type(x) == "number" and type(y) == "number" then
+		return x, y
+	end
+	return nil, nil
+end
+
+-- How far away a body may be, in yards: the player's setting.
+local RANGE_LOW, RANGE_HIGH = 10, 30
+LootKey.RANGE_LOW, LootKey.RANGE_HIGH = RANGE_LOW, RANGE_HIGH
+function LootKey.Range()
+	return math.max(RANGE_LOW, math.min(RANGE_HIGH, math.floor(tonumber(ns.db.lootKeyRange) or RANGE_HIGH)))
+end
+
+-- The last kill, when it lies dead with loot on it and the game does not point at it: behind the player, off
 -- the screen or behind something. The game only points at what it can show, but it still answers for the ID,
--- and its "last target" brings the body back into target. Out of fights only, with nothing targeted.
-local function Fallen()
-	local age = kill.at and GetTime() - kill.at
-	return age ~= nil and age > FETCH_AFTER and age < FETCH_FOR and kill.last == kill.id and not ns.InCombat()
-		and not Yes(_G.UnitExists, "target") and Yes(_G.CanLootUnit, kill.id)
+-- and its "last target" brings the body back into target. Out of fights only, with nothing targeted, or with
+-- the living enemy that was targeted right after it. How far off the body is the game doesn't say, so it is
+-- measured from where the player stood when it was last seen alive.
+local function Fallen(alive)
+	local body = kill
+	if alive then
+		body = before
+	elseif Yes(_G.UnitExists, "target") or kill.last ~= kill.id then
+		return nil
+	end
+	local age = body and body.at and GetTime() - body.at
+	if not age or age <= FETCH_AFTER or age >= FETCH_FOR or ns.InCombat() or not Yes(_G.CanLootUnit, body.id) then
+		return nil
+	end
+	local x, y = LootKey.Where()
+	if x and body.x and (x - body.x) ^ 2 + (y - body.y) ^ 2 > LootKey.Range() ^ 2 then
+		return nil
+	end
+	return body
+end
+
+-- The interact button of the game's gamepad action bar, by its name, or nil when it can't be used. It is there
+-- without a gamepad too, only hidden. Its click goes to what the game points at when that is close, else to the
+-- target, and unlike "Interact with target" it comes from a click, so a macro can do it right after targeting
+-- the corpse. It reads one saved value first; had an addon changed that, the game would refuse the click.
+local refused = false -- the game did refuse it once: not again until the next login
+function LootKey.Button()
+	local bar = _G.GamepadMainActionBarFrame
+	if refused or type(bar) ~= "table" or type(_G.issecurevariable) ~= "function" then
+		return nil
+	end
+	local ok, name = pcall(function()
+		local button = bar.PageUnit.actionBars.topBar.Right.ActionButton1
+		return button:IsEnabled() and _G.issecurevariable(bar, "autoLootOnTap") and button:GetName() or nil
+	end)
+	return ok and type(name) == "string" and _G[name] ~= nil and name or nil
 end
 
 -- What is around: see Decide. One table, filled again every frame.
@@ -307,7 +377,9 @@ local function Look()
 	around.mouseLoot = HasLoot("mouseover")
 	around.fight = ns.InCombat()
 	Remember(around.targetAlive)
-	around.fallen = not around.softLoot and Fallen()
+	around.fallen = not around.softLoot and Fallen(around.targetAlive) or nil
+	around.past = ns.db.lootKeyPast ~= false
+	around.button = LootKey.Button()
 	return around
 end
 
@@ -398,8 +470,10 @@ end
 -- What the game needs to notice a corpse. It looks for things to interact with only when its Interact Key
 -- option is on (3), and then only at what is straight ahead or very near: a body a little to the side is
 -- missed, and so is everything more than 10 yards off. With the arc at 2 it looks at everything on the screen.
--- The range is as far as most spells go; a larger one is left alone. The game may stop short of it by itself.
-local NEEDS = { SoftTargetInteract = "3", SoftTargetInteractArc = "2", SoftTargetInteractRange = "30" }
+-- 30 yards is as far as most spells go. The game may stop short of it by itself.
+-- The range is the player's setting. At its highest, a larger one from elsewhere is left alone.
+local RANGE = "SoftTargetInteractRange"
+local NEEDS = { SoftTargetInteract = "3", SoftTargetInteractArc = "2", [RANGE] = "30" }
 
 -- Those are set with the loot key and put back when the loot key is turned off. Called after every fight
 -- too, in case another addon (a fishing one, say) left its own values.
@@ -410,10 +484,14 @@ local function SoftTargeting(on)
 	local kept = ns.db.lootKeyKept
 	for name, value in pairs(NEEDS) do
 		local now = Get(name)
+		if name == RANGE then
+			local own = tonumber(kept[name] or now) or 0
+			value = LootKey.Range()
+			value = tostring(value == RANGE_HIGH and own > value and own or value)
+		end
 		if not on then
 			Borrow(name, false)
-		elseif now and now ~= value and not (name == "SoftTargetInteractRange" and (tonumber(now) or 0) >= tonumber(value))
-			and Set(name, value) and kept[name] == nil then
+		elseif now and tonumber(now) ~= tonumber(value) and Set(name, value) and kept[name] == nil then
 			kept[name] = now
 		end
 	end
@@ -581,7 +659,8 @@ local function Paint(name, act, unit)
 	if pinned or ns.db.lootKeyPin and (unlocked or previewUntil) then
 		reach = Above() + LootKey.Drop() * zoom
 	end
-	Popup.Paint(f, name, (act == "pick" or act == "fetch") and L["Press twice to loot"] or L["Loot"], space, reach, zoom,
+	local twice = act == "pick" or act == "fetch" and not LootKey.Quick()
+	Popup.Paint(f, name, twice and L["Press twice to loot"] or L["Loot"], space, reach, zoom,
 		ns.LootFun.Extras(unit))
 end
 
@@ -812,7 +891,7 @@ local function Show(act, unit)
 		paintedAt = now
 		local ok, name = pcall(_G.UnitName, unit)
 		if act == "fetch" then
-			name = kill.name
+			name = around.fallen and around.fallen.name or ""
 		elseif not ok or (not Kit.IsSecret(name) and name == nil) then
 			name = ""
 		end
@@ -856,17 +935,46 @@ end
 
 -- ---------------------------------------------------------------- the key
 
--- Lends the key out of a fight: "loot", "pick", "back" or false (the key is the player's again).
+-- True when one press loots the last kill: the game's button can be used, and it would not go to something else
+-- that is close by, which comes first there.
+function LootKey.Quick()
+	return around.button ~= nil and not Yes(_G.UnitIsInInteractRange, SOFT)
+end
+
+-- Writes the macro behind the key for what it does next.
+function LootKey.Arm(act)
+	local macro = SWAP_MACRO
+	if act == "fetch" then
+		macro = around.targetAlive and FETCH_PAST_MACRO or FETCH_MACRO
+	end
+	if act == "swap" or LootKey.Quick() then
+		macro = PRESS_MACRO:format(macro, around.button or "", around.button or "")
+	end
+	local button = _G[act == "swap" and SWAP or FETCH]
+	if button:GetAttribute("macrotext") ~= macro then
+		button:SetAttribute("macrotext", macro)
+	end
+end
+
+-- Lends the key out of a fight: "loot", "over", "swap", "pick", "fetch", "back" or false (the key is the player's again).
 local function Lend(act)
 	if act == lent or ns.InCombat() then
+		if act == "fetch" and not ns.InCombat() then
+			LootKey.Arm(act) -- what else is close by may have changed
+		end
 		return
 	end
 	lent = act
 	ClearOverrideBindings(owner)
+	if act == "swap" or act == "fetch" then
+		LootKey.Arm(act)
+	end
 	if act == "loot" then
 		SetOverrideBinding(owner, true, ns.db.lootKeyBind, "INTERACTTARGET")
 	elseif act == "over" then
 		SetOverrideBinding(owner, true, ns.db.lootKeyBind, "INTERACTMOUSEOVER")
+	elseif act == "swap" then
+		SetOverrideBindingClick(owner, true, ns.db.lootKeyBind, SWAP, "LeftButton")
 	elseif act == "pick" then
 		SetOverrideBindingClick(owner, true, ns.db.lootKeyBind, PICK, "LeftButton")
 	elseif act == "fetch" then
@@ -1046,6 +1154,10 @@ local function Note(act)
 	parts[#parts + 1] = ("any: exists %s dead %s same %s range %s"):format(Say(_G.UnitExists, "anyinteract"),
 		Say(_G.UnitIsDead, "anyinteract"), Say(_G.UnitIsUnit, "anyinteract", SOFT),
 		header and Say(header.GetAttribute, header, "state-any") or "none")
+	local bar = _G.GamepadMainActionBarFrame
+	parts[#parts + 1] = ("button %s bar %s safe %s refused %s loose %s back %s"):format(tostring(around.button),
+		type(bar), bar and Say(_G.issecurevariable, bar, "autoLootOnTap") or "none", tostring(refused),
+		Say(_G.IsTargetLoose), tostring(around.fallen and around.fallen.name))
 	parts[#parts + 1] = ("last foe has loot %s may loot %s is soft %s"):format(tostring(has), tostring(may),
 		tostring(foe ~= nil and IdOf(SOFT) == foe))
 	local note = table.concat(parts, " | ")
@@ -1129,6 +1241,9 @@ local function Back(fight)
 		if step == "aim" and GetTime() - aimedAt > AIM then
 			step = nil -- it never came into target
 		end
+		if step == "back" and around.targetBody then
+			step = "loot" -- the next body
+		end
 		step = LootKey.After(step, target, around.softLoot)
 		if step == "back" and not looting and not (opened and IsNear()) then
 			step = nil
@@ -1163,7 +1278,9 @@ function LootKey.Poll()
 		fact.free = not Taken()
 		act, unit = LootKey.Decide(fact, LootKey.Wants("lootKeyTwice"))
 		held, left = Back(fight)
-		if held then
+		if held and act and not fight then
+			held, left, backUntil = false, nil, nil -- another body goes first; the last target is offered after it
+		elseif held then
 			act, unit = false, nil
 		end
 	end
@@ -1182,7 +1299,7 @@ function LootKey.Poll()
 	--@end-do-not-package@
 	ShowBack(left) -- whatever the popup's look: this one says what a third press does
 	OfferTip()
-	local loots = act == "loot" or act == "over"
+	local loots = act == "loot" or act == "over" or act == "swap" or act == "fetch" and LootKey.Quick()
 	Borrow("autoInteract", loots) -- the game's click-to-move: walks to the corpse
 	Borrow("autoLootDefault", loots)
 	if not fight then
@@ -1455,23 +1572,26 @@ function LootKey.Setup()
 	pick:SetAttribute("unit", SOFT)
 	pick:SetAttribute("useOnKeyDown", true) -- acts on the press, not the release
 	pick:RegisterForClicks("AnyDown", "AnyUp")
-	pick:SetScript("PostClick", function(_, _, down)
-		if down and aimedAt == GetTime() and not ns.InCombat() and LootKey.Wants("lootKeyTwice") then
+	-- From here on the last target is offered back, see After.
+	local function Aimed(_, _, down)
+		if down and aimedAt == GetTime() and not ns.InCombat() then
 			step = "aim"
 		end
-	end)
+	end
+	pick:SetScript("PostClick", Aimed)
 
 	local last = CreateFrame("Button", BACK_BUTTON, UIParent, "SecureActionButtonTemplate")
 	last:SetAttribute("type", "macro")
 	last:SetAttribute("macrotext", BACK_MACRO)
 	last:SetAttribute("useOnKeyDown", true)
 	last:RegisterForClicks("AnyDown", "AnyUp")
-	pick:SetScript("PreClick", function(_, _, down)
+	local function Aim(_, _, down)
 		-- Pressed again before the key changed, the corpse is the target already.
 		if down and Look().targetAlive then
 			first, aimedAt, opened = IdOf("target"), GetTime(), false
 		end
-	end)
+	end
+	pick:SetScript("PreClick", Aim)
 	--@do-not-package@
 	last:SetScript("PostClick", function(_, _, down)
 		presses = presses + (down and 1 or 0)
@@ -1483,6 +1603,14 @@ function LootKey.Setup()
 	fetch:SetAttribute("macrotext", FETCH_MACRO)
 	fetch:SetAttribute("useOnKeyDown", true)
 	fetch:RegisterForClicks("AnyDown", "AnyUp")
+	local swap = CreateFrame("Button", SWAP, UIParent, "SecureActionButtonTemplate")
+	swap:SetAttribute("type", "macro")
+	swap:SetAttribute("useOnKeyDown", true)
+	swap:RegisterForClicks("AnyDown", "AnyUp")
+	for _, button in ipairs({ fetch, swap }) do
+		button:SetScript("PreClick", Aim)
+		button:SetScript("PostClick", Aimed)
+	end
 
 	CreateFrame("Button", "BagsNastyLootWait", UIParent, "SecureActionButtonTemplate") -- does nothing, see Waits
 
@@ -1552,6 +1680,17 @@ function LootKey.Setup()
 		LootKey.Apply()
 		LootKey.Poll() -- the kill that ended the fight: no gap between the two ways of lending
 	end)
+	-- The game refused one of our presses: two presses from now on.
+	local function Refused(_, who, what)
+		if who == ns.ADDON and type(what) == "string" and what:find("Interact", 1, true) then
+			refused = true
+			--@do-not-package@
+			ns.db.lootRefused = what
+			--@end-do-not-package@
+		end
+	end
+	ns.On("ADDON_ACTION_BLOCKED", Refused)
+	ns.On("ADDON_ACTION_FORBIDDEN", Refused)
 	ns.On("LOOT_OPENED", function()
 		Count()
 		looting, opened = true, true

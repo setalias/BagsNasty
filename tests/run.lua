@@ -4853,7 +4853,131 @@ test("loot key: a full body beside you while the game has targeted the next enem
 	Mock.Click("BagsNastyLootPick")
 	F("INTERACTTARGET", "the second press")
 	state.units = {}
-	F(nil, "no offer to bring the target back without the option")
+	F(nil, "the ogre is gone: no offer to bring it back")
+end)
+
+test("loot key: out of combat one press loots the body, whoever is targeted, then offers the target back", function()
+	local state = Mock.DefaultState()
+	state.now, state.padBar = 100, "safe"
+	local ns = LootKeyOn(state)
+	local function F(wanted, what)
+		state.now = state.now + 0.05
+		Mock.Drive()
+		ns.LootKey.Poll()
+		eq(Mock.keys.F, wanted, what)
+	end
+	local ogre = { hostile = true, name = "Ogre", id = "Creature-ogre" }
+	local body, second = Corpse({ near = false, id = "Creature-1" }), Corpse({ id = "Creature-2" })
+	state.lastEnemy = ogre
+	state.units = { target = ogre, softinteract = body, anyinteract = ogre, nameplate3 = ogre }
+	F("CLICK BagsNastyLootSwap")
+	eq(state.cvars.autoInteract, "1", "runs there")
+	Mock.Click("BagsNastyLootSwap")
+	eq(state.units.target, body, "targeted")
+	eq(Mock.interacted, body, "and looted by the same press")
+	F("INTERACTTARGET", "a second press does the same")
+	Mock.Fire("LOOT_OPENED")
+	F("INTERACTTARGET")
+	state.units = { softinteract = second, nameplate3 = ogre }
+	Mock.Fire("LOOT_CLOSED")
+	F("INTERACTTARGET", "the next body goes first")
+	state.units.target = second
+	F("INTERACTTARGET")
+	Mock.Fire("LOOT_OPENED")
+	state.units = { nameplate3 = ogre }
+	Mock.Fire("LOOT_CLOSED")
+	F("CLICK BagsNastyLootBack", "then the target from before")
+	Mock.Click("BagsNastyLootBack")
+	eq(state.units.target, ogre)
+	state.now = state.now + 2
+	F(nil, "the player's key again")
+	-- The game points at something alive by the time of the press.
+	state.units.softinteract = body
+	F("CLICK BagsNastyLootSwap")
+	state.units.softinteract = { name = "Vendor" }
+	Mock.Click("BagsNastyLootSwap")
+	eq(Mock.interacted, nil, "nothing happens")
+	eq(state.units.target, ogre)
+	state.units.softinteract = body
+	Fight(state, ns)
+	F(nil, "not in combat")
+	state.combat = false
+	Mock.Drive()
+	Mock.Fire("PLAYER_REGEN_ENABLED")
+	F("CLICK BagsNastyLootSwap")
+	state.binds = { F = "ACTIONBUTTON1" }
+	ns.LootKey.Apply()
+	Mock.keys = {}
+	F(nil, "a spell on the key stays the player's")
+	state.binds = nil
+	ns.LootKey.Apply()
+	F("CLICK BagsNastyLootSwap")
+	ns.db.lootKeyPast = false
+	F(nil, "turned off")
+	ns.db.lootKeyPast = true
+	Mock.Fire("ADDON_ACTION_BLOCKED", "Other", "InteractUnit()")
+	F("CLICK BagsNastyLootSwap", "another addon's trouble")
+	Mock.Fire("ADDON_ACTION_BLOCKED", "BagsNasty", "InteractUnit()")
+	F("CLICK BagsNastyLootPick", "the game refused it: two presses")
+end)
+
+test("loot key: two presses where the game's button was changed by an addon", function()
+	local state = Mock.DefaultState()
+	state.padBar = "changed"
+	local ns = LootKeyOn(state)
+	state.units = { target = { hostile = true, name = "Ogre" }, softinteract = Corpse() }
+	ns.LootKey.Poll()
+	eq(Mock.keys.F, "CLICK BagsNastyLootPick")
+end)
+
+test("loot key: the last kill behind you, one press, also with the next enemy targeted", function()
+	for _, next in ipairs({ false, { hostile = true, name = "Ogre", id = "Creature-ogre" } }) do
+		local state = Mock.DefaultState()
+		state.now, state.padBar, state.spot = 100, "safe", { 0, 0 }
+		local ns = LootKeyOn(state)
+		local where = next and " (enemy)" or " (nothing targeted)"
+		local function F(wanted, what)
+			ns.LootKey.Poll()
+			eq(Mock.keys.F, wanted, what .. where)
+		end
+		state.units.target = { hostile = true, name = "Boar", id = "Creature-9" }
+		F(nil, "alive")
+		state.units.target, state.fallen = next or nil, { ["Creature-9"] = true }
+		F(nil, "just died")
+		state.now, state.spot = 101, { 25, 0 }
+		F("CLICK BagsNastyLootFetch", "25 yards off")
+		ns.db.lootKeyRange = 20
+		F(nil, "farther than the player's range")
+		state.spot = { 12, 12 }
+		F("CLICK BagsNastyLootFetch", "within it")
+		state.units.softinteract = { name = "Vendor", near = true }
+		F("CLICK BagsNastyLootFetch", "someone beside you")
+		state.lastEnemy = Corpse({ id = "Creature-9" })
+		Mock.Click("BagsNastyLootFetch")
+		eq(Mock.interacted, nil, "the button would go to them: two presses" .. where)
+		state.units.softinteract, state.units.target = nil, next or nil
+		F("CLICK BagsNastyLootFetch", "alone")
+		Mock.Click("BagsNastyLootFetch")
+		eq(Mock.interacted, state.lastEnemy, "one press" .. where)
+	end
+end)
+
+test("loot key: how far away a body may be", function()
+	local state = Mock.DefaultState()
+	state.cvars = { SoftTargetInteract = "1", SoftTargetInteractArc = "0", SoftTargetInteractRange = "60.000000" }
+	local ns = LootKeyOn(state)
+	local function Range(yards, wanted, what)
+		ns.db.lootKeyRange = yards
+		ns.LootKey.Apply()
+		eq(tonumber(state.cvars.SoftTargetInteractRange), wanted, what)
+	end
+	Range(30, 60, "a larger one from elsewhere stays")
+	Range(12, 12, "the player's choice")
+	Range(3, 10, "never under 10")
+	Range(30, 60, "back")
+	Range(15, 15)
+	Mock.Fire("PLAYER_LOGOUT")
+	eq(tonumber(state.cvars.SoftTargetInteractRange), 60, "given back")
 end)
 
 test("loot key: a kill the game can't point at (behind you): press once to target it, again to loot it", function()
@@ -5116,7 +5240,8 @@ local function PressTwice(state, Step, another)
 	Step()
 	state.units = { softinteract = another and Corpse() or nil, nameplate3 = ogre } -- looted: the game lets go of the corpse
 	Step()
-	eq(Mock.keys.F, "CLICK BagsNastyLootBack", "the third brings the enemy back")
+	eq(Mock.keys.F, another and not state.combat and "INTERACTTARGET" or "CLICK BagsNastyLootBack",
+		"the third brings the enemy back, out of a fight after the other corpse")
 	return ogre
 end
 
@@ -5165,7 +5290,7 @@ test("loot key: a third press brings the last target back, for a moment, in a fi
 		PressTwice(state, Step, true)
 		Mock.Fire("LOOT_CLOSED")
 		Step(20)
-		eq(Mock.keys.F, "CLICK BagsNastyLootBack", "a second" .. where)
+		eq(Mock.keys.F, fight and "CLICK BagsNastyLootBack" or "INTERACTTARGET", "a second" .. where)
 		Step(34)
 		eq(Mock.keys.F, "INTERACTTARGET", "the next corpse" .. where)
 		eq(hint.shown, false)

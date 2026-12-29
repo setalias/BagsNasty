@@ -2,8 +2,12 @@
 
 ## Unreleased
 
+### Added
+- Loot key: a "Range" slider, from 30 down to 10 yards.
+
 ### Fixed
-- Loot key: a body beside you gets its marker and the key again when the game has already targeted your next enemy. Out of combat press twice, once to target the body and once to loot it. One press is enough when the game's Interact key would go to the body anyway.
+- Loot key: out of combat, one press runs to the body and loots it even when another enemy is targeted. Before, the key did nothing then. Afterwards "Target last" offers your enemy back. Turn it off with "Loot with another enemy targeted" on the Autoloot Popup page.
+- Loot key: your last kill behind you or off the screen now takes one press instead of two.
 - Loot key: point at a body with the mouse and one press loots it, whatever you have targeted.
 
 ## 2.20.4
