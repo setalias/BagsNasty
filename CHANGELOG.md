@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- The Arathi, Swamp, Theramore and Graveyard Echoes now read Keep: they are for the Scarlet Banner puzzle. The tooltip says at which statue in Scarlet Monastery Library to use each one, and in which order.
+- Rune of Opening now says what it opens instead of "Unknown quest item".
+- Rusted Cage Key now says what it opens, and reads Throw away when you aren't a Mage.
+
 ## 2.20.7
 
 ### Added

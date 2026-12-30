@@ -1207,6 +1207,33 @@ test("the Cenarion Beacon reads Maybe and says what it does", function()
 	has(ns.Assess.Explain(v).why, "Maybess Riverbreeze")
 end)
 
+test("Scarlet Banner Echoes, the Rune of Opening and the Rusted Cage Key say what they are for", function()
+	for class, name in pairs({ MAGE = "Mage", PRIEST = "Priest" }) do
+		local state = QuestWorld()
+		state.class = { name, class }
+		for i, itemID in ipairs({ 215425, 215427, 215428, 215426 }) do
+			Mock.Put(state, 0, i, itemID, 1, { name = "Echo " .. i, quality = 1, sellPrice = 0, classID = 15,
+				subclassID = 0, maxStack = 1, tip = { "Use: Honor the archivists." } }, { bound = true })
+		end
+		Mock.Put(state, 0, 5, 3745, 1, { name = "Rune of Opening", quality = 1, sellPrice = 0, classID = 12,
+			maxStack = 20, tip = { "Use: Opens certain Dalaran-sealed containers." } })
+		Mock.Put(state, 0, 6, 216523, 1, { name = "Rusted Cage Key", quality = 1, sellPrice = 0, classID = 15,
+			subclassID = 0, maxStack = 1, tip = { "Classes: Mage", "Use: Opens Rusted Cage" } }, { bound = true })
+		local ns = Mock.Login(state)
+		for i, itemID in ipairs({ 215425, 215427, 215428, 215426 }) do
+			local v = Verdict(ns, itemID)
+			eq(v.action, "KEEP")
+			has(ns.Assess.Explain(v).why, ({ "1st", "2nd", "3rd", "4th" })[i])
+		end
+		eq(Verdict(ns, 3745).action, "REVIEW")
+		has(ns.Assess.Explain(Verdict(ns, 3745)).why, "Hidden Strongboxes")
+		local key = Verdict(ns, 216523)
+		eq(key.action, class == "MAGE" and "REVIEW" or "DISCARD", class)
+		local why = ns.Assess.Explain(key).why
+		has(why, class == "MAGE" and "Opens the cage" or "Only Mages can use it")
+	end
+end)
+
 test("the tooltip shows Keep with the grey ? of the bag slot until the item can be handed in", function()
 	local state = QuestWorld()
 	state.level = 60

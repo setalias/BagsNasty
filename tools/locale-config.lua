@@ -21,6 +21,7 @@ return {
 		local D = ns.HandData
 		for _, entry in pairs(D.HAND) do
 			out[#out + 1] = entry[2]
+			out[#out + 1] = entry.others and entry.others[2]
 		end
 		for _, why in pairs(D.KEPT_FOR) do
 			out[#out + 1] = why
