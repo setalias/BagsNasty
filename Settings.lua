@@ -531,7 +531,7 @@ local PAGES = {
 			ns.db.rolls = on
 			ns.Rolls.Apply()
 		end } },
-	{ key = "help", icon = Kit.MEDIA .. "info",
+	{ key = "help", icon = Kit.MEDIA .. "help",
 		label = L["Help"], subtitle = L["Tools, and every command."], build = BuildHelp },
 }
 
