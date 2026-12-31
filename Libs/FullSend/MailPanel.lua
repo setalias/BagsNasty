@@ -239,21 +239,34 @@ function Panel.PutIn(itemID)
 	return true
 end
 
+-- True when the picked recipient is not one of your alts. Money for them is a one-time amount:
+-- it is typed for one Send, never saved, and "keep this much, send the rest" is not offered.
+function Panel.OneTimeGold()
+	return state.to ~= nil and not Panel.ToAlt()
+end
+
 -- The money (copper) this character keeps when it mails one of your alts (the rest goes along),
 -- or nil when no gold is sent.
 function Panel.Gold()
+	if Panel.OneTimeGold() then
+		return nil
+	end
 	return MyKey() and tonumber(Panel.Numbers().gold) or nil
 end
 
 -- The money (copper) this character sends each time it mails one of your alts (no more than it
--- has), or nil when it keeps an amount instead or sends none.
+-- has), or nil when it keeps an amount instead or sends none. For anyone else: the amount typed
+-- for the next Send.
 function Panel.GoldSend()
+	if Panel.OneTimeGold() then
+		return state.gift
+	end
 	return MyKey() and tonumber(Panel.Numbers().goldSend) or nil
 end
 
--- True when the Send click would also send gold: an alt is picked and a number is set.
+-- True when the Send click would also send gold: a recipient is picked and a number is set.
 function Panel.SendsGold()
-	return (Panel.Gold() ~= nil or Panel.GoldSend() ~= nil) and state.to ~= nil and Panel.ToAlt()
+	return (Panel.Gold() ~= nil or Panel.GoldSend() ~= nil) and state.to ~= nil
 		and ns.Mail.Complete(state.to, ns.MailBox.Me())
 end
 
@@ -272,10 +285,13 @@ function Panel.SpareGold()
 end
 
 -- Sets the money amount in copper (nil: no gold is sent). mode "send": that much goes (0:
--- none). Otherwise that much is kept and the rest goes (0: all of it goes).
+-- none). Otherwise that much is kept and the rest goes (0: all of it goes). Only your alts take
+-- a kept amount; for anyone else it sends nothing.
 function Panel.SetGold(copper, mode)
 	local n = tonumber(copper)
-	if MyKey() then
+	if Panel.OneTimeGold() then
+		state.gift = (mode == "send" and n and n >= 1) and math.floor(n) or nil
+	elseif MyKey() then
 		local numbers = Panel.Numbers()
 		numbers.gold = (mode ~= "send" and n and n >= 0) and math.floor(n) or nil
 		numbers.goldSend = (mode == "send" and n and n >= 1) and math.floor(n) or nil
@@ -298,7 +314,7 @@ function Panel.EditKeep(itemID, mode)
 	end
 	state.keeping = itemID
 	if itemID == "gold" then
-		state.keepMode = mode or (Panel.GoldSend() and "send") or "keep"
+		state.keepMode = (Panel.OneTimeGold() and "send") or mode or (Panel.GoldSend() and "send") or "keep"
 	else
 		-- An item opens on send, unless it has a keep number (and no send number) saved.
 		local keeps = Panel.Keep()[itemID] and not Panel.Send()[itemID]
@@ -346,7 +362,9 @@ end
 -- A click on keep or send beside the number box picks that word. Without a word (Tab in the
 -- box): the other one.
 function Panel.SwitchMode(mode)
-	if state.keeping then
+	if state.keeping == "gold" and Panel.OneTimeGold() then
+		return -- money for someone who is not your alt only knows send
+	elseif state.keeping then
 		state.keepMode = mode or (state.keepMode == "send" and "keep" or "send")
 		Panel.Refresh()
 	end
@@ -368,6 +386,9 @@ end
 function Panel.PickRecipient(name, tab)
 	if state.keeping and name ~= state.to then
 		Panel.CommitTyping() -- a number being typed belongs to the recipient it was typed for
+	end
+	if name ~= state.to then
+		state.gift = nil -- one-time money was meant for the one picked before
 	end
 	state.to, state.toTab, state.armed = name, tab or state.tab, nil
 	local me = ns.MailBox.Me()
@@ -518,7 +539,7 @@ function Panel.ClearAll()
 		skips[itemID] = nil
 	end
 	local numbers = Panel.Numbers()
-	numbers.gold, numbers.goldSend = nil, nil
+	numbers.gold, numbers.goldSend, state.gift = nil, nil, nil
 	state.armed = nil
 	Panel.Refresh()
 end
@@ -887,7 +908,7 @@ function Panel.SendClick()
 		runs[i] = { to = one.to, slots = one.slots, picked = one.picked }
 	end
 	if Panel.SendsGold() then
-		-- Spare gold goes with the picked alt's letters, or in a letter of its own.
+		-- Spare gold goes with the picked recipient's letters, or in a letter of its own.
 		local last = runs[#runs]
 		if not (last and last.picked) then
 			last = { to = state.to, slots = {}, picked = true }
@@ -912,7 +933,7 @@ function Panel.SendClick()
 		end)
 		return
 	end
-	state.armed = nil
+	state.armed, state.gift = nil, nil -- one-time money goes once
 	-- Every routed character in turn, the picked recipient last (Panel.RunNext).
 	state.queue = runs
 	Panel.RunNext(true)
@@ -1266,9 +1287,9 @@ local function RenderItems(plan)
 		return row
 	end
 	local keepRow -- the row whose "keep on hand" number is being typed
-	if state.to and Panel.ToAlt() and not Panel.Searching() then
-		-- Gold, for your own alts only: keep a number and the rest goes with the Send click, or
-		-- send a number.
+	if state.to and not Panel.Searching() then
+		-- Gold: send a number, or (your own alts only) keep a number and the rest goes with the
+		-- Send click.
 		local row = Next()
 		local keep, send = Panel.Gold(), Panel.GoldSend()
 		local on = keep ~= nil or send ~= nil
@@ -1362,9 +1383,9 @@ local function RenderItems(plan)
 		frame.items.rows[j].itemID, frame.items.rows[j].groupKey, frame.items.rows[j].kind = nil, nil, nil
 	end
 	local box, words, coins = frame.keepBox, frame.words, frame.coins
-	words.keep:SetShown(keepRow ~= nil)
-	words.send:SetShown(keepRow ~= nil)
 	local money = keepRow ~= nil and state.keeping == "gold"
+	words.keep:SetShown(keepRow ~= nil and not (money and Panel.OneTimeGold()))
+	words.send:SetShown(keepRow ~= nil)
 	if not money then
 		coins:Hide()
 	end
@@ -1759,7 +1780,7 @@ local function BuildFrame()
 		Panel.CommitTyping()
 		state.itemSearch = nil
 		find:SetText("")
-		state.armed, state.openedByMail = nil, nil
+		state.armed, state.openedByMail, state.gift = nil, nil, nil
 		ns.Others.note = nil
 	end)
 	frame:SetScript("OnSizeChanged", function()

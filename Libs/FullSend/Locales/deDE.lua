@@ -111,7 +111,7 @@ ns.AddLocale("deDE", {
 	["Type in the search box to look through alts, favorites, friends and guild at once. Enter picks the first name."] = "Tippe ins Suchfeld, um Twinks, Favoriten, Freunde und Gilde auf einmal zu durchsuchen. Enter wählt den ersten Namen.",
 	["Unbound blues and better"] = "Ungebundene blaue und bessere",
 	["Unbound greens"] = "Ungebundene grüne",
-	["With one of your alts picked, the Gold line sends gold along. Click it, pick keep or send, and type the amount."] = "Ist einer deiner Twinks gewählt, schickt die Gold-Zeile Gold mit. Klicke sie an, wähle behalte oder sende und gib den Betrag ein.",
+	["The Gold line sends money along. Click it and type the amount. For one of your alts you can also pick keep, and the rest goes."] = "Die Gold-Zeile schickt Geld mit. Klicke sie an und gib den Betrag ein. Bei einem deiner Twinks kannst du auch behalte wählen, dann geht der Rest mit.",
 	["Worth selling on auction"] = "Lohnt sich im Auktionshaus",
 	["You cancelled the letter."] = "Du hast den Brief abgebrochen.",
 	["don't send"] = "nicht senden",

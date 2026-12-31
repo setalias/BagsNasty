@@ -111,7 +111,7 @@ ns.AddLocale("frFR", {
 	["Type in the search box to look through alts, favorites, friends and guild at once. Enter picks the first name."] = "Tapez dans la recherche pour parcourir rerolls, favoris, amis et guilde en même temps. Entrée choisit le premier nom.",
 	["Unbound blues and better"] = "Bleus non liés et mieux",
 	["Unbound greens"] = "Verts non liés",
-	["With one of your alts picked, the Gold line sends gold along. Click it, pick keep or send, and type the amount."] = "Avec un de vos rerolls choisi, la ligne Or envoie aussi de l'or. Cliquez dessus, choisissez garder ou envoyer, puis saisissez le montant.",
+	["The Gold line sends money along. Click it and type the amount. For one of your alts you can also pick keep, and the rest goes."] = "La ligne Or envoie aussi de l'argent. Cliquez dessus et saisissez le montant. Pour un de vos rerolls, vous pouvez aussi choisir garder, et le reste part.",
 	["Worth selling on auction"] = "Vaut la vente aux enchères",
 	["You cancelled the letter."] = "Vous avez annulé la lettre.",
 	["don't send"] = "ne pas envoyer",
