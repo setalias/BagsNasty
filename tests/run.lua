@@ -6305,7 +6305,7 @@ test("loot popup: what a new player sees, corpse by corpse", function()
 	eq(ns.db.lootKeySeason, false, "the player changed something: no holidays, and the page says so")
 	ns = Loots(25)
 	eq(ns.db.lootKeySeason, true)
-	-- Then each holiday brings its own marker, all day.
+	-- Then each holiday brings its own marker.
 	eq(ns.LootFun.Style(), "fireflies")
 	Mock.state.today = { year = 2026, month = 12, monthDay = 31 }
 	eq(ns.LootFun.Style(), "fireworks")
@@ -6450,6 +6450,52 @@ test("loot extras: the seasons, and the player's own pick", function()
 	Fun.Pick("none")
 	state.today = { year = 2027, month = 10, monthDay = 31 }
 	eq(Fun.Style(), "none", "no marker means no marker")
+end)
+
+test("loot extras: a holiday's marker shows for ten corpses, then the player's own is back", function()
+	local state = Mock.DefaultState()
+	state.now = 100
+	local ns = LootKeyOn(state)
+	local Fun, realGUID, n = ns.LootFun, _G.UnitGUID, 0
+	_G.UnitGUID = function(unit)
+		return state.units[unit] and "Corpse-" .. n or nil
+	end
+	local function Loot(times)
+		for _ = 1, times do
+			n = n + 1
+			state.units.softinteract = Corpse()
+			ns.LootKey.Tick(1)
+			state.now = state.now + 1
+			ns.LootKey.Tick(1)
+			for _ = 1, 2 do -- opened twice, counted once
+				Mock.Fire("LOOT_OPENED")
+				Mock.Fire("LOOT_CLOSED")
+			end
+			state.units.softinteract = nil
+			ns.LootKey.Tick(1)
+		end
+	end
+	ns.db.lootKeySettled, ns.db.lootKeyMark = true, "frogs"
+	state.today = { year = 2026, month = 12, monthDay = 30 }
+	Loot(12)
+	state.today = { year = 2026, month = 12, monthDay = 31 }
+	eq(Fun.Style(), "fireworks", "corpses of the day before don't count")
+	Loot(9)
+	eq(Fun.Style(), "fireworks", "the tenth corpse still has it")
+	Loot(1)
+	eq(Fun.Style(), "frogs", "the player's own marker is back")
+	eq(ns.db.lootKeyMark, "frogs")
+	Loot(3)
+	eq(Fun.Style(), "frogs", "and stays")
+	Fun.ChooseSeason(true)
+	eq(Fun.Style(), "fireworks", "turned on again: ten more")
+	Loot(10)
+	eq(Fun.Style(), "frogs")
+	state.today = { year = 2027, month = 2, monthDay = 14 }
+	eq(Fun.Style(), "hearts", "the next holiday has its own ten")
+	state.today = { year = 2027, month = 12, monthDay = 31 }
+	eq(Fun.Style(), "fireworks", "and so does next year's")
+	_G.UnitGUID = realGUID
 end)
 
 test("loot extras: quest mark, crown, kill streak", function()

@@ -18,6 +18,7 @@ Fun.QUALITY = { [3] = { 0.20, 0.55, 1 }, [4] = { 0.72, 0.35, 1 }, [5] = { 1, 0.5
 local RARE, EPIC = 3, 4
 local ROLL = 2 -- seconds the die for epic loot stays
 local FRESH = 1.5 -- seconds after the popup last stood on a corpse that a loot window still counts as its
+local SEASON_LOOTS = 10 -- corpses a holiday's marker shows for, then the player's own is back
 local QUIET = 0.8 -- seconds between two sounds
 
 local SEASON_MARK = { hallow = "bats", winter = "snow", newyear = "fireworks", love = "hearts",
@@ -82,24 +83,40 @@ local function Season()
 	return season, season and season .. year
 end
 
--- The marker to show: the holiday's all day, unless that is turned off, the player is new to the
--- key (SettleIn in LootKey.lua), wants no marker, or picked another one since the season began.
+-- The marker to show: the holiday's for the day's first corpses, unless that is turned off, the player is
+-- new to the key (SettleIn in LootKey.lua), wants no marker, or picked another one since the season began.
 function Fun.Style()
 	return Fun.Theme() or ns.db.lootKeyMark
 end
 
--- The holiday's marker while it is the one that shows. Or snow, on any day, for the few corpses a new player
--- gets to see it (SettleIn in LootKey.lua). Else nil.
+-- The holiday's marker while it is the one that shows, and the name of this year's round of it. Or snow, on
+-- any day, for the few corpses a new player gets to see it (SettleIn in LootKey.lua). Else nil.
 function Fun.Theme()
 	local db = ns.db
 	if not db.lootKeySeason or db.lootKeyMark == "none" or not (db.lootKeySettled or db.lootKeySnow) then
 		return nil
 	end
 	local season, round = Season()
-	if season and db.lootKeySeasonPick ~= round then
-		return SEASON_MARK[season]
+	if season and db.lootKeySeasonPick ~= round
+		and (db.lootKeySeasonRound ~= round or (tonumber(db.lootKeySeasonLoots) or 0) < SEASON_LOOTS) then
+		return SEASON_MARK[season], round
 	end
 	return db.lootKeySnow and "snow" or nil
+end
+
+-- A corpse was looted: counts it when the holiday's marker is the one that shows. True when that was the last
+-- one, and the player's own marker is back.
+function Fun.CountSeason()
+	local db = ns.db
+	local _, round = Fun.Theme()
+	if not round then
+		return false
+	end
+	if db.lootKeySeasonRound ~= round then
+		db.lootKeySeasonRound, db.lootKeySeasonLoots = round, 0
+	end
+	db.lootKeySeasonLoots = (tonumber(db.lootKeySeasonLoots) or 0) + 1
+	return db.lootKeySeasonLoots >= SEASON_LOOTS
 end
 
 -- The player picked a marker: it holds for the rest of the season too.
@@ -111,7 +128,7 @@ end
 -- The player turned the seasonal markers on or off. On again: this season's comes back.
 function Fun.ChooseSeason(on)
 	ns.db.lootKeySeason, ns.db.lootKeySeasonPick = on and true or false, ""
-	ns.db.lootKeySnow = nil
+	ns.db.lootKeySnow, ns.db.lootKeySeasonRound, ns.db.lootKeySeasonLoots = nil, nil, nil
 	ns.db.lootKeyThemeSeen = true -- the player knows the page: no second card about it
 	if on then
 		ns.db.lootKeySettled = true -- asked for: no need to wait

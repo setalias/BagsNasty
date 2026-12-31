@@ -558,7 +558,7 @@ ns.AddLocale("deDE", {
 	["Hearts"] = "Herzen",
 	["Extras"] = "Extras",
 	["Seasonal markers"] = "Markierungen zu Festen",
-	["Hallow's End, Winter Veil, Easter, July 4th and more, all of that day. Your own pick wins."] = "An Schlotternächte, Winterhauch, Ostern, dem 4. Juli und mehr: den ganzen Tag lang. Eine selbst gewählte Markierung hat Vorrang.",
+	["Hallow's End, Winter Veil, Easter, July 4th and more, for 10 corpses that day. Your own pick wins."] = "An Schlotternächte, Winterhauch, Ostern, dem 4. Juli und mehr: für die ersten 10 Leichen, die du an dem Tag plünderst. Eine selbst gewählte Markierung hat Vorrang.",
 	["Snail trail"] = "Schneckenspur",
 	["Bubbles"] = "Seifenblasen",
 	["Fel fire"] = "Teufelsfeuer",

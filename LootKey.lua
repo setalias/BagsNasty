@@ -835,6 +835,9 @@ local function Count()
 	countedFor, stoodAt = stoodFor, nil
 	freeing = freeing or "due"
 	db.lootKeyCount = (tonumber(db.lootKeyCount) or 0) + 1
+	if ns.LootFun.CountSeason() then
+		ns.Settings.Refresh() -- the page shows the player's own marker again
+	end
 end
 
 -- After the first few corpses the player knows the key: the popup goes and the marker stays, a little

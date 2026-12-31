@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.20.8
 
 ### Fixed
 - The Arathi, Swamp, Theramore and Graveyard Echoes now read Keep: they are for the Scarlet Banner puzzle. The tooltip says at which statue in Scarlet Monastery Library to use each one, and in which order.
@@ -8,6 +8,7 @@
 - Rusted Cage Key now says what it opens, and reads Throw away when you aren't a Mage.
 
 ### Changed
+- LootScooper: a holiday's marker now shows for the first 10 corpses you loot that day, then your own marker is back. Before, it stayed all day.
 - LootScooper: the choice of popup is now on the Popup page instead of the Loot key page.
 
 ## 2.20.7
