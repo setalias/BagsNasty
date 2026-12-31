@@ -103,7 +103,7 @@ local PAGES = {
 			ns.Others.Apply() -- off: the other addons' mail helpers come back; on: they make way again
 		end,
 	} },
-	{ key = "mail", icon = ICONS .. "INV_Letter_15",
+	{ key = "mail", icon = Kit.MEDIA .. "mail",
 		label = L["Mail list"], subtitle = L["The mail list, and the kinds of things it offers."],
 		build = BuildMail, reset = false },
 	{ key = "help", label = L["Help"], subtitle = L["Every command, and tips for the mail list."], build = BuildHelp },
