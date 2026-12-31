@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Added
+- FullSend: send gold, silver and copper to anyone, not only your alts. The Gold line is first in the list. For friends and guild members the amount goes once and is not saved.
+
 ### Changed
 - The verdict list has a new layout. The top line says what clearing up gives you, and under it is a tab for each verdict with its icon and count. Click a tab to see only that verdict.
 - Verdict list: Sell rows show what the stack sells for. Quest items wear the same ? as on your bag slot in every section: glowing green when you can hand the item in where you are, light green elsewhere, yellow when the quest isn't done, grey when you don't have it.

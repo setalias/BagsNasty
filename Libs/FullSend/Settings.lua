@@ -85,7 +85,7 @@ local function BuildHelp(page)
 	page:Table(rows)
 	page:Section(L["Mail list"])
 	page:Text(L["Type in the search box to look through alts, favorites, friends and guild at once. Enter picks the first name."]) -- luacheck: no max line length
-	page:Text(L["With one of your alts picked, the Gold line sends gold along. Click it, pick keep or send, and type the amount."]) -- luacheck: no max line length
+	page:Text(L["The Gold line sends money along. Click it and type the amount. For one of your alts you can also pick keep, and the rest goes."]) -- luacheck: no max line length
 	page:Text(L["Right-click an item in the mail list and type a number. Pick keep to hold that many on hand, or send to mail that many."]) -- luacheck: no max line length
 	page:Text(L["Right-click a section to always send it to the character picked above. Shift + right-click does the same for one item. One Send then mails everyone their share."]) -- luacheck: no max line length
 end
