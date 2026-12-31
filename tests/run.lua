@@ -3406,6 +3406,53 @@ test("the verdict list opens at every vendor, or only with something to sell whe
 	ok(not _G.BagsNastyVerdicts.shown, "stays shut with nothing to sell")
 end)
 
+test("the verdict list's rows show their worth, their ? and a dimmer repeated reason", function()
+	local ns = Mock.Login(Mock.DefaultState())
+	local function Row(name, why, extra)
+		local row = { itemID = 1, name = name, count = "1", where = "Bags", why = why, quality = 0, value = 0 }
+		for k, v in pairs(extra or {}) do
+			row[k] = v
+		end
+		return row
+	end
+	local white = { 1, 1, 1 }
+	ns.Verdicts.Build = function()
+		return { sections = {
+			{ action = ns.Verdicts.TURNIN, label = "Turn in", color = white,
+				rows = { Row("Book", "Owen", { here = true }), Row("Horn", "Hemet") } },
+			{ action = "VENDOR", label = "Sell", color = white,
+				rows = { Row("Foot", "Grey item.", { value = 120 }), Row("Fang", "Grey item."), Row("Tusk", "Done.") } },
+		} }
+	end
+	ns.Verdicts.Show()
+	local rows = _G.BagsNastyVerdicts.rows
+	eq(rows[1].mark.shown, false, "a heading has no ?")
+	eq(rows[2].mark.shown, true, "a Turn in row has its ?")
+	eq(rows[2].value.text, "", "and no price")
+	eq(rows[5].value.text, "1s 20c", "a Sell row says what the stack sells for")
+	eq(rows[6].value.text, "", "nothing when the price is unknown")
+	eq(rows[5].mark.shown, false)
+	eq(rows[5].why.alpha, 1, "a reason in full the first time")
+	eq(rows[6].why.alpha < 1, true, "dimmer when it repeats")
+	eq(rows[7].why.alpha, 1, "a different one in full again")
+	-- Folding turns item rows into headings and back.
+	ns.Verdicts.Toggle(ns.Verdicts.TURNIN)
+	eq(rows[2].heading.shown, true)
+	eq(rows[2].icon.shown, false, "a heading shows no item icon")
+end)
+
+test("an empty verdict list says why in the middle of the window", function()
+	local ns = Mock.Login(Mock.DefaultState())
+	ns.Verdicts.Build = function()
+		return { sections = {}, counts = "No quest items or junk found." }
+	end
+	ns.Verdicts.Show()
+	local f = _G.BagsNastyVerdicts
+	eq(f.empty.shown, true)
+	eq(f.counts.text, "No quest items or junk found.")
+	eq(f.payoff.text, "Nothing to clear")
+end)
+
 test("the verdict list's text size steps from a header right-click and redraws", function()
 	local state = QuestWorld()
 	Mock.Put(state, 0, 1, 209847, 1, BOOK, { bound = true })

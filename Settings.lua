@@ -25,7 +25,7 @@ local BANNER_W, BANNER_H = 803, 256
 
 
 -- The preview strip pinned to the top of the Display page: one item from your bags as BagsNasty
--- shows it, with its bag slot mark on the icon and its tooltip lines beside it. It is drawn by
+-- shows it: its bag slot with the mark, and the end of its tooltip beside it. It is drawn by
 -- the same code as the real marks and tooltips, so every switch on the page shows here at once.
 local preview = { at = 1, lines = {} }
 Settings.preview = preview -- for tests
@@ -49,6 +49,11 @@ local function PreviewItems()
 	return marked
 end
 
+-- Makes the strip's tooltip as tall as its name and count lines.
+local function FitTip(count)
+	preview.tip:SetHeight(28 + 15 * count)
+end
+
 -- Fills the strip for the item it is on.
 local function PaintPreview()
 	if not preview.frame then
@@ -64,6 +69,7 @@ local function PaintPreview()
 		for _, fs in ipairs(preview.lines) do
 			fs:SetText("")
 		end
+		FitTip(0)
 		return
 	end
 	preview.at = (preview.at - 1) % n + 1
@@ -79,6 +85,7 @@ local function PaintPreview()
 	preview.name:SetText(Kit.EscapeText(Kit.ItemName(itemID)))
 	-- The lines, as Tooltip adds them to the item's tooltip.
 	local lines = ns.Tooltip.LinesFor(itemID)
+	FitTip(math.max(1, math.min(PREVIEW_LINES, lines and #lines or 0)))
 	for i, fs in ipairs(preview.lines) do
 		local line = lines and lines[i]
 		if line then
@@ -93,28 +100,42 @@ local function PaintPreview()
 	end
 end
 
--- Builds the strip: label, the item's icon with its mark, its name, the tooltip lines and a
--- button that steps to another item.
+-- A dark box inside a thin border: the strip's bag slot and its tooltip.
+local function PreviewBox(frame)
+	local box = CreateFrame("Frame", nil, frame)
+	local fill = Kit.Tex(box, C.box)
+	fill:SetPoint("TOPLEFT", 2, -2)
+	fill:SetPoint("BOTTOMRIGHT", -2, 2)
+	Kit.Outline(box, C.border)
+	return box
+end
+
+-- Builds the strip: a bag slot with the item's icon and mark, a tooltip with its name and lines, and
+-- a button that steps to another item.
 local function BuildPreview(frame)
 	Kit.Tex(frame, C.row):SetAllPoints()
-	local label = Kit.Text(frame, 10, C.gold)
-	label:SetPoint("TOPLEFT", 8, -6)
-	label:SetText(L["Preview"]:upper())
-	preview.icon = frame:CreateTexture(nil, "ARTWORK")
-	preview.icon:SetSize(40, 40)
-	preview.icon:SetPoint("TOPLEFT", 12, -28)
+	local slot = PreviewBox(frame)
+	slot:SetSize(48, 48)
+	slot:SetPoint("LEFT", 16, 0)
+	preview.icon = slot:CreateTexture(nil, "ARTWORK")
+	preview.icon:SetPoint("TOPLEFT", 3, -3)
+	preview.icon:SetPoint("BOTTOMRIGHT", -3, 3)
 	preview.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-	preview.mark = frame:CreateTexture(nil, "OVERLAY")
+	preview.mark = slot:CreateTexture(nil, "OVERLAY")
 	preview.mark:SetSize(18, 18)
 	preview.mark:SetPoint("TOPRIGHT", preview.icon, "TOPRIGHT", 3, 3)
-	preview.name = Kit.Text(frame, 12, C.text)
-	preview.name:SetPoint("TOPLEFT", 64, -22)
-	preview.name:SetPoint("TOPRIGHT", -12, -22)
+	local tip = PreviewBox(frame)
+	tip:SetPoint("LEFT", 78, 0)
+	tip:SetPoint("RIGHT", -138, 0)
+	preview.tip = tip
+	preview.name = Kit.Text(tip, 13, C.text)
+	preview.name:SetPoint("TOPLEFT", 10, -7)
+	preview.name:SetPoint("TOPRIGHT", -10, -7)
 	preview.name:SetWordWrap(false)
 	for i = 1, PREVIEW_LINES do
-		local fs = Kit.Text(frame, 11, C.text)
-		fs:SetPoint("TOPLEFT", 64, -(24 + i * 15))
-		fs:SetPoint("TOPRIGHT", -12, -(24 + i * 15))
+		local fs = Kit.Text(tip, 11, C.text)
+		fs:SetPoint("TOPLEFT", 10, -(9 + i * 15))
+		fs:SetPoint("TOPRIGHT", -10, -(9 + i * 15))
 		fs:SetWordWrap(false)
 		preview.lines[i] = fs
 	end
@@ -123,7 +144,7 @@ local function BuildPreview(frame)
 		PaintPreview()
 	end)
 	preview.next:SetHeight(20)
-	preview.next:SetPoint("TOPRIGHT", -6, -4)
+	preview.next:SetPoint("RIGHT", -14, 0)
 	preview.frame = frame
 end
 

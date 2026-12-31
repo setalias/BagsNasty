@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- The verdict list has a new layout. The top line says what clearing up gives you, and under it is a tab for each verdict with its icon and count. Click a tab to see only that verdict.
+- Verdict list: Sell rows show what the stack sells for. Turn in rows show the same ? as your bag slot, glowing when you can hand the item in where you are.
+- Verdict list: item icons are larger and wear the color of the item's quality.
+- The preview on the Display page looks like a bag slot and a tooltip.
+
+### Fixed
+- Verdict list: the counts and the money at the top no longer run into each other.
+
 ## 2.20.8
 
 ### Fixed

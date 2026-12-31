@@ -3,8 +3,8 @@
 -- Turn in (what an NPC takes right now, this zone first), then Trash, Sell (most valuable
 -- first), Maybe, Use, Keep. Hovering a row shows the item's full tooltip, a left-click sets a
 -- waypoint to who takes it, a right-click opens its menu (at a vendor it sells a Sell row; Shift
--- + right-click is the menu there). Export opens the copyable text version. The header counts
--- filter the list to one section.
+-- + right-click is the menu there). Export opens the copyable text version. The header says what
+-- clearing up gives, over one tab per section; a tab filters the list to its section.
 
 local _, ns = ...
 
@@ -15,24 +15,35 @@ local Verdicts = {}
 ns.Verdicts = Verdicts
 
 local NAME = "BagsNastyVerdicts"
--- A compact kit panel (the settings window's look): counts and payoff in the header, the list,
--- one line of notes, and Export, Sell all and Close in the footer.
-local WIDTH = 480
-local ROW = 20
+-- A compact kit panel (the settings window's look): the payoff over the section tabs in the header,
+-- the list, one line of notes, and Export, Sell all and Close in the footer.
+local WIDTH = 540
+local HEADER_H = 56 -- two lines: the payoff, then the tabs
+local TAB_H = 24
+local ROW, HEAD = 24, 28 -- an item line; a section heading, with more room over it than under it
+local ICON = 18 -- an item's icon
 local NOTE_H = 18 -- the note line under the list
 local EDGE = 2 * Kit.Panel.PAD + 6 -- what the panel's margins and the scroll thumb take off the width
 -- Everything around the list: header, the body's margins, the note line and the footer.
 -- The note line only takes room while it says something.
-local CHROME = Kit.Panel.HEADER_H + 8 + 4 + Kit.Panel.FOOTER_H
-local MAX_ROWS = 18 -- taller lists scroll
+local CHROME = HEADER_H + 8 + 4 + Kit.Panel.FOOTER_H
+local MAX_LIST = 440 -- taller lists scroll
 local MIN_W, MIN_H, MAX_W, MAX_H = 360, 180, 1200, 1000 -- drag-resize limits
-local COLUMNS = { icon = 4, name = 24 } -- the why column starts where the name column ends
+local COLUMNS = { icon = 20, name = 46 } -- the why column starts where the name column ends
+local TEXT_Y = 6 -- from a row's top to its first line of text
+local REPEATED = 0.7 -- opacity of a reason that only repeats the row above
 Verdicts.ORDER = { "DISCARD", "VENDOR", "REVIEW", "USE", "KEEP" }
 -- The section above them all: items an NPC takes right now. Not a verdict of its own (they are
 -- Keep or Use), so it has its own key, label and color (the ready "?" green).
 Verdicts.TURNIN = "TURNIN"
 local ZONE_COLOR = "|cfff2ebdd" -- a Turn in row's place name: near white on the dim line
 local TURNIN_LABEL, TURNIN_COLOR = ns.Assess.TURNIN_LABEL, ns.Assess.TURNIN_COLOR
+-- Each section's painted icon, the same picture as on bag slots and in tooltips:
+-- { file, how much of the picture's edge to cut }.
+local ICONS = {
+	[Verdicts.TURNIN] = { "ready", 10 / 64 }, DISCARD = { "trash", 0 }, VENDOR = { "sell", 0 },
+	REVIEW = { "maybe", 0 }, USE = { "use", 0 }, KEEP = { "keep", 0 },
+}
 local WHERE = { bags = L["Bags"], bank = L["Bank"], keyring = L["Keyring"] }
 
 local frame
@@ -186,13 +197,24 @@ local function Sized(fs, base)
 	fs:SetFont(FONT, Size(base), "")
 end
 
--- Creates the window: a kit panel with the counts and payoff in its header, the scrolling list,
+-- Puts a section's painted icon on a texture.
+local function SetVerdictIcon(t, action)
+	local icon = ICONS[action]
+	if icon then
+		t:SetTexture(ns.MEDIA .. icon[1])
+		t:SetTexCoord(icon[2], 1 - icon[2], icon[2], 1 - icon[2])
+	end
+	t:SetShown(icon ~= nil)
+end
+
+-- Creates the window: a kit panel with the payoff and the tabs in its header, the scrolling list,
 -- the note line, and Export, Sell all and Close in its footer. A grip sizes it.
 local function BuildFrame()
 	panel = Kit.NewPanel({
 		name = NAME,
 		width = WIDTH,
 		height = 200,
+		headerHeight = HEADER_H,
 		db = function()
 			return ns.db
 		end,
@@ -213,18 +235,28 @@ local function BuildFrame()
 	frame = panel.frame
 	frame.panel = panel
 
-	-- Header: "1 Sell | 1 Maybe | 29 Keep" on the left (each one a filter, see PaintCounts), what
-	-- clearing it gives on the right. counts carries the text when there are no sections.
-	local payoff = Kit.Text(panel.header, 11, C.gold)
-	payoff:SetPoint("RIGHT", panel.closeX, "LEFT", -6, 0)
-	payoff:SetJustifyH("RIGHT")
+	-- Header: what clearing up gives, as the window's title, over the section tabs (PaintCounts).
+	panel.closeX:ClearAllPoints()
+	panel.closeX:SetPoint("TOPRIGHT", -6, -4)
+	local payoff = Kit.Text(panel.header, 13, C.gold)
+	payoff:SetPoint("TOPLEFT", Kit.Panel.PAD, -9)
+	payoff:SetPoint("TOPRIGHT", -34, -9)
+	payoff:SetWordWrap(false)
 	frame.payoff = payoff
-	local counts = Kit.Text(panel.header, 12, C.text)
-	counts:SetPoint("LEFT", Kit.Panel.PAD, 0)
-	counts:SetPoint("RIGHT", payoff, "LEFT", -8, 0)
-	counts:SetWordWrap(false)
-	frame.counts = counts
-	frame.segs, frame.bars = {}, {}
+	frame.segs = {}
+	-- With no sections: the reason, in the middle of the empty list under the addon's icon.
+	local empty = CreateFrame("Frame", nil, panel.body)
+	empty:SetAllPoints()
+	empty:Hide()
+	local badge = empty:CreateTexture(nil, "ARTWORK")
+	badge:SetTexture(Kit.BadgeIcon("BagsNasty"))
+	badge:SetSize(40, 40)
+	badge:SetPoint("CENTER", 0, 24)
+	local counts = Kit.Text(empty, 12, C.text)
+	counts:SetPoint("TOPLEFT", empty, "LEFT", 24, -6)
+	counts:SetPoint("TOPRIGHT", empty, "RIGHT", -24, -6)
+	counts:SetJustifyH("CENTER")
+	frame.empty, frame.counts = empty, counts
 	-- Right-click the header: the text size menu.
 	panel.header:SetScript("OnMouseUp", function(self, button)
 		if button == "RightButton" then
@@ -265,6 +297,7 @@ local function BuildFrame()
 	frame.neverBar:Hide()
 	frame:SetScript("OnSizeChanged", function()
 		if frame.data then
+			Verdicts.PaintCounts(frame.data)
 			Verdicts.Render(frame.data)
 		end
 	end)
@@ -295,18 +328,45 @@ local function RowFrame(i)
 	end
 	row = CreateFrame("Button", nil, frame.content)
 	row:SetSize(WIDTH - EDGE, ROW)
+	-- An item: its icon inside a thin edge in its quality's color, as on a bag slot.
+	row.edge = row:CreateTexture(nil, "BACKGROUND")
+	row.edge:SetSize(ICON + 2, ICON + 2)
+	row.edge:SetPoint("TOPLEFT", COLUMNS.icon - 1, -2)
 	row.icon = row:CreateTexture(nil, "ARTWORK")
-	row.icon:SetSize(ROW - 4, ROW - 4)
-	row.icon:SetPoint("TOPLEFT", COLUMNS.icon, -2)
+	row.icon:SetSize(ICON, ICON)
+	row.icon:SetPoint("TOPLEFT", COLUMNS.icon, -3)
+	row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 	-- Name and why wrap onto more lines when the window is narrow; the row grows to fit.
 	row.name = Kit.Text(row, 11, C.text)
-	row.name:SetPoint("TOPLEFT", COLUMNS.name, -4)
+	row.name:SetPoint("TOPLEFT", COLUMNS.name, -TEXT_Y)
 	row.why = Kit.Text(row, 11, C.dim)
-	row.heading = Kit.Text(row, 12, C.text)
-	row.heading:SetPoint("LEFT", 4, 0)
+	-- At the right edge: what the stack sells for, or the ? its bag slot wears.
+	row.value = Kit.Text(row, 11, C.text)
+	row.value:SetPoint("TOPRIGHT", -8, -TEXT_Y)
+	row.value:SetJustifyH("RIGHT")
+	row.value:SetWordWrap(false)
+	row.mark = row:CreateTexture(nil, "ARTWORK")
+	row.mark:SetSize(14, 14)
+	row.mark:SetPoint("TOPRIGHT", -8, -5)
+	-- A heading: chevron, painted icon, name and count, and a line that fades out.
+	row.chevron = row:CreateTexture(nil, "ARTWORK")
+	row.chevron:SetTexture(Kit.MEDIA .. "chevron")
+	row.chevron:SetSize(12, 12)
+	row.chevron:SetPoint("BOTTOMLEFT", 3, 5)
+	row.chevron:SetVertexColor(C.dim[1], C.dim[2], C.dim[3], 0.9)
+	row.badge = row:CreateTexture(nil, "ARTWORK")
+	row.badge:SetSize(14, 14)
+	row.badge:SetPoint("BOTTOMLEFT", COLUMNS.icon, 4)
+	row.heading = Kit.Text(row, 13, C.text)
+	row.heading:SetPoint("BOTTOMLEFT", COLUMNS.icon + 20, 4)
 	row.heading:SetWordWrap(false)
+	row.line = Kit.Gradient(row, "HORIZONTAL", { C.gold[1], C.gold[2], C.gold[3], 0.35 },
+		{ C.gold[1], C.gold[2], C.gold[3], 0 }, "ARTWORK")
+	row.line:SetHeight(1)
+	row.line:SetPoint("LEFT", row.heading, "RIGHT", 10, 0)
+	row.line:SetPoint("RIGHT", -8, 0)
 	local glow = row:CreateTexture(nil, "HIGHLIGHT")
-	glow:SetColorTexture(1, 0.9, 0.7, 0.07)
+	glow:SetColorTexture(1, 0.9, 0.7, 0.09)
 	glow:SetAllPoints()
 	row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	row:SetScript("OnEnter", function(self)
@@ -418,18 +478,26 @@ function Verdicts.Collapsed()
 	return db.collapsed
 end
 
--- Turns a row into a section heading ("- Sell 4"), clickable to fold.
+-- Shows the pieces of a heading (true) or of an item line (false).
+local function Wear(row, heading)
+	for _, piece in ipairs({ row.chevron, row.badge, row.heading, row.line }) do
+		piece:SetShown(heading)
+	end
+	for _, piece in ipairs({ row.edge, row.icon, row.name, row.why, row.value, row.mark }) do
+		piece:SetShown(not heading)
+	end
+end
+
+-- Turns a row into a section heading: chevron, icon and "Sell 4". A click folds it.
 local function Heading(row, section, collapsed)
 	row.itemID = nil
 	row.result = nil
 	row.sellPrice = nil
 	row.action = section.action
-	row.icon:Hide()
-	row.name:SetText("")
-	row.why:SetText("")
-	local sign = collapsed[section.action] and "+" or "-"
-	local color = ns.ColorCode(section.color)
-	row.heading:SetText(("|cff999999%s|r %s%s %d|r"):format(sign, color, section.label, #section.rows))
+	Wear(row, true)
+	row.chevron:SetRotation(collapsed[section.action] and math.pi / 2 or 0)
+	SetVerdictIcon(row.badge, section.action)
+	row.heading:SetText(("%s%s|r  %d"):format(ns.ColorCode(section.color), section.label, #section.rows))
 	row:Show()
 end
 
@@ -445,38 +513,73 @@ local function NameText(item)
 	return ns.Compat.QualityCode(item.quality) .. ns.EscapeText(item.name) .. "|r" .. extra
 end
 
--- Turns a row into an item line: icon, name, count, where and why.
-local function Line(row, item)
+-- An item's quality color as numbers, for Uncommon and better; a quiet brown edge for the rest.
+local function QualityColor(quality)
+	local code = type(quality) == "number" and quality > 1 and ns.Compat.QualityCode(quality) or ""
+	local r, g, b = code:match("^|c%x%x(%x%x)(%x%x)(%x%x)")
+	if r then
+		return tonumber(r, 16) / 255, tonumber(g, 16) / 255, tonumber(b, 16) / 255
+	end
+	return C.border[1], C.border[2], C.border[3]
+end
+
+-- What a row says at its right edge: a Sell row's worth, else nothing.
+local function ValueText(section, item)
+	return section.action == "VENDOR" and (item.value or 0) > 0 and Kit.Money(item.value) or ""
+end
+
+-- Turns a row into an item line: icon, name, count, where, why and what it sells for. above: the
+-- item in the row over it; a reason that only repeats is dimmer, so the ones that differ stand out.
+local function Line(row, section, item, above)
 	row.itemID = item.itemID
 	row.action = nil
-	row.heading:SetText("")
+	Wear(row, false)
 	row.result = item.result
 	row.itemName = item.name
 	row.sellPrice = item.sellPrice
 	row.icon:SetTexture(item.icon)
-	row.icon:Show()
+	local r, g, b = QualityColor(item.quality)
+	row.edge:SetColorTexture(r, g, b, 0.75)
 	row.name:SetText(NameText(item))
 	row.why:SetText(item.why)
+	row.why:SetAlpha(above and above.why == item.why and REPEATED or 1)
+	row.value:SetText(ValueText(section, item))
+	-- The ? of the bag slot: glowing when you can hand it in where you are.
+	local turnin = section.action == Verdicts.TURNIN
+	row.mark:SetShown(turnin)
+	if turnin then
+		local cut = item.here and 10 / 64 or 0
+		row.mark:SetTexture(ns.MEDIA .. (item.here and "ready" or "away"))
+		row.mark:SetTexCoord(cut, 1 - cut, cut, 1 - cut)
+	end
 	row:Show()
 end
 
--- Widths for the current window size: the list, the name column and the why column. The name
+-- Widths for the current window size: the list, the name column and, for each section, the why column
+-- (it ends where the section's values begin). The name
 -- column is as wide as the longest name shown (up to half the list), so the why column starts
 -- right after it and gets all the room that is left before anything wraps.
 local function Widths(data, collapsed)
 	local list = math.max((frame:GetWidth() or WIDTH) - EDGE, 100)
-	local widest = 0
+	local widest, whys = 0, {}
 	Sized(frame.measure, 11)
 	for _, section in ipairs(data.sections) do
 		if not collapsed[section.action] then
+			local value = section.action == Verdicts.TURNIN and 14 or 0
 			for _, item in ipairs(section.rows) do
 				frame.measure:SetText(NameText(item))
 				widest = math.max(widest, frame.measure:GetStringWidth() or 0)
+				frame.measure:SetText(ValueText(section, item))
+				value = math.max(value, frame.measure:GetStringWidth() or 0)
 			end
+			whys[section.action] = value > 0 and value + 12 or 0
 		end
 	end
 	local name = math.floor(math.min(math.max(widest + 2, 80), list * 0.5))
-	return list, name, list - COLUMNS.name - name - 12
+	for action, value in pairs(whys) do
+		whys[action] = math.max(list - COLUMNS.name - name - 12 - 8 - math.ceil(value), 40)
+	end
+	return list, name, whys
 end
 
 -- Lays out the rows of the last build. Folded sections show only their heading. Item rows are as
@@ -500,11 +603,10 @@ function Verdicts.Render(data)
 			Verdicts.filter, only = nil, nil -- that section emptied: back to all
 		end
 	end
-	local list, nameW, whyW = Widths(data, collapsed)
+	local list, nameW, whys = Widths(data, collapsed)
 	local i, y = 0, 0
 	local function Place(row, height)
 		row:SetWidth(list)
-		row.heading:SetWidth(list - 8)
 		row:SetHeight(height)
 		row:ClearAllPoints()
 		row:SetPoint("TOPLEFT", 0, -y)
@@ -515,21 +617,22 @@ function Verdicts.Render(data)
 			i = i + 1
 			local row = RowFrame(i)
 			Heading(row, section, collapsed)
-			Sized(row.heading, 12)
-			Place(row, Size(ROW))
+			Sized(row.heading, 13)
+			Place(row, Size(HEAD))
 			if not collapsed[section.action] then
-				for _, item in ipairs(section.rows) do
+				for n, item in ipairs(section.rows) do
 					i = i + 1
 					row = RowFrame(i)
 					Sized(row.name, 11)
 					Sized(row.why, 11)
+					Sized(row.value, 11)
 					row.name:SetWidth(nameW)
-					row.why:SetWidth(whyW)
+					row.why:SetWidth(whys[section.action])
 					row.why:ClearAllPoints()
-					row.why:SetPoint("TOPLEFT", COLUMNS.name + nameW + 12, -4)
-					Line(row, item)
+					row.why:SetPoint("TOPLEFT", COLUMNS.name + nameW + 12, -TEXT_Y)
+					Line(row, section, item, section.rows[n - 1])
 					local text = math.max(row.name:GetStringHeight() or 0, row.why:GetStringHeight() or 0)
-					Place(row, math.max(Size(ROW), math.ceil(text) + 8))
+					Place(row, math.max(Size(ROW), math.ceil(text) + 2 * TEXT_Y - 2))
 				end
 			end
 		end
@@ -541,9 +644,10 @@ function Verdicts.Render(data)
 	end
 	frame.content:SetWidth(list)
 	frame.content:SetHeight(math.max(y, 10))
-	-- Until the player sizes it: as tall as the list, up to MAX_ROWS rows; longer lists scroll.
+	-- Until the player sizes it: as tall as the list, up to MAX_LIST; longer lists scroll.
 	if not (ns.db and ns.db.verdictsSize) and not panel.sizing then
-		frame:SetHeight(CHROME + (Verdicts.noteShown and NOTE_H or 0) + math.max(math.min(y, MAX_ROWS * ROW), 2 * ROW))
+		local least = i > 0 and 2 * ROW or 110 -- room for the empty list's icon and reason
+		frame:SetHeight(CHROME + (Verdicts.noteShown and NOTE_H or 0) + math.max(math.min(y, MAX_LIST), least))
 	end
 	frame.scroll.Update()
 	return i
@@ -937,67 +1041,91 @@ function Verdicts.ItemMenu(row)
 	end
 end
 
--- A header count: "3 Sell" in its color, clickable. The section shown alone is underlined in its
--- color; while one is, the others dim.
+-- A header tab: the section's painted icon and "3 Sell", clickable. The one shown alone is gold and
+-- underlined; while one is, the others dim.
 local function Segment(i)
 	local seg = frame.segs[i]
 	if seg then
 		return seg
 	end
 	seg = CreateFrame("Button", nil, panel.header)
-	seg.label = Kit.Text(seg, 12, C.text)
-	seg.label:SetPoint("CENTER")
-	seg.under = seg:CreateTexture(nil, "ARTWORK")
-	seg.under:SetHeight(1)
-	seg.under:SetPoint("BOTTOMLEFT", 3, 2)
-	seg.under:SetPoint("BOTTOMRIGHT", -3, 2)
+	seg.icon = seg:CreateTexture(nil, "ARTWORK")
+	seg.icon:SetSize(14, 14)
+	seg.icon:SetPoint("LEFT", 5, 0)
+	seg.label = Kit.Text(seg, 11, C.text)
+	seg.label:SetPoint("LEFT", 23, 0)
+	seg.label:SetWordWrap(false)
+	seg.under = seg:CreateTexture(nil, "OVERLAY")
+	seg.under:SetHeight(2)
+	seg.under:SetPoint("BOTTOMLEFT")
+	seg.under:SetPoint("BOTTOMRIGHT")
 	local glow = seg:CreateTexture(nil, "HIGHLIGHT")
-	glow:SetColorTexture(1, 0.9, 0.7, 0.08)
+	glow:SetColorTexture(1, 0.9, 0.7, 0.09)
 	glow:SetAllPoints()
 	seg:SetScript("OnClick", function(self)
 		Verdicts.Filter(self.action)
+	end)
+	-- The section's name when the window is too narrow to write it.
+	seg:SetScript("OnEnter", function(self)
+		if self.short then
+			GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+			GameTooltip:SetText(self.short)
+			GameTooltip:Show()
+		end
+	end)
+	seg:SetScript("OnLeave", function()
+		GameTooltip:Hide()
 	end)
 	frame.segs[i] = seg
 	return seg
 end
 
--- The header counts, one clickable count per section with a bar between them.
-function Verdicts.PaintCounts(data)
-	local shown = 0
-	local previous
+-- Writes the tabs, with the section names or with only the counts. Returns their width together.
+local function WriteTabs(data, names)
+	local width = 0
 	for i, section in ipairs(data.sections) do
 		local seg = Segment(i)
+		Sized(seg.label, 11)
+		seg.label:SetText(names and ("%d %s"):format(#section.rows, section.label) or tostring(#section.rows))
+		seg.short = not names and section.label or nil
+		seg:SetSize(math.ceil(seg.label:GetStringWidth() or 0) + 30, TAB_H)
+		width = width + math.ceil(seg.label:GetStringWidth() or 0) + 30
+	end
+	return width
+end
+
+-- The header tabs, one per section, side by side. Only the counts when the names do not all fit.
+function Verdicts.PaintCounts(data)
+	local shown = #data.sections
+	local room = (frame:GetWidth() or WIDTH) - 2 * (Kit.Panel.PAD - 5)
+	if WriteTabs(data, true) > room then
+		WriteTabs(data, false)
+	end
+	for i, section in ipairs(data.sections) do
+		local seg = frame.segs[i]
 		seg.action = section.action
-		local c = section.color
-		local on = Verdicts.filter == nil or Verdicts.filter == section.action
-		Sized(seg.label, 12)
-		seg.label:SetText(("%d %s"):format(#section.rows, section.label))
-		seg.label:SetTextColor(c[1], c[2], c[3], on and 1 or 0.45)
-		seg.under:SetColorTexture(c[1], c[2], c[3], 0.9)
-		seg.under:SetShown(Verdicts.filter == section.action)
-		seg:SetSize(math.ceil(seg.label:GetStringWidth() or 0) + 10, 22)
+		SetVerdictIcon(seg.icon, section.action)
+		local picked = Verdicts.filter == section.action
+		local on = picked or Verdicts.filter == nil
+		local c = picked and C.gold or C.text
+		seg.label:SetTextColor(c[1], c[2], c[3], on and 1 or 0.6)
+		seg.icon:SetAlpha(on and 1 or 0.6)
+		seg.under:SetColorTexture(C.gold[1], C.gold[2], C.gold[3], 1)
+		seg.under:SetShown(picked)
 		seg:ClearAllPoints()
-		if previous then
-			local bar = frame.bars[i - 1] or Kit.Bar(panel.header)
-			frame.bars[i - 1] = bar
-			bar:ClearAllPoints()
-			bar:SetPoint("LEFT", previous, "RIGHT", 4, 0)
-			bar:Show()
-			seg:SetPoint("LEFT", bar, "RIGHT", 4, 0)
+		if i > 1 then
+			seg:SetPoint("LEFT", frame.segs[i - 1], "RIGHT", 0, 0)
 		else
-			seg:SetPoint("LEFT", Kit.Panel.PAD - 5, 0)
+			seg:SetPoint("BOTTOMLEFT", Kit.Panel.PAD - 5, 1)
 		end
 		seg:Show()
-		previous, shown = seg, i
 	end
 	for i = shown + 1, #frame.segs do
 		frame.segs[i]:Hide()
 	end
-	for i = math.max(shown, 1), #frame.bars do
-		frame.bars[i]:Hide()
-	end
 	-- No sections: the plain line ("No quest items or junk found.", or why nothing is judged).
 	frame.counts:SetText(shown == 0 and (data.empty or data.counts) or "")
+	frame.empty:SetShown(shown == 0)
 	return shown
 end
 
@@ -1053,15 +1181,10 @@ local function Fill(snap, keepPlace)
 	local data = Verdicts.Build(snap, Verdicts.merchantOpen)
 	frame.data = data
 	local payoff = data.payoff and (data.payoff:sub(1, 1):upper() .. data.payoff:sub(2))
-	-- What clearing gives, in gold; "Nothing to clear" smaller and quiet.
-	if payoff then
-		frame.payoff:SetFont(FONT, 11, "")
-		frame.payoff:SetTextColor(C.gold[1], C.gold[2], C.gold[3], 1)
-	else
-		frame.payoff:SetFont(FONT, 9, "")
-		frame.payoff:SetTextColor(C.dim[1], C.dim[2], C.dim[3], 0.8)
-	end
-	frame.payoff:SetText(payoff or (data.empty and "" or L["Nothing to clear"]))
+	-- What clearing gives, in gold; "Nothing to clear" quiet.
+	local c = (payoff or data.empty) and C.gold or C.dim
+	frame.payoff:SetTextColor(c[1], c[2], c[3], 1)
+	frame.payoff:SetText(payoff or (data.empty and "BagsNasty" or L["Nothing to clear"]))
 	local note = data.note or (Verdicts.merchantOpen and (data.sellable or 0) > 0 and Verdicts.VENDOR_HINT) or ""
 	frame.note:SetText(note)
 	-- The list runs down to the footer unless there is a note to show.
