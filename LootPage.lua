@@ -363,7 +363,7 @@ local function Tools(page)
 	return T
 end
 
--- The key that loots the corpse beside you, and how much the popup shows.
+-- The key that loots the corpse beside you.
 function LootPage.Key(page)
 	local LK = ns.LootKey
 	page:Section(L["Loot nearby"], L["(uses the game's Interact Key option)"])
@@ -372,7 +372,6 @@ function LootPage.Key(page)
 		function(parent)
 			return ns.Keys.Picker(parent, "lootKeyBind", false, LK.Apply, true)
 		end)
-	Tools(page).Choice("lootKeyLook", L["Popup"], ns.LootPopup.LOOKS)
 	page:Slider(L["Range"], nil, LK.RANGE_LOW, LK.RANGE_HIGH, 1, LK.Range, function(v)
 		ns.db.lootKeyRange = math.floor(v + 0.5)
 		LK.Apply()
@@ -511,6 +510,11 @@ function LootPage.Sounds(page)
 	OnlyWhen(page:Toggle("lootKeySoundRare", L["Louder for rare drops, rares and elites"]), Sounding)
 end
 
+-- How much the popup shows, from a name on a plaque to nothing. No heading: it is the first row of its page.
+function LootPage.Look(page)
+	Tools(page).Choice("lootKeyLook", L["Popup"], ns.LootPopup.LOOKS)
+end
+
 -- The plaque above the corpse.
 function LootPage.Plaque(page)
 	local T = Tools(page)
@@ -620,7 +624,7 @@ function LootPage.Pages()
 		{ key = "marker", label = L["Marker"], subtitle = L["What stands on the corpse."],
 			build = Sections("Marker", "Extras"), pinned = LootPage.STAGE },
 		{ key = "popup", label = L["Popup"], subtitle = L["The words and the key above the corpse."],
-			build = Sections("Plaque", "Position"), pinned = LootPage.STAGE },
+			build = Sections("Look", "Plaque", "Position"), pinned = LootPage.STAGE },
 		{ key = "sounds", label = L["Sounds"], subtitle = L["A sound when you loot, off unless you pick one."],
 			build = LootPage.Sounds },
 	}

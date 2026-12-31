@@ -6642,12 +6642,21 @@ test("settings: LootScooper and Loot rolls turn off with a power button in the m
 	rolls.power.scripts.OnClick(rolls.power)
 	eq(ns.db.rolls, true)
 	eq(Item("display").power, nil)
-	-- The popup's look sits right under the keybind, and Nothing leaves no empty Plaque section.
+	-- The popup's look is the first row of the popup's page, and Nothing leaves no empty Plaque section.
 	ns.Settings.Open("popup")
 	local plaque
 	for _, section in ipairs(LootTab(ns, "popup").sections) do
 		plaque = section.label == "Plaque" and section or plaque
 	end
+	local function Look(page)
+		for _, it in ipairs(LootTab(ns, page).items) do
+			if it.frame and rawget(it.frame, "label") and it.frame.label.text == "Popup" then
+				return it
+			end
+		end
+	end
+	ok(Look("popup"), "the look, on the popup's page")
+	eq(Look("lootkey"), nil, "not on the key's")
 	eq(plaque.shown(), true)
 	eq(plaque.item.place(100, 400), 134)
 	ns.db.lootKeyLook = "none"

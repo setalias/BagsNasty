@@ -7,6 +7,9 @@
 - Rune of Opening now says what it opens instead of "Unknown quest item".
 - Rusted Cage Key now says what it opens, and reads Throw away when you aren't a Mage.
 
+### Changed
+- LootScooper: the choice of popup is now on the Popup page instead of the Loot key page.
+
 ## 2.20.7
 
 ### Added
