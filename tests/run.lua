@@ -3459,6 +3459,7 @@ test("the verdict list's rows show their worth, their ? and a dimmer repeated re
 	eq(drawn[rows[2].mark], ns.Overlay.TEXTURES.READY .. " HERE", "the glowing one in this zone")
 	eq(drawn[rows[3].mark], ns.Overlay.TEXTURES.QUEST .. " AWAY", "the light green one elsewhere")
 	eq(rows[2].value.text, "", "and no price")
+	eq(drawn[rows[1].badge], ns.Overlay.TEXTURES.READY .. " HERE", "the heading glows with a row that does")
 	eq(rows[5].value.text, "1s 20c", "a Sell row says what the stack sells for")
 	eq(rows[6].value.text, "", "nothing when the price is unknown")
 	eq(rows[5].mark.shown, false)
@@ -3469,6 +3470,26 @@ test("the verdict list's rows show their worth, their ? and a dimmer repeated re
 	ns.Verdicts.Toggle(ns.Verdicts.TURNIN)
 	eq(rows[2].heading.shown, true)
 	eq(rows[2].icon.shown, false, "a heading shows no item icon")
+end)
+
+test("the Turn in heading and tab do not glow for an item that is in the bank", function()
+	local ns = Mock.Login(Mock.DefaultState())
+	ns.Verdicts.Build = function()
+		return { sections = { { action = ns.Verdicts.TURNIN, label = "Turn in", color = { 1, 1, 1 }, rows = {
+			{ itemID = 1, name = "Book", count = "1", where = "Bank", why = "Owen", quality = 0, value = 0,
+				here = true, mark = "AWAY" },
+		} } } }
+	end
+	local drawn, draw = {}, ns.Overlay.Draw
+	ns.Overlay.Draw = function(texture, path, state, ...)
+		drawn[texture] = state
+		return draw(texture, path, state, ...)
+	end
+	ns.Verdicts.Show()
+	local frame = _G.BagsNastyVerdicts
+	eq(drawn[frame.rows[1].badge], "AWAY", "the heading wears the light green ?")
+	eq(drawn[frame.segs[1].icon], "AWAY", "and so does the tab")
+	ns.Overlay.Draw = draw
 end)
 
 test("an empty verdict list says why in the middle of the window", function()

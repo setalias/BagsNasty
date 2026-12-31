@@ -217,10 +217,19 @@ local function SetMark(t, state, anchor, x, y)
 end
 
 -- Puts a section's painted icon on a texture, whose spot starts x from the left of anchor's middle or
--- bottom (point). Turn in wears the ? of its best item. Returns true when the section has one.
+-- bottom (point). Turn in wears the ? of its best item you carry. Returns true when the section has one.
 local function SetVerdictIcon(t, section, anchor, point, x, y)
 	local file = ICONS[section.action]
-	local state = section.action == Verdicts.TURNIN and (section.rows[1].here and "HERE" or "AWAY") or nil
+	local state
+	if section.action == Verdicts.TURNIN then
+		-- It glows only when a row does: an item in the bank cannot be handed in on the spot.
+		state = "AWAY"
+		for _, item in ipairs(section.rows) do
+			if item.mark == "HERE" then
+				state = "HERE"
+			end
+		end
+	end
 	t:ClearAllPoints()
 	if state then
 		SetMark(t, state)

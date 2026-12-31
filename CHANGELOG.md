@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- Settings: the open page's icon in the menu is as bright as its name.
+- FullSend: Mail list has its list of sections in the menu again, for the jump to Categories.
+
+### Fixed
+- Verdict list: the Turn in tab and heading no longer glow for an item that is in your bank. They glow only when you carry something you can hand in where you are.
+- PackYerBags: What can be offered, opened in a fight, now says its strip of items shows after the fight, and fills in when the fight ends.
+- FullSend: the tiles for the kinds of items no longer flicker under the mouse. A name that is cut off shows whole in a tooltip.
+
 ## 2.21.0
 
 ### Added
