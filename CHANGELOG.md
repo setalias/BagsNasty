@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.20.9
+
+### Changed
+- LootScooper: a holiday's marker now shows for 5 corpses instead of 10, then your own marker is back.
+
 ## 2.20.8
 
 ### Fixed

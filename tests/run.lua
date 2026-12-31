@@ -6452,7 +6452,7 @@ test("loot extras: the seasons, and the player's own pick", function()
 	eq(Fun.Style(), "none", "no marker means no marker")
 end)
 
-test("loot extras: a holiday's marker shows for ten corpses, then the player's own is back", function()
+test("loot extras: a holiday's marker shows for five corpses, then the player's own is back", function()
 	local state = Mock.DefaultState()
 	state.now = 100
 	local ns = LootKeyOn(state)
@@ -6480,19 +6480,19 @@ test("loot extras: a holiday's marker shows for ten corpses, then the player's o
 	Loot(12)
 	state.today = { year = 2026, month = 12, monthDay = 31 }
 	eq(Fun.Style(), "fireworks", "corpses of the day before don't count")
-	Loot(9)
-	eq(Fun.Style(), "fireworks", "the tenth corpse still has it")
+	Loot(4)
+	eq(Fun.Style(), "fireworks", "the fifth corpse still has it")
 	Loot(1)
 	eq(Fun.Style(), "frogs", "the player's own marker is back")
 	eq(ns.db.lootKeyMark, "frogs")
 	Loot(3)
 	eq(Fun.Style(), "frogs", "and stays")
 	Fun.ChooseSeason(true)
-	eq(Fun.Style(), "fireworks", "turned on again: ten more")
-	Loot(10)
+	eq(Fun.Style(), "fireworks", "turned on again: five more")
+	Loot(5)
 	eq(Fun.Style(), "frogs")
 	state.today = { year = 2027, month = 2, monthDay = 14 }
-	eq(Fun.Style(), "hearts", "the next holiday has its own ten")
+	eq(Fun.Style(), "hearts", "the next holiday has its own five")
 	state.today = { year = 2027, month = 12, monthDay = 31 }
 	eq(Fun.Style(), "fireworks", "and so does next year's")
 	_G.UnitGUID = realGUID

@@ -18,7 +18,7 @@ Fun.QUALITY = { [3] = { 0.20, 0.55, 1 }, [4] = { 0.72, 0.35, 1 }, [5] = { 1, 0.5
 local RARE, EPIC = 3, 4
 local ROLL = 2 -- seconds the die for epic loot stays
 local FRESH = 1.5 -- seconds after the popup last stood on a corpse that a loot window still counts as its
-local SEASON_LOOTS = 10 -- corpses a holiday's marker shows for, then the player's own is back
+local SEASON_LOOTS = 5 -- corpses a holiday's marker shows for, then the player's own is back
 local QUIET = 0.8 -- seconds between two sounds
 
 local SEASON_MARK = { hallow = "bats", winter = "snow", newyear = "fireworks", love = "hearts",
