@@ -6743,7 +6743,7 @@ test("loot popup: the game's loot bag icon hides under the popup and comes back"
 	eq(icon.alpha, 1)
 end)
 
-test("settings: LootScooper and Loot rolls turn off with a power button in the menu", function()
+test("settings: LootScooper turns off with a power button in the menu, Loot rolls on its page", function()
 	local ns = LootKeyOn(Mock.DefaultState())
 	ns.Settings.Open("lootkey")
 	local win = LootTab(ns, "lootkey").window
@@ -6760,9 +6760,20 @@ test("settings: LootScooper and Loot rolls turn off with a power button in the m
 	eq(win:IsOff(LootTab(ns, "lootkey").def), true, "its page is greyed out")
 	loot.power.scripts.OnClick(loot.power)
 	eq(ns.LootKey.IsOn(), true)
-	rolls.power.scripts.OnClick(rolls.power)
+	eq(rolls.power, nil, "no power button on Loot rolls")
+	ns.Settings.Open("rolls")
+	local function Box(text)
+		for _, it in ipairs(ns.Settings.pages.rolls.items) do
+			if it.frame and rawget(it.frame, "label") and it.frame.label.text == text then
+				return it
+			end
+		end
+	end
+	local switch = Box("Show the loot roll popup").control
+	eq(switch.get(), true, "on by default")
+	switch.scripts.OnClick(switch)
 	eq(ns.db.rolls, false)
-	rolls.power.scripts.OnClick(rolls.power)
+	switch.scripts.OnClick(switch)
 	eq(ns.db.rolls, true)
 	eq(Item("display").power, nil)
 	-- The popup's look is the first row of the popup's page, and Nothing leaves no empty Plaque section.

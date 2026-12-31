@@ -11,6 +11,7 @@
 - Verdict list: Maybe no longer has a yellow ? of its own, so a yellow ? always means a quest that isn't done.
 - Verdict list: item icons are larger and wear the color of the item's quality.
 - Settings: icons for pages, and each section sits in a box.
+- Settings: the loot roll popup is turned on and off with a checkbox on the Loot rolls page.
 - Settings: the preview on the Display page shows six of your bag slots with their marks. Click one to see its tooltip.
 - PackYerBags: What can be offered shows what your bags would give up right now, and follows every setting as you change it.
 - FullSend: the kinds of items on the Mail list page are small tiles with pictures.

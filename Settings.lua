@@ -462,6 +462,11 @@ local function BuildRolls(page)
 	local function Apply()
 		ns.Rolls.Apply()
 	end
+	-- The other rows go grey while the popup is off.
+	local function On()
+		return ns.db.rolls ~= false
+	end
+	page:Toggle("rolls", L["Show the loot roll popup"], L["Who picked what when your group rolls for an item."], Apply)
 	page:Buttons({
 		{ L["Reset spot"], 100, function()
 			ns.Rolls.ResetSpot()
@@ -471,14 +476,14 @@ local function BuildRolls(page)
 		end },
 	})
 	page:Section(L["Loot rolls"], L["(click an item to reopen its roll window)"])
-	page:Toggle("rollsPass", L["List players who passed"], nil, Apply)
+	page:Toggle("rollsPass", L["List players who passed"], nil, Apply, On)
 	page:Slider(L["Stays after the roll"], L["Then it fades out. The X closes it right away."], 3, 30, 1, function()
 		return tonumber(ns.db.rollsHold) or ns.DEFAULTS.rollsHold
 	end, function(v)
 		ns.db.rollsHold = math.floor(v + 0.5)
 	end, function(v)
 		return L["%d s"]:format(v)
-	end)
+	end, On)
 	page:Slider(L["Players listed per item"], L["In a raid the rest read \"+12 more\"."], 5, 40, 1, function()
 		return tonumber(ns.db.rollsRows) or ns.DEFAULTS.rollsRows
 	end, function(v)
@@ -486,7 +491,7 @@ local function BuildRolls(page)
 		Apply()
 	end, function(v)
 		return ("%d"):format(v)
-	end)
+	end, On)
 	page:Section(L["Size"], L["or unlock and pull its corner"])
 	page:Slider(L["Size"], nil, 60, 160, 5, function()
 		return tonumber(ns.db.rollsScale) or ns.DEFAULTS.rollsScale
@@ -495,7 +500,7 @@ local function BuildRolls(page)
 		Apply()
 	end, function(v)
 		return ("%d%%"):format(v)
-	end)
+	end, On)
 	page:Slider(L["Width"], nil, ns.Rolls.MIN_W, ns.Rolls.MAX_W, 10, function()
 		return tonumber(ns.db.rollsWidth) or ns.DEFAULTS.rollsWidth
 	end, function(v)
@@ -503,7 +508,7 @@ local function BuildRolls(page)
 		Apply()
 	end, function(v)
 		return ("%d"):format(v)
-	end)
+	end, On)
 end
 
 -- The BagsNasty pages, top to bottom.
@@ -525,12 +530,7 @@ local PAGES = {
 		build = BuildSell },
 	{ key = "rolls", icon = "Interface\\Buttons\\UI-GroupLoot-Dice-Up",
 		label = L["Loot rolls"], subtitle = L["Who picked Need, Greed or Pass, and what they rolled."],
-		build = BuildRolls, power = { plain = true, get = function()
-			return ns.db.rolls ~= false
-		end, set = function(on)
-			ns.db.rolls = on
-			ns.Rolls.Apply()
-		end } },
+		build = BuildRolls },
 	{ key = "help", icon = Kit.MEDIA .. "help",
 		label = L["Help"], subtitle = L["Tools, and every command."], build = BuildHelp },
 }
