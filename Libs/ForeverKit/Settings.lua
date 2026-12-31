@@ -105,6 +105,8 @@ local TAB_SIZE, TAB_TOP = 50, 42 -- a side tab at its largest; where the first o
 local POWER_ICON, POWER_BOX = 14, 30 -- a heading's power button: the icon drawn, and the square that takes the click
 local HEAD_ICON = 16 -- an addon's icon beside its heading, in a window that lists several addons
 local PAGE_ICON, ICON_INSET = 18, 40 -- a page's own picture in the nav; where the names start in a nav with pictures
+local GUEST_STEP = 14 -- how much further in the pages under another addon's heading start
+local GRID_H, GRID_GAP = 28, 4 -- a tile of page:CheckGrid, and the room between two
 local BOX_GAP = 8 -- a section box: the room it leaves for the page's scroll thumb
 -- Font sizes, close to EllesmereUI's scale (ours read too large).
 local F = { title = 18, subtitle = 11, nav = 12, heading = 12, label = 12, note = 10, section = 10, button = 11 }
@@ -1243,6 +1245,7 @@ end
 function Page:Layout()
 	local width = WidthOf(self.content, W - NAV_W - 2 * PAD)
 	local y, boxes, from = 0, 0, nil
+	local boxed, headed = self.window.boxes, false
 	-- Draws the box around everything since the last heading, if anything is there.
 	local function Close()
 		if from and y > from then
@@ -1258,15 +1261,20 @@ function Page:Layout()
 		from = nil
 	end
 	for _, it in ipairs(self.items) do
-		if it.heading and self.window.boxes then
+		if it.heading and boxed then
 			Close()
+			headed = true
 		end
 		it.y = y
 		local start = y
 		y = it.place(y, width)
-		if it.heading and self.window.boxes and y > start then
+		if it.heading and boxed and y > start then
 			from = y + 2
 			y = from + 4
+		elseif boxed and not headed and not from and not it.buttons and y > start then
+			-- What a page says before its first heading gets a box too; its buttons stand free.
+			from, it.y = start + 2, start + 6
+			y = it.place(from + 4, width)
 		end
 	end
 	Close()
@@ -1558,6 +1566,85 @@ function Page:ToggleRow(label, note, items)
 	return item
 end
 
+-- Many checkboxes in little room: tiles in two columns (three on a wide page), each with an optional
+-- picture, a name and its checkbox. A click anywhere on a tile switches it.
+-- items = { { label, icon = path or nil, get = fn() -> on, set = fn(on), note = tooltip text or nil }, ... }
+function Page:CheckGrid(items)
+	local C = theme
+	local tiles = {}
+	for i, def in ipairs(items) do
+		local tile = CreateFrame("Button", nil, self.content)
+		tile:SetHeight(GRID_H)
+		Tex(tile, C.row):SetAllPoints()
+		local hot = tile:CreateTexture(nil, "HIGHLIGHT")
+		hot:SetColorTexture(1, 0.9, 0.7, 0.07)
+		hot:SetAllPoints()
+		tile.check = Checkbox(tile, def.get, function(on)
+			def.set(on)
+			self.window:Refresh()
+		end)
+		tile.check:SetPoint("RIGHT", -6, 0)
+		if def.icon then
+			tile.icon = tile:CreateTexture(nil, "ARTWORK")
+			tile.icon:SetTexture(def.icon)
+			tile.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+			tile.icon:SetSize(20, 20)
+			tile.icon:SetPoint("LEFT", 5, 0)
+		end
+		tile.label = Text(tile, F.label, C.text)
+		tile.label:SetPoint("LEFT", def.icon and 32 or 8, 0)
+		tile.label:SetPoint("RIGHT", tile.check, "LEFT", -6, 0)
+		tile.label:SetJustifyH("LEFT")
+		tile.label:SetWordWrap(false)
+		tile.label:SetText(def[1])
+		tile:SetScript("OnClick", function()
+			tile.check:Click()
+		end)
+		if def.note then
+			tile:SetScript("OnEnter", function()
+				GameTooltip:SetOwner(tile, "ANCHOR_TOP")
+				GameTooltip:AddLine(def[1])
+				GameTooltip:AddLine(def.note, 1, 1, 1, true)
+				GameTooltip:Show()
+			end)
+			tile:SetScript("OnLeave", function()
+				GameTooltip:Hide()
+			end)
+		end
+		self.probes[#self.probes + 1] = def.get
+		tiles[i] = tile
+	end
+	local item = self:Add({
+		tiles = tiles, -- for tests
+		refresh = function()
+			for i, tile in ipairs(tiles) do
+				tile.check.Paint()
+				local on = items[i].get() and true or false
+				tile.label:SetAlpha(on and 1 or 0.6)
+				if tile.icon then
+					tile.icon:SetAlpha(on and 1 or 0.45)
+					tile.icon:SetDesaturated(not on)
+				end
+			end
+		end,
+		place = function(y, width)
+			local columns = width >= 660 and 3 or 2
+			local w = math.floor((width - 16 - GRID_GAP * (columns - 1)) / columns)
+			for i, tile in ipairs(tiles) do
+				local column, row = (i - 1) % columns, math.floor((i - 1) / columns)
+				tile:ClearAllPoints()
+				tile:SetPoint("TOPLEFT", 8 + column * (w + GRID_GAP), -(y + 4 + row * (GRID_H + GRID_GAP)))
+				tile:SetWidth(w)
+			end
+			return y + 4 + math.ceil(#tiles / columns) * (GRID_H + GRID_GAP) + 2
+		end,
+	})
+	for _, def in ipairs(items) do
+		self:Index(def[1], def.note, item)
+	end
+	return item
+end
+
 -- A slider row from min to max in steps; format(value) is the text in its value box.
 function Page:Slider(label, note, min, max, step, get, set, format, enabled)
 	local item = self:Row(label, note, function(r)
@@ -1796,8 +1883,9 @@ function Page:ItemList(opts)
 				local r = rows[i]
 				r.name:SetWidth(math.max(80, width * 0.5 - 40))
 				r:ClearAllPoints()
-				r:SetPoint("TOPLEFT", 0, -y)
-				r:SetPoint("TOPRIGHT", 0, -y)
+				local side = page.window.boxes and 6 or 0 -- clear of the box's edge
+				r:SetPoint("TOPLEFT", side, -y)
+				r:SetPoint("TOPRIGHT", -side, -y)
 				r:Show()
 				y = y + 30
 			end
@@ -2214,11 +2302,12 @@ local function PageIcon(t, path)
 	end
 end
 
--- Where the page names start in the nav: further in when any page has a picture, so they line up.
-function Window:NavInset()
-	for _, def in ipairs(self.defs) do
-		if def.icon then
-			return ICON_INSET
+-- Where a page's name starts in the nav: further in when any page has a picture, so they line up, and a
+-- step more for the pages under another addon's heading.
+function Window:NavInset(def)
+	for _, d in ipairs(self.defs) do
+		if d.icon then
+			return ICON_INSET + (def and def.guest and GUEST_STEP or 0)
 		end
 	end
 	return 18
@@ -2256,13 +2345,13 @@ function Window:NavButton(nav, def)
 	b:SetScript("OnSizeChanged", Fit)
 	local headed = Headed(def)
 	local label = Text(b, headed and F.heading or F.nav, headed and C.gold or C.text)
-	label:SetPoint("LEFT", self:NavInset(), 0)
+	label:SetPoint("LEFT", self:NavInset(def), 0)
 	local icon
 	if def.icon then
 		icon = b:CreateTexture(nil, "ARTWORK")
 		PageIcon(icon, def.icon)
 		icon:SetSize(PAGE_ICON, PAGE_ICON)
-		icon:SetPoint("LEFT", 15, 0)
+		icon:SetPoint("LEFT", self:NavInset(def) - 25, 0)
 	end
 	label:SetText(def.label)
 	if def.power and not headed then
@@ -2790,11 +2879,7 @@ function Window:OutlineEntry(i)
 	b:SetHeight(OUTLINE_H)
 	local tick = Tex(b, C.gold, "ARTWORK")
 	tick:SetSize(2, 10)
-	local inset = self:NavInset()
-	tick:SetPoint("LEFT", inset + 2, 0)
 	local label = Text(b, F.note + 1, C.dim)
-	label:SetPoint("LEFT", inset + 12, 0)
-	label:SetPoint("RIGHT", -8, 0)
 	label:SetWordWrap(false)
 	e = { button = b, label = label, tick = tick, active = false }
 	-- Dim, brighter under the mouse, bright with a gold tick for the section in view.
@@ -2899,6 +2984,10 @@ function Window:LayoutNav()
 					e.page = listed
 					e.section = section
 					e.label:SetText(section.label)
+					local inset = self:NavInset(it.def)
+					e.tick:SetPoint("LEFT", inset + 2, 0)
+					e.label:SetPoint("LEFT", inset + 12, 0)
+					e.label:SetPoint("RIGHT", -8, 0)
 					e.button:ClearAllPoints()
 					e.button:SetPoint("TOPLEFT", 0, -y)
 					e.button:SetPoint("TOPRIGHT", -1, -y)

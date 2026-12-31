@@ -9,6 +9,9 @@
 - Verdict list: item icons are larger and wear the color of the item's quality.
 - Settings: every page has its own icon, and each section sits in a box.
 - Settings: the preview on the Display page shows six of your bag slots with their marks. Click one to see its tooltip.
+- PackYerBags: What can be offered shows what your bags would give up right now, and follows every setting as you change it.
+- FullSend: the kinds of items on the Mail list page are small tiles with pictures.
+- FullSend: the tips for the mail list moved to the Help page.
 
 ### Fixed
 - Verdict list: the counts and the money at the top no longer run into each other.

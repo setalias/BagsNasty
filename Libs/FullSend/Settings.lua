@@ -21,14 +21,23 @@ local function Redraw()
 	end
 end
 
+-- A picture for each kind of item on the Mail list page.
+local ICONS = "Interface\\Icons\\"
+local PICTURES = { HERB = "INV_Misc_Flower_02", ORE = "INV_Ore_Copper_01", CLOTH = "INV_Fabric_Linen_01",
+	LEATHER = "INV_Misc_LeatherScrap_02", ENCHANT = "INV_Enchant_DustStrange", GEM = "INV_Misc_Gem_Ruby_01",
+	ELEMENTAL = "Spell_Fire_Volcano", COOKING = "INV_Misc_Food_14", PARTS = "INV_Misc_Gear_01",
+	OTHER = "INV_Crate_01", RECIPE = "INV_Scroll_03", GREEN = "INV_Chest_Leather_04", BLUE = "INV_Sword_27",
+	POTION = "INV_Potion_54", FOOD = "INV_Drink_05", CONSUMABLE = "INV_Misc_Bandage_12", AUCTION = "INV_Misc_Coin_01",
+	GEAR = "INV_Helmet_03", MISC = "INV_Misc_Bag_07", JUNK = "INV_Misc_Bone_01", KEPT = "INV_Misc_Key_03" }
+
 -- The Mail list page: when it opens, how it works, and which kinds it offers.
 local function BuildMail(page)
-	page:Section(L["Mail list"])
 	page:Buttons({
 		{ L["Open mail list"], 140, function()
 			ns.MailPanel.Show()
 		end },
 	})
+	page:Section(L["Mail list"])
 	page:Toggle("mailOpen", L["Open the mail list at the Send Mail tab"],
 		L["Only when there's something to mail. Pick who gets it, select what goes."])
 	if ns.ownButton then -- not built into BagsNasty, nor beside one that has the only button
@@ -48,30 +57,37 @@ local function BuildMail(page)
 				Redraw()
 			end)
 	end
+	page:Section(L["Categories"])
+	local tiles = {}
+	for i, def in ipairs(ns.Mail.CATEGORIES) do
+		local key = def.key
+		tiles[i] = { def.label, icon = ICONS .. PICTURES[key],
+			note = key == "KEPT" and L["Quest items, and anything you may still need."] or nil,
+			get = function()
+				return not ns.Mail.DB().hidden[key]
+			end,
+			set = function(on)
+				ns.Mail.DB().hidden[key] = (not on) or nil
+				Redraw()
+			end }
+	end
+	page:CheckGrid(tiles)
+end
+
+-- The Help page: every command, then how the mail list's less obvious parts work.
+local function BuildHelp(page)
+	page:Section(L["Commands"])
+	local rows = {}
+	for i, line in ipairs(ns.Help()) do
+		local command, does = line:match("^(/.-) %- (.+)$")
+		rows[i] = { command or line, does or "" }
+	end
+	page:Table(rows)
+	page:Section(L["Mail list"])
 	page:Text(L["Type in the search box to look through alts, favorites, friends and guild at once. Enter picks the first name."]) -- luacheck: no max line length
 	page:Text(L["With one of your alts picked, the Gold line sends gold along. Click it, pick keep or send, and type the amount."]) -- luacheck: no max line length
 	page:Text(L["Right-click an item in the mail list and type a number. Pick keep to hold that many on hand, or send to mail that many."]) -- luacheck: no max line length
 	page:Text(L["Right-click a section to always send it to the character picked above. Shift + right-click does the same for one item. One Send then mails everyone their share."]) -- luacheck: no max line length
-	page:Section(L["Categories"])
-	for _, def in ipairs(ns.Mail.CATEGORIES) do
-		local key = def.key
-		page:Check(def.label, key == "KEPT" and L["Quest items, and anything you may still need."] or nil,
-			function()
-				return not ns.Mail.DB().hidden[key]
-			end,
-			function(v)
-				ns.Mail.DB().hidden[key] = (not v) or nil
-				Redraw()
-			end)
-	end
-end
-
--- The Commands page.
-local function BuildHelp(page)
-	page:Section(L["Commands"])
-	for _, line in ipairs(ns.Help()) do
-		page:Text(line)
-	end
 end
 
 local PAGES = {
@@ -87,9 +103,11 @@ local PAGES = {
 			ns.Others.Apply() -- off: the other addons' mail helpers come back; on: they make way again
 		end,
 	} },
-	{ key = "mail", label = L["Mail list"], subtitle = L["The mail list, and the kinds of things it offers."],
+	{ key = "mail", icon = ICONS .. "INV_Letter_15",
+		label = L["Mail list"], subtitle = L["The mail list, and the kinds of things it offers."],
 		build = BuildMail, reset = false },
-	{ key = "help", label = L["Commands"], subtitle = L["Every command."], build = BuildHelp },
+	{ key = "help", icon = ICONS .. "INV_Misc_Book_09",
+		label = L["Help"], subtitle = L["Every command, and tips for the mail list."], build = BuildHelp },
 }
 
 -- ----------------------------------------------------------------- the window
@@ -111,6 +129,7 @@ function Settings.Window()
 			onError = ns.Fault,
 			version = Kit.Version(ns.ADDON),
 			suite = "FullSend",
+			boxes = true,
 		})
 		Settings.pages = win.pages -- for tests
 	end

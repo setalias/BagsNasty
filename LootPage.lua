@@ -31,9 +31,6 @@ end
 -- Builds the strip.
 local function BuildStage(frame)
 	Kit.Tex(frame, C.row):SetAllPoints()
-	local label = Kit.Text(frame, 10, C.gold)
-	label:SetPoint("TOPLEFT", 8, -6)
-	label:SetText(L["Preview"]:upper())
 	local popup = ns.LootPopup.New(frame)
 	popup:Show()
 	stages[#stages + 1] = popup
@@ -619,13 +616,17 @@ function LootPage.Pages()
 		end, set = function(on)
 			ns.LootKey.Choose(on)
 		end } },
-		{ key = "lootkey", label = L["Loot key"], subtitle = L["Run to the corpse and loot it with one key."],
+		{ key = "lootkey", icon = "Interface\\Icons\\INV_Misc_Bag_08",
+			label = L["Loot key"], subtitle = L["Run to the corpse and loot it with one key."],
 			build = Sections("Key", "Combat"), pinned = LootPage.STAGE },
-		{ key = "marker", label = L["Marker"], subtitle = L["What stands on the corpse."],
+		{ key = "marker", icon = "Interface\\Icons\\Ability_Hunter_SniperShot",
+			label = L["Marker"], subtitle = L["What stands on the corpse."],
 			build = Sections("Marker", "Extras"), pinned = LootPage.STAGE },
-		{ key = "popup", label = L["Popup"], subtitle = L["The words and the key above the corpse."],
+		{ key = "popup", icon = "Interface\\Icons\\INV_Misc_Note_01",
+			label = L["Popup"], subtitle = L["The words and the key above the corpse."],
 			build = Sections("Look", "Plaque", "Position"), pinned = LootPage.STAGE },
-		{ key = "sounds", label = L["Sounds"], subtitle = L["A sound when you loot, off unless you pick one."],
+		{ key = "sounds", icon = "Interface\\Icons\\INV_Misc_Bell_01",
+			label = L["Sounds"], subtitle = L["A sound when you loot, off unless you pick one."],
 			build = LootPage.Sounds },
 	}
 	for i = 2, #pages do

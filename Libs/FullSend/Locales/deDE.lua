@@ -25,7 +25,6 @@ ns.AddLocale("deDE", {
 	["EllesmereUI's Alt List"] = "Twink-Liste von EllesmereUI",
 	["Enchanting"] = "Verzauberkunst",
 	["Engineering parts"] = "Ingenieursteile",
-	["Every command."] = "Alle Befehle.",
 	["Everything else"] = "Alles andere",
 	["Expand all"] = "Alle ausklappen",
 	["What's being sent"] = "Was verschickt wird",
@@ -127,4 +126,6 @@ ns.AddLocale("deDE", {
 	["Turn off"] = "Ausschalten",
 	["%sFullSend|r included with BagsNasty. Turn off here or later in the menu if unwanted."] = "%sFullSend|r ist in BagsNasty enthalten. Hier oder später im Menü ausschalten, falls unerwünscht.",
 	["Font size"] = "Schriftgröße",
+	["Help"] = "Hilfe",
+	["Every command, and tips for the mail list."] = "Alle Befehle und Tipps zur Postliste.",
 })
