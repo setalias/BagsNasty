@@ -558,7 +558,7 @@ ns.AddLocale("esES", {
 	["Hearts"] = "Corazones",
 	["Extras"] = "Extras",
 	["Seasonal markers"] = "Marcadores de temporada",
-	["Hallow's End, Winter Veil, Easter, July 4th and more, for 10 corpses that day. Your own pick wins."] = "En Halloween, el Festival de Invierno, Pascua, el 4 de julio y más: para los 10 primeros cadáveres que saquees ese día. Una marca que elijas tú tiene prioridad.",
+	["Hallow's End, Winter Veil, Easter, July 4th and more, for 5 corpses that day. Your own pick wins."] = "En Halloween, el Festival de Invierno, Pascua, el 4 de julio y más: para los 5 primeros cadáveres que saquees ese día. Una marca que elijas tú tiene prioridad.",
 	["Snail trail"] = "Rastro de caracol",
 	["Bubbles"] = "Burbujas",
 	["Fel fire"] = "Fuego vil",

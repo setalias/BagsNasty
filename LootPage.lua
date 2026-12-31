@@ -451,7 +451,7 @@ function LootPage.Extras(page)
 	local T = Tools(page)
 	page:Section(L["Extras"])
 	page:Check(L["Seasonal markers"],
-		L["Hallow's End, Winter Veil, Easter, July 4th and more, for 10 corpses that day. Your own pick wins."],
+		L["Hallow's End, Winter Veil, Easter, July 4th and more, for 5 corpses that day. Your own pick wins."],
 		function()
 			return ns.db.lootKeySeason
 		end, function(on)
