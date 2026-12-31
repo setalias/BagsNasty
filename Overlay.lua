@@ -127,6 +127,11 @@ end
 
 local STATE_TEXTURES = { HERE = "READY", AWAY = "QUEST", ACTIVE = "PROGRESS", WANTED = "WANTED" }
 
+-- The texture of a quest mark by its state (HERE, AWAY, ACTIVE, WANTED), for the verdict list.
+function Overlay.StateTexture(state)
+	return Overlay.TEXTURES[STATE_TEXTURES[state]]
+end
+
 -- Which icon an item gets: a texture path, or nil for none. The second value is the state of a
 -- quest mark (Overlay.QuestState).
 function Overlay.TextureFor(itemID)

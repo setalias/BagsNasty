@@ -19,6 +19,7 @@
 --     search = false,                     -- optional: no search box (it is there by default)
 --     lookPage = "key" or false,          -- optional: where the "Menu look" choice goes (first page)
 --     defaults = DEFAULTS,                -- optional: the saved settings' defaults; adds "Reset page"
+--     boxes = true,                       -- optional: every section's rows sit in a box of their own
 --     onReset = fn(pageKey),              -- optional: settings changed under you (reset or undo): apply them
 --   })
 --
@@ -28,6 +29,7 @@
 -- aliases = { "oldkey" } for keys that used to name a page of their own. "Reset page": a page
 -- with its own db brings its own defaults (and onReset); reset = { db = fn, defaults = table }
 -- names another saved table to reset in; reset = false leaves the button out.
+-- icon = path: the page's own picture, before its name in the nav and in the header card (WoW Forever look).
 --   S:Open(key)  S:Toggle()  S:IsShown()  S:Refresh()  S.pages[key]  S.frame
 --
 -- A page is a list of items stacked top to bottom. Each item has place(y, width), which
@@ -102,6 +104,8 @@ local BAR_H, CARD_H, SIDE_X, SIDE_W, BODY_X, EDGE_X = 32, 60, 6, 214, 226, 6
 local TAB_SIZE, TAB_TOP = 50, 42 -- a side tab at its largest; where the first one starts
 local POWER_ICON, POWER_BOX = 14, 30 -- a heading's power button: the icon drawn, and the square that takes the click
 local HEAD_ICON = 16 -- an addon's icon beside its heading, in a window that lists several addons
+local PAGE_ICON, ICON_INSET = 18, 40 -- a page's own picture in the nav; where the names start in a nav with pictures
+local BOX_GAP = 8 -- a section box: the room it leaves for the page's scroll thumb
 -- Font sizes, close to EllesmereUI's scale (ours read too large).
 local F = { title = 18, subtitle = 11, nav = 12, heading = 12, label = 12, note = 10, section = 10, button = 11 }
 
@@ -1220,14 +1224,54 @@ function Page:Add(item)
 	return item
 end
 
+-- Box i of a page whose sections are boxed, made the first time it is needed. It draws on the
+-- content's own level, so the page's texts stay over it.
+function Page:Box(i)
+	self.boxes = self.boxes or {}
+	local box = self.boxes[i]
+	if not box then
+		local C = theme
+		local info = Forever() and BOX or { bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 }
+		box = Backdrop(self.content, info, { 0, 0, 0, 0.30 }, { C.border[1], C.border[2], C.border[3], 0.55 })
+		self.boxes[i] = box
+	end
+	return box
+end
+
 -- Places every item top to bottom and sizes the scroll content to fit. Each item remembers
 -- where it starts (item.y), for jumps from the search and the nav's section list.
 function Page:Layout()
 	local width = WidthOf(self.content, W - NAV_W - 2 * PAD)
-	local y = 0
+	local y, boxes, from = 0, 0, nil
+	-- Draws the box around everything since the last heading, if anything is there.
+	local function Close()
+		if from and y > from then
+			boxes = boxes + 1
+			local box = self:Box(boxes)
+			box:ClearAllPoints()
+			box:SetPoint("TOPLEFT", 0, -from)
+			box:SetPoint("TOPRIGHT", 0, -from)
+			box:SetHeight(y + 4 - from)
+			box:Show()
+			y = y + 4
+		end
+		from = nil
+	end
 	for _, it in ipairs(self.items) do
+		if it.heading and self.window.boxes then
+			Close()
+		end
 		it.y = y
+		local start = y
 		y = it.place(y, width)
+		if it.heading and self.window.boxes and y > start then
+			from = y + 2
+			y = from + 4
+		end
+	end
+	Close()
+	for i = boxes + 1, #(self.boxes or {}) do
+		self.boxes[i]:Hide()
 	end
 	self.content:SetHeight(y + 12)
 	if self.UpdateThumb then
@@ -1297,9 +1341,11 @@ function Page:Section(label, aside, shown)
 	local line = Gradient(self.content, "HORIZONTAL", { C.gold[1], C.gold[2], C.gold[3], 0.38 },
 		{ C.gold[1], C.gold[2], C.gold[3], 0 }, "ARTWORK")
 	line:SetHeight(1)
+	line:SetAlpha(self.window.boxes and 0 or 1) -- a box needs no line
 	local first = #self.items == 0
 	self.section = label
 	local item = self:Add({
+		heading = true,
 		place = function(y)
 			if shown then
 				local on = shown() and true or false
@@ -1564,6 +1610,9 @@ function Page:Text(value, size, color)
 	return self:Add({
 		fs = fs,
 		place = function(y, width)
+			if self.window.boxes and (fs:GetText() or "") == "" then
+				return y -- a line with nothing to say leaves no gap in its box
+			end
 			fs:SetWidth(width - 20)
 			fs:ClearAllPoints()
 			fs:SetPoint("TOPLEFT", 10, -(y + 6))
@@ -1923,7 +1972,7 @@ function Window:NewPage(def)
 		toggleKeys = {}, scroll = scroll, content = content, window = self, db = def.db or self.db }, Page)
 	scroll:SetScript("OnSizeChanged", function(_, width)
 		if width and width > 0 then
-			content:SetWidth(width)
+			content:SetWidth(width - (self.boxes and BOX_GAP or 0))
 			page:Layout()
 		end
 	end)
@@ -2155,6 +2204,26 @@ function Window.AddThumb(_, page)
 	end)
 end
 
+-- Puts a page's picture on texture t; the frame painted into the game's own icons is cut off.
+local function PageIcon(t, path)
+	t:SetTexture(path)
+	if path:lower():find("^interface\\icons\\") then
+		t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	else
+		t:SetTexCoord(0, 1, 0, 1)
+	end
+end
+
+-- Where the page names start in the nav: further in when any page has a picture, so they line up.
+function Window:NavInset()
+	for _, def in ipairs(self.defs) do
+		if def.icon then
+			return ICON_INSET
+		end
+	end
+	return 18
+end
+
 -- One nav button. Window:LayoutNav places it.
 function Window:NavButton(nav, def)
 	local C = theme
@@ -2187,7 +2256,14 @@ function Window:NavButton(nav, def)
 	b:SetScript("OnSizeChanged", Fit)
 	local headed = Headed(def)
 	local label = Text(b, headed and F.heading or F.nav, headed and C.gold or C.text)
-	label:SetPoint("LEFT", 18, 0)
+	label:SetPoint("LEFT", self:NavInset(), 0)
+	local icon
+	if def.icon then
+		icon = b:CreateTexture(nil, "ARTWORK")
+		PageIcon(icon, def.icon)
+		icon:SetSize(PAGE_ICON, PAGE_ICON)
+		icon:SetPoint("LEFT", 15, 0)
+	end
 	label:SetText(def.label)
 	if def.power and not headed then
 		label:SetPoint("RIGHT", -POWER_BOX - 8, 0) -- a long name stops before the power button
@@ -2221,6 +2297,10 @@ function Window:NavButton(nav, def)
 		end
 		local c = (on or headed) and C.gold or (off and C.dim or C.text)
 		label:SetTextColor(c[1], c[2], c[3], headed and (off and 0.45 or 1) or (off and 0.6 or 1))
+		if icon then
+			icon:SetAlpha(off and 0.4 or 1)
+			icon:SetDesaturated(off and true or false)
+		end
 		if chevron then
 			chevron:SetVertexColor(C.dim[1], C.dim[2], C.dim[3], off and 0.5 or 0.9)
 			chevron:SetRotation(self:Folded(def) and math.pi / 2 or 0)
@@ -2457,14 +2537,14 @@ function Window:CreateCard()
 	win.subtitle:SetWordWrap(true)
 	win.subtitle:SetMaxLines(2)
 	local left = 9
-	-- The icon of the addon a page belongs to: a guest's page wears the guest's.
+	-- The page's own picture, or the icon of the addon it belongs to: a guest's page wears the guest's.
 	self.PaintCard = function(def)
 		local key = def and def.guest or self.suite
 		local entry = key and Kit.SuiteEntry(key)
-		local texture = key and Kit.BadgeIcon(key) or entry and entry.icon or nil
+		local texture = def and def.icon or key and Kit.BadgeIcon(key) or entry and entry.icon or nil
 		icon:SetShown(texture ~= nil)
 		if texture then
-			icon:SetTexture(texture)
+			PageIcon(icon, texture)
 		end
 		left = texture and 9 + size + 12 or 12
 	end
@@ -2710,9 +2790,10 @@ function Window:OutlineEntry(i)
 	b:SetHeight(OUTLINE_H)
 	local tick = Tex(b, C.gold, "ARTWORK")
 	tick:SetSize(2, 10)
-	tick:SetPoint("LEFT", 20, 0)
+	local inset = self:NavInset()
+	tick:SetPoint("LEFT", inset + 2, 0)
 	local label = Text(b, F.note + 1, C.dim)
-	label:SetPoint("LEFT", 30, 0)
+	label:SetPoint("LEFT", inset + 12, 0)
 	label:SetPoint("RIGHT", -8, 0)
 	label:SetWordWrap(false)
 	e = { button = b, label = label, tick = tick, active = false }
@@ -4285,6 +4366,7 @@ function Kit.NewSettings(opts)
 		suite = opts.suite,
 		lookPage = opts.lookPage,
 		noSearch = opts.search == false,
+		boxes = opts.boxes == true,
 		-- The window's own palette: its colors over the kit's, or the kit's.
 		colors = type(opts.colors) == "table" and setmetatable(opts.colors, { __index = BASE }) or BASE,
 		pages = {},

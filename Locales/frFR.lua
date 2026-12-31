@@ -432,7 +432,6 @@ ns.AddLocale("frFR", {
 	["Turn-ins"] = "Rendus de quête",
 	["Who takes an item, and how to get there."] = "Qui prend un objet, et comment s'y rendre.",
 	["Preview"] = "Aperçu",
-	["Another item"] = "Autre objet",
 	["Craftable:"] = "Fabricable :",
 	["and %d more"] = "et %d de plus",
 	["Show Craftable on reagent tooltips"] = "Afficher « Fabricable » sur les infobulles des composants",

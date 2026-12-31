@@ -432,7 +432,6 @@ ns.AddLocale("esES", {
 	["Turn-ins"] = "Entregas",
 	["Who takes an item, and how to get there."] = "Quién acepta un objeto y cómo llegar.",
 	["Preview"] = "Vista previa",
-	["Another item"] = "Otro objeto",
 	["Craftable:"] = "Fabricable:",
 	["and %d more"] = "y %d más",
 	["Show Craftable on reagent tooltips"] = "Mostrar «Fabricable» en los tooltips de materiales",

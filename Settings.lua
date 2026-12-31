@@ -24,47 +24,78 @@ local BANNER_W, BANNER_H = 803, 256
 -- ----------------------------------------------------------------- page content
 
 
--- The preview strip pinned to the top of the Display page: one item from your bags as BagsNasty
--- shows it: its bag slot with the mark, and the end of its tooltip beside it. It is drawn by
--- the same code as the real marks and tooltips, so every switch on the page shows here at once.
-local preview = { at = 1, lines = {} }
+-- The preview pinned to the top of the Display page: a few slots of your bags with their marks, and the
+-- tooltip lines of the one you click. It is drawn by the same code as the real marks and
+-- tooltips, so every switch on the page shows here at once.
+local preview = { lines = {}, slots = {} }
 Settings.preview = preview -- for tests
 local PREVIEW_H, PREVIEW_LINES = 104, 4
+local SLOTS, SLOT_COLUMNS, SLOT, SLOT_GAP = 6, 3, 40, 4
 
--- The items the preview can show: everything in the bags with a verdict, marked ones first.
+-- The items the slots show: one of each mark first, so they differ, then more marked ones, then the rest.
 local function PreviewItems()
 	local a = ns.snapshot and ns.snapshot.assessment
-	local marked, plain = {}, {}
+	local first, marked, plain, seen, had = {}, {}, {}, {}, {}
 	for _, e in ipairs(a and a.entries or {}) do
-		if e.location ~= "bank" and e.group and e.group.itemID then
+		local id = e.location ~= "bank" and e.group and e.group.itemID
+		if id and not had[id] then
+			had[id] = true
 			local result = e.result
-			local list = (result.action == "VENDOR" or result.action == "DISCARD" or result.readyTurnin ~= nil)
-				and marked or plain
-			list[#list + 1] = e.group.itemID
+			local mark = (result.action == "VENDOR" or result.action == "DISCARD") and result.action
+				or ns.Overlay.QuestState(result)
+			local list = not mark and plain or seen[mark] and marked or first
+			list[#list + 1] = id
+			seen[mark or 0] = true
 		end
 	end
-	for _, id in ipairs(plain) do
-		marked[#marked + 1] = id
+	for _, list in ipairs({ marked, plain }) do
+		for _, id in ipairs(list) do
+			first[#first + 1] = id
+		end
 	end
-	return marked
+	return first
 end
 
--- Makes the strip's tooltip as tall as its name and count lines.
+-- Makes the tooltip as tall as its name and count lines.
 local function FitTip(count)
 	preview.tip:SetHeight(28 + 15 * count)
 end
 
--- Fills the strip for the item it is on.
+-- Draws slot s for itemID, or empty: the icon, and the mark as Overlay paints it on a bag slot.
+local function PaintSlot(s, itemID)
+	s.itemID = itemID
+	s:SetEnabled(itemID ~= nil)
+	s.icon:SetShown(itemID ~= nil)
+	local path, state
+	if itemID then
+		s.icon:SetTexture(ns.Compat.ItemIcon(itemID))
+		path, state = ns.Overlay.TextureFor(itemID)
+	end
+	if path then
+		ns.Overlay.Draw(s.mark, path, state, 15, s.icon, 1, 1)
+	end
+	s.mark:SetShown(path ~= nil)
+	s.ring:SetShown(itemID ~= nil and itemID == preview.itemID)
+end
+
+-- Fills the slots and the tooltip of the one that is picked.
 local function PaintPreview()
 	if not preview.frame then
 		return
 	end
 	local items = PreviewItems()
-	local n = #items
-	preview.next:SetShown(n > 1)
-	if n == 0 then
-		preview.icon:Hide()
-		preview.mark:Hide()
+	local there = false
+	for i = 1, SLOTS do
+		there = there or items[i] ~= nil and items[i] == preview.itemID
+	end
+	if not there then
+		preview.itemID = items[1]
+	end
+	for i, s in ipairs(preview.slots) do
+		PaintSlot(s, items[i])
+	end
+	local itemID = preview.itemID
+	if not itemID then
 		preview.name:SetText(L["Nothing in your bags has a verdict yet."])
 		for _, fs in ipairs(preview.lines) do
 			fs:SetText("")
@@ -72,16 +103,6 @@ local function PaintPreview()
 		FitTip(0)
 		return
 	end
-	preview.at = (preview.at - 1) % n + 1
-	local itemID = items[preview.at]
-	preview.icon:SetTexture(ns.Compat.ItemIcon(itemID))
-	preview.icon:Show()
-	-- The mark, as Overlay paints it on a bag slot.
-	local path, tint = ns.Overlay.TextureFor(itemID)
-	if path then
-		ns.Overlay.Draw(preview.mark, path, tint, 18, preview.icon, 3, 3)
-	end
-	preview.mark:SetShown(path ~= nil)
 	preview.name:SetText(Kit.EscapeText(Kit.ItemName(itemID)))
 	-- The lines, as Tooltip adds them to the item's tooltip.
 	local lines = ns.Tooltip.LinesFor(itemID)
@@ -100,9 +121,9 @@ local function PaintPreview()
 	end
 end
 
--- A dark box inside a thin border: the strip's bag slot and its tooltip.
-local function PreviewBox(frame)
-	local box = CreateFrame("Frame", nil, frame)
+-- A dark box inside a thin border: a bag slot or the tooltip.
+local function PreviewBox(kind, frame)
+	local box = CreateFrame(kind, nil, frame)
 	local fill = Kit.Tex(box, C.box)
 	fill:SetPoint("TOPLEFT", 2, -2)
 	fill:SetPoint("BOTTOMRIGHT", -2, 2)
@@ -110,23 +131,41 @@ local function PreviewBox(frame)
 	return box
 end
 
--- Builds the strip: a bag slot with the item's icon and mark, a tooltip with its name and lines, and
--- a button that steps to another item.
+-- One bag slot of the preview. A click picks its item.
+local function BuildSlot(frame, i)
+	local s = PreviewBox("Button", frame)
+	s:SetSize(SLOT, SLOT)
+	local column, row = (i - 1) % SLOT_COLUMNS, math.floor((i - 1) / SLOT_COLUMNS)
+	local top = (PREVIEW_H - 2 * SLOT - SLOT_GAP) / 2
+	s:SetPoint("TOPLEFT", 10 + column * (SLOT + SLOT_GAP), -(top + row * (SLOT + SLOT_GAP)))
+	s.icon = s:CreateTexture(nil, "ARTWORK")
+	s.icon:SetPoint("TOPLEFT", 3, -3)
+	s.icon:SetPoint("BOTTOMRIGHT", -3, 3)
+	s.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	s.mark = s:CreateTexture(nil, "OVERLAY")
+	s.ring = s:CreateTexture(nil, "OVERLAY", nil, -1) -- the picked one: the light of the game's checked buttons
+	s.ring:SetTexture("Interface\\Buttons\\CheckButtonHilight")
+	s.ring:SetBlendMode("ADD")
+	s.ring:SetAllPoints()
+	local glow = s:CreateTexture(nil, "HIGHLIGHT")
+	glow:SetColorTexture(1, 0.9, 0.7, 0.15)
+	glow:SetAllPoints(s.icon)
+	s:SetScript("OnClick", function()
+		preview.itemID = s.itemID
+		PaintPreview()
+	end)
+	preview.slots[i] = s
+end
+
+-- Builds the preview: the slots at the left, the picked item's tooltip beside them.
 local function BuildPreview(frame)
 	Kit.Tex(frame, C.row):SetAllPoints()
-	local slot = PreviewBox(frame)
-	slot:SetSize(48, 48)
-	slot:SetPoint("LEFT", 16, 0)
-	preview.icon = slot:CreateTexture(nil, "ARTWORK")
-	preview.icon:SetPoint("TOPLEFT", 3, -3)
-	preview.icon:SetPoint("BOTTOMRIGHT", -3, 3)
-	preview.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-	preview.mark = slot:CreateTexture(nil, "OVERLAY")
-	preview.mark:SetSize(18, 18)
-	preview.mark:SetPoint("TOPRIGHT", preview.icon, "TOPRIGHT", 3, 3)
-	local tip = PreviewBox(frame)
-	tip:SetPoint("LEFT", 78, 0)
-	tip:SetPoint("RIGHT", -138, 0)
+	for i = 1, SLOTS do
+		BuildSlot(frame, i)
+	end
+	local tip = PreviewBox("Frame", frame)
+	tip:SetPoint("LEFT", 10 + SLOT_COLUMNS * (SLOT + SLOT_GAP) + 10, 0)
+	tip:SetPoint("RIGHT", -10, 0)
 	preview.tip = tip
 	preview.name = Kit.Text(tip, 13, C.text)
 	preview.name:SetPoint("TOPLEFT", 10, -7)
@@ -139,12 +178,6 @@ local function BuildPreview(frame)
 		fs:SetWordWrap(false)
 		preview.lines[i] = fs
 	end
-	preview.next = Kit.FlatButton(frame, L["Another item"], 110, function()
-		preview.at = preview.at + 1
-		PaintPreview()
-	end)
-	preview.next:SetHeight(20)
-	preview.next:SetPoint("RIGHT", -14, 0)
 	preview.frame = frame
 end
 
@@ -154,7 +187,7 @@ local function BuildDisplay(page)
 	local function Repaint()
 		ns.Overlay.Refresh()
 	end
-	-- The preview strip follows every change on the page.
+	-- The preview follows every change on the page.
 	page:Add({ refresh = PaintPreview, place = function(y)
 		return y
 	end })
@@ -438,23 +471,30 @@ end
 -- The BagsNasty pages, top to bottom.
 local PAGES = {
 	{ group = "BagsNasty" },
-	{ key = "display", label = L["Display"], subtitle = L["Tooltips, bag marks, the verdict list and the minimap button."],
+	{ key = "display", icon = "Interface\\Icons\\INV_Misc_Spyglass_03",
+		label = L["Display"], subtitle = L["Tooltips, bag marks, the verdict list and the minimap button."],
 		build = BuildDisplay, pinned = { height = PREVIEW_H, build = BuildPreview }, aliases = { "overview" } },
-	{ key = "turnins", label = L["Turn-ins"], subtitle = L["Who takes an item, and how to get there."],
+	{ key = "turnins", icon = ns.MEDIA .. "away",
+		label = L["Turn-ins"], subtitle = L["Who takes an item, and how to get there."],
 		build = BuildTurnins, aliases = { "waypoint" } },
-	{ key = "verdicts", label = L["Verdicts"], subtitle = L["How items are judged."], build = BuildVerdicts },
-	{ key = "keep", label = L["Always keep"], subtitle = L["Items BagsNasty never tells you to dump."],
+	{ key = "verdicts", icon = "Interface\\Icons\\INV_Hammer_15",
+		label = L["Verdicts"], subtitle = L["How items are judged."], build = BuildVerdicts },
+	{ key = "keep", icon = ns.MEDIA .. "keep",
+		label = L["Always keep"], subtitle = L["Items BagsNasty never tells you to dump."],
 		build = BuildKeep },
-	{ key = "sell", label = L["Always sell"], subtitle = L["Items BagsNasty always tells you to sell."],
+	{ key = "sell", icon = ns.MEDIA .. "sell",
+		label = L["Always sell"], subtitle = L["Items BagsNasty always tells you to sell."],
 		build = BuildSell },
-	{ key = "rolls", label = L["Loot rolls"], subtitle = L["Who picked Need, Greed or Pass, and what they rolled."],
+	{ key = "rolls", icon = "Interface\\Icons\\INV_Misc_Dice_01",
+		label = L["Loot rolls"], subtitle = L["Who picked Need, Greed or Pass, and what they rolled."],
 		build = BuildRolls, power = { plain = true, get = function()
 			return ns.db.rolls ~= false
 		end, set = function(on)
 			ns.db.rolls = on
 			ns.Rolls.Apply()
 		end } },
-	{ key = "help", label = L["Help"], subtitle = L["Tools, and every command."], build = BuildHelp },
+	{ key = "help", icon = "Interface\\Icons\\INV_Misc_Book_09",
+		label = L["Help"], subtitle = L["Tools, and every command."], build = BuildHelp },
 }
 
 -- ----------------------------------------------------------------- the window
@@ -494,6 +534,7 @@ local function Window()
 		onReset = Settings.Apply,
 		version = Kit.Version("BagsNasty"),
 		suite = "BagsNasty",
+		boxes = true,
 		footer = { { L["Unlock"], 80, function()
 			Settings.SetUnlocked(not Settings.IsUnlocked())
 		end } },

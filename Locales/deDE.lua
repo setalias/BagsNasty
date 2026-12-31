@@ -432,7 +432,6 @@ ns.AddLocale("deDE", {
 	["Turn-ins"] = "Abgaben",
 	["Who takes an item, and how to get there."] = "Wer einen Gegenstand annimmt und wie du hinkommst.",
 	["Preview"] = "Vorschau",
-	["Another item"] = "Anderer Gegenstand",
 	["Craftable:"] = "Herstellbar:",
 	["and %d more"] = "und %d weitere",
 	["Show Craftable on reagent tooltips"] = "„Herstellbar“ auf Material-Tooltips zeigen",

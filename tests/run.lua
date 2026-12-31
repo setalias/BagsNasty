@@ -1942,6 +1942,11 @@ test("the settings window: every page builds, and the minimap, compartment and A
 	local preview = ns.Settings.preview
 	ok(preview.frame and preview.name.text ~= "", "the preview names an item")
 	has(preview.lines[1].text, ":|r ", "its verdict line")
+	eq(preview.slots[1].itemID, preview.itemID, "the first slot is picked")
+	eq(preview.slots[1].ring.shown, true, "and lit")
+	-- The kit's page pictures and boxed sections.
+	local boxes = ns.Settings.pages.display.boxes
+	eq(boxes and #boxes, 5, "every section sits in a box")
 	tooltips.check.scripts.OnClick(tooltips.check)
 	eq(ns.db.tooltips, false, "tooltips off")
 	eq(preview.lines[1].text, "Tooltip lines are off.", "the preview follows the switch")
@@ -3406,6 +3411,24 @@ test("the verdict list opens at every vendor, or only with something to sell whe
 	ok(not _G.BagsNastyVerdicts.shown, "stays shut with nothing to sell")
 end)
 
+test("every row of the verdict list wears the ? of its bag slot", function()
+	local ns = Mock.Login(QuestWorld())
+	local states = { "ACTIVE", "WANTED", "HERE", "AWAY" }
+	local real = ns.Overlay.QuestState
+	for _, state in ipairs(states) do
+		ns.Overlay.QuestState = function()
+			return state
+		end
+		for _, place in ipairs({ "bags", "bank" }) do
+			local e = { location = place, group = { itemID = 7, stacks = {} }, result = { action = "KEEP", quests = {}, reasons = {} } }
+			local data = ns.Verdicts.Build({ assessment = { entries = { e } } })
+			local want = state == "HERE" and place == "bank" and "AWAY" or state
+			eq(data.sections[1].rows[1].mark, want, state .. " in " .. place)
+		end
+	end
+	ns.Overlay.QuestState = real
+end)
+
 test("the verdict list's rows show their worth, their ? and a dimmer repeated reason", function()
 	local ns = Mock.Login(Mock.DefaultState())
 	local function Row(name, why, extra)
@@ -3419,15 +3442,22 @@ test("the verdict list's rows show their worth, their ? and a dimmer repeated re
 	ns.Verdicts.Build = function()
 		return { sections = {
 			{ action = ns.Verdicts.TURNIN, label = "Turn in", color = white,
-				rows = { Row("Book", "Owen", { here = true }), Row("Horn", "Hemet") } },
+				rows = { Row("Book", "Owen", { here = true, mark = "HERE" }), Row("Horn", "Hemet", { mark = "AWAY" }) } },
 			{ action = "VENDOR", label = "Sell", color = white,
 				rows = { Row("Foot", "Grey item.", { value = 120 }), Row("Fang", "Grey item."), Row("Tusk", "Done.") } },
 		} }
+	end
+	local drawn, draw = {}, ns.Overlay.Draw
+	ns.Overlay.Draw = function(texture, path, state, ...)
+		drawn[texture] = path .. " " .. state
+		return draw(texture, path, state, ...)
 	end
 	ns.Verdicts.Show()
 	local rows = _G.BagsNastyVerdicts.rows
 	eq(rows[1].mark.shown, false, "a heading has no ?")
 	eq(rows[2].mark.shown, true, "a Turn in row has its ?")
+	eq(drawn[rows[2].mark], ns.Overlay.TEXTURES.READY .. " HERE", "the glowing one in this zone")
+	eq(drawn[rows[3].mark], ns.Overlay.TEXTURES.QUEST .. " AWAY", "the light green one elsewhere")
 	eq(rows[2].value.text, "", "and no price")
 	eq(rows[5].value.text, "1s 20c", "a Sell row says what the stack sells for")
 	eq(rows[6].value.text, "", "nothing when the price is unknown")

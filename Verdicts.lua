@@ -38,12 +38,10 @@ Verdicts.ORDER = { "DISCARD", "VENDOR", "REVIEW", "USE", "KEEP" }
 Verdicts.TURNIN = "TURNIN"
 local ZONE_COLOR = "|cfff2ebdd" -- a Turn in row's place name: near white on the dim line
 local TURNIN_LABEL, TURNIN_COLOR = ns.Assess.TURNIN_LABEL, ns.Assess.TURNIN_COLOR
--- Each section's painted icon, the same picture as on bag slots and in tooltips:
--- { file, how much of the picture's edge to cut }.
-local ICONS = {
-	[Verdicts.TURNIN] = { "ready", 10 / 64 }, DISCARD = { "trash", 0 }, VENDOR = { "sell", 0 },
-	REVIEW = { "maybe", 0 }, USE = { "use", 0 }, KEEP = { "keep", 0 },
-}
+-- Each section's painted icon, the same picture as on bag slots and in tooltips. Turn in wears a quest
+-- "?" (SetVerdictIcon). Maybe has none, as in the tooltip: a yellow "?" is a quest that is not done.
+local ICONS = { DISCARD = "trash", VENDOR = "sell", USE = "use", KEEP = "keep" }
+local MARK = 14 -- a painted icon, and the "?" of a quest mark without its glow
 local WHERE = { bags = L["Bags"], bank = L["Bank"], keyring = L["Keyring"] }
 
 local frame
@@ -55,6 +53,18 @@ local function IconFor(e)
 		return first.icon
 	end
 	return ns.Compat.ItemIcon(e.group.itemID)
+end
+
+-- The state of the quest "?" an entry wears, the same as on its bag slot (Overlay.QuestState), or nil.
+-- What lies in the bank cannot be handed in on the spot.
+local function MarkFor(e, turnin, here)
+	local state
+	if turnin then
+		state = here and "HERE" or "AWAY"
+	else
+		state = ns.Overlay.QuestState(e.result)
+	end
+	return state == "HERE" and e.location == "bank" and "AWAY" or state
 end
 
 -- The table's content, worked out without any frames (tested on its own):
@@ -96,6 +106,7 @@ function Verdicts.Build(snapshot, carriedOnly)
 		else
 			why = ns.Assess.OneLine(ns.Assess.Explain(e.result, snapshot).why)
 		end
+		local here = turnin and ns.Assess.TurninHere(e.result) or false
 		local price = e.group.item and e.group.item.sellPrice
 		list[#list + 1] = {
 			itemID = e.group.itemID,
@@ -109,7 +120,8 @@ function Verdicts.Build(snapshot, carriedOnly)
 			sellPrice = price,
 			-- What the whole stack sells for (0 when unknown): the Sell section's order.
 			value = (price or 0) * (e.group.countUnknown and 1 or (e.group.count or 1)),
-			here = turnin and ns.Assess.TurninHere(e.result) or false,
+			here = here,
+			mark = MarkFor(e, turnin, here),
 			carried = e.location ~= "bank",
 		}
 	end
@@ -197,14 +209,30 @@ local function Sized(fs, base)
 	fs:SetFont(FONT, Size(base), "")
 end
 
--- Puts a section's painted icon on a texture.
-local function SetVerdictIcon(t, action)
-	local icon = ICONS[action]
-	if icon then
-		t:SetTexture(ns.MEDIA .. icon[1])
-		t:SetTexCoord(icon[2], 1 - icon[2], icon[2], 1 - icon[2])
+-- Draws a quest "?" at the right of its spot, just as Overlay puts it on a bag slot: the glow of the
+-- one you can hand in here reaches past the spot, the "?" itself stays the size of the others.
+local function SetMark(t, state, anchor, x, y)
+	ns.Overlay.Draw(t, ns.Overlay.StateTexture(state), state, MARK, anchor, x, y)
+	t:SetAlpha(1) -- the opacity setting is for the bag slots
+end
+
+-- Puts a section's painted icon on a texture, whose spot starts x from the left of anchor's middle or
+-- bottom (point). Turn in wears the ? of its best item. Returns true when the section has one.
+local function SetVerdictIcon(t, section, anchor, point, x, y)
+	local file = ICONS[section.action]
+	local state = section.action == Verdicts.TURNIN and (section.rows[1].here and "HERE" or "AWAY") or nil
+	t:ClearAllPoints()
+	if state then
+		SetMark(t, state)
+		local out = ((t:GetWidth() or MARK) - MARK) / 2
+		t:SetPoint(point, anchor, point, x - out, point == "LEFT" and y or y - out)
+	elseif file then
+		t:SetTexture(ns.MEDIA .. file)
+		t:SetSize(MARK, MARK)
+		t:SetPoint(point, anchor, point, x, y)
 	end
-	t:SetShown(icon ~= nil)
+	t:SetShown(state ~= nil or file ~= nil)
+	return state ~= nil or file ~= nil
 end
 
 -- Creates the window: a kit panel with the payoff and the tabs in its header, the scrolling list,
@@ -496,7 +524,8 @@ local function Heading(row, section, collapsed)
 	row.action = section.action
 	Wear(row, true)
 	row.chevron:SetRotation(collapsed[section.action] and math.pi / 2 or 0)
-	SetVerdictIcon(row.badge, section.action)
+	local badge = SetVerdictIcon(row.badge, section, row, "BOTTOMLEFT", COLUMNS.icon, 4)
+	row.heading:SetPoint("BOTTOMLEFT", COLUMNS.icon + (badge and 20 or 0), 4)
 	row.heading:SetText(("%s%s|r  %d"):format(ns.ColorCode(section.color), section.label, #section.rows))
 	row:Show()
 end
@@ -544,13 +573,10 @@ local function Line(row, section, item, above)
 	row.why:SetText(item.why)
 	row.why:SetAlpha(above and above.why == item.why and REPEATED or 1)
 	row.value:SetText(ValueText(section, item))
-	-- The ? of the bag slot: glowing when you can hand it in where you are.
-	local turnin = section.action == Verdicts.TURNIN
-	row.mark:SetShown(turnin)
-	if turnin then
-		local cut = item.here and 10 / 64 or 0
-		row.mark:SetTexture(ns.MEDIA .. (item.here and "ready" or "away"))
-		row.mark:SetTexCoord(cut, 1 - cut, cut, 1 - cut)
+	-- The ? of the bag slot, in every section.
+	row.mark:SetShown(item.mark ~= nil)
+	if item.mark then
+		SetMark(row.mark, item.mark, row, -8, -5)
 	end
 	row:Show()
 end
@@ -565,8 +591,9 @@ local function Widths(data, collapsed)
 	Sized(frame.measure, 11)
 	for _, section in ipairs(data.sections) do
 		if not collapsed[section.action] then
-			local value = section.action == Verdicts.TURNIN and 14 or 0
+			local value = 0
 			for _, item in ipairs(section.rows) do
+				value = math.max(value, item.mark and MARK or 0)
 				frame.measure:SetText(NameText(item))
 				widest = math.max(widest, frame.measure:GetStringWidth() or 0)
 				frame.measure:SetText(ValueText(section, item))
@@ -1083,13 +1110,17 @@ end
 -- Writes the tabs, with the section names or with only the counts. Returns their width together.
 local function WriteTabs(data, names)
 	local width = 0
+	-- A tab without an icon always says its name.
 	for i, section in ipairs(data.sections) do
 		local seg = Segment(i)
 		Sized(seg.label, 11)
-		seg.label:SetText(names and ("%d %s"):format(#section.rows, section.label) or tostring(#section.rows))
-		seg.short = not names and section.label or nil
-		seg:SetSize(math.ceil(seg.label:GetStringWidth() or 0) + 30, TAB_H)
-		width = width + math.ceil(seg.label:GetStringWidth() or 0) + 30
+		local icon = section.action == Verdicts.TURNIN or ICONS[section.action] ~= nil
+		local named = names or not icon
+		seg.label:SetText(named and ("%d %s"):format(#section.rows, section.label) or tostring(#section.rows))
+		seg.short = not named and section.label or nil
+		local w = math.ceil(seg.label:GetStringWidth() or 0) + (icon and 30 or 16)
+		seg:SetSize(w, TAB_H)
+		width = width + w
 	end
 	return width
 end
@@ -1104,7 +1135,8 @@ function Verdicts.PaintCounts(data)
 	for i, section in ipairs(data.sections) do
 		local seg = frame.segs[i]
 		seg.action = section.action
-		SetVerdictIcon(seg.icon, section.action)
+		local x = SetVerdictIcon(seg.icon, section, seg, "LEFT", 5, 0) and 23 or 5
+		seg.label:SetPoint("LEFT", x, 0)
 		local picked = Verdicts.filter == section.action
 		local on = picked or Verdicts.filter == nil
 		local c = picked and C.gold or C.text
