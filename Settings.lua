@@ -509,8 +509,7 @@ end
 -- The BagsNasty pages, top to bottom.
 local PAGES = {
 	{ group = "BagsNasty" },
-	{ key = "display", icon = ns.MEDIA .. "page-display",
-		label = L["Display"], subtitle = L["Tooltips, bag marks, the verdict list and the minimap button."],
+	{ key = "display", label = L["Display"], subtitle = L["Tooltips, bag marks, the verdict list and the minimap button."],
 		build = BuildDisplay, pinned = { height = PREVIEW_H, build = BuildPreview }, aliases = { "overview" } },
 	{ key = "turnins", icon = ns.MEDIA .. "away",
 		label = L["Turn-ins"], subtitle = L["Who takes an item, and how to get there."],
@@ -531,8 +530,7 @@ local PAGES = {
 			ns.db.rolls = on
 			ns.Rolls.Apply()
 		end } },
-	{ key = "help", icon = "Interface\\Icons\\INV_Misc_Book_09",
-		label = L["Help"], subtitle = L["Tools, and every command."], build = BuildHelp },
+	{ key = "help", label = L["Help"], subtitle = L["Tools, and every command."], build = BuildHelp },
 }
 
 -- ----------------------------------------------------------------- the window

@@ -106,8 +106,7 @@ local PAGES = {
 	{ key = "mail", icon = ICONS .. "INV_Letter_15",
 		label = L["Mail list"], subtitle = L["The mail list, and the kinds of things it offers."],
 		build = BuildMail, reset = false },
-	{ key = "help", icon = ICONS .. "INV_Misc_Book_09",
-		label = L["Help"], subtitle = L["Every command, and tips for the mail list."], build = BuildHelp },
+	{ key = "help", label = L["Help"], subtitle = L["Every command, and tips for the mail list."], build = BuildHelp },
 }
 
 -- ----------------------------------------------------------------- the window

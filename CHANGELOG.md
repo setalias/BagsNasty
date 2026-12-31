@@ -7,7 +7,7 @@
 - Verdict list: Sell rows show what the stack sells for. Quest items wear the same ? as on your bag slot in every section: glowing green when you can hand the item in where you are, light green elsewhere, yellow when the quest isn't done, grey when you don't have it.
 - Verdict list: Maybe no longer has a yellow ? of its own, so a yellow ? always means a quest that isn't done.
 - Verdict list: item icons are larger and wear the color of the item's quality.
-- Settings: every page has its own icon, and each section sits in a box.
+- Settings: icons for pages, and each section sits in a box.
 - Settings: the preview on the Display page shows six of your bag slots with their marks. Click one to see its tooltip.
 - PackYerBags: What can be offered shows what your bags would give up right now, and follows every setting as you change it.
 - FullSend: the kinds of items on the Mail list page are small tiles with pictures.
