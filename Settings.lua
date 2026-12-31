@@ -366,6 +366,41 @@ local function BuildTurnins(page)
 		L["Works only while an item tooltip shows, so even W is safe. Uses TomTom if you have it. Alt is the safest modifier for clicks."]) -- luacheck: no max line length
 end
 
+-- One line for each { name, what it does }: the name bold, the rest plain and lined up. The game's font
+-- has no bold cut, so the name is drawn twice, a hair apart.
+local function BoldLines(page, rows)
+	local lines, left = {}, 0
+	for i, r in ipairs(rows) do
+		local name, again = Kit.Text(page.content, 12, C.text), Kit.Text(page.content, 12, C.text)
+		name:SetText(r[1])
+		again:SetText(r[1])
+		again:SetPoint("LEFT", name, "LEFT", 0.7, 0)
+		local does = Kit.Text(page.content, 12, C.dim)
+		does:SetWordWrap(true)
+		does:SetText(r[2])
+		lines[i] = { name = name, does = does }
+	end
+	local item = page:Add({
+		lines = lines, -- for tests
+		place = function(y, width)
+			for _, l in ipairs(lines) do
+				left = math.max(left, math.ceil(l.name:GetStringWidth() or 0))
+			end
+			for _, l in ipairs(lines) do
+				l.name:SetPoint("TOPLEFT", 10, -(y + 6))
+				l.does:SetWidth(math.max(80, width - 20 - left - 12))
+				l.does:SetPoint("TOPLEFT", 10 + left + 12, -(y + 6))
+				y = y + 6 + math.max(14, math.ceil(l.does:GetStringHeight() or 14))
+			end
+			return y + 8
+		end,
+	})
+	for _, r in ipairs(rows) do
+		page:Index(r[1], r[2], item)
+	end
+	return item
+end
+
 -- Help: the tools for when something looks wrong, then every slash command for reference.
 local function BuildHelp(page)
 	page:Section(L["Tools"])
@@ -386,7 +421,10 @@ local function BuildHelp(page)
 			page:Refresh()
 		end },
 	})
-	page:Text(L["Export: every verdict, then your bags, bank and quests, as text you can copy. Completed quests: every quest you turned in, by zone."]) -- luacheck: no max line length
+	BoldLines(page, {
+		{ L["Export"], L["Every verdict, then your bags, bank and quests, as text you can copy."] },
+		{ L["Completed quests"], L["Every quest you turned in, by zone."] },
+	})
 	page:Section(L["Status"])
 	local status = page:Text("", 12, C.text)
 	status.refresh = function()
