@@ -5,7 +5,7 @@
 ### Changed
 - Settings: while you are on a PackYerBags, FullSend or LootScooper page, the rest of the menu is greyed, so it is plain which addon's pages you are in.
 - Settings: the open page's icon in the menu is as bright as its name.
-- FullSend: Mail list has its list of sections in the menu again, for the jump to Categories.
+- Settings: the menu lists pages only. The sections of the open page are no longer repeated under its name.
 
 ### Fixed
 - Verdict list: the Turn in tab and heading no longer glow for an item that is in your bank. They glow only when you carry something you can hand in where you are.
