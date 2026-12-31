@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.21.1
 
 ### Changed
 - Settings: while you are on a PackYerBags, FullSend or LootScooper page, the rest of the menu is greyed, so it is plain which addon's pages you are in.
