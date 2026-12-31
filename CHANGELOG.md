@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Changed
+- Settings: while you are on a PackYerBags, FullSend or LootScooper page, the rest of the menu is greyed, so it is plain which addon's pages you are in.
 - Settings: the open page's icon in the menu is as bright as its name.
 - FullSend: Mail list has its list of sections in the menu again, for the jump to Categories.
 

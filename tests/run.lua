@@ -6764,6 +6764,32 @@ test("loot popup: the game's loot bag icon hides under the popup and comes back"
 	eq(icon.alpha, 1)
 end)
 
+test("settings: inside a built-in addon's pages the rest of the menu steps back", function()
+	local ns = Mock.Login(Mock.DefaultState())
+	local win = ns.Settings.Window()
+	local function Head(name)
+		for _, it in ipairs(win.navItems) do
+			if it.group and it.group.group == name then
+				return it.heading
+			end
+		end
+	end
+	ns.Settings.Open("sell")
+	eq(win:InGuest(), false, "a BagsNasty page")
+	eq(Head("PackYerBags").alpha, 1)
+	eq(Head("FullSend").alpha, 1, "nothing steps back on BagsNasty's own pages")
+	eq(win:Outside(win:PageDef("display")), false)
+	local K = LibStub("ForeverKit-1")
+	win:Open(K.GuestKey("PackYerBags", "swap"))
+	eq(win:InGuest(), true, "a PackYerBags page")
+	eq(Head("PackYerBags").alpha, 1, "its own heading leads")
+	ok(Head("FullSend").alpha < 0.5 and Head("LootScooper").alpha < 0.5, "the other addons' headings are faint")
+	eq(win:Outside(win:PageDef("display")), true, "BagsNasty's own pages are outside")
+	eq(win:Outside(win:PageDef(K.GuestKey("PackYerBags", "offer"))), false, "PackYerBags' other pages are not")
+	ns.Settings.Open("display")
+	eq(Head("FullSend").alpha, 1, "back to normal")
+end)
+
 test("settings: LootScooper turns off with a power button in the menu, Loot rolls on its page", function()
 	local ns = LootKeyOn(Mock.DefaultState())
 	ns.Settings.Open("lootkey")
