@@ -509,13 +509,13 @@ end
 -- The BagsNasty pages, top to bottom.
 local PAGES = {
 	{ group = "BagsNasty" },
-	{ key = "display", icon = "Interface\\Icons\\INV_Misc_Spyglass_03",
+	{ key = "display", icon = ns.MEDIA .. "page-display",
 		label = L["Display"], subtitle = L["Tooltips, bag marks, the verdict list and the minimap button."],
 		build = BuildDisplay, pinned = { height = PREVIEW_H, build = BuildPreview }, aliases = { "overview" } },
 	{ key = "turnins", icon = ns.MEDIA .. "away",
 		label = L["Turn-ins"], subtitle = L["Who takes an item, and how to get there."],
 		build = BuildTurnins, aliases = { "waypoint" } },
-	{ key = "verdicts", icon = "Interface\\Icons\\INV_Hammer_15",
+	{ key = "verdicts", icon = ns.MEDIA .. "page-verdicts",
 		label = L["Verdicts"], subtitle = L["How items are judged."], build = BuildVerdicts },
 	{ key = "keep", icon = ns.MEDIA .. "keep",
 		label = L["Always keep"], subtitle = L["Items BagsNasty never tells you to dump."],
@@ -523,7 +523,7 @@ local PAGES = {
 	{ key = "sell", icon = ns.MEDIA .. "sell",
 		label = L["Always sell"], subtitle = L["Items BagsNasty always tells you to sell."],
 		build = BuildSell },
-	{ key = "rolls", icon = "Interface\\Icons\\INV_Misc_Dice_01",
+	{ key = "rolls", icon = "Interface\\Buttons\\UI-GroupLoot-Dice-Up",
 		label = L["Loot rolls"], subtitle = L["Who picked Need, Greed or Pass, and what they rolled."],
 		build = BuildRolls, power = { plain = true, get = function()
 			return ns.db.rolls ~= false

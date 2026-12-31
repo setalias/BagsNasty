@@ -616,16 +616,16 @@ function LootPage.Pages()
 		end, set = function(on)
 			ns.LootKey.Choose(on)
 		end } },
-		{ key = "lootkey", icon = "Interface\\Icons\\INV_Misc_Bag_08",
+		{ key = "lootkey", icon = ns.MEDIA .. "loot-page-key",
 			label = L["Loot key"], subtitle = L["Run to the corpse and loot it with one key."],
 			build = Sections("Key", "Combat"), pinned = LootPage.STAGE },
-		{ key = "marker", icon = "Interface\\Icons\\Ability_Hunter_SniperShot",
+		{ key = "marker", icon = ns.MEDIA .. "loot-page-marker",
 			label = L["Marker"], subtitle = L["What stands on the corpse."],
 			build = Sections("Marker", "Extras"), pinned = LootPage.STAGE },
-		{ key = "popup", icon = "Interface\\Icons\\INV_Misc_Note_01",
+		{ key = "popup", icon = ns.MEDIA .. "loot-page-popup",
 			label = L["Popup"], subtitle = L["The words and the key above the corpse."],
 			build = Sections("Look", "Plaque", "Position"), pinned = LootPage.STAGE },
-		{ key = "sounds", icon = "Interface\\Icons\\INV_Misc_Bell_01",
+		{ key = "sounds", icon = ns.MEDIA .. "loot-page-sounds",
 			label = L["Sounds"], subtitle = L["A sound when you loot, off unless you pick one."],
 			build = LootPage.Sounds },
 	}
