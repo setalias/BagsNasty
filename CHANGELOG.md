@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Profession tools read Keep: fishing poles, mining picks, blacksmith hammers, skinning knives, engineering tools and enchanting rods. They show in the verdict list, and nothing in BagsNasty offers to sell or delete them unless you mark them Always sell or set a keep limit.
+- PackYerBags: when your bags are full, the swap window no longer offers your profession tools. They are worth a few copper, so they used to come up first.
+
 ## 2.21.1
 
 ### Changed

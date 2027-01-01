@@ -884,6 +884,31 @@ test("one-of-a-kind items are kept even after the quest they came with is done",
 	end
 end)
 
+test("profession tools read Keep, and the swap window and vendor selling leave them alone", function()
+	local TOOLS = { [2901] = "Mining Pick", [5956] = "Blacksmith Hammer", [6256] = "Fishing Pole", [7005] = "Skinning Knife" }
+	local state = QuestWorld()
+	local slot = 0
+	for itemID, name in pairs(TOOLS) do
+		slot = slot + 1
+		Mock.Put(state, 0, slot, itemID, 1, { name = name, quality = 1, sellPrice = 3, classID = 2, subclassID = 14,
+			maxStack = 1, equipLoc = "INVTYPE_WEAPONMAINHAND" })
+	end
+	Mock.Put(state, 0, slot + 1, 90700, 1, { name = "Plain Mace", quality = 1, sellPrice = 900, classID = 2,
+		subclassID = 4, maxStack = 1, equipLoc = "INVTYPE_WEAPONMAINHAND" })
+	local ns = Mock.Login(state)
+	ns.Verdicts.merchantOpen = true
+	for itemID, name in pairs(TOOLS) do
+		eq(Verdict(ns, itemID).action, "KEEP", name)
+		ok(not ns.Verdicts.SellOffer(itemID, 3), name .. " not for sale")
+	end
+	eq(ns.Assess.Explain(Verdict(ns, 2901)).why, "Miners need it to mine.")
+	local offered = {}
+	for _, c in ipairs(ns.PYB.Choices({ makeRoom = true, value = 0, family = 0 })) do
+		offered[#offered + 1] = c.itemID
+	end
+	eq(table.concat(offered, ","), "90700", "only the plain mace is offered")
+end)
+
 test("a banked item is ready when the log lists nothing else open, in either objective wording", function()
 	for _, objectives in ipairs({ {}, { { text = "0/1 Seed of Life", type = "item", finished = false } } }) do
 		local state = QuestWorld()
