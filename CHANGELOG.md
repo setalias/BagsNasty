@@ -2,8 +2,11 @@
 
 ## Unreleased
 
+### Added
+- A verdict of its own for profession tools: Tool. Fishing poles, mining picks, blacksmith hammers, skinning knives, engineering tools, enchanting rods, the Philosopher's Stone and the Salt Shaker read Tool, with a line on which profession needs them. They have their own section in the verdict list, wear no bag mark and are not treated as quest items.
+
 ### Fixed
-- Profession tools read Keep: fishing poles, mining picks, blacksmith hammers, skinning knives, engineering tools and enchanting rods. They show in the verdict list, and nothing in BagsNasty offers to sell or delete them unless you mark them Always sell or set a keep limit.
+- Profession tools are never sold, thrown away or offered for a swap by BagsNasty. They used to have no verdict at all. Mark one Always sell if you really want it gone.
 - PackYerBags: when your bags are full, the swap window no longer offers your profession tools. They are worth a few copper, so they used to come up first.
 
 ## 2.21.1

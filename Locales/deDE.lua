@@ -4,6 +4,7 @@ local _, ns = ...
 ns.AddLocale("deDE", {
 	["Keep"] = "Behalten",
 	["Use"] = "Benutzen",
+	["Tool"] = "Werkzeug",
 	["Maybe"] = "Vielleicht",
 	["Sell"] = "Verkaufen",
 	["Trash"] = "Wegwerfen",

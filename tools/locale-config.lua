@@ -26,6 +26,9 @@ return {
 		for _, why in pairs(D.KEPT_FOR) do
 			out[#out + 1] = why
 		end
+		for _, why in pairs(D.TOOLS) do
+			out[#out + 1] = why
+		end
 		for _, classes in pairs(D.KEPT_FOR_CLASS) do
 			for _, why in pairs(classes) do
 				out[#out + 1] = why

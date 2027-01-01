@@ -208,6 +208,9 @@ local SENTENCES = {
 		end
 		return L["A key, attunement or travel item that stays useful."]
 	end,
+	PROFESSION_TOOL = function(result)
+		return L[result.tool] -- the tool's own line (HandData.TOOLS)
+	end,
 	CLASS_TOOL = function()
 		return L["A class tool or spell reagent, soulbound to you."]
 	end,

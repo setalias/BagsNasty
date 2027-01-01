@@ -884,7 +884,7 @@ test("one-of-a-kind items are kept even after the quest they came with is done",
 	end
 end)
 
-test("profession tools read Keep, and the swap window and vendor selling leave them alone", function()
+test("profession tools read Tool, and the swap window and vendor selling leave them alone", function()
 	local TOOLS = { [2901] = "Mining Pick", [5956] = "Blacksmith Hammer", [6256] = "Fishing Pole", [7005] = "Skinning Knife" }
 	local state = QuestWorld()
 	local slot = 0
@@ -898,15 +898,70 @@ test("profession tools read Keep, and the swap window and vendor selling leave t
 	local ns = Mock.Login(state)
 	ns.Verdicts.merchantOpen = true
 	for itemID, name in pairs(TOOLS) do
-		eq(Verdict(ns, itemID).action, "KEEP", name)
+		local v = Verdict(ns, itemID)
+		eq(v.action, "TOOL", name)
+		eq(v.decidedBy, "PROFESSION_TOOL", name)
 		ok(not ns.Verdicts.SellOffer(itemID, 3), name .. " not for sale")
+		eq(ns.Overlay.TextureFor(itemID), nil, name .. " wears no bag mark")
+		eq(ns.Overlay.QuestState(v), nil, name .. " is no quest item")
 	end
 	eq(ns.Assess.Explain(Verdict(ns, 2901)).why, "Miners need it to mine.")
+	has(ns.Tooltip.LinesFor(2901)[1][1], "Tool:")
 	local offered = {}
 	for _, c in ipairs(ns.PYB.Choices({ makeRoom = true, value = 0, family = 0 })) do
 		offered[#offered + 1] = c.itemID
 	end
 	eq(table.concat(offered, ","), "90700", "only the plain mace is offered")
+	local facts = { name = "Mining Pick", quality = 1, sellPrice = 3, classID = 2, subclassID = 0 }
+	local _, why = ns.PYB.Eligible({ itemID = 2901, count = 1 }, facts, Verdict(ns, 2901), ns.PYB.Categories())
+	eq(why, "HOLD_TOOL")
+end)
+
+test("tools have a section of their own in the list, after Keep", function()
+	local state = QuestWorld()
+	Mock.Put(state, 0, 1, 2901, 1, { name = "Mining Pick", quality = 1, sellPrice = 3, classID = 2, subclassID = 0,
+		maxStack = 1, equipLoc = "INVTYPE_WEAPONMAINHAND" })
+	Mock.Put(state, 0, 2, 12382, 1, { name = "Key to the City", quality = 2, sellPrice = 0, classID = 13, maxStack = 1 })
+	local ns = Mock.Login(state)
+	local sections = ns.Verdicts.Build(ns.snapshot).sections
+	local last = sections[#sections]
+	eq(last.action, "TOOL")
+	eq(last.label, "Tool")
+	eq(last.rows[1].itemID, 2901)
+	eq(sections[#sections - 1].action, "KEEP")
+	has(ns.Assess.CountsText(ns.snapshot), "1 tool")
+end)
+
+test("every fishing pole is a tool, a grey one too, and a listed tool never reads Sell as junk", function()
+	local state = QuestWorld()
+	Mock.Put(state, 0, 1, 90701, 1, { name = "Some New Pole", quality = 2, sellPrice = 500, classID = 2,
+		subclassID = 20, maxStack = 1, equipLoc = "INVTYPE_2HWEAPON" })
+	Mock.Put(state, 0, 2, 90702, 1, { name = "Worn Pole", quality = 0, sellPrice = 5, classID = 2,
+		subclassID = 20, maxStack = 1, equipLoc = "INVTYPE_2HWEAPON" })
+	Mock.Put(state, 0, 3, 19970, 1, { name = "Arcanite Fishing Pole", quality = 3, sellPrice = 0, classID = 2,
+		subclassID = 20, maxStack = 1, equipLoc = "INVTYPE_2HWEAPON" })
+	local ns = Mock.Login(state)
+	eq(Verdict(ns, 90701).action, "TOOL")
+	eq(ns.Assess.Explain(Verdict(ns, 90701)).why, "You need a pole to fish.")
+	eq(Verdict(ns, 90702).action, "TOOL", "grey, but not junk")
+	eq(Verdict(ns, 19970).action, "KEEP", "a prize pole keeps its own line")
+	-- Every entry has a short line of its own and is not also on the Keep list.
+	for itemID, why in pairs(ns.Engine.TOOLS) do
+		ok(not ns.Engine.PROTECTED[itemID], "not protected too " .. itemID)
+		ok(#why < 60, "short line " .. itemID)
+	end
+end)
+
+test("a tool you mark to always sell sells, and says what BagsNasty called it", function()
+	local state = QuestWorld()
+	Mock.Put(state, 0, 1, 2901, 1, { name = "Mining Pick", quality = 1, sellPrice = 3, classID = 2, subclassID = 0,
+		maxStack = 1, equipLoc = "INVTYPE_WEAPONMAINHAND" })
+	local ns = Mock.Login(state)
+	ns.Tooltip.lastItemID = 2901
+	SlashCmdList.BAGSNASTY("sell")
+	local v = Verdict(ns, 2901)
+	eq(v.action, "VENDOR")
+	has(ns.Assess.Explain(v).why, "BagsNasty said: Tool.")
 end)
 
 test("a banked item is ready when the log lists nothing else open, in either objective wording", function()

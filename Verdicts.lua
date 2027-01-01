@@ -32,7 +32,7 @@ local MIN_W, MIN_H, MAX_W, MAX_H = 360, 180, 1200, 1000 -- drag-resize limits
 local COLUMNS = { icon = 20, name = 46 } -- the why column starts where the name column ends
 local TEXT_Y = 6 -- from a row's top to its first line of text
 local REPEATED = 0.7 -- opacity of a reason that only repeats the row above
-Verdicts.ORDER = { "DISCARD", "VENDOR", "REVIEW", "USE", "KEEP" }
+Verdicts.ORDER = { "DISCARD", "VENDOR", "REVIEW", "USE", "KEEP", "TOOL" }
 -- The section above them all: items an NPC takes right now. Not a verdict of its own (they are
 -- Keep or Use), so it has its own key, label and color (the ready "?" green).
 Verdicts.TURNIN = "TURNIN"
