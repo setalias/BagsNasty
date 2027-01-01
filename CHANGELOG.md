@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Added
-- A verdict of its own for profession tools: Tool. Fishing poles, mining picks, blacksmith hammers, skinning knives, engineering tools, enchanting rods, the Philosopher's Stone and the Salt Shaker read Tool, with a line on which profession needs them. They have their own section in the verdict list, wear no bag mark and are not treated as quest items.
+- A verdict of its own for profession tools: Tool. Fishing poles, mining picks, blacksmith hammers, skinning knives, engineering tools, enchanting rods, the Philosopher's Stone, the Salt Shaker, Flint and Tinder and Simple Wood read Tool, and so do their rare versions such as Nat Pagle's Extreme Angler FC-5000 and Finkle's Skinner, with a line on which profession needs them. They have their own section in the verdict list, wear no bag mark and are not treated as quest items.
 
 ### Fixed
 - Profession tools are never sold, thrown away or offered for a swap by BagsNasty. They used to have no verdict at all. Mark one Always sell if you really want it gone.

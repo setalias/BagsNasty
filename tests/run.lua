@@ -944,12 +944,35 @@ test("every fishing pole is a tool, a grey one too, and a listed tool never read
 	eq(Verdict(ns, 90701).action, "TOOL")
 	eq(ns.Assess.Explain(Verdict(ns, 90701)).why, "You need a pole to fish.")
 	eq(Verdict(ns, 90702).action, "TOOL", "grey, but not junk")
-	eq(Verdict(ns, 19970).action, "KEEP", "a prize pole keeps its own line")
+	eq(Verdict(ns, 19970).action, "TOOL", "a prize pole is a tool too")
+	eq(ns.Assess.Explain(Verdict(ns, 19970)).why, "A fishing prize you can't buy.", "with its own line")
 	-- Every entry has a short line of its own and is not also on the Keep list.
 	for itemID, why in pairs(ns.Engine.TOOLS) do
 		ok(not ns.Engine.PROTECTED[itemID], "not protected too " .. itemID)
 		ok(#why < 60, "short line " .. itemID)
 	end
+end)
+
+test("tool variants and campfire goods are tools, and a tool you marked to keep stays Keep", function()
+	local state = QuestWorld()
+	local GOODS = {
+		{ 19022, "Nat Pagle's Extreme Angler FC-5000", { quality = 2, sellPrice = 28580, classID = 2, subclassID = 20 } },
+		{ 12709, "Finkle's Skinner", { quality = 3, sellPrice = 40000, classID = 2, subclassID = 15 } },
+		{ 4471, "Flint and Tinder", { quality = 1, sellPrice = 33, classID = 15, subclassID = 0 } },
+		{ 4470, "Simple Wood", { quality = 1, sellPrice = 9, classID = 7, subclassID = 0, maxStack = 20 } },
+		{ 271965, "Jewelcrafting Chisel", { quality = 0, sellPrice = 5, classID = 15, subclassID = 0 } },
+	}
+	for i, g in ipairs(GOODS) do
+		g[3].name = g[2]
+		Mock.Put(state, 0, i, g[1], 1, g[3])
+	end
+	local ns = Mock.Login(state)
+	for _, g in ipairs(GOODS) do
+		eq(Verdict(ns, g[1]).action, "TOOL", g[2])
+	end
+	ns.Tooltip.lastItemID = 19022
+	SlashCmdList.BAGSNASTY("keep")
+	eq(Verdict(ns, 19022).action, "KEEP", "your own mark wins")
 end)
 
 test("a tool you mark to always sell sells, and says what BagsNasty called it", function()
