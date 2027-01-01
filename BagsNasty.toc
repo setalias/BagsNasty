@@ -93,6 +93,7 @@ Libs\FullSend\MailBox.lua
 Libs\FullSend\Others.lua
 Libs\FullSend\MailPanel.lua
 Libs\FullSend\Settings.lua
+Picker.lua
 Commands.lua
 Settings.lua
 Options.lua

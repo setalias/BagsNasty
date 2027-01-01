@@ -3205,6 +3205,52 @@ test("always sell: a Keep item reads Sell, sells at a vendor, leaves Always keep
 	ok(not BagsNastyAPI.IsSold(5002))
 end)
 
+test("the item picker: a click adds, moves between the lists and takes off; Always sell lists only what sells", function()
+	local state = QuestWorld()
+	Mock.Put(state, 0, 1, 5001, 1, TOKEN)
+	Mock.Put(state, 0, 2, 5002, 2, TROPHY)
+	Mock.Put(state, 0, 3, 5002, 3, TROPHY)
+	local ns = Mock.Login(state)
+	-- The slot showing an item, or nil.
+	local function Slot(id)
+		for _, s in ipairs(ns.Picker.slots) do
+			if s.itemID == id then
+				return s
+			end
+		end
+	end
+	ns.Settings.Open("keep")
+	ns.Picker.Toggle("keep")
+	ok(ns.Picker.IsShown(), "opens")
+	ok(Slot(5001) and Slot(5002), "every item in the bags")
+	local sections = ns.Picker.Sections(ns.snapshot, "keep")
+	eq(#sections, 1, "no bank seen, no bank section")
+	eq(#sections[1].items, 2, "two stacks are one item")
+	eq(sections[1].items[2].count, 5, "counted together")
+	Slot(5002).scripts.OnClick()
+	ok(ns.db.keep[5002], "a click adds")
+	ok(Slot(5002).on, "and shows it")
+	ns.Picker.Toggle("sell")
+	ok(ns.Picker.IsShown(), "the other list's button switches the window")
+	eq(Slot(5001), nil, "no vendor pays for it: not offered")
+	ok(Slot(5002).away, "on the other list")
+	Mock.state.combat = true
+	Slot(5002).scripts.OnClick()
+	ok(ns.db.sell[5002] and not ns.db.keep[5002], "a click moves it over")
+	ok(Slot(5002).on and not Slot(5002).away, "painted at once, also in combat")
+	Slot(5002).scripts.OnClick()
+	eq(ns.db.sell[5002], nil, "a second click takes it off")
+	Mock.state.combat = false
+	ns.snapshot.bank.groups = ns.snapshot.groups
+	eq(ns.Picker.Sections(ns.snapshot, "keep")[2].label, "Bank", "the bank has its own section")
+	ns.Picker.Toggle("sell")
+	ok(not ns.Picker.IsShown(), "the same button closes it")
+	ns.Picker.Open("keep")
+	ns.Settings.Toggle()
+	ok(not ns.Picker.IsShown(), "closes with the settings")
+	eq(ns.lastError, nil)
+end)
+
 test("always sell: refused for an item vendors pay nothing for", function()
 	local state = QuestWorld()
 	state.completed = { [1001] = true }

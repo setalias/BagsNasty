@@ -76,6 +76,7 @@ end
 -- Reloads the settings window's page, if it is open (after a slash command changes a setting).
 function Options.refresh()
 	ns.Settings.Refresh()
+	ns.Picker.Refresh()
 end
 
 -- New verdicts after marks were removed, in the verdict list too if it is open.
@@ -85,6 +86,7 @@ function Options.AfterUnmark()
 	else
 		ns.ScanNow("unmark")
 	end
+	ns.Picker.Refresh() -- in combat no scan follows
 end
 
 -- Opens BagsNasty's settings window, on page key or the last page shown.

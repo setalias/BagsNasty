@@ -287,6 +287,9 @@ end
 
 -- Always keep: every marked item with Remove and Clear all.
 local function BuildKeep(page)
+	page:Buttons({ { L["Select items"], 130, function()
+		ns.Picker.Toggle("keep")
+	end } })
 	Settings.markRows = page:ItemList({ -- for tests
 		map = ns.Assess.Marks,
 		name = function(id, m)
@@ -297,7 +300,7 @@ local function BuildKeep(page)
 		end,
 		summary = function(n)
 			return n == 0
-				and L["Nothing marked. Right-click an item in the verdict list, or hover it and type /bn keep."]
+				and L["Nothing on the list yet. Select items above, or right-click one in the verdict list."]
 				or (n == 1 and L["%d item always kept. Remove it to let BagsNasty judge it again."]
 					or L["%d items always kept. Remove one to let BagsNasty judge it again."]):format(n)
 		end,
@@ -307,6 +310,9 @@ end
 
 -- Always sell: the items the player said to sell whatever BagsNasty thinks, with what it said.
 local function BuildSell(page)
+	page:Buttons({ { L["Select items"], 130, function()
+		ns.Picker.Toggle("sell")
+	end } })
 	Settings.sellRows = page:ItemList({ -- for tests
 		map = ns.Assess.SellMarks,
 		name = function(id, m)
@@ -317,7 +323,7 @@ local function BuildSell(page)
 		end,
 		summary = function(n)
 			return n == 0
-				and L["Nothing marked. Right-click an item in the verdict list, or hover it and type /bn sell."]
+				and L["Nothing on the list yet. Select items above, or right-click one in the verdict list."]
 				or (n == 1 and L["%d item always sold. Remove it to let BagsNasty judge it again."]
 					or L["%d items always sold. Remove one to let BagsNasty judge it again."]):format(n)
 		end,
@@ -570,6 +576,7 @@ local function Window()
 		onError = ns.Fault,
 		defaults = ns.DEFAULTS,
 		onReset = Settings.Apply,
+		onHide = ns.Picker.Close, -- it belongs to this window
 		version = Kit.Version("BagsNasty"),
 		suite = "BagsNasty",
 		boxes = true,
