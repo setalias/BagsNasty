@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Changed
+- Loot rolls: drag the popup to move it whenever it is up, in a fight too. No need to unlock it first, and it stays where you put it.
+
 ### Fixed
 - FullSend: you can now favorite as many alts as you like. Before, starring one alt took the star off the other. All of them show on the Favorites tab, and the one you used last is picked when you open a mailbox.
 

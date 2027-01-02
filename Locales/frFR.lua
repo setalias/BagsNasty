@@ -486,7 +486,7 @@ ns.AddLocale("frFR", {
 	["Unlock"] = "Déverrouiller",
 	["Lock"] = "Verrouiller",
 	["Reset spot"] = "Replacer",
-	["(click an item to reopen its roll window)"] = "(cliquez sur un objet pour rouvrir sa fenêtre de jet)",
+	["(drag to move it, click an item to reopen its roll window)"] = "(faites glisser pour la déplacer, cliquez sur un objet pour rouvrir sa fenêtre de jet)",
 	["Show the loot roll popup"] = "Afficher la fenêtre des jets de butin",
 	["Who picked what when your group rolls for an item."] = "Qui a choisi quoi quand votre groupe tire un objet aux dés.",
 	["List players who passed"] = "Lister les joueurs qui ont passé",

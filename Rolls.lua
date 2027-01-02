@@ -6,10 +6,10 @@
 -- picked yet. The game's loot history window is never opened from here: it then runs as addon
 -- code, which may not measure the players' hidden names, and throws errors until a /reload.
 --
--- It comes up in fights, so it stays out of the way: clicks on the player lines go through it
--- (only the items and the small X take one), nothing flashes, Escape is left alone, and it fades
--- out by itself a few seconds after the roll ends (10 by default). Unlock on its settings page to
--- drag it or pull its corner.
+-- It comes up in fights, so it stays out of the way: a left-drag anywhere on it moves it, at any
+-- time and without unlocking, a right-drag over it still turns the camera, nothing flashes, Escape
+-- is left alone, and it fades out by itself a few seconds after the roll ends (10 by default).
+-- Unlock on its settings page to see it without a roll, or to pull its corner.
 --
 -- The facts come from the game's own loot history (C_LootHistory, the window behind /loot),
 -- read through Compat. Nothing here reads chat.
@@ -47,6 +47,7 @@ local dismissed = {} -- [drop id] = true: closed with the X, stays away
 local f -- the frame, built on first use
 local unlocked = false
 local sizing = false -- the corner is being pulled
+local moving = false -- it is being dragged
 local logged = {}
 local windows = {} -- our own Need/Greed/Pass windows, reused
 local WINDOW_STEP = 80 -- from one of those windows to the next
@@ -200,6 +201,35 @@ local function Place()
 	end
 end
 
+-- The drag starts, from the popup itself or from one of its items.
+local function StartDrag()
+	moving = true
+	f:StartMoving()
+end
+
+-- The drag ends: the button was let go, or the last roll left while it was held.
+local function StopDrag()
+	if moving then
+		moving = false
+		f:StopMovingOrSizing()
+		Settle()
+	end
+end
+
+-- Right clicks go through the popup, so a right-drag over it still turns the camera. Not while it
+-- is unlocked: a right click locks it then. The game only allows this change outside a fight.
+local function PassRight()
+	if InCombatLockdown() or f.passes == not unlocked then
+		return
+	end
+	f.passes = not unlocked
+	if f.passes then
+		f:SetPassThroughButtons("RightButton") -- restricted-ok: only outside a fight
+	else
+		f:SetPassThroughButtons() -- restricted-ok: only outside a fight
+	end
+end
+
 -- ---------------------------------------------------------------- bringing a roll back up
 
 -- The roll you can still answer for a drop, when no window shows it already. Two of the same
@@ -282,7 +312,7 @@ local function NewBlock(index)
 		b.rule:SetPoint("TOPLEFT", PAD, 0)
 		b.rule:SetPoint("TOPRIGHT", -PAD, 0)
 	end
-	-- The item itself takes a left click; the player lines below stay click-through.
+	-- The item itself takes a left click, and drags the popup like the rest of it.
 	local hit = CreateFrame("Button", nil, b)
 	hit:SetPoint("TOPLEFT")
 	hit:SetPoint("TOPRIGHT")
@@ -293,8 +323,14 @@ local function NewBlock(index)
 	hit:SetScript("OnClick", function()
 		Rolls.Open(b.entry)
 	end)
+	hit:RegisterForDrag("LeftButton")
+	hit:SetScript("OnDragStart", StartDrag)
+	hit:SetScript("OnDragStop", StopDrag)
+	if not InCombatLockdown() then
+		hit:SetPassThroughButtons("RightButton") -- restricted-ok: only outside a fight
+	end
 	b.hit = hit
-	b.passes = false
+	b.entry = false
 	b.lines = {}
 	return b
 end
@@ -398,17 +434,11 @@ local function Build()
 	f:SetFrameStrata("MEDIUM")
 	f:SetClampedToScreen(true)
 	f:SetMovable(true)
-	f:EnableMouse(false) -- clicks pass through until it is unlocked
+	f:EnableMouse(true)
 	f:RegisterForDrag("LeftButton")
-	f:SetScript("OnDragStart", function(self)
-		if unlocked then
-			self:StartMoving()
-		end
-	end)
-	f:SetScript("OnDragStop", function(self)
-		self:StopMovingOrSizing()
-		Settle()
-	end)
+	f:SetScript("OnDragStart", StartDrag)
+	f:SetScript("OnDragStop", StopDrag)
+	f:SetScript("OnHide", StopDrag)
 	f:SetScript("OnMouseUp", ns.Settings.LockOnRight)
 	Kit.Tex(f, { C.bg[1], C.bg[2], C.bg[3], 0.88 }):SetAllPoints()
 	Kit.Outline(f, { C.border[1], C.border[2], C.border[3], 0.6 })
@@ -417,7 +447,7 @@ local function Build()
 	edge:SetPoint("BOTTOMLEFT")
 	edge:SetWidth(2)
 
-	-- The X: a small mark in a corner-sized click area. The only part that takes a click.
+	-- The X: a small mark in a corner-sized click area.
 	local close = CreateFrame("Button", nil, f)
 	close:SetSize(26, 26)
 	close:SetPoint("TOPRIGHT", 0, 0)
@@ -461,7 +491,12 @@ local function Build()
 	grip:Hide()
 	f.grip = grip
 
+	f.passes = false
 	f.blocks = {}
+	for i = 1, MAX_DROPS do
+		f.blocks[i] = NewBlock(i)
+		f.blocks[i]:Hide()
+	end
 	local since = 0
 	f:SetScript("OnUpdate", function(_, dt)
 		since = since + (dt or 0)
@@ -472,6 +507,7 @@ local function Build()
 	end)
 	f:SetScale(Setting("rollsScale", 50, 200) / 100)
 	Place()
+	PassRight()
 	return f
 end
 
@@ -517,29 +553,20 @@ function Rolls.Render()
 	Build()
 	local width = Setting("rollsWidth", Rolls.MIN_W, Rolls.MAX_W)
 	local y = 0
-	for i = 1, math.max(#f.blocks, math.min(#Rolls.active, MAX_DROPS)) do
-		local entry = i <= MAX_DROPS and Rolls.active[i] or nil
-		local block = f.blocks[i]
+	PassRight()
+	for i, block in ipairs(f.blocks) do
+		local entry = Rolls.active[i]
 		if entry then
-			if not block then
-				block = NewBlock(i)
-				f.blocks[i] = block
-			end
 			local height = Fill(block, entry)
 			block:ClearAllPoints()
 			block:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -y)
 			block:SetSize(width, height)
 			block.entry = entry
-			if not block.passes and not InCombatLockdown() then
-				-- A right-drag over the item still turns the camera.
-				block.hit:SetPassThroughButtons("RightButton") -- restricted-ok: only outside a fight
-				block.passes = true
-			end
 			-- Only an item you can still pick on takes a click.
 			block.hit:EnableMouse(not (entry.sample or entry.doneAt or entry.drop.picked))
 			block:Show()
 			y = y + height
-		elseif block then
+		else
 			block.entry = false
 			block:Hide()
 		end
@@ -665,7 +692,7 @@ local function DropSamples()
 	end
 end
 
--- Unlocked: a made-up roll stays up, the popup takes the mouse, drags, and shows its corner.
+-- Unlocked: a made-up roll stays up, over the other windows, with its corner to pull.
 function Rolls.SetUnlocked(on)
 	unlocked = on and true or false
 	DropSamples()
@@ -678,7 +705,7 @@ function Rolls.SetUnlocked(on)
 	Rolls.Render()
 	if f then
 		sizing = false
-		f:EnableMouse(unlocked)
+		PassRight()
 		f:SetFrameStrata(unlocked and "FULLSCREEN_DIALOG" or "MEDIUM") -- over the settings window
 		f.label:SetShown(unlocked)
 		f.grip:SetShown(unlocked)
@@ -744,8 +771,12 @@ function Rolls.Clear()
 	Rolls.Render()
 end
 
--- Listens for rolls.
+-- Listens for rolls. The popup is built now, not at the first roll: in a fight the game would not
+-- let right clicks through it.
 function Rolls.Setup()
+	if ns.db.rolls ~= false then
+		Build()
+	end
 	ns.On("LOOT_HISTORY_UPDATE_DROP", function(_, encounterID, key)
 		Rolls.Update(Compat.LootDrop(encounterID, key), true)
 	end)

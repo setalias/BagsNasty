@@ -486,7 +486,7 @@ ns.AddLocale("deDE", {
 	["Unlock"] = "Entsperren",
 	["Lock"] = "Sperren",
 	["Reset spot"] = "Standardplatz",
-	["(click an item to reopen its roll window)"] = "(Klick auf einen Gegenstand öffnet sein Würfelfenster wieder)",
+	["(drag to move it, click an item to reopen its roll window)"] = "(zum Verschieben ziehen, Klick auf einen Gegenstand öffnet sein Würfelfenster wieder)",
 	["Show the loot roll popup"] = "Die Beutewurf-Anzeige zeigen",
 	["Who picked what when your group rolls for an item."] = "Wer was gewählt hat, wenn deine Gruppe um einen Gegenstand würfelt.",
 	["List players who passed"] = "Spieler auflisten, die gepasst haben",

@@ -481,7 +481,7 @@ local function BuildRolls(page)
 			ns.Rolls.Preview()
 		end },
 	})
-	page:Section(L["Loot rolls"], L["(click an item to reopen its roll window)"])
+	page:Section(L["Loot rolls"], L["(drag to move it, click an item to reopen its roll window)"])
 	page:Toggle("rollsPass", L["List players who passed"], nil, Apply, On)
 	page:Slider(L["Stays after the roll"], L["Then it fades out. The X closes it right away."], 3, 30, 1, function()
 		return tonumber(ns.db.rollsHold) or ns.DEFAULTS.rollsHold

@@ -4938,6 +4938,46 @@ test("loot rolls: unlock shows a made-up roll, a fight locks it, Preview plays t
 	eq(#ns.Rolls.active, 0, "preview gone")
 end)
 
+test("loot rolls: the popup drags while it is up, locked and in a fight, and keeps its spot", function()
+	local state = Mock.DefaultState()
+	local ns = Mock.Login(state)
+	local f = _G.BagsNastyRolls
+	eq(f.shown, false, "built at login, hidden")
+	state.combat = true
+	state.loot = { time = 105, [7] = { RollDrop(1, { { "Ann", 4 } }) } }
+	Mock.Fire("LOOT_HISTORY_UPDATE_DROP", 7, 1)
+	eq(f.shown, true)
+	local going, stops = false, 0
+	f.StartMoving = function()
+		going = true
+	end
+	f.StopMovingOrSizing = function()
+		going, stops = false, stops + 1
+	end
+	f.GetLeft = function()
+		return 403
+	end
+	f.GetTop = function()
+		return 299
+	end
+	f.GetPoint = function()
+		return "TOPLEFT", nil, "BOTTOMLEFT", 400, 296
+	end
+	for _, part in ipairs({ f, f.blocks[1].hit }) do
+		ns.db.rollsPoint = nil
+		part.scripts.OnDragStart(part)
+		eq(going, true, "follows the mouse")
+		part.scripts.OnDragStop(part)
+		eq(going, false, "let go")
+		ok(ns.db.rollsPoint, "spot saved")
+	end
+	f.scripts.OnDragStart(f)
+	f.scripts.OnHide(f)
+	eq(stops, 3, "gone while held: the drag ends")
+	f.scripts.OnHide(f)
+	eq(stops, 3, "nothing to end")
+end)
+
 test("loot rolls: clicking an item brings back its window until you picked", function()
 	local state = Mock.DefaultState()
 	Mock.Login(state)

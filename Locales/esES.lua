@@ -486,7 +486,7 @@ ns.AddLocale("esES", {
 	["Unlock"] = "Desbloquear",
 	["Lock"] = "Bloquear",
 	["Reset spot"] = "Recolocar",
-	["(click an item to reopen its roll window)"] = "(haz clic en un objeto para volver a abrir su ventana de tirada)",
+	["(drag to move it, click an item to reopen its roll window)"] = "(arrastra para moverla, haz clic en un objeto para volver a abrir su ventana de tirada)",
 	["Show the loot roll popup"] = "Mostrar la ventana de tiradas de botín",
 	["Who picked what when your group rolls for an item."] = "Quién eligió qué cuando tu grupo tira por un objeto.",
 	["List players who passed"] = "Listar a los jugadores que han pasado",
