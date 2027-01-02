@@ -187,7 +187,7 @@ local function Hollow(value)
 	return true
 end
 
--- True when a saved mail table holds nothing the player set (no bank alt, ticks, routes...).
+-- True when a saved mail table holds nothing the player set (no starred alt, ticks, routes...).
 -- The empty tables the mail list makes for itself on a mailbox visit (this character's keep
 -- numbers, this realm's routes) do not count.
 local function MailEmpty(mail)

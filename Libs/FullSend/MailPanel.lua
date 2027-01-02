@@ -1,7 +1,7 @@
 -- MailPanel: the mail tool's window, a kit panel that opens beside the mailbox's Send Mail tab
 -- (or with /fs mail). Top: who gets it. The Alts, Favorites, Friends and Guild tabs list names, a
--- search box narrows them, the star marks your bank alt (picked for you next time) or, on a friend
--- or guild member, a favorite (kept on the Favorites tab for all your characters). A picked name
+-- search box narrows them, the star keeps anyone on the Favorites tab for all your characters, and the
+-- starred alt used last is picked for you next time. A picked name
 -- also lands in the game's own To: box. Under that: what goes. A right-click on a kind (Shift +
 -- right-click on an item) routes it: it then always goes to the picked character, and one Send
 -- mails every routed character their share.
@@ -77,12 +77,11 @@ function Panel.People()
 	local Box = ns.MailBox
 	local lists = {
 		alts = Box.Alts,
-		-- Favorites: the starred bank alt first, then the starred friends and guild members.
+		-- Favorites: your starred alts first, then the starred friends and guild members.
 		favs = function()
 			local out, seen = {}, {}
 			for _, alt in ipairs(Box.Alts()) do
-				if alt.bank then
-					alt.star = "alts" -- its star is the bank alt star
+				if alt.starred then
 					out[#out + 1], seen[alt.name] = alt, true
 				end
 			end
@@ -96,10 +95,18 @@ function Panel.People()
 		friends = Box.Friends,
 		guild = Box.Guild,
 	}
+	local alts = {}
+	for _, alt in ipairs(Box.Alts()) do
+		alts[alt.name] = alt
+	end
 	local function From(tab)
 		local list = lists[tab]()
 		for _, person in ipairs(list) do
 			person.tab = tab
+			local alt = alts[person.name] -- one star per alt, whichever tab shows it
+			if alt then
+				person.isAlt, person.starred = true, alt.starred
+			end
 		end
 		return list
 	end
@@ -429,14 +436,13 @@ function Panel.FavClick(person)
 	end
 end
 
--- Who is picked when the window opens: the bank alt, else whoever this character mailed last.
+-- Who is picked when the window opens: the starred alt used last, else whoever this character mailed last.
 local function DefaultRecipient()
 	local me = ns.MailBox.Me()
-	for _, alt in ipairs(ns.MailBox.Alts()) do
-		if alt.bank then
-			state.to, state.toTab = alt.name, "alts"
-			return
-		end
+	local starred = ns.Mail.DefaultAlt(ns.MailBox.Alts(), me)
+	if starred then
+		state.to, state.toTab = starred.name, "alts"
+		return
 	end
 	local last = me.key and ns.Mail.DB().last[me.key]
 	if type(last) == "table" and type(last.name) == "string" then
@@ -450,12 +456,12 @@ local function DefaultRecipient()
 	end
 end
 
--- Stars an alt as the bank alt (or takes the star off) and picks it.
+-- Stars an alt, or takes its star off. Who gets the mail stays as picked; with nobody picked yet,
+-- the alt just starred is.
 function Panel.StarClick(name)
 	local first = name and name:match("^([^%s%-]+)") or name
-	local now = ns.Mail.SetBankAlt(ns.MailBox.Me(), name, first)
-	if now then
-		Panel.PickRecipient(now, "alts")
+	if ns.Mail.ToggleAlt(ns.MailBox.Me(), name, first) and not state.to then
+		Panel.PickRecipient(name, "alts")
 	else
 		Panel.Refresh()
 	end
@@ -1079,7 +1085,7 @@ local function PersonRow(i)
 	row.name:SetPoint("LEFT", 6, 0)
 	row.level = Kit.Text(row, 10, C.dim)
 	row.level:SetPoint("RIGHT", -26, 0)
-	-- The star: gold on the bank alt, a faint grey one on your other alts (click to move it).
+	-- The star: gold on a favorite, faint grey on everyone else.
 	row.star = CreateFrame("Button", nil, row)
 	row.star:SetSize(ROW, ROW)
 	row.star:SetPoint("RIGHT", -2, 0)
@@ -1088,7 +1094,7 @@ local function PersonRow(i)
 	row.star.icon:SetSize(12, 12)
 	row.star.icon:SetPoint("CENTER")
 	row.star:SetScript("OnClick", function()
-		if row.who and (row.who.tab == "alts" or row.who.star == "alts") then
+		if row.who and row.who.isAlt then
 			Panel.StarClick(row.person)
 		else
 			Panel.FavClick(row.who)
@@ -1096,8 +1102,8 @@ local function PersonRow(i)
 	end)
 	row.star:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		local bank = row.who and (row.who.tab == "alts" or row.who.star == "alts")
-		GameTooltip:SetText(bank and L["Bank alt: picked for you at every mailbox."]
+		GameTooltip:SetText(row.who and row.who.isAlt
+			and L["Favorite: kept on the Favorites tab. The favorite alt you used last is picked for you at every mailbox."]
 			or L["Favorite: kept on the Favorites tab for all your characters."], 1, 1, 1, 1, true)
 		GameTooltip:Show()
 	end)
@@ -1119,8 +1125,8 @@ local function RenderPeople()
 		local row = PersonRow(i)
 		FitPerson(row)
 		row.person, row.who = person.name, person
-		local starred = person.bank
-		if person.tab ~= "alts" and person.star ~= "alts" then
+		local starred = person.starred
+		if not person.isAlt then
 			starred = person.fav or ns.Mail.IsFavorite(ns.MailBox.Me(), person.name)
 		end
 		row:SetWidth(width)
@@ -1146,7 +1152,7 @@ local function RenderPeople()
 		elseif state.tab == "alts" then
 			empty = L["No alts yet. Log in to each one once and it shows up here."]
 		elseif state.tab == "favs" then
-			empty = L["No favorites yet. Star a friend or a guild member."]
+			empty = L["No favorites yet. Star an alt, a friend or a guild member."]
 		elseif state.tab == "friends" then
 			empty = L["No friends seen online in game yet. Blizzard only names a Battle.net friend's character while they play as visible. Once seen, they stay listed. To mail now, pick from Guild or type a name in Search."] -- luacheck: no max line length
 		else

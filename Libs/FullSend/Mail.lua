@@ -25,7 +25,7 @@
 --   keep["Name-Realm" of the sender] = { [itemID] = n }  numbers saved before they were per recipient:
 --   send["Name-Realm" of the sender] = { [itemID] = n }  each recipient starts from a copy of them
 -- The rest is account-wide:
---   bank[realm .. "-" .. faction] = "Name"   the starred bank alt
+--   bank[realm .. "-" .. faction] = { [name] = true }  the starred alts (one name as text before 1.6.3)
 --   hidden[kind] = true                       kinds taken off the list on the Mail settings page
 --   friends[realm .. "-" .. faction] = { [name] = { level } }  Battle.net friends seen playing here
 --   favs[realm .. "-" .. faction] = { [name] = { classFile, level } }  starred friends and guild members
@@ -715,7 +715,7 @@ function Mail.PicksFor(recipientKey, senderKey)
 	return sets[recipientKey]
 end
 
--- The key the bank alt is saved under: realm and faction ("?" without realm names).
+-- The key the starred alts are saved under: realm and faction ("?" without realm names).
 local function BankKey(me)
 	return (me.realm or "?") .. "-" .. (me.faction or "?")
 end
@@ -796,34 +796,61 @@ function Mail.ToggleFavorite(me, person)
 	return favs[key][person.name] ~= nil
 end
 
--- The starred bank alt for a realm and faction, or nil.
-function Mail.BankAlt(me)
+-- The starred alts of this realm and faction: { [name] = true }, as many as the player likes.
+function Mail.StarredAlts(me)
 	if not me then
-		return nil
+		return {}
 	end
 	local bank = Mail.DB().bank
 	local key = BankKey(me)
 	if bank[key] == nil and me.realm == nil then
 		-- An early version took the character's surname for the realm: that star still counts.
-		for old, name in pairs(bank) do
+		for old, saved in pairs(bank) do
 			if old:match("%-(.*)$") == (me.faction or "?") then
-				bank[key], bank[old] = name, nil
+				bank[key], bank[old] = saved, nil
 				break
 			end
 		end
 	end
-	return type(bank[key]) == "string" and bank[key] or nil
+	if type(bank[key]) == "string" then
+		bank[key] = { [bank[key]] = true } -- saved when only one alt could wear the star
+	elseif type(bank[key]) ~= "table" then
+		bank[key] = {}
+	end
+	return bank[key]
 end
 
--- Stars an alt as the bank alt (again on the same alt to take the star off). name: the alt's
--- mail name; first: its first name, which an older star may have saved instead.
-function Mail.SetBankAlt(me, name, first)
-	Mail.BankAlt(me) -- brings an old star over first
-	local bank = Mail.DB().bank
-	local key = BankKey(me)
-	local starred = bank[key] == name or (first ~= nil and bank[key] == first)
-	bank[key] = not starred and name or nil
-	return bank[key]
+-- Stars an alt, or takes its star off; the other alts keep theirs. name: the alt's mail name;
+-- first: its first name, which an older star may have saved instead. Returns true when starred now.
+function Mail.ToggleAlt(me, name, first)
+	local stars = Mail.StarredAlts(me)
+	local favs = Mail.DB().favs[BankKey(me)]
+	favs = type(favs) == "table" and favs or {} -- starred on the Guild or Friends tab before
+	local hyphened = name:gsub(" ", "-", 1)
+	local starred = false
+	for _, form in ipairs({ name, hyphened, first }) do
+		starred = starred or stars[form] ~= nil or favs[form] ~= nil
+		stars[form], favs[form] = nil, nil
+	end
+	if not starred then
+		stars[name] = true
+	end
+	return not starred
+end
+
+-- The starred alt this character used last (A to Z before any was used), or nil without a star.
+-- alts: Mail.Alts.
+function Mail.DefaultAlt(alts, me)
+	local used = me.key and Mail.Mine(me.key).used
+	used = type(used) == "table" and used or {}
+	local best, at
+	for _, alt in ipairs(alts) do
+		local when = tonumber(used[Mail.RecipientKey(alt.name, me)]) or 0
+		if alt.starred and (not best or when > at) then
+			best, at = alt, when
+		end
+	end
+	return best
 end
 
 -- Forever has no realms: a character is "First Surname", and mail wants both ("Please enter a
@@ -878,15 +905,15 @@ function Mail.SplitKey(key)
 	return name, realm
 end
 
--- Your other characters on this realm who ran FullSend, the bank alt first, then A to Z.
+-- Your other characters on this realm who ran FullSend, the starred ones first, then A to Z.
 -- chars: db.chars; me: { name, realm, faction, key }. Where the client does not name the realm (keys
 -- read "Name-?", me.realm is nil), every saved character counts as being on it. A character of the other
 -- faction is left out;
 -- one whose faction was never saved (not logged in since this tool arrived) is listed.
--- { { name, classFile, level, bank } }
+-- { { name, first, classFile, level, starred } }
 function Mail.Alts(chars, me)
 	local out = {}
-	local bank = Mail.BankAlt(me)
+	local stars = Mail.StarredAlts(me)
 	for key, record in pairs(chars or {}) do
 		local first, realm = Mail.SplitKey(key)
 		local who = type(record) == "table" and type(record.who) == "table" and record.who or {}
@@ -897,12 +924,12 @@ function Mail.Alts(chars, me)
 			-- this version; before that only the first name is known (and mail cannot reach it).
 			local name = (me.realm == nil and realm ~= "?") and Mail.Display(key, me) or first
 			out[#out + 1] = { name = name, first = first, classFile = who.classFile, level = who.level,
-				bank = bank ~= nil and (name == bank or first == bank or key == bank) }
+				starred = (stars[name] or stars[first] or stars[key]) == true or Mail.IsFavorite(me, name) }
 		end
 	end
 	table.sort(out, function(a, b)
-		if a.bank ~= b.bank then
-			return a.bank
+		if a.starred ~= b.starred then
+			return a.starred
 		end
 		return a.name < b.name
 	end)
